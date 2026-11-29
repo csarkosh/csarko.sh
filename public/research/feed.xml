@@ -5,8 +5,19 @@
   <link href="https://csarko.sh/research" />
   <link rel="self" href="https://csarko.sh/research/feed.xml" />
   <id>https://csarko.sh/research</id>
-  <updated>2026-11-27T00:00:00Z</updated>
+  <updated>2026-11-29T00:00:00Z</updated>
   <author><name>Cyrus Sarkosh</name><uri>https://csarko.sh/</uri></author>
+  <entry>
+    <title>Hold 60 Hz while a browser game builds its world at 30 m/s</title>
+    <link href="https://csarko.sh/research/hold-60-hz-at-driving-speed" />
+    <id>https://csarko.sh/research/hold-60-hz-at-driving-speed</id>
+    <published>2026-11-29T00:00:00Z</published>
+    <updated>2026-11-29T00:00:00Z</updated>
+    <summary>A browser game builds its world around a car at 30 m/s. Frames over 33 ms fell from 2.6% to 0.1% in nine steps; what each cost, and the two that made it worse.</summary>
+    <category term="Rendering" />
+    <category term="Worlds and terrain" />
+    <category term="Tooling" />
+  </entry>
   <entry>
     <title>Reduce a browser game&#39;s GPU memory, picture unchanged</title>
     <link href="https://csarko.sh/research/gpu-memory-without-changing-the-picture" />
