@@ -62,7 +62,7 @@ Day Hike is the worked example: a first-person hiking game in Babylon.js 9.18, p
 frame on an Apple M4 running Chrome 157, WebGPU through Metal and WebGL2 through ANGLE's Metal
 backend. As of Oct 17, 2026, the game's high tier draws with WebGPU in Chrome and Edge and
 everything else draws with WebGL2
-([WebGPU vs WebGL2: is it faster in a real game?](/research/webgpu-vs-webgl2)); the post
+([WebGPU vs WebGL2: what changes and what does not](/research/webgpu-vs-webgl2)); the post
 chain's prepass for the far field is the subject of
 [Scene depth for a post process](/research/scene-depth-for-a-post-process-webgpu-vs-webgl2).
 
