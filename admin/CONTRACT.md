@@ -1154,7 +1154,8 @@ gone.
 ```json
 [
   { "slug": "csarko.sh", "name": "csarko.sh", "home": "https://csarko.sh", "api": "https://csarko-admin-lwkslxdnnq-uw.a.run.app", "page": "/csarko.sh/" },
-  { "slug": "game-dayhike", "name": "Day Hike", "home": "https://games.csarko.sh/dayhike", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app", "page": "/game-dayhike/" }
+  { "slug": "game-dayhike", "name": "Day Hike", "home": "https://games.csarko.sh/dayhike", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app", "page": "/game-dayhike/" },
+  { "slug": "game-portashford", "name": "Port Ashford", "home": "https://games.csarko.sh/portashford", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app/portashford", "page": "/game-portashford/" }
 ]
 ```
 

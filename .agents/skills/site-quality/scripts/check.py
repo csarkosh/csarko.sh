@@ -2022,7 +2022,8 @@ def admin_checks():
     vendor = sorted((ADMIN / "vendor").glob("firebase-auth.*.js"))
     check(len(vendor) == 1, f"one self-hosted Firebase Auth bundle ({[v.name for v in vendor]})")
 
-    pages = sorted(p for p in ADMIN.rglob("*.html") if "game-dayhike" not in p.parts) + sorted(ADMIN.glob("game-dayhike/index.html"))
+    is_game = lambda p: any(part.startswith("game-") for part in p.relative_to(ADMIN).parts)
+    pages = sorted(p for p in ADMIN.rglob("*.html") if not is_game(p)) + sorted(ADMIN.glob("game-*/index.html"))
     for path in pages:
         rel = str(path.relative_to(ADMIN))
         html = path.read_text()
@@ -2035,7 +2036,7 @@ def admin_checks():
             check(not src.startswith(("http:", "https:", "//")), f"{rel}: no third-party script, style or font ({src})")
         check("—" not in html, f"{rel}: no em-dash")
         check(not re.search(r"[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}", html, re.I), f"{rel}: no email address")
-        if "game-dayhike" not in rel:
+        if not rel.startswith("game-"):
             for src in re.findall(r'<(?:script|link)[^>]+(?:src|href)="(/[^"]+)"', html):
                 check((ADMIN / src.lstrip("/")).exists(), f"{rel}: {src} exists")
     motion_checks(ADMIN, admin_motion_pages())

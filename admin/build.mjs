@@ -48,10 +48,14 @@ const ROOT = path.resolve(ADMIN, '..');
 const SITE_PUBLIC = path.join(ROOT, 'public');
 const PUBLIC = path.join(ADMIN, 'public');
 // The host's own pages, and each app's page when its bundle has been pulled
-// (admin/deploy.sh pulls Day Hike's before building): an app's page carries
+// (admin/deploy.sh pulls each game's before building): an app's page carries
 // the same chrome with the same generated blocks, filled here.
-const PAGES = ['index.html', path.join('csarko.sh', 'index.html'), path.join('film', 'index.html'), path.join('ide-arkos', 'index.html'), path.join('finance', 'index.html'), path.join('game-dayhike', 'index.html')]
-  .filter((page) => page !== path.join('game-dayhike', 'index.html') || existsSync(path.join(ADMIN, 'public', page)));
+// A game page is any apps.json entry whose slug starts with `game-`.
+const isGamePage = (page) => path.dirname(page).startsWith('game-');
+const gameSlugs = JSON.parse(readFileSync(path.join(ADMIN, 'public', 'apps.json'), 'utf8'))
+  .map((a) => a.slug).filter((slug) => slug.startsWith('game-'));
+const PAGES = ['index.html', path.join('csarko.sh', 'index.html'), path.join('film', 'index.html'), path.join('ide-arkos', 'index.html'), path.join('finance', 'index.html'), ...gameSlugs.map((slug) => path.join(slug, 'index.html'))]
+  .filter((page) => !isGamePage(page) || existsSync(path.join(ADMIN, 'public', page)));
 
 const argv = process.argv.slice(2);
 const apiFlag = argv.indexOf('--api');
@@ -148,7 +152,7 @@ const preload = inter ? `  <link rel="preload" href="/assets/${inter}" as="font"
 for (const page of PAGES) {
   const file = path.join(PUBLIC, page);
   let html = readFileSync(file, 'utf8');
-  if (page.startsWith('game-dayhike') && !html.includes('<!-- generated:head -->')) {
+  if (isGamePage(page) && !html.includes('<!-- generated:head -->')) {
     // A bundle published before the page carried the host's chrome: served as it is.
     console.warn(`admin: ${page} has no generated blocks (an older bundle); publish the game's admin page again to give it the host's chrome`);
     continue;

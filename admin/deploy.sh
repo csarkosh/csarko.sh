@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 #
 # admin/deploy.sh: publish admin.csarko.sh (the shell, the csarko.sh dashboard and the
-# Day Hike bundle) to the Firebase Hosting site csarko-sh-admin, and prove it is live.
+# Day Hike and Port Ashford bundles) to the Firebase Hosting site csarko-sh-admin, and prove it is live.
 #
 # The Day Hike page is built in ~/Projects/game-dayhike (`npm run deploy:admin` there
 # uploads it to gs://fps-csarko-downloads/admin/latest/ and then runs this script).
+# The Port Ashford page is built in its own repo and uploaded to
+# gs://fps-csarko-downloads/admin/portashford/; until that first upload exists this
+# script skips its page and says so.
 # Firebase Hosting has no partial deploys, so this one place assembles the whole site:
-# the shell from admin/public, the bundle pulled from that bucket into the git-ignored
-# admin/public/game-dayhike/. The API (admin/api) is deployed separately with
+# the shell from admin/public, the bundles pulled from that bucket into the git-ignored
+# admin/public/game-dayhike/ and admin/public/game-portashford/. The API (admin/api) is deployed separately with
 # `gcloud run deploy csarko-admin --source admin/api --region us-west1 --project csarko-sh`;
 # Terraform owns everything about that service but its image.
 #
 # Usage:
 #   admin/deploy.sh              build, pull the Day Hike bundle, check, deploy, verify
-#   admin/deploy.sh --no-pull    skip the bucket (keep whatever admin/public/game-dayhike holds)
+#   admin/deploy.sh --no-pull    skip the bucket (keep whatever admin/public/game-* hold)
 #
 # Exit status is non-zero if a guard fails (privacy, the admin checks), the deploy fails,
 # or the live site does not serve what was just deployed.
@@ -43,6 +46,7 @@ DEFAULT_URL="$(tf admin_hosting_default_url)"
 SITE_URL="$(tf admin_site_url)"
 API_URL="$(tf admin_api_url)"
 BUNDLE="gs://fps-csarko-downloads/admin/latest"
+PA_BUNDLE="gs://fps-csarko-downloads/admin/portashford"
 
 grep -q "\"site\": \"$SITE\"" firebase.json || die "firebase.json has no hosting entry for site \"$SITE\" (Terraform's admin_hosting_site_id)"
 
@@ -57,6 +61,20 @@ if (( PULL )); then
     || die "could not pull $BUNDLE (run \`npm run deploy:admin\` in ~/Projects/game-dayhike first)"
 fi
 [[ -f admin/public/game-dayhike/index.html ]] || echo "  (no Day Hike bundle in admin/public/game-dayhike; its page will 404 until one is published)"
+
+# Port Ashford's bundle is optional: absent from the bucket until its first admin upload,
+# in which case its page is skipped and everything else deploys as before.
+if (( PULL )); then
+  if [[ -n "$(gcloud storage ls "$PA_BUNDLE/index.html" --project "$PROJECT" 2>/dev/null)" ]]; then
+    mkdir -p admin/public/game-portashford
+    gcloud storage rsync "$PA_BUNDLE" admin/public/game-portashford --recursive --delete-unmatched-destination-objects --project "$PROJECT" \
+      || die "could not pull $PA_BUNDLE"
+  else
+    echo "  (no Port Ashford bundle at $PA_BUNDLE yet; skipping its page, which will 404 until its first admin upload)"
+    rm -rf admin/public/game-portashford
+  fi
+fi
+[[ -f admin/public/game-portashford/index.html ]] || echo "  (no Port Ashford page in admin/public/game-portashford; not deployed)"
 
 # The shell's generated blocks (tokens, fonts, nav, the self-hosted Firebase Auth
 # bundle), the csarko.sh API URL and the web API key the sign-in uses (public by design).
@@ -86,6 +104,7 @@ serves_local() { # serves_local <base url> <path> <local file>
 }
 VERIFY=("/|admin/public/index.html" "/csarko.sh/|admin/public/csarko.sh/index.html" "/film/|admin/public/film/index.html" "/ide-arkos/|admin/public/ide-arkos/index.html" "/finance/|admin/public/finance/index.html")
 [[ -f admin/public/game-dayhike/index.html ]] && VERIFY+=("/game-dayhike/|admin/public/game-dayhike/index.html")
+[[ -f admin/public/game-portashford/index.html ]] && VERIFY+=("/game-portashford/|admin/public/game-portashford/index.html")
 verify() {
   local url="$1" entry path file i
   for entry in "${VERIFY[@]}"; do
