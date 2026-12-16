@@ -3,13 +3,13 @@ description: How AAA engines draw ground fog as a frustum-aligned volume instead
 published: 2026-10-07
 categories: Rendering
 source: https://github.com/csarkosh/game-dayhike/blob/main/docs/rendering/2026-10-07-ground-fog-in-aaa-games.md
-updated: 2026-11-13
+updated: 2026-12-16
 series: Rendering a browser forest
 related: photorealistic-rain-for-browser-games
-project: day-hike
-pill: See the night mist in Day Hike
-project-line: Day Hike, a co-op horror game that runs in your browser, first drew its night mist as camera-facing sprites, and it read as a wall. This research is why that mist became a volume the game steps through, up to 12 steps a pixel.
-closing: In the picture at the top, the tree line fades into Day Hike's closed-form height fog, the first design of section 3. As of Nov 13, 2026, the mist that rises after dark is the march of section 4, run once a pixel in a post pass that reads the scene's depth: 12 steps on the high tier, 8 on medium and none on low, out to 40 m. On the low tier the closed-form fog stands alone.
+project: down-below
+pill: See the mist in Down Below
+project-line: The mine in Down Below puts low fog against a regular pattern of sleepers. A hard edge would cut straight across the tracks.
+closing: Look along the rails as you walk. The gaps between the sleepers fill with mist while the upper parts of the supports stay clear.
 asks: How do AAA games draw ground fog, and can a browser game do the same?
 ---
 # Volumetric ground fog without the sprite wall
@@ -47,6 +47,8 @@ section 1 names the source for each claim about the grid, so you can check them.
   from the lighting and the temporal filter ([section 1](#every-aaa-fog-is-a-froxel-volume)).
 - **12 to 16 steps at half resolution** is the browser's version, of the order of 1 to 2 ms on
   an integrated GPU ([section 3](#three-browser-designs-two-of-them-on-webgl2)).
+
+![Low mist drifts over the rails between timber supports](down-below.png "Down Below, December 2026. Follow the bases of the posts into the distance. They disappear into the mist before their tops do.")
 
 ## 1. Every AAA fog is a froxel volume
 

@@ -2,13 +2,13 @@
 description: WebGPU vs WebGL2, measured in a Babylon.js game: 1.3 to 1.5 ms faster per frame at native resolution, 9.9 ms at 4x the pixels, for 2.7 MB of shader translators.
 published: 2026-09-27
 categories: Rendering
-updated: 2026-11-13
+updated: 2026-12-16
 series: WebGPU against WebGL2
 related: babylon-material-plugin-traps, grass-fullness-without-thinning
-project: day-hike
-pill: See the renderer in Day Hike
-project-line: This page's own measurements were all taken in Day Hike, a first-person co-op horror game that runs in your browser: the same frame drawn with WebGL2 and with WebGPU.
-closing: The bars this page opened on are one Day Hike pose: grass under a closed canopy, in mist, at noon. Since Sep 28, 2026 the game has drawn its high quality tier with WebGPU by default in Chrome and Edge on macOS and Windows, and has kept Safari and Firefox on WebGL2, the second render path section 4.2 says to keep. Adding ?engine=webgl2 to the game's address forces the WebGL2 path, so the two can be compared on one machine.
+project: down-below
+pill: See the renderer in Down Below
+project-line: Down Below runs on WebGPU. The mine gives it a difficult scene to draw on a phone, with fog, moving light and water in the same view.
+closing: Stop where the rails meet the water and turn slowly. Look for the faint reflection of the lamp and the layers of haze between the posts.
 asks: Is WebGPU actually faster than WebGL2 in a real game?
 ---
 # WebGPU vs WebGL2: what changes and what does not
@@ -51,6 +51,8 @@ and what the switch costs: a WebGL2 fallback, six shader fixes and 2.7 MB of sha
   September 2026, though on by default in Safari 26, in Chrome and Edge on Windows, macOS,
   ChromeOS and most Android devices, and in Firefox on Windows and Apple-silicon Macs
   ([section 4](#the-costs-a-fallback-six-wgsl-fixes-and-2-7-mb-of-translators)).
+
+![Mine tracks run into a dark pool under a distant blue lamp](down-below.png "Down Below, December 2026. The light in the water has to stay legible through the haze. Lose either layer and the track looks dry.")
 
 ## 1. WebGL2 is a state machine; WebGPU is objects made up front
 

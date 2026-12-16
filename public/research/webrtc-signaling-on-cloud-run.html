@@ -18,7 +18,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Cyrus Sarkosh, Senior Software Engineer in New York, with his portrait" />
   <meta property="article:published_time" content="2026-07-29" />
-  <meta property="article:modified_time" content="2026-10-10" />
+  <meta property="article:modified_time" content="2026-12-16" />
   <meta property="article:author" content="https://csarko.sh/" />
   <link rel="alternate" type="application/atom+xml" title="Research by Cyrus Sarkosh" href="/research/feed.xml" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -49,7 +49,7 @@
       "headline": "Hosting WebRTC signaling on Cloud Run",
       "description": "Hosting a WebRTC signaling server on Google Cloud Run for a browser co-op game, the platform behaviours that broke it, and what a running match survives.",
       "datePublished": "2026-07-29",
-      "dateModified": "2026-10-10",
+      "dateModified": "2026-12-16",
       "url": "https://csarko.sh/research/webrtc-signaling-on-cloud-run",
       "mainEntityOfPage": "https://csarko.sh/research/webrtc-signaling-on-cloud-run",
       "wordCount": 4341,
@@ -442,7 +442,7 @@
     </aside>
     <main id="top" tabindex="-1">
       <header class="doc-header">
-        <p class="eyebrow">Jul 29, 2026 · Updated Oct 10, 2026</p>
+        <p class="eyebrow">Jul 29, 2026 · Updated Dec 16, 2026</p>
         <h1>Hosting WebRTC signaling on Cloud Run</h1>
         <p class="lead">Hosting a WebRTC signaling server on Google Cloud Run for a browser co-op game, the platform behaviours that broke it, and what a running match survives.</p>
         <ul class="tags">
@@ -451,7 +451,7 @@
         <nav class="series-line" aria-label="Series">
           <span>Part 2 of 2 in <strong>Day Hike netcode</strong></span><span aria-hidden="true">·</span><a href="/research/browser-coop-netcode" rel="prev" aria-label="Previous: Host-authoritative co-op netcode in the browser" title="Host-authoritative co-op netcode in the browser" data-visits-event="series-browser-coop-netcode"><span aria-hidden="true">←</span> Previous</a>
         </nav>
-        <p class="watch-line"><a class="play" href="https://games.csarko.sh/dayhike/" data-visits-event="top-day-hike">See the Invite link in Day Hike&nbsp;<span aria-hidden="true">→</span></a></p>
+        <p class="watch-line"><a class="play" href="https://games.csarko.sh/downbelow/" data-visits-event="top-down-below">See the invite in Down Below&nbsp;<span aria-hidden="true">→</span></a></p>
       </header>
       <div class="prose">
 <p><strong>Question:</strong> Day Hike&#39;s co-op runs peer to peer over WebRTC, so its server only has to
@@ -471,7 +471,7 @@ running match survives the host losing its signaling socket; a follower who lose
 removed from the host&#39;s game and has to rejoin. That is a deliberate trade: the host needs
 some outside signal that a player whose phone died is gone, and the signaling server&#39;s view
 of the lobby is the only one it has.</p>
-<p class="project-line">Day Hike is a co-op horror game for up to five players that runs in your browser. This is the small server behind its Invite link: it introduces the players&#39; browsers to each other, and the hike then runs directly between them. <a href="https://games.csarko.sh/dayhike/" data-visits-event="lead-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+<p class="project-line">Down Below uses a link to bring a second player into the mine over WebRTC. You can send it after you start. <a href="https://games.csarko.sh/downbelow/" data-visits-event="lead-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
 <p>How the game itself stays in sync between peers (the fixed step, inputs, snapshots and lag
 compensation) is covered in <a href="/research/browser-coop-netcode" data-visits-event="doc-browser-coop-netcode">Browser co-op netcode</a>. This
 article is only about the server that gets peers connected, and the platform under it.</p>
@@ -847,7 +847,7 @@ refreshes is a new peer, and the lobby ends for everyone.</li>
       </div>
       <section class="prose what-next" aria-labelledby="what-next">
         <h2 id="what-next">What next</h2>
-        <p>Press Invite in Day Hike and this server registers the lobby named in the link you are given. A friend who opens that link joins the lobby, the server carries their browser&#39;s WebRTC offer to yours, and from then on the hike runs directly between the two. If the host&#39;s signaling socket drops in the middle of a hike, the party keeps going: the server holds the lobby for 60 seconds so the host can reconnect and reclaim it, which is section 4. <a href="https://games.csarko.sh/dayhike/" data-visits-event="close-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+        <p>Start down the tracks alone, then send the invite link to a friend. They can join the descent already in progress without reading you a code. <a href="https://games.csarko.sh/downbelow/" data-visits-event="close-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
         <ul>
           <li><a href="/research/dashboard-api-out-of-memory-made-fast-for-free" data-visits-event="next-dashboard-api-out-of-memory-made-fast-for-free">Why did a small Cloud Run API run out of memory, and how was it made fast?</a></li>
           <li><a href="/research/buy-me-tokens-tips-priced-from-the-cloud-bill" data-visits-event="next-buy-me-tokens-tips-priced-from-the-cloud-bill">How do you price a tip jar from your real cloud bill, with no manual updates?</a></li>
@@ -881,7 +881,7 @@ refreshes is a new peer, and the lobby ends for everyone.</li>
         <p class="author-links"><a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh" target="_blank" rel="noopener">LinkedIn</a></p>
       </section>
       <nav class="afterward" aria-label="Read next">
-        <span>Day Hike: <a href="https://games.csarko.sh/dayhike/" data-visits-event="after-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a></span>
+        <span>There’s Something Down Below: <a href="https://games.csarko.sh/downbelow/" data-visits-event="after-down-below">Play it in your browser,&nbsp;no&nbsp;install</a></span>
         <a href="/research/dashboard-api-out-of-memory-made-fast-for-free" data-visits-event="end-dashboard-api-out-of-memory-made-fast-for-free">Why did a small Cloud Run API run out of memory, and how was it made fast?</a>
         <a href="/research">All research</a>
       </nav>

@@ -2,14 +2,14 @@
 description: Atmospheric games stack height fog, a neutral tone map and grade, and a film finish on photoreal light; Babylon.js does nearly all of it at 60 fps.
 published: 2026-09-15
 categories: Rendering, Game design
-updated: 2026-10-23
+updated: 2026-12-16
 source: https://github.com/csarkosh/game-dayhike/blob/main/docs/rendering/2026-09-15-atmosphere-and-dread-shaders.md
 series: Day Hike's look
 related: ground-fog-without-the-wall, a-painted-look-over-a-photoreal-render-webgpu-vs-webgl2, building-dread-toward-a-late-reveal
-project: day-hike
-pill: See the height fog in Day Hike
-project-line: This survey was done for Day Hike, a first-person co-op horror game that runs in your browser. As of October 2026 its look follows most of direction 1 in section 5: height fog, an AgX tone map and one grade pass.
-closing: In the picture at the top, the far trunks fade into grey mist without banding: the fog, tone map and closing dither of section 2's five moves, at work in Day Hike. As of November 2026 its medium and high quality tiers also shift the grade after dark with a night white point and a Purkinje matrix, the second move, and carry pollen and frost motes on the wind, the fourth. The high tier adds halation, the film glow of the third.
+project: down-below
+pill: See the lamps in Down Below
+project-line: In Down Below a lamp tells you where to go. The haze beneath it makes it hard to tell what else is there.
+closing: Follow the rails past the first lamp. Watch how much of the next pool of light you can see before you can make out what stands inside it.
 asks: How do horror games use fog, colour grading and film grain to build dread?
 ---
 # Atmosphere and dread shaders for horror games
@@ -59,6 +59,8 @@ pieces it does not give for free.
 Every game links to its Steam page, or to its official site or Wikipedia where it is not
 on Steam. Sources are listed at the end; anything marked *unverified* was reported
 second-hand and the primary source could not be opened.
+
+![Rails between wet rock walls lead to a lamp in the mine](down-below.png "Down Below, December 2026. The rails catch enough light to carry your eye into the tunnel. The walls go dark long before the tracks disappear.")
 
 ## 1. Before the restyle, the look was one outline pass and a grade
 

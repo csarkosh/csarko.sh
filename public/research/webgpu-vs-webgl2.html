@@ -18,7 +18,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Cyrus Sarkosh, Senior Software Engineer in New York, with his portrait" />
   <meta property="article:published_time" content="2026-09-27" />
-  <meta property="article:modified_time" content="2026-11-13" />
+  <meta property="article:modified_time" content="2026-12-16" />
   <meta property="article:author" content="https://csarko.sh/" />
   <link rel="alternate" type="application/atom+xml" title="Research by Cyrus Sarkosh" href="/research/feed.xml" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -49,10 +49,10 @@
       "headline": "WebGPU vs WebGL2: what changes and what does not",
       "description": "WebGPU vs WebGL2, measured in a Babylon.js game: 1.3 to 1.5 ms faster per frame at native resolution, 9.9 ms at 4x the pixels, for 2.7 MB of shader translators.",
       "datePublished": "2026-09-27",
-      "dateModified": "2026-11-13",
+      "dateModified": "2026-12-16",
       "url": "https://csarko.sh/research/webgpu-vs-webgl2",
       "mainEntityOfPage": "https://csarko.sh/research/webgpu-vs-webgl2",
-      "wordCount": 6465,
+      "wordCount": 6489,
       "inLanguage": "en",
       "image": "https://csarko.sh/og-image.jpg",
       "author": {
@@ -440,7 +440,7 @@
     </aside>
     <main id="top" tabindex="-1">
       <header class="doc-header">
-        <p class="eyebrow">Sep 27, 2026 · Updated Nov 13, 2026</p>
+        <p class="eyebrow">Sep 27, 2026 · Updated Dec 16, 2026</p>
         <h1>WebGPU vs WebGL2: what changes and what does not</h1>
         <p class="lead">WebGPU vs WebGL2, measured in a Babylon.js game: 1.3 to 1.5 ms faster per frame at native resolution, 9.9 ms at 4x the pixels, for 2.7 MB of shader translators.</p>
         <ul class="tags">
@@ -449,7 +449,7 @@
         <nav class="series-line" aria-label="Series">
           <span>Part 1 of 3 in <strong>WebGPU against WebGL2</strong></span><span aria-hidden="true">·</span><a href="/research/scene-depth-for-a-post-process-webgpu-vs-webgl2" rel="next" aria-label="Next: Scene depth for a post process: WebGPU against WebGL2" title="Scene depth for a post process: WebGPU against WebGL2" data-visits-event="series-scene-depth-for-a-post-process-webgpu-vs-webgl2">Next <span aria-hidden="true">→</span></a>
         </nav>
-        <p class="watch-line"><a class="play" href="https://games.csarko.sh/dayhike/" data-visits-event="top-day-hike">See the renderer in Day Hike&nbsp;<span aria-hidden="true">→</span></a></p>
+        <p class="watch-line"><a class="play" href="https://games.csarko.sh/downbelow/" data-visits-event="top-down-below">See the renderer in Down Below&nbsp;<span aria-hidden="true">→</span></a></p>
       </header>
       <div class="prose">
 <p><strong>Question:</strong> What does WebGPU change against WebGL2 in how a browser builds a frame, and where
@@ -469,7 +469,7 @@ pixels, not with draws: about 6.5 times larger at 4 times the pixels. This page 
 it: memory traffic, multisample resolves and what each pass loads and stores are the candidates,
 and per-pass GPU timestamps would settle it. By the end you can check which kind of frame yours is
 and what the switch costs: a WebGL2 fallback, six shader fixes and 2.7 MB of shader translators.</p>
-<p class="project-line">This page&#39;s own measurements were all taken in Day Hike, a first-person co-op horror game that runs in your browser: the same frame drawn with WebGL2 and with WebGPU. <a href="https://games.csarko.sh/dayhike/" data-visits-event="lead-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+<p class="project-line">Down Below runs on WebGPU. The mine gives it a difficult scene to draw on a phone, with fog, moving light and water in the same view. <a href="https://games.csarko.sh/downbelow/" data-visits-event="lead-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
 <figure class="figure">
 <!-- generated:figure:webgpu-vs-webgl2/frame-times -->
 <img src="/assets/fig-webgpu-vs-webgl2-frame-times.1a9e0fbd.svg" width="420" height="280" alt="A bar chart of frame times in two pairs. At 1200 by 2029 pixels, WebGL2 24.22 ms and WebGPU 22.69 ms; at 2400 by 4058 pixels, WebGL2 55.14 ms and WebGPU 45.21 ms" decoding="async" />
@@ -493,6 +493,16 @@ September 2026, though on by default in Safari 26, in Chrome and Edge on Windows
 ChromeOS and most Android devices, and in Firefox on Windows and Apple-silicon Macs
 (<a href="#the-costs-a-fallback-six-wgsl-fixes-and-2-7-mb-of-translators">section 4</a>).</li>
 </ul>
+<figure class="figure">
+<!-- generated:figure:webgpu-vs-webgl2/down-below -->
+<picture>
+<source type="image/avif" srcset="/assets/fig-webgpu-vs-webgl2-down-below-480.6ab6d698.avif 480w, /assets/fig-webgpu-vs-webgl2-down-below-720.815c3864.avif 720w, /assets/fig-webgpu-vs-webgl2-down-below-960.fff630c1.avif 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" />
+<source type="image/webp" srcset="/assets/fig-webgpu-vs-webgl2-down-below-480.b17e1e82.webp 480w, /assets/fig-webgpu-vs-webgl2-down-below-720.36a58022.webp 720w, /assets/fig-webgpu-vs-webgl2-down-below-960.81bc39de.webp 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" />
+<img src="/assets/fig-webgpu-vs-webgl2-down-below-720.808183cb.jpg" srcset="/assets/fig-webgpu-vs-webgl2-down-below-480.493422a7.jpg 480w, /assets/fig-webgpu-vs-webgl2-down-below-720.808183cb.jpg 720w, /assets/fig-webgpu-vs-webgl2-down-below-960.9f2690f0.jpg 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" width="1280" height="720" alt="Mine tracks run into a dark pool under a distant blue lamp" loading="lazy" decoding="async" />
+</picture>
+<!-- /generated:figure:webgpu-vs-webgl2/down-below -->
+<figcaption>Down Below, December 2026. The light in the water has to stay legible through the haze. Lose either layer and the track looks dry.</figcaption>
+</figure>
       </div>
       <nav class="toc" aria-label="In this doc">
         <p class="section-label">In this doc</p>
@@ -1096,7 +1106,7 @@ WebGPU compute culling would pay.</p>
       </div>
       <section class="prose what-next" aria-labelledby="what-next">
         <h2 id="what-next">What next</h2>
-        <p>The bars this page opened on are one Day Hike pose: grass under a closed canopy, in mist, at noon. Since Sep 28, 2026 the game has drawn its high quality tier with WebGPU by default in Chrome and Edge on macOS and Windows, and has kept Safari and Firefox on WebGL2, the second render path section 4.2 says to keep. Adding ?engine=webgl2 to the game&#39;s address forces the WebGL2 path, so the two can be compared on one machine. <a href="https://games.csarko.sh/dayhike/" data-visits-event="close-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+        <p>Stop where the rails meet the water and turn slowly. Look for the faint reflection of the lamp and the layers of haze between the posts. <a href="https://games.csarko.sh/downbelow/" data-visits-event="close-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
         <ul>
           <li><a href="/research/scene-depth-for-a-post-process-webgpu-vs-webgl2" data-visits-event="series-scene-depth-for-a-post-process-webgpu-vs-webgl2">How does a blur or fog effect get each pixel&#39;s depth on WebGPU and WebGL2?</a></li>
           <li><a href="/research/babylon-material-plugin-traps" data-visits-event="next-babylon-material-plugin-traps">Why does a Babylon.js material plugin silently do nothing?</a></li>
@@ -1152,7 +1162,7 @@ WebGPU compute culling would pay.</p>
         <p class="author-links"><a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh" target="_blank" rel="noopener">LinkedIn</a></p>
       </section>
       <nav class="afterward" aria-label="Read next">
-        <span>Day Hike: <a href="https://games.csarko.sh/dayhike/" data-visits-event="after-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a></span>
+        <span>There’s Something Down Below: <a href="https://games.csarko.sh/downbelow/" data-visits-event="after-down-below">Play it in your browser,&nbsp;no&nbsp;install</a></span>
         <a href="/research/scene-depth-for-a-post-process-webgpu-vs-webgl2" data-visits-event="end-scene-depth-for-a-post-process-webgpu-vs-webgl2">How does a blur or fog effect get each pixel&#39;s depth on WebGPU and WebGL2?</a>
         <a href="/research">All research</a>
       </nav>

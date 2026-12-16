@@ -3,11 +3,12 @@ description: How horror games make a late monster reveal feel earned, with trace
 published: 2026-10-05
 categories: Game design
 series: Horror craft
-project: day-hike
-pill: See the dread build in Day Hike
-project-line: This research was done for Day Hike, a first-person co-op horror game that runs in your browser. The sounds of its climb to the crest, and what a look at its monster costs, were built from sections 4, 7 and 8 the same day.
-closing: Day Hike spends its walk this way. On the climb the birdsong thins and stops, and the monster's call comes six times from up the trail, nearer each time: section 4. Looking at the monster never ends the game: the dark closes in from its side on a heartbeat held under 90 beats a minute, the woods go muffled, and both linger after the look ends, as sections 7 and 8 advise. At the crest the world's sound cuts to nothing, then the same call comes from where the monster stands, which is item 8 of the recipe.
+project: down-below
+pill: See the reveal in Down Below
+project-line: Down Below gives you a clear view of the lift before you know what it will cost to leave.
+closing: When you reach the lift, look back down the room. Keep watching the same spot through two flickers of the light.
 asks: How do horror games make a late monster reveal feel earned?
+updated: 2026-12-16
 ---
 # Building dread toward a late reveal in horror games
 
@@ -30,6 +31,8 @@ players more frightened without it. Looking can cost the player hearing, sight o
 information, and it can last after they look away, without ending the game. The picture
 and the sound that carry that cost have well-worn recipes and one hard limit: a pulse over
 the whole screen has to stay under three flashes a second.
+
+![A closed lift gate at the end of a dark mine shaft](down-below.png "Down Below, December 2026. The lift is close enough to touch. For a moment it looks as if the hard part is over.")
 
 ## 1. Start in the ordinary, because a peak needs contrast
 

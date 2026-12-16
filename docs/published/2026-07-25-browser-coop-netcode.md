@@ -3,11 +3,12 @@ description: How Day Hike's browser co-op stays responsive: a 60 Hz fixed step, 
 published: 2026-07-25
 categories: Distributed systems
 series: Day Hike netcode
-project: day-hike
-pill: See the co-op in Day Hike
-project-line: Day Hike is a first-person co-op horror game for up to five players that runs in your browser. This is the netcode that keeps a party in step, with one player's browser as the host and no game server.
-closing: Press Invite in Day Hike and send a friend the link: your browser is the host from then on, and theirs applies each of its own inputs at once and corrects against the snapshots yours sends 20 times a second. No game server sits between the two. Whoever joined can press F3 or the backquote key during a hike: the pred err line in that overlay is section 6's prediction error, the distance the last snapshot moved their own player.
+project: down-below
+pill: See the co-op in Down Below
+project-line: I used the same host model for two people in Down Below. One browser decides where the creature is, even when the players lose sight of each other.
+closing: Invite a friend into the mine. Split up at the crates and ask each other where the creature is. You can disagree about what you saw and still be hiding from the same thing.
 asks: How does a browser co-op game stay in sync without a game server?
+updated: 2026-12-16
 ---
 # Host-authoritative co-op netcode in the browser
 

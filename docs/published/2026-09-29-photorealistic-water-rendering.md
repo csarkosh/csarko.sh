@@ -3,12 +3,12 @@ description: Water reads as real through light more than waves: a mirror past 20
 published: 2026-09-29
 categories: Rendering
 series: Day Hike's look
-updated: 2026-11-13
+updated: 2026-12-16
 related: olympic-lakes-for-game-worlds, webgpu-vs-webgl2
-project: day-hike
-pill: See the lake and sea in Day Hike
-project-line: This survey was written for the water in Day Hike, a co-op horror game that runs in your browser. The colours of its lake and its sea and the dark, glossy wet sand of its beach come from the numbers on this page.
-closing: The tarn pictured at the top of this page is the place to check this. As of Nov 13, 2026, from its bank in Day Hike the bed shows through the shallows and the water beyond goes dark at the rate of section 2.3's measured lakes, while farther out the surface gives back the sky and, when the water is calm, the shore, as section 2.1 says it must. On the beach below the road, the ground under the wet line is section 2.4's soaked sand: 0.4 of its dry colour, and glossy.
+project: down-below
+pill: See the water in Down Below
+project-line: Down Below takes the problem underground. In a flooded mine the water is almost black. One broken reflection has to give away the surface.
+closing: Walk toward the reflected lamp. The light breaks up underfoot, your pace slows and the sound of your steps changes as you wade in.
 asks: What makes water look real in a game, and what can a browser afford?
 ---
 # Photorealistic water rendering: lakes and oceans
@@ -57,6 +57,8 @@ still has to be measured ([section 10](#unmeasured-a-mirrored-render-in-a-browse
   waves, a cascade, as WebGL2 fragment passes on an Apple M5, and under 1 ms for three small
   cascades in WebGPU compute
   ([section 6](#games-solved-the-open-sea-with-ffts-but-shrink-waves-at-shore), [section 8](#browser-water-the-fft-costs-on-webgl2-the-drawing-on-webgpu)).
+
+![A thin reflection runs across black water toward a mine gate](down-below.png "Down Below, December 2026. The lamp is small. Its reflection stretches almost to your feet, giving the flooded floor away before you hear the first splash.")
 
 ## 1. The starting point: a flat sea with one scrolling normal map
 

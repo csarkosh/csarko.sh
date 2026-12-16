@@ -18,7 +18,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Cyrus Sarkosh, Senior Software Engineer in New York, with his portrait" />
   <meta property="article:published_time" content="2026-08-25" />
-  <meta property="article:modified_time" content="2026-10-18" />
+  <meta property="article:modified_time" content="2026-12-16" />
   <meta property="article:author" content="https://csarko.sh/" />
   <link rel="alternate" type="application/atom+xml" title="Research by Cyrus Sarkosh" href="/research/feed.xml" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -49,7 +49,7 @@
       "headline": "Pointer lock fails after Esc: an 8-byte fix",
       "description": "Chromium refuses pointer lock for 1.25 s after Esc. What failed in the browser, and how an 8-byte patch to prebuilt Electron removed the cooldown.",
       "datePublished": "2026-08-25",
-      "dateModified": "2026-10-18",
+      "dateModified": "2026-12-16",
       "url": "https://csarko.sh/research/pointer-lock-escape-cooldown",
       "mainEntityOfPage": "https://csarko.sh/research/pointer-lock-escape-cooldown",
       "wordCount": 2834,
@@ -444,7 +444,7 @@
     </aside>
     <main id="top" tabindex="-1">
       <header class="doc-header">
-        <p class="eyebrow">Aug 25, 2026 · Updated Oct 18, 2026</p>
+        <p class="eyebrow">Aug 25, 2026 · Updated Dec 16, 2026</p>
         <h1>Pointer lock fails after Esc: an 8-byte fix</h1>
         <p class="lead">Chromium refuses pointer lock for 1.25 s after Esc. What failed in the browser, and how an 8-byte patch to prebuilt Electron removed the cooldown.</p>
         <ul class="tags">
@@ -453,7 +453,7 @@
         <nav class="series-line" aria-label="Series">
           <span>Part 2 of 4 in <strong>Browser game traps</strong></span><span aria-hidden="true">·</span><a href="/research/babylon-material-plugin-traps" rel="prev" aria-label="Previous: Babylon.js material plugins: hooks and traps" title="Babylon.js material plugins: hooks and traps" data-visits-event="series-babylon-material-plugin-traps"><span aria-hidden="true">←</span> Previous</a><span aria-hidden="true">·</span><a href="/research/phone-120-hz-under-the-thumb" rel="next" aria-label="Next: Why a phone game stutters only while you touch the screen" title="Why a phone game stutters only while you touch the screen" data-visits-event="series-phone-120-hz-under-the-thumb">Next <span aria-hidden="true">→</span></a>
         </nav>
-        <p class="watch-line"><a class="play" href="https://games.csarko.sh/dayhike/" data-visits-event="top-day-hike">See the pause menu in Day Hike&nbsp;<span aria-hidden="true">→</span></a></p>
+        <p class="watch-line"><a class="play" href="https://games.csarko.sh/downbelow/" data-visits-event="top-down-below">See the menu in Down Below&nbsp;<span aria-hidden="true">→</span></a></p>
       </header>
       <div class="prose">
 <p><strong>Question:</strong> Day Hike is a first-person game that runs in Chromium. Every time a player
@@ -473,7 +473,7 @@ with <code>mov w0, #0; ret</code> (8 bytes on macOS arm64; <code>xor eax, eax; r
 hands Esc to the page. Measured relock after Esc drops from 1268–1526 ms to 2–29 ms. No
 Chromium checkout and no compile. The patched builds are published as
 <a class="external" href="https://github.com/csarkosh/electron-gamepatch/blob/main/README.md" target="_blank" rel="noopener">electron-gamepatch</a>.</p>
-<p class="project-line">Day Hike is a first-person co-op horror game that runs in your browser. This is how its desktop build removed the wait after Esc, and why in a browser a click on Resume straight after Esc can still do nothing for over a second. <a href="https://games.csarko.sh/dayhike/" data-visits-event="lead-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+<p class="project-line">On a desktop, Down Below has to give your mouse back when you pause and take it again when you resume. <a href="https://games.csarko.sh/downbelow/" data-visits-event="lead-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
 <p>Versions: the first experiments ran on Electron 44.0.0 (Chromium 152.0.7977.54); the build
 that ships is Electron 44.1.1 (Chromium 152.0.7977.65). The Chromium source below is quoted
 from the current <code>main</code> branch; its constant and gate agree with the disassembly in section 5.</p>
@@ -862,7 +862,7 @@ changes. Offline start was given up knowingly.</p>
       </div>
       <section class="prose what-next" aria-labelledby="what-next">
         <h2 id="what-next">What next</h2>
-        <p>Day Hike&#39;s desktop launcher for macOS and Windows loads the live site on the patched Electron; measured with that patch on macOS arm64, the pause menu&#39;s Resume click relocked in 12 to 16 ms. The browser build keeps section 1&#39;s cooldown: in a Chromium browser, press Esc during a hike and click Resume as fast as you can, and a click inside the first 1.25 s is refused, so you click again. Only the time it takes to move the mouse to the button softens it. <a href="https://games.csarko.sh/dayhike/" data-visits-event="close-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+        <p>Press Escape in the mine, then resume and look around. Try again after spending a few seconds in the menu. Both paths have to return control of the camera. <a href="https://games.csarko.sh/downbelow/" data-visits-event="close-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
         <ul>
           <li><a href="/research/phone-120-hz-under-the-thumb" data-visits-event="series-phone-120-hz-under-the-thumb">Why does a phone game stutter only while you touch the screen?</a></li>
           <li><a href="/research/hold-60-hz-at-driving-speed" data-visits-event="next-hold-60-hz-at-driving-speed">How do you hold 60 Hz while a browser game builds its world at speed?</a></li>
@@ -892,7 +892,7 @@ changes. Offline start was given up knowingly.</p>
         <p class="author-links"><a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh" target="_blank" rel="noopener">LinkedIn</a></p>
       </section>
       <nav class="afterward" aria-label="Read next">
-        <span>Day Hike: <a href="https://games.csarko.sh/dayhike/" data-visits-event="after-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a></span>
+        <span>There’s Something Down Below: <a href="https://games.csarko.sh/downbelow/" data-visits-event="after-down-below">Play it in your browser,&nbsp;no&nbsp;install</a></span>
         <a href="/research/phone-120-hz-under-the-thumb" data-visits-event="end-phone-120-hz-under-the-thumb">Why does a phone game stutter only while you touch the screen?</a>
         <a href="/research">All research</a>
       </nav>

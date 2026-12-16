@@ -18,7 +18,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Photorealistic water rendering: lakes and oceans" />
   <meta property="article:published_time" content="2026-09-29" />
-  <meta property="article:modified_time" content="2026-11-13" />
+  <meta property="article:modified_time" content="2026-12-16" />
   <meta property="article:author" content="https://csarko.sh/" />
   <link rel="alternate" type="application/atom+xml" title="Research by Cyrus Sarkosh" href="/research/feed.xml" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -49,10 +49,10 @@
       "headline": "Photorealistic water rendering: lakes and oceans",
       "description": "Water reads as real through light more than waves: a mirror past 20 m, FFT seas at 0.1 to 2 ms, baked breakers, and what WebGPU and WebGL2 can afford.",
       "datePublished": "2026-09-29",
-      "dateModified": "2026-11-13",
+      "dateModified": "2026-12-16",
       "url": "https://csarko.sh/research/photorealistic-water-rendering",
       "mainEntityOfPage": "https://csarko.sh/research/photorealistic-water-rendering",
-      "wordCount": 18498,
+      "wordCount": 18524,
       "inLanguage": "en",
       "image": "https://csarko.sh/research/figures/photorealistic-water-rendering-tarn.jpg",
       "author": {
@@ -446,7 +446,7 @@
     </aside>
     <main id="top" tabindex="-1">
       <header class="doc-header">
-        <p class="eyebrow">Sep 29, 2026 · Updated Nov 13, 2026</p>
+        <p class="eyebrow">Sep 29, 2026 · Updated Dec 16, 2026</p>
         <h1>Photorealistic water rendering: lakes and oceans</h1>
         <p class="lead">Water reads as real through light more than waves: a mirror past 20 m, FFT seas at 0.1 to 2 ms, baked breakers, and what WebGPU and WebGL2 can afford.</p>
         <ul class="tags">
@@ -455,7 +455,7 @@
         <nav class="series-line" aria-label="Series">
           <span>Part 3 of 4 in <strong>Day Hike&#39;s look</strong></span><span aria-hidden="true">·</span><a href="/research/atmosphere-and-dread-shaders" rel="prev" aria-label="Previous: Atmosphere and dread shaders for horror games" title="Atmosphere and dread shaders for horror games" data-visits-event="series-atmosphere-and-dread-shaders"><span aria-hidden="true">←</span> Previous</a><span aria-hidden="true">·</span><a href="/research/photorealistic-rain-for-browser-games" rel="next" aria-label="Next: Photorealistic rain for browser games" title="Photorealistic rain for browser games" data-visits-event="series-photorealistic-rain-for-browser-games">Next <span aria-hidden="true">→</span></a>
         </nav>
-        <p class="watch-line"><a class="play" href="https://games.csarko.sh/dayhike/" data-visits-event="top-day-hike">See the lake and sea in Day Hike&nbsp;<span aria-hidden="true">→</span></a></p>
+        <p class="watch-line"><a class="play" href="https://games.csarko.sh/downbelow/" data-visits-event="top-down-below">See the water in Down Below&nbsp;<span aria-hidden="true">→</span></a></p>
       </header>
       <div class="prose">
 <p><strong>Question:</strong> How does real water behave, from a still forest lake to an ocean coast with
@@ -476,7 +476,7 @@ browser project that tried to draw it reports two failures. By the end of this p
 each option against its published cost, system by system
 (<a href="#the-options-by-system-surface-shore-foam-mirror-sound">section 9</a>), and read the list of what
 still has to be measured (<a href="#unmeasured-a-mirrored-render-in-a-browser-the-breaker-mesh">section 10</a>).</p>
-<p class="project-line">This survey was written for the water in Day Hike, a co-op horror game that runs in your browser. The colours of its lake and its sea and the dark, glossy wet sand of its beach come from the numbers on this page. <a href="https://games.csarko.sh/dayhike/" data-visits-event="lead-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+<p class="project-line">Down Below takes the problem underground. In a flooded mine the water is almost black. One broken reflection has to give away the surface. <a href="https://games.csarko.sh/downbelow/" data-visits-event="lead-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
 <figure class="figure">
 <!-- generated:figure:photorealistic-water-rendering/tarn -->
 <picture>
@@ -509,6 +509,16 @@ waves, a cascade, as WebGL2 fragment passes on an Apple M5, and under 1 ms for t
 cascades in WebGPU compute
 (<a href="#games-solved-the-open-sea-with-ffts-but-shrink-waves-at-shore">section 6</a>, <a href="#browser-water-the-fft-costs-on-webgl2-the-drawing-on-webgpu">section 8</a>).</li>
 </ul>
+<figure class="figure">
+<!-- generated:figure:photorealistic-water-rendering/down-below -->
+<picture>
+<source type="image/avif" srcset="/assets/fig-photorealistic-water-rendering-down-below-480.a595151d.avif 480w, /assets/fig-photorealistic-water-rendering-down-below-720.68fab696.avif 720w, /assets/fig-photorealistic-water-rendering-down-below-960.7939f6f4.avif 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" />
+<source type="image/webp" srcset="/assets/fig-photorealistic-water-rendering-down-below-480.10f90483.webp 480w, /assets/fig-photorealistic-water-rendering-down-below-720.a1aff2c0.webp 720w, /assets/fig-photorealistic-water-rendering-down-below-960.e7039b6e.webp 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" />
+<img src="/assets/fig-photorealistic-water-rendering-down-below-720.7924ef8e.jpg" srcset="/assets/fig-photorealistic-water-rendering-down-below-480.907a09a9.jpg 480w, /assets/fig-photorealistic-water-rendering-down-below-720.7924ef8e.jpg 720w, /assets/fig-photorealistic-water-rendering-down-below-960.ffc3486f.jpg 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" width="1280" height="720" alt="A thin reflection runs across black water toward a mine gate" loading="lazy" decoding="async" />
+</picture>
+<!-- /generated:figure:photorealistic-water-rendering/down-below -->
+<figcaption>Down Below, December 2026. The lamp is small. Its reflection stretches almost to your feet, giving the flooded floor away before you hear the first splash.</figcaption>
+</figure>
       </div>
       <nav class="toc" aria-label="In this doc">
         <p class="section-label">In this doc</p>
@@ -2257,7 +2267,7 @@ use, which would spare it the translation that every other material goes through
       </div>
       <section class="prose what-next" aria-labelledby="what-next">
         <h2 id="what-next">What next</h2>
-        <p>The tarn pictured at the top of this page is the place to check this. As of Nov 13, 2026, from its bank in Day Hike the bed shows through the shallows and the water beyond goes dark at the rate of section 2.3&#39;s measured lakes, while farther out the surface gives back the sky and, when the water is calm, the shore, as section 2.1 says it must. On the beach below the road, the ground under the wet line is section 2.4&#39;s soaked sand: 0.4 of its dry colour, and glossy. <a href="https://games.csarko.sh/dayhike/" data-visits-event="close-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+        <p>Walk toward the reflected lamp. The light breaks up underfoot, your pace slows and the sound of your steps changes as you wade in. <a href="https://games.csarko.sh/downbelow/" data-visits-event="close-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
         <ul>
           <li><a href="/research/photorealistic-rain-for-browser-games" data-visits-event="series-photorealistic-rain-for-browser-games">How do AAA games render realistic rain, and can a browser game afford it?</a></li>
           <li><a href="/research/olympic-lakes-for-game-worlds" data-visits-event="next-olympic-lakes-for-game-worlds">What shape are real mountain lakes, and how can a game generate them?</a></li>
@@ -2424,7 +2434,7 @@ use, which would spare it the translation that every other material goes through
         <p class="author-links"><a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh" target="_blank" rel="noopener">LinkedIn</a></p>
       </section>
       <nav class="afterward" aria-label="Read next">
-        <span>Day Hike: <a href="https://games.csarko.sh/dayhike/" data-visits-event="after-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a></span>
+        <span>There’s Something Down Below: <a href="https://games.csarko.sh/downbelow/" data-visits-event="after-down-below">Play it in your browser,&nbsp;no&nbsp;install</a></span>
         <a href="/research/photorealistic-rain-for-browser-games" data-visits-event="end-photorealistic-rain-for-browser-games">How do AAA games render realistic rain, and can a browser game afford it?</a>
         <a href="/research">All research</a>
       </nav>

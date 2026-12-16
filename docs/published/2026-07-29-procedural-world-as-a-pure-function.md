@@ -2,11 +2,11 @@
 description: Unbounded mountains, a warped coastline, a highway and cliff bands built as pure C² functions with exact derivatives, so every peer builds one world.
 published: 2026-07-29
 categories: Worlds and terrain
-updated: 2026-10-10
-project: day-hike
-pill: See the seeded world in Day Hike
-project-line: Day Hike is a co-op horror game that runs in your browser, and every hike is its own world, built from a seed. This is how its mountains, coast, road and cliffs are generated so that every player's browser builds the same ground.
-closing: A hike in Day Hike starts beside the coast road, and that road is section 5's highway: its bed follows the big landforms and ignores small bumps, because a B-spline low-passes the ground under it. The beach below it and the sea stacks standing off the shore are the coast stage, and the cliff faces on the mountains are altitude terraced into 26 m bands. Every browser in a party computed all of it from the seed, and nothing about the ground crossed the network.
+updated: 2026-12-16
+project: down-below
+pill: See the layout in Down Below
+project-line: In Down Below the layout of the hiding places changes between runs. Two players on the same descent need to find cover in the same places.
+closing: Look for a way through the crates before you step into the open. On a new run, check the gaps again before you trust the route you remember.
 asks: How do you generate an endless game world that is identical for every player?
 ---
 # An endless world as a pure function

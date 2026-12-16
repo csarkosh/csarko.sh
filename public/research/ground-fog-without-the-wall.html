@@ -18,7 +18,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Volumetric ground fog without the sprite wall" />
   <meta property="article:published_time" content="2026-10-07" />
-  <meta property="article:modified_time" content="2026-11-13" />
+  <meta property="article:modified_time" content="2026-12-16" />
   <meta property="article:author" content="https://csarko.sh/" />
   <link rel="alternate" type="application/atom+xml" title="Research by Cyrus Sarkosh" href="/research/feed.xml" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -49,10 +49,10 @@
       "headline": "Volumetric ground fog without the sprite wall",
       "description": "How AAA engines draw ground fog as a frustum-aligned volume instead of sprites, what it costs, where it ghosts, and which of it a browser game can run.",
       "datePublished": "2026-10-07",
-      "dateModified": "2026-11-13",
+      "dateModified": "2026-12-16",
       "url": "https://csarko.sh/research/ground-fog-without-the-wall",
       "mainEntityOfPage": "https://csarko.sh/research/ground-fog-without-the-wall",
-      "wordCount": 2633,
+      "wordCount": 2655,
       "inLanguage": "en",
       "image": "https://csarko.sh/research/figures/ground-fog-without-the-wall-crest.jpg",
       "author": {
@@ -442,7 +442,7 @@
     </aside>
     <main id="top" tabindex="-1">
       <header class="doc-header">
-        <p class="eyebrow">Oct 7, 2026 · Updated Nov 13, 2026</p>
+        <p class="eyebrow">Oct 7, 2026 · Updated Dec 16, 2026</p>
         <h1>Volumetric ground fog without the sprite wall</h1>
         <p class="lead">How AAA engines draw ground fog as a frustum-aligned volume instead of sprites, what it costs, where it ghosts, and which of it a browser game can run.</p>
         <ul class="tags">
@@ -452,7 +452,7 @@
         <nav class="series-line" aria-label="Series">
           <span>Part 5 of 7 in <strong>Rendering a browser forest</strong></span><span aria-hidden="true">·</span><a href="/research/grass-fullness-without-thinning" rel="prev" aria-label="Previous: Grass fullness without thinning the field" title="Grass fullness without thinning the field" data-visits-event="series-grass-fullness-without-thinning"><span aria-hidden="true">←</span> Previous</a><span aria-hidden="true">·</span><a href="/research/rock-on-steep-terrain-shape-it-cover-it-or-skin-it" rel="next" aria-label="Next: Rock on steep terrain: shape it, cover it, or skin it" title="Rock on steep terrain: shape it, cover it, or skin it" data-visits-event="series-rock-on-steep-terrain-shape-it-cover-it-or-skin-it">Next <span aria-hidden="true">→</span></a>
         </nav>
-        <p class="watch-line"><a class="play" href="https://games.csarko.sh/dayhike/" data-visits-event="top-day-hike">See the night mist in Day Hike&nbsp;<span aria-hidden="true">→</span></a></p>
+        <p class="watch-line"><a class="play" href="https://games.csarko.sh/downbelow/" data-visits-event="top-down-below">See the mist in Down Below&nbsp;<span aria-hidden="true">→</span></a></p>
       </header>
       <div class="prose">
 <p><strong>Question:</strong> ground fog drawn as sprites, flat pictures turned to face the camera, reads as a
@@ -473,7 +473,7 @@ depth; the price is one flaw every engine documents, trails left in the fog by f
 lights such as flashlights and muzzle flashes. Of the three browser designs, the closed-form
 height fog gives only a smooth layer and the half-resolution march gives wisps to walk through;
 section 1 names the source for each claim about the grid, so you can check them.</p>
-<p class="project-line">Day Hike, a co-op horror game that runs in your browser, first drew its night mist as camera-facing sprites, and it read as a wall. This research is why that mist became a volume the game steps through, up to 12 steps a pixel. <a href="https://games.csarko.sh/dayhike/" data-visits-event="lead-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+<p class="project-line">The mine in Down Below puts low fog against a regular pattern of sleepers. A hard edge would cut straight across the tracks. <a href="https://games.csarko.sh/downbelow/" data-visits-event="lead-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
 <figure class="figure">
 <!-- generated:figure:ground-fog-without-the-wall/crest -->
 <picture>
@@ -495,6 +495,16 @@ from the lighting and the temporal filter (<a href="#every-aaa-fog-is-a-froxel-v
 <li><strong>12 to 16 steps at half resolution</strong> is the browser&#39;s version, of the order of 1 to 2 ms on
 an integrated GPU (<a href="#three-browser-designs-two-of-them-on-webgl2">section 3</a>).</li>
 </ul>
+<figure class="figure">
+<!-- generated:figure:ground-fog-without-the-wall/down-below -->
+<picture>
+<source type="image/avif" srcset="/assets/fig-ground-fog-without-the-wall-down-below-480.2d507739.avif 480w, /assets/fig-ground-fog-without-the-wall-down-below-720.39479b63.avif 720w, /assets/fig-ground-fog-without-the-wall-down-below-960.5ef014a9.avif 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" />
+<source type="image/webp" srcset="/assets/fig-ground-fog-without-the-wall-down-below-480.d71dbb24.webp 480w, /assets/fig-ground-fog-without-the-wall-down-below-720.7139bc90.webp 720w, /assets/fig-ground-fog-without-the-wall-down-below-960.34517297.webp 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" />
+<img src="/assets/fig-ground-fog-without-the-wall-down-below-720.ce351e88.jpg" srcset="/assets/fig-ground-fog-without-the-wall-down-below-480.b42c9e3a.jpg 480w, /assets/fig-ground-fog-without-the-wall-down-below-720.ce351e88.jpg 720w, /assets/fig-ground-fog-without-the-wall-down-below-960.71d6fe83.jpg 960w" sizes="(max-width: 768px) calc(100vw - 48px), 720px" width="1280" height="720" alt="Low mist drifts over the rails between timber supports" loading="lazy" decoding="async" />
+</picture>
+<!-- /generated:figure:ground-fog-without-the-wall/down-below -->
+<figcaption>Down Below, December 2026. Follow the bases of the posts into the distance. They disappear into the mist before their tops do.</figcaption>
+</figure>
       </div>
       <nav class="toc" aria-label="In this doc">
         <p class="section-label">In this doc</p>
@@ -634,7 +644,7 @@ march to read the moon&#39;s shadow map, a later step on top of the same pass.</
       </div>
       <section class="prose what-next" aria-labelledby="what-next">
         <h2 id="what-next">What next</h2>
-        <p>In the picture at the top, the tree line fades into Day Hike&#39;s closed-form height fog, the first design of section 3. As of Nov 13, 2026, the mist that rises after dark is the march of section 4, run once a pixel in a post pass that reads the scene&#39;s depth: 12 steps on the high tier, 8 on medium and none on low, out to 40 m. On the low tier the closed-form fog stands alone. <a href="https://games.csarko.sh/dayhike/" data-visits-event="close-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+        <p>Look along the rails as you walk. The gaps between the sleepers fill with mist while the upper parts of the supports stay clear. <a href="https://games.csarko.sh/downbelow/" data-visits-event="close-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
         <ul>
           <li><a href="/research/rock-on-steep-terrain-shape-it-cover-it-or-skin-it" data-visits-event="series-rock-on-steep-terrain-shape-it-cover-it-or-skin-it">How do you make cliffs on a height-map terrain look like real rock?</a></li>
           <li><a href="/research/photorealistic-rain-for-browser-games" data-visits-event="next-photorealistic-rain-for-browser-games">How do AAA games render realistic rain, and can a browser game afford it?</a></li>
@@ -668,7 +678,7 @@ march to read the moon&#39;s shadow map, a later step on top of the same pass.</
         <p class="author-links"><a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh" target="_blank" rel="noopener">LinkedIn</a></p>
       </section>
       <nav class="afterward" aria-label="Read next">
-        <span>Day Hike: <a href="https://games.csarko.sh/dayhike/" data-visits-event="after-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a></span>
+        <span>There’s Something Down Below: <a href="https://games.csarko.sh/downbelow/" data-visits-event="after-down-below">Play it in your browser,&nbsp;no&nbsp;install</a></span>
         <a href="/research/rock-on-steep-terrain-shape-it-cover-it-or-skin-it" data-visits-event="end-rock-on-steep-terrain-shape-it-cover-it-or-skin-it">How do you make cliffs on a height-map terrain look like real rock?</a>
         <a href="/research">All research</a>
       </nav>

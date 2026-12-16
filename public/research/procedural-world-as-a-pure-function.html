@@ -18,7 +18,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Cyrus Sarkosh, Senior Software Engineer in New York, with his portrait" />
   <meta property="article:published_time" content="2026-07-29" />
-  <meta property="article:modified_time" content="2026-10-10" />
+  <meta property="article:modified_time" content="2026-12-16" />
   <meta property="article:author" content="https://csarko.sh/" />
   <link rel="alternate" type="application/atom+xml" title="Research by Cyrus Sarkosh" href="/research/feed.xml" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -49,7 +49,7 @@
       "headline": "An endless world as a pure function",
       "description": "Unbounded mountains, a warped coastline, a highway and cliff bands built as pure C² functions with exact derivatives, so every peer builds one world.",
       "datePublished": "2026-07-29",
-      "dateModified": "2026-10-10",
+      "dateModified": "2026-12-16",
       "url": "https://csarko.sh/research/procedural-world-as-a-pure-function",
       "mainEntityOfPage": "https://csarko.sh/research/procedural-world-as-a-pure-function",
       "wordCount": 4165,
@@ -442,13 +442,13 @@
     </aside>
     <main id="top" tabindex="-1">
       <header class="doc-header">
-        <p class="eyebrow">Jul 29, 2026 · Updated Oct 10, 2026</p>
+        <p class="eyebrow">Jul 29, 2026 · Updated Dec 16, 2026</p>
         <h1>An endless world as a pure function</h1>
         <p class="lead">Unbounded mountains, a warped coastline, a highway and cliff bands built as pure C² functions with exact derivatives, so every peer builds one world.</p>
         <ul class="tags">
           <li>18 min read</li>
         </ul>
-        <p class="watch-line"><a class="play" href="https://games.csarko.sh/dayhike/" data-visits-event="top-day-hike">See the seeded world in Day Hike&nbsp;<span aria-hidden="true">→</span></a></p>
+        <p class="watch-line"><a class="play" href="https://games.csarko.sh/downbelow/" data-visits-event="top-down-below">See the layout in Down Below&nbsp;<span aria-hidden="true">→</span></a></p>
       </header>
       <div class="prose">
 <p><strong>Question:</strong> Day Hike&#39;s world has no edge. Every player&#39;s browser generates it from a seed,
@@ -466,7 +466,7 @@ hard rules: no implementation-defined <code>Math</code> in the simulation, a see
 pass, and a level id that digests the generated world, so mismatched peers refuse to connect
 instead of drifting apart. A geometry clipmap samples the same function more coarsely with
 distance, so an 8 km view costs 7 draw calls.</p>
-<p class="project-line">Day Hike is a co-op horror game that runs in your browser, and every hike is its own world, built from a seed. This is how its mountains, coast, road and cliffs are generated so that every player&#39;s browser builds the same ground. <a href="https://games.csarko.sh/dayhike/" data-visits-event="lead-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+<p class="project-line">In Down Below the layout of the hiding places changes between runs. Two players on the same descent need to find cover in the same places. <a href="https://games.csarko.sh/downbelow/" data-visits-event="lead-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
 <p>The code is public in <a class="external" href="https://github.com/csarkosh/game-dayhike" target="_blank" rel="noopener">game-dayhike</a>: mountains in
 <a class="external" href="https://github.com/csarkosh/game-dayhike/blob/main/client/src/sim/montane.ts" target="_blank" rel="noopener"><code>montane.ts</code></a>,
 coast and composition in
@@ -873,7 +873,7 @@ shadow resolution about 50× (as designed in August 2026).</li>
       </div>
       <section class="prose what-next" aria-labelledby="what-next">
         <h2 id="what-next">What next</h2>
-        <p>A hike in Day Hike starts beside the coast road, and that road is section 5&#39;s highway: its bed follows the big landforms and ignores small bumps, because a B-spline low-passes the ground under it. The beach below it and the sea stacks standing off the shore are the coast stage, and the cliff faces on the mountains are altitude terraced into 26 m bands. Every browser in a party computed all of it from the seed, and nothing about the ground crossed the network. <a href="https://games.csarko.sh/dayhike/" data-visits-event="close-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
+        <p>Look for a way through the crates before you step into the open. On a new run, check the gaps again before you trust the route you remember. <a href="https://games.csarko.sh/downbelow/" data-visits-event="close-down-below">Play it in your browser,&nbsp;no&nbsp;install</a>.</p>
         <ul>
           <li><a href="/research/hold-60-hz-at-driving-speed" data-visits-event="next-hold-60-hz-at-driving-speed">How do you hold 60 Hz while a browser game builds its world at speed?</a></li>
           <li><a href="/research/how-cascadia-port-towns-grew" data-visits-event="next-how-cascadia-port-towns-grew">Why do the port towns of coastal Washington look the way they do?</a></li>
@@ -897,7 +897,7 @@ shadow resolution about 50× (as designed in August 2026).</li>
         <p class="author-links"><a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh" target="_blank" rel="noopener">LinkedIn</a></p>
       </section>
       <nav class="afterward" aria-label="Read next">
-        <span>Day Hike: <a href="https://games.csarko.sh/dayhike/" data-visits-event="after-day-hike">Play it in your browser,&nbsp;no&nbsp;install</a></span>
+        <span>There’s Something Down Below: <a href="https://games.csarko.sh/downbelow/" data-visits-event="after-down-below">Play it in your browser,&nbsp;no&nbsp;install</a></span>
         <a href="/research/hold-60-hz-at-driving-speed" data-visits-event="end-hold-60-hz-at-driving-speed">How do you hold 60 Hz while a browser game builds its world at speed?</a>
         <a href="/research">All research</a>
       </nav>

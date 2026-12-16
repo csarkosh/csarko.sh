@@ -2,12 +2,12 @@
 description: Hosting a WebRTC signaling server on Google Cloud Run for a browser co-op game, the platform behaviours that broke it, and what a running match survives.
 published: 2026-07-29
 categories: Distributed systems
-updated: 2026-10-10
+updated: 2026-12-16
 series: Day Hike netcode
-project: day-hike
-pill: See the Invite link in Day Hike
-project-line: Day Hike is a co-op horror game for up to five players that runs in your browser. This is the small server behind its Invite link: it introduces the players' browsers to each other, and the hike then runs directly between them.
-closing: Press Invite in Day Hike and this server registers the lobby named in the link you are given. A friend who opens that link joins the lobby, the server carries their browser's WebRTC offer to yours, and from then on the hike runs directly between the two. If the host's signaling socket drops in the middle of a hike, the party keeps going: the server holds the lobby for 60 seconds so the host can reconnect and reclaim it, which is section 4.
+project: down-below
+pill: See the invite in Down Below
+project-line: Down Below uses a link to bring a second player into the mine over WebRTC. You can send it after you start.
+closing: Start down the tracks alone, then send the invite link to a friend. They can join the descent already in progress without reading you a code.
 asks: What breaks when you host a WebRTC signaling server on Cloud Run?
 ---
 # Hosting WebRTC signaling on Cloud Run

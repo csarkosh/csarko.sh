@@ -3,11 +3,12 @@ description: How Alan Wake and Alan Wake 2 introduce their evil, voice it in whi
 published: 2026-10-06
 categories: Game design
 series: Horror craft
-project: day-hike
-pill: See the night shades in Day Hike
-project-line: This research was done for the night in Day Hike, a co-op horror game that runs in your browser. Its figures at the edge of a player's sight, most of them harmless, follow sections 3 and 4.
-closing: The Alan Wake games bring their evil in as a mood, then as whispers, then as figures that may or may not be real. Day Hike's climb is three acts: a semi-sunny day with birdsong, then cloud and rain, then a night in which shades stand up at the edge of a player's sight and are gone when neared or watched too long. Most are harmless and a real one walks straight at its player, which is item 7 of section 4, and the whispers start while one is near.
+project: down-below
+pill: See the creature in Down Below
+project-line: In Down Below the first good look at the creature comes when you have to decide whether to cross an open stretch of floor.
+closing: Crouch behind a crate and watch the creature turn. The moment it looks away is also the moment you have to leave cover.
 asks: How do the Alan Wake games build dread from whispers and shadow figures?
+updated: 2026-12-16
 ---
 # How Alan Wake introduces its darkness
 
@@ -26,6 +27,8 @@ whispers. Alan Wake 2 builds its whispers from the protagonist's own narration, 
 body and played back to him, and fills the dark with silhouettes of which only some are
 enemies. Its director later said they overdid the shadows. The lesson is the ratio, not the
 idea.
+
+![A pale figure patrols the gap between two stacks of crates](down-below.png "Down Below, December 2026. From here you can see a way past it. To take that route you have to lose sight of it behind the crates.")
 
 ## 1. The first game's first hour
 
