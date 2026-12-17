@@ -32,7 +32,7 @@ OUT="/tmp/csarko-sh-admin-preview"
 PORT=8788
 SHOT_PORT=8789
 PIDFILE="$OUT/server.pid"
-PAGES=("|/?preview" "csarko-sh-|/csarko.sh/?preview" "film-|/film/?preview" "ide-arkos-|/ide-arkos/?preview" "finance-|/finance/?preview" "downbelow-|/game-downbelow/?preview")     # <file prefix>|<path>
+PAGES=("|/?preview" "csarko-sh-|/csarko.sh/?preview" "film-|/film/?preview" "ide-arkos-|/ide-arkos/?preview" "finance-|/finance/?preview" "ascent-|/game-ascentfromdarkness/?preview" "downbelow-|/game-downbelow/?preview")     # <file prefix>|<path>
 # A page named as an argument (`--page finance`, the file prefix without its dash, or `index`)
 # narrows --shots and --lighthouse to that page.
 
@@ -45,7 +45,7 @@ while (( $# )); do
     --shots) SHOTS=1; SERVE=0 ;;
     --lighthouse) LIGHTHOUSE=1; SERVE=0 ;;
     --stop) STOP=1; SERVE=0 ;;
-    --page) shift; ONLY="${1:-}"; [[ -n "$ONLY" ]] || die "--page needs a name (index, csarko-sh, film, ide-arkos, finance, downbelow)" ;;
+    --page) shift; ONLY="${1:-}"; [[ -n "$ONLY" ]] || die "--page needs a name (index, csarko-sh, film, ide-arkos, finance, ascent, downbelow)" ;;
     *) die "unknown argument: $1" ;;
   esac
   shift
@@ -56,7 +56,7 @@ if [[ -n "$ONLY" ]]; then
     prefix="${entry%%|*}"
     [[ "${prefix%-}" == "$ONLY" || ( -z "$prefix" && "$ONLY" == index ) ]] && kept+=("$entry")
   done
-  (( ${#kept[@]} )) || die "no page named $ONLY (index, csarko-sh, film, ide-arkos, finance, downbelow)"
+  (( ${#kept[@]} )) || die "no page named $ONLY (index, csarko-sh, film, ide-arkos, finance, ascent, downbelow)"
   PAGES=("${kept[@]}")
 fi
 

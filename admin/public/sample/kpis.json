@@ -49,6 +49,13 @@
     ],
     "health": { "status": "good", "note": "YouTube Analytics through 2026-10-09" }
   },
+  "game-ascentfromdarkness": {
+    "app": "game-ascentfromdarkness",
+    "at": "2026-12-16T13:04:40Z",
+    "kpis": [
+      { "key": "sessions", "label": "Sessions, 7 days", "value": 32, "prev": 23, "unit": "", "trend": [0,0,0,0,0,0,0,0,0,5,23,32] }
+    ]
+  },
   "game-downbelow": {
     "app": "game-downbelow",
     "at": "2026-12-16T13:04:40Z",

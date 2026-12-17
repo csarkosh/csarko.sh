@@ -1,0 +1,21 @@
+{"rows":[
+  {"who": "players", "event_name": "page", "sessions": 32, "occurrences": 39, "detail": null},
+  {"who": "players", "event_name": "match_start", "sessions": 26, "occurrences": 29, "detail": null},
+  {"who": "players", "event_name": "way", "sessions": 25, "occurrences": 28, "detail": null},
+  {"who": "players", "event_name": "checkpoint", "sessions": 20, "occurrences": 23, "detail": "1"},
+  {"who": "players", "event_name": "checkpoint", "sessions": 16, "occurrences": 17, "detail": "2"},
+  {"who": "players", "event_name": "checkpoint", "sessions": 12, "occurrences": 12, "detail": "3"},
+  {"who": "players", "event_name": "respawn", "sessions": 3, "occurrences": 4, "detail": "0"},
+  {"who": "players", "event_name": "respawn", "sessions": 6, "occurrences": 11, "detail": "1"},
+  {"who": "players", "event_name": "death", "sessions": 6, "occurrences": 9, "detail": "fog"},
+  {"who": "players", "event_name": "death", "sessions": 4, "occurrences": 6, "detail": "caught"},
+  {"who": "players", "event_name": "phase", "sessions": 10, "occurrences": 10, "detail": "door"},
+  {"who": "players", "event_name": "win", "sessions": 9, "occurrences": 9, "detail": null},
+  {"who": "players", "event_name": "lobby_joined", "sessions": 5, "occurrences": 6, "detail": null},
+  {"who": "you", "event_name": "page", "sessions": 2, "occurrences": 2, "detail": null},
+  {"who": "you", "event_name": "match_start", "sessions": 1, "occurrences": 1, "detail": null},
+  {"who": "you", "event_name": "way", "sessions": 1, "occurrences": 1, "detail": null},
+  {"who": "you", "event_name": "checkpoint", "sessions": 1, "occurrences": 1, "detail": "1"},
+  {"who": "you", "event_name": "phase", "sessions": 1, "occurrences": 1, "detail": "door"},
+  {"who": "you", "event_name": "win", "sessions": 1, "occurrences": 1, "detail": null}
+]}

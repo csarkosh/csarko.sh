@@ -144,3 +144,10 @@ The index counts public sessions. The detail page separates owner sessions under
 **You** and shows counts for every event name. Sessions are distinct within a row,
 so adding stage counts would double-count players. Preview the page with
 `admin/preview.sh --shots --page downbelow`.
+
+### The Ascent from Darkness
+
+The dashboard at `/game-ascentfromdarkness/` reads the shared telemetry service's
+`ascentfromdarkness` queries in game-dayhike. Players and You are separate.
+A win counts once per session. Respawns count every retry, including returns to
+the dock before the first safe light. Preview with `admin/preview.sh --shots --page ascent`.
