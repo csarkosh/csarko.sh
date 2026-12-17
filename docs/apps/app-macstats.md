@@ -9,7 +9,7 @@ repo: https://github.com/csarkosh/app-macstats
 released: 2026-10-07
 alt: The top of a Mac's screen: the menu bar with CPU, GPU, RAM, Temp and Disk free beside the clock, and the CPU panel open under its item
 tags: Swift, AppKit, macOS, Claude Code
-order: 7
+order: 8
 hero-video: docs/previews/hero.mp4
 hero-video-alt: The camera starts close on MacStats' CPU and GPU items ticking in a Mac's menu bar, follows the CPU panel as it drops open over its usage and temperature gauges and its three-minute chart, then pulls back to the whole bar with the panel open under it
 promo: Every number updates each second, all five together for well under 1% of one core, and MacStats asks for no permissions on its own.
