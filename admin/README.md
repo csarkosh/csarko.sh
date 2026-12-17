@@ -135,3 +135,12 @@ step). What the deploy must provide:
 - Run `node admin/build.mjs` before `firebase deploy` so the tokens and fonts match the
   site that was just built, with `ADMIN_FIREBASE_API_KEY` set the first time (or whenever
   the key changes) so `auth-config.json` carries the project's web API key.
+
+### Down Below
+
+The dashboard at `/game-downbelow/` lives here. Its authenticated queries live in
+`game-dayhike/tools/telemetry/queries/downbelow/` on the shared telemetry service.
+The index counts public sessions. The detail page separates owner sessions under
+**You** and shows counts for every event name. Sessions are distinct within a row,
+so adding stage counts would double-count players. Preview the page with
+`admin/preview.sh --shots --page downbelow`.

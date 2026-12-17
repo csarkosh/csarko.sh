@@ -176,7 +176,7 @@ const NO_NETWORKS = 'No networks in this range: the collector records them from 
 const NO_HINTS = 'No connection hints in this range: Chrome, Edge and other Chromium browsers send them from 2026-11-21; Safari and Firefox never do.';
 
 // The site's projects by the slug their events carry (a card's play-dayhike, a doc's lead-day-hike).
-const PROJECTS = { dayhike: 'Day Hike', 'day-hike': 'Day Hike', 'ide-arkos': 'Arkos IDE', 'lib-visits': 'lib-visits', 'app-macstats': 'MacStats', macstats: 'MacStats', 'the-last-trail': 'The Last Trail', 'who-is-standing-in-my-hallway': 'Hallway' };
+const PROJECTS = { downbelow: 'Down Below', 'down-below': 'Down Below', dayhike: 'Day Hike', 'day-hike': 'Day Hike', 'ide-arkos': 'Arkos IDE', 'lib-visits': 'lib-visits', 'app-macstats': 'MacStats', macstats: 'MacStats', 'the-last-trail': 'The Last Trail', 'who-is-standing-in-my-hallway': 'Hallway' };
 const PROFILES = { linkedin: 'LinkedIn', github: 'GitHub', youtube: 'YouTube', substack: 'Substack' };
 // The kinds that leave the page for somewhere: a profile or another site, a project (from its
 // /projects card, a doc's pill or links, or its app page's install and download), or the tip jar.

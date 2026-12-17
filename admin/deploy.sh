@@ -103,6 +103,7 @@ serves_local() { # serves_local <base url> <path> <local file>
   [[ "$got" == "$want" ]]
 }
 VERIFY=("/|admin/public/index.html" "/csarko.sh/|admin/public/csarko.sh/index.html" "/film/|admin/public/film/index.html" "/ide-arkos/|admin/public/ide-arkos/index.html" "/finance/|admin/public/finance/index.html")
+VERIFY+=("/game-downbelow/|admin/public/game-downbelow/index.html" "/game-downbelow/page.js|admin/public/game-downbelow/page.js")
 [[ -f admin/public/game-dayhike/index.html ]] && VERIFY+=("/game-dayhike/|admin/public/game-dayhike/index.html")
 [[ -f admin/public/game-portashford/index.html ]] && VERIFY+=("/game-portashford/|admin/public/game-portashford/index.html")
 verify() {

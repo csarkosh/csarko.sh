@@ -1,0 +1,9 @@
+{"rows":[
+  {"who":"players","event_name":"page","sessions":24,"occurrences":29},
+  {"who":"players","event_name":"match_start","sessions":19,"occurrences":21},
+  {"who":"players","event_name":"lobby_joined","sessions":5,"occurrences":5},
+  {"who":"players","event_name":"death","detail":"guard","sessions":7,"occurrences":14},
+  {"who":"players","event_name":"phase","detail":"lift","sessions":9,"occurrences":11},
+  {"who":"players","event_name":"outcome","detail":"escaped","sessions":6,"occurrences":6},
+  {"who":"you","event_name":"page","sessions":1,"occurrences":1}
+]}
