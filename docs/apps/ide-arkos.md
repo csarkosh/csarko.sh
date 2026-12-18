@@ -6,7 +6,7 @@ platforms: macOS
 license: GPL-3.0
 repo: https://github.com/csarkosh/ide-arkos
 released: 2026-10-15
-order: 5
+order: 6
 link: Install and docs
 tags: Rust, GPUI, macOS, Claude Code
 alt: Seven Arkos IDE windows fanned out like postcards, each in its own theme. In front, the multi tasker: three Claude Code sessions side by side, each running its own subagents on an unrelated project. Behind, the blogger with a launch plan in the markdown editor, the data analyst with a weekly report and its chart, the hacker hardening a service in Matrix green, the indie game dev with a dungeon crawl in pixel-framed purple, the student with lecture notes on a ruled notebook page, and the web developer with the app's page in a web tab
