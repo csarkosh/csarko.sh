@@ -1112,6 +1112,16 @@ const REFERENCES_CSS = `
     .prose a.cite { white-space: nowrap; }`;
 
 // `ogImage` is a page's own share card ({ url, width, height, alt }); without one, the site's.
+// The project list grows with each card. Keep its embedded styles within the
+// HTML budget while retaining readable CSS in the generator.
+function compactProjectCss(css) {
+  return css.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|^[ \t]+|[ \t]*[{};][ \t]*/gm, (token) => {
+    if (token.startsWith('/*')) return '';
+    if (token.startsWith('"') || token.startsWith("'")) return token;
+    return token.trim();
+  }).replace(/\n{2,}/g, '\n');
+}
+
 function head({ title, ogTitle, description, canonical, ogType, ogImage = null, extraMeta = '', extraCss = '', graph, theme }) {
   const card = ogImage ?? { url: OG_IMAGE, width: 1200, height: 630, alt: OG_IMAGE_ALT };
   return `<!doctype html>
@@ -1158,8 +1168,8 @@ ${jsonLd(graph, canonical === `${SITE}/${PROJECTS_DIR}` ? 0 : 2)}
     /* generated:fonts */
     /* /generated:fonts */
 
-    ${theme}
-${DOCS_CSS}${extraCss}
+    ${canonical === `${SITE}/${PROJECTS_DIR}` ? compactProjectCss(theme + DOCS_CSS + extraCss) : `${theme}
+${DOCS_CSS}${extraCss}`}
   </style>
 </head>`;
 }

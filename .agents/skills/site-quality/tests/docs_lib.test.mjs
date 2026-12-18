@@ -821,7 +821,7 @@ test('projectsPage: one page for every kind, in the order given, marked current 
   assert.deepEqual(page.mainEntity.itemListElement.map((i) => [i.position, i.item['@type']]), [[1, 'VideoGame'], [2, 'SoftwareApplication'], [3, 'VideoObject']]);
   assert.equal(jsonLd(html).find((n) => n['@type'] === 'BreadcrumbList').itemListElement.at(-1).item, 'https://csarko.sh/projects');
   // A card's copy can link to research; the link is lifted above the card's stretched link.
-  assert.ok(html.includes('.card .tags, .card .project-desc a { position: relative; z-index: 1; }'));
+  assert.match(html, /\.card \.tags, \.card \.project-desc a\s*\{\s*position: relative;\s*z-index: 1;\s*\}/);
 });
 
 test('sitemap carries /projects before /research, neither with a lastmod', () => {
@@ -930,7 +930,7 @@ test('a film names its main AI model as the first tag, lit, and nothing else doe
   const html = projectsPage([film('hallway', ['model: Image model: Qwen-Image-Edit']), game('day-hike')], themeBlocks(INDEX));
   assert.ok(html.includes('<ul class="tags" role="list"><li class="tag-model">Image model: Qwen-Image-Edit</li><li>Analog horror</li>'));
   assert.equal((html.match(/class="tag-model"/g) ?? []).length, 1);
-  assert.ok(html.includes('.tags li.tag-model {'));
+  assert.match(html, /\.tags li\.tag-model\s*\{/);
 });
 
 test('a film must say its model the way the tag reads', () => {
@@ -947,9 +947,9 @@ test('/projects carries Apps, Film and Games chips with counts, All as a reset, 
   assert.ok(html.includes('<button type="reset" class="chip all" data-visits-event="filter-all">All <small>4</small></button>'));
   for (const [value, label, count] of [['apps', 'Apps', 1], ['film', 'Film', 2], ['games', 'Games', 1]]) {
     assert.ok(html.includes(`<label class="chip"><input type="radio" name="kind" value="${value}" id="kind-${value}" data-visits-event="filter-${value}" />${label} <small>${count}</small></label>`), label);
-    assert.ok(html.includes(`.docs-index:has(#kind-${value}:checked) .project-list > li[data-kind~="${value}"] { display: flex; }`), label);
+    assert.ok(html.includes(`.docs-index:has(#kind-${value}:checked) .project-list > li[data-kind~="${value}"]{display: flex;}`), label);
   }
-  assert.ok(html.includes('.docs-index:has(.filters input:checked) .project-list > li { display: none; }'));
+  assert.match(html, /\.docs-index:has\(\.filters input:checked\) \.project-list > li\s*\{\s*display: none;\s*\}/);
   assert.ok(html.includes('id="day-hike" data-kind="games"'));
   assert.ok(html.includes('id="lib-visits" data-kind="apps"'));
   assert.ok(html.includes('id="a" data-kind="film"'));
@@ -976,7 +976,7 @@ test('a film card sets --focus inline from focus, and no style without it', () =
 
 test('on a phone a film poster is a 16 / 9 crop around its focus point', () => {
   const html = projectsPage([film('hallway')], themeBlocks(INDEX));
-  const phone = html.slice(html.indexOf('@media (max-width: 640px) {\n      .project-card'));
+  const phone = html.slice(html.search(/@media \(max-width: 640px\)\s*\{\s*\.project-card/));
   assert.match(phone, /aspect-ratio: 16 \/ 9/);
   assert.match(phone, /object-position: center var\(--focus, 50%\)/);
   assert.match(phone, /object-fit: cover/);
