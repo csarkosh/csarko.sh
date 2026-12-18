@@ -5,7 +5,7 @@ play: https://game.csarko.sh/redhunt/
 repo: https://github.com/csarkosh/game-portashford
 tags: TypeScript, WebGL2, WebRTC, Codex
 order: 9
-alt: The Sexton’s elongated pale skull shrouded in dark, wet strands
+alt: The Sexton’s skull emerges from red-tinted darkness above the title The Red Hunt
 blurb: a psychological horror game about regret, change and finding your way back to family
 ---
 # The Red Hunt
