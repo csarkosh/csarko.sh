@@ -100,9 +100,9 @@ function doorPrices(json, door) {
   return { period: json.period, pool: json.pool, tiers: json.tiers.map(({ tier, usd, label }) => ({ tier, usd, label })), links };
 }
 
-/** A project's own alt text, from its docs/apps or docs/films front matter, when it has one. */
+/** A project's own alt text, from its project front matter, when it has one. */
 function altOf(slug) {
-  for (const dir of ['apps', 'films']) {
+  for (const dir of ['apps', 'films', 'games']) {
     const file = path.join(ROOT, 'docs', dir, `${slug}.md`);
     if (!existsSync(file)) continue;
     const front = /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
@@ -137,7 +137,7 @@ async function pictureOf(door, { source, dark }) {
   for (const set of Object.values(picture.sets)) {
     for (const fmt of Object.keys(set)) set[fmt] = set[fmt].map((entry) => `/assets/${entry}`);
   }
-  return { ...picture, alt: door.slug ? altOf(door.slug) : '' };
+  return { ...picture, alt: door.picture.alt ?? (door.slug ? altOf(door.slug) : '') };
 }
 
 // The site's theme, fonts and head, filled the way apps/build.mjs fills an app page's.

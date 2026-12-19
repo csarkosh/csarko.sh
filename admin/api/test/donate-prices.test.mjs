@@ -38,12 +38,15 @@ test("the pool is the window's daily rows less the commercial project and Claude
   assert.deepEqual(pricesOf(0).map((p) => p.usd), [1, 1, 1]);
 });
 
-test("the doors: seven, their URLs and sources, all shipped", () => {
+test("the doors have distinct project paths and pictures", () => {
   assert.deepEqual(DOORS.map((d) => [d.door, d.slug, d.path]), [
     ["arkos", "ide-arkos", "/arkos"], ["macstats", "app-macstats", "/macstats"], ["visits", "lib-visits", "/visits"],
     ["last-trail", "the-last-trail", "/last-trail"], ["hallway", "who-is-standing-in-my-hallway", "/hallway"], ["all", null, "/"], ["dayhike", "day-hike", "/dayhike"],
+    ["ascentfromdarkness", "ascent-from-darkness", "/ascentfromdarkness"],
+    ["downbelow", "down-below", "/downbelow"],
+    ["redhunt", "red-hunt", "/redhunt"],
   ]);
-  assert.deepEqual(shippedDoors().map((d) => d.door), ["arkos", "macstats", "visits", "last-trail", "hallway", "all", "dayhike"]);
+  assert.deepEqual(shippedDoors().map((d) => d.door), DOORS.map((d) => d.door));
   assert.equal(doorOf("ide-arkos").door, "arkos");
   assert.equal(doorOf("nope"), null);
   assert.equal(doorByKey("all").picture.source, "donate/body-of-work.png");

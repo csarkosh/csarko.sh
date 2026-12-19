@@ -182,6 +182,66 @@
      "url": "https://buy.stripe.com/test_dayhike_own"
     }
    }
+  },
+  "ascentfromdarkness": {
+   "links": {
+    "prompt": {
+     "id": "plink_test_ascentfromdarkness_prompt",
+     "url": "https://buy.stripe.com/test_ascentfromdarkness_prompt"
+    },
+    "context": {
+     "id": "plink_test_ascentfromdarkness_context",
+     "url": "https://buy.stripe.com/test_ascentfromdarkness_context"
+    },
+    "run": {
+     "id": "plink_test_ascentfromdarkness_run",
+     "url": "https://buy.stripe.com/test_ascentfromdarkness_run"
+    },
+    "own": {
+     "id": "plink_test_ascentfromdarkness_own",
+     "url": "https://buy.stripe.com/test_ascentfromdarkness_own"
+    }
+   }
+  },
+  "downbelow": {
+   "links": {
+    "prompt": {
+     "id": "plink_test_downbelow_prompt",
+     "url": "https://buy.stripe.com/test_downbelow_prompt"
+    },
+    "context": {
+     "id": "plink_test_downbelow_context",
+     "url": "https://buy.stripe.com/test_downbelow_context"
+    },
+    "run": {
+     "id": "plink_test_downbelow_run",
+     "url": "https://buy.stripe.com/test_downbelow_run"
+    },
+    "own": {
+     "id": "plink_test_downbelow_own",
+     "url": "https://buy.stripe.com/test_downbelow_own"
+    }
+   }
+  },
+  "redhunt": {
+   "links": {
+    "prompt": {
+     "id": "plink_test_redhunt_prompt",
+     "url": "https://buy.stripe.com/test_redhunt_prompt"
+    },
+    "context": {
+     "id": "plink_test_redhunt_context",
+     "url": "https://buy.stripe.com/test_redhunt_context"
+    },
+    "run": {
+     "id": "plink_test_redhunt_run",
+     "url": "https://buy.stripe.com/test_redhunt_run"
+    },
+    "own": {
+     "id": "plink_test_redhunt_own",
+     "url": "https://buy.stripe.com/test_redhunt_own"
+    }
+   }
   }
  }
 }

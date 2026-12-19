@@ -1,8 +1,8 @@
 /**
  * The donate site's fixed vocabulary: where it lives, the three tiers every door shares, and the
- * seven doors (one per project, plus the bare door for the whole body of work). A door is a page
- * on donate.csarko.sh that shows the project's own picture and words over the same bill, so only
- * the copy here differs from door to door; the prices come from prices.mjs and the last 30 days' pool.
+ * project pages, plus the bare page for the whole body of work. A door is a page
+ * on donate.csarko.sh that shows the project's own picture and words over the same bill, with
+ * distinct artwork and copy for each project; the prices come from prices.mjs and the last 30 days' pool.
  * The repository is public, so everything written here is public copy: Cyrus's register (first
  * person, dry, short), no em-dash, no address.
  *
@@ -55,6 +55,9 @@ export const TIER_KEYS = [...TIERS.map((t) => t.key), CUSTOM.key];
 const APP_THANKS = "Tokens received. The next agent run is on you.";
 const APP_CAPTIONS = ["a quick fix, a good question", "a whole feature, read end to end", "a milestone, start to merge"];
 const FILM_CAPTIONS = ["one more take", "a scene, start to end", "a cut"];
+
+const GAME_CAPTIONS = ["a bug fix, a good question", "a whole system, read end to end", "a build, start to merge"];
+const GAME_THANKS = "Tokens received. The next build is on you.";
 
 export const DOORS = [
   {
@@ -114,11 +117,37 @@ export const DOORS = [
     door: "dayhike", slug: "day-hike", name: "Day Hike", kind: "game", shipped: true, path: "/dayhike",
     headline: "Fund the next build",
     lead: "Day Hike is free and plays in your browser. If you made it back from the woods, cover a slice of the cloud bill that runs it.",
-    captions: ["a bug fix, a good question", "a whole system, read end to end", "a build, start to merge"],
-    thanks: "Tokens received. The next build is on you.",
+    captions: GAME_CAPTIONS, thanks: GAME_THANKS,
     back: { label: "Back to Day Hike", href: "https://games.csarko.sh/dayhike/" },
     // Shipped 2026-10-31 with the game's cover still: a landscape 1920 by 1080, so no focusY.
     picture: { source: "donate/day-hike.png" },
+  },
+  {
+    door: "ascentfromdarkness", slug: "ascent-from-darkness", name: "The Ascent from Darkness",
+    kind: "game", shipped: true, path: "/ascentfromdarkness",
+    headline: "Fund the next build",
+    lead: "The Ascent from Darkness is free to play. If the lights made it a little easier to find your way home, you can help cover the cost of making the next Port Ashford story.",
+    captions: GAME_CAPTIONS, thanks: GAME_THANKS,
+    back: { label: "Back to The Ascent from Darkness", href: "https://games.csarko.sh/ascentfromdarkness/" },
+    picture: { source: "apps/ascent-from-darkness.png" },
+  },
+  {
+    door: "downbelow", slug: "down-below", name: "There’s Something Down Below",
+    kind: "game", shipped: true, path: "/downbelow",
+    headline: "Fund the next build",
+    lead: "There’s Something Down Below is free to play. If the mine stayed with you after you found daylight, you can help cover the cost of making the next Port Ashford story.",
+    captions: GAME_CAPTIONS, thanks: GAME_THANKS,
+    back: { label: "Back to Down Below", href: "https://games.csarko.sh/downbelow/" },
+    picture: { source: "apps/down-below.png" },
+  },
+  {
+    door: "redhunt", slug: "red-hunt", name: "The Red Hunt",
+    kind: "game", shipped: true, path: "/redhunt",
+    headline: "Fund the next build",
+    lead: "The Red Hunt is free to play. If you made it out of the woods, you can help cover the cost of making the next Port Ashford story.",
+    captions: GAME_CAPTIONS, thanks: GAME_THANKS,
+    back: { label: "Back to The Red Hunt", href: "https://game.csarko.sh/redhunt/" },
+    picture: { source: "apps/red-hunt.png" },
   },
 ];
 

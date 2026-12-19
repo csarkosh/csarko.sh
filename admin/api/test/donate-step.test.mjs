@@ -8,7 +8,9 @@ import { TIER_KEYS } from "../src/donate/doors.mjs";
 const NOW = Date.parse("2026-10-31T10:00:12Z");
 const TODAY = "2026-10-31";
 const PERIOD = { from: "2026-10-01", to: "2026-10-30", repricedOn: "2026-10-31" };
-const SHIPPED = ["arkos", "macstats", "visits", "last-trail", "hallway", "all", "dayhike"];
+const ORIGINAL_DOORS = ["arkos", "macstats", "visits", "last-trail", "hallway", "all", "dayhike"];
+const NEW_DOORS = ["ascentfromdarkness", "downbelow", "redhunt"];
+const SHIPPED = [...ORIGINAL_DOORS, ...NEW_DOORS];
 // The window on Oct 31 is Oct 1 to Oct 30: the row of Sep 30 and the row of Oct 31 fall outside it.
 const ROWS = [
   { day: "2026-10-05", provider: "aws", line: "BoxUsage:g4dn.xlarge", amount: 200 },
@@ -58,7 +60,7 @@ test("a new period: four products, four prices, four links a door, one JSON, the
   assert.deepEqual(Object.keys(j.products), TIER_KEYS);
   assert.equal(j.custom.minimumUsd, 1);
   assert.deepEqual(Object.keys(j.doors["arkos"].links), TIER_KEYS);
-  assert.equal(calls.filter((c) => c[0] === "createLink").length, 28);
+  assert.equal(calls.filter((c) => c[0] === "createLink").length, SHIPPED.length * TIER_KEYS.length);
   const own = calls.find((c) => c[0] === "createLink" && c[1].tier === "own" && c[1].door === "all")[1];
   assert.equal(own.redirectUrl, "https://donate.csarko.sh/thanks?door=all");
   assert.equal(own.key, "donate:link:2026-10-31:all:own:2026-10-31");
@@ -189,19 +191,24 @@ test("a door with two of its four links already in Stripe gets two new ones", as
   assert.equal(bucket.json.doors.arkos.links.own.url, "https://buy.stripe.com/f_own");
 });
 
-test("a door added between turns gets its links at the current period's prices; nothing else is touched", async () => {
+test("new games receive their own links at the current period's prices", async () => {
   const calls = [];
   const tiers = [{ tier: "prompt", share: 0.01, priceId: "price_1" }, { tier: "context", share: 0.03, priceId: "price_2" }, { tier: "run", share: 0.1, priceId: "price_3" }];
-  const current = published(PERIOD, SHIPPED.filter((d) => d !== "all"), { tiers, custom: { priceId: "price_4", minimumUsd: 1 } });
+  const current = published(PERIOD, ORIGINAL_DOORS, { tiers, custom: { priceId: "price_4", minimumUsd: 1 } });
   const bucket = fakeBucket(current);
   const out = await createDonateStep({ writer: fakeWriter(calls), bucket, now: () => Date.parse("2026-11-03T10:00:00Z"), log: quiet }).run({ dailyRows: ROWS, failed: [], today: "2026-11-03", gcpConfigured: true, gcpLastDay: null });
   assert.equal(out.reason, "doors added", "a door added waits on nothing");
   assert.deepEqual(calls.map((c) => c[0]).filter((n) => n !== "createLink"), []);
-  assert.equal(calls.length, 4);
-  assert.ok(calls.every((c) => c[1].door === "all" && c[1].period === "2026-10-31"));
-  assert.equal(calls.find((c) => c[1].tier === "context")[1].priceId, "price_2");
-  assert.equal(calls.find((c) => c[1].tier === "context")[1].key, "donate:link:2026-10-31:all:context:2026-11-03");
-  assert.deepEqual(Object.keys(bucket.json.doors), [...SHIPPED.filter((d) => d !== "all"), "all"], "the new door is appended");
+  assert.equal(calls.length, NEW_DOORS.length * TIER_KEYS.length);
+  for (const door of NEW_DOORS) {
+    const links = calls.map((c) => c[1]).filter((link) => link.door === door);
+    assert.deepEqual(links.map((link) => link.tier), TIER_KEYS);
+    assert.ok(links.every((link) => link.period === "2026-10-31"));
+    const context = links.find((link) => link.tier === "context");
+    assert.equal(context.priceId, "price_2");
+    assert.equal(context.key, `donate:link:2026-10-31:${door}:context:2026-11-03`);
+  }
+  assert.deepEqual(Object.keys(bucket.json.doors), SHIPPED);
   assert.deepEqual([bucket.json.period, bucket.json.pool, bucket.json.at], [PERIOD, 288, "2026-10-31T10:00:12.000Z"]);
 });
 
