@@ -7,9 +7,11 @@
  */
 
 import { once } from 'node:events';
+import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from './build.mjs';
 import { copyOf } from './copies.mjs';
 import { createServer, readBody, send } from './src/http.mjs';
 import { createLimits } from './src/limits.mjs';
@@ -202,7 +204,9 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
   return { origin: copy.origin, store, fakes, lines, close };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// The real path, or a run through a symbolic link would quietly start nothing.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  await build(copyOf('local'));
   const local = await startLocal({ print: (line) => console.log(line) });
   const { games, films } = copyOf('local');
   console.log([
