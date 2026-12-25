@@ -33,7 +33,9 @@ function groupsOf(address) {
 // as one. Text that is no address is all one too, so that a sender cannot make up callers from it.
 function networkOf(address) {
   const version = isIP(address ?? '');
-  if (version === 4) return address;
+  // Written out anew: the text cut from X-Forwarded-For can be a view that keeps the whole header, and
+  // the limits would hold that for an hour. The other returns below build their own strings.
+  if (version === 4) return address.split('.').map(Number).join('.');
   if (version !== 6) return 'unknown';
   const groups = groupsOf(address);
   // An IPv4 address in IPv6 dress.

@@ -5,6 +5,8 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { createApp } from '../src/app.mjs';
 import { Refusal, callerOf, edgeOf } from '../src/http.mjs';
 import { createLimits } from '../src/limits.mjs';
@@ -445,6 +447,26 @@ test('callerOf and edgeOf give the network to count, not the text that came', ()
   }
   assert.equal(callerOf(sent(undefined, undefined)), 'unknown');
   assert.equal(edgeOf(sent(undefined, undefined)), 'unknown');
+});
+
+// V8 can cut a string of 13 characters or more as a view into the one it came from, and the limits
+// hold what they count for an hour.
+test('what callerOf and edgeOf give back does not hold on to the header', () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc');
+  const heapUsed = () => { gc(); return process.memoryUsage().heapUsed; };
+  const padding = 'x'.repeat(15_000);
+  const kept = [];
+  const start = heapUsed();
+  for (let i = 0; i < 2000; i++) {
+    // One flat string of its own, as the HTTP parser hands a header over.
+    const sent = `${padding}, 198.51.${100 + (i % 100)}.${100 + Math.floor(i / 100)}, 203.0.113.200`;
+    const req = { headers: { 'x-forwarded-for': Buffer.from(sent).toString('latin1') }, socket: {} };
+    kept.push(`${edgeOf(req)} ${callerOf(req)}`);
+  }
+  const held = heapUsed() - start;
+  assert.equal(kept.at(-1), '203.0.113.200 198.51.199.119');
+  assert.ok(held < 5_000_000, `${held} bytes held`);
 });
 
 test('the server starts, answers, logs JSON lines and closes on SIGTERM', async () => {
