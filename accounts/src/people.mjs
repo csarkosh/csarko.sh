@@ -1,6 +1,6 @@
 /**
  * people.mjs: the accounts. An account is a provider's ID, never an email address, and its number
- * is made from that ID. The ID itself is not stored.
+ * is made from that ID. The ID itself is not kept once the sign-in is finished.
  */
 
 import { createHash } from 'node:crypto';
@@ -52,10 +52,10 @@ export function createPeople({ store, now = Date.now }) {
       const at = now();
       const person = {
         provider, email, country, terms, termsAt: new Date(at), record, recordAt: new Date(at),
-        n: nextCounter(0, at), createdAt: new Date(at), seenAt: new Date(at),
+        n: nextCounter(0, at), createdAt: new Date(at),
       };
       t.set('people', number, person);
-      t.set('identities', identityOf(provider, sub), { person: number, provider, createdAt: new Date(at) });
+      t.set('identities', identityOf(provider, sub), { person: number, provider, at: new Date(at) });
       return { ...person, number };
     },
 

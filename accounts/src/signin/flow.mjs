@@ -80,14 +80,6 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     });
   }
 
-  // A sign-in notes when it was, and Google's address, which can change. One made to delete or to
-  // download does not: it leaves the account as it is.
-  async function noteSignIn(number, { email }) {
-    const person = await people.touch(number, { seenAt: new Date(now()), email });
-    if (!person) throw late(); // the account was deleted meanwhile
-    return person;
-  }
-
   async function start({ body, person }, about) {
     const { provider, keptHash, goal, keep } = body;
     const title = body.title ?? null;
@@ -180,7 +172,8 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     const spent = await spend(id, async (t) => known ?? people.create(fields, t));
     if (!spent) return again(await attempts.read(id), person);
 
-    const signedIn = await noteSignIn(spent.number, who);
+    const signedIn = await people.touch(spent.number, { email: who.email }); // an address can change
+    if (!signedIn) throw late(); // the account was deleted meanwhile
     for (const token of readCookies(headers.cookie, SESSION_COOKIE)) await sessions.end(token);
     const { keep } = attempt;
     const { token } = await sessions.start(signedIn.number, { keep });

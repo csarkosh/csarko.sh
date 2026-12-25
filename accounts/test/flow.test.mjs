@@ -166,7 +166,7 @@ test('a returning person has a session at once', async () => {
   const done = await again.call('/api/finish', went.what);
   assert.deepEqual(answered(done), [200, { done: true, next: '/' }]);
   const person = await local.store.get('people', ADA);
-  assert.deepEqual(person, { ...before, email: 'new@example.com', seenAt: new Date(clock), n: person.n });
+  assert.deepEqual(person, { ...before, email: 'new@example.com', n: person.n });
   assert.ok(person.n > before.n);
   assert.equal(again.cookie('cs_account_local'), `N.0.${person.n}`);
   assert.ok(again.cookie('__session'));

@@ -54,13 +54,22 @@ test('a new person is written with the way to sign in, and the ID itself nowhere
   const at = new Date(clock);
   const person = {
     provider: 'google', email: 'ada@example.com', country: 'US', terms: 'draft', termsAt: at,
-    record: true, recordAt: at, n: clock / 1000, createdAt: at, seenAt: at,
+    record: true, recordAt: at, n: clock / 1000, createdAt: at,
   };
   assert.deepEqual(made, { ...person, number: NUMBER });
   assert.deepEqual(await store.get('people', NUMBER), person);
-  assert.deepEqual(await store.get('identities', identity), { person: NUMBER, provider: 'google', createdAt: at });
+  assert.deepEqual(await store.get('identities', identity), { person: NUMBER, provider: 'google', at });
   assert.deepEqual(await people.find('google', ADA), made);
   assert.doesNotMatch(JSON.stringify([await rows('people'), await rows('identities')]), new RegExp(ADA));
+});
+
+test('a way to sign in is removed only when it is older than asked', async () => {
+  await create(FIELDS);
+  const remove = (before) => store.removeWhere('identities', 'person', NUMBER, { before: new Date(before) });
+  assert.equal(await remove(clock - 1), 0);
+  assert.equal((await rows('identities')).length, 1);
+  assert.equal(await remove(clock + 1), 1);
+  assert.deepEqual(await rows('identities'), []);
 });
 
 test('an unknown person is not found', async () => {
