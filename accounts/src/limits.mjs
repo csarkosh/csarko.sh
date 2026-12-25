@@ -9,14 +9,19 @@ const CALLER_A_MINUTE = 10;
 const CALLER_AN_HOUR = 60;
 // Far above one caller's, because everybody who comes through Hosting may share one right-most address.
 const EDGE_AN_HOUR = 6_000;
+// Behind all right-most addresses together. Past it somebody is told, but nothing is refused: that
+// would be a cheap way to switch signing in off for everybody.
+const ALERT_AN_HOUR = 20_000;
 
 export function createLimits({ now = Date.now, log }) {
   // `callers` maps a right-most address with a caller behind it, written "edge caller", and `edges` a
   // right-most address alone, each to the times of its allowed starts, oldest first. A refused start
-  // is not written down, so made-up callers cannot grow these past what the totals let through.
+  // is not written down, so made-up callers cannot grow these past what the total of their right-most
+  // address lets through.
   const callers = new Map();
   const edges = new Map();
   let alertedAt = -Infinity;
+  let totalAlertedAt = -Infinity;
   let sweptAt = -Infinity;
 
   const lastHour = (map, key, at) => (map.get(key) ?? []).filter((time) => at - time < HOUR);
@@ -28,6 +33,12 @@ export function createLimits({ now = Date.now, log }) {
       for (const [key, times] of map) {
         if (at - times.at(-1) >= HOUR) map.delete(key);
       }
+    }
+    let total = 0;
+    for (const edge of edges.keys()) total += lastHour(edges, edge, at).length;
+    if (total > ALERT_AN_HOUR && at - totalAlertedAt >= HOUR) {
+      totalAlertedAt = at;
+      log.alert('limit', { which: 'signin-total' });
     }
   }
 

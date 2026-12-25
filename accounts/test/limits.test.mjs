@@ -103,6 +103,42 @@ test('a flood leaves nothing behind once it is an hour old', () => {
   assert.equal(limits.tracked, 2);
 });
 
+// 20,000 starts behind five right-most addresses, each of them below its own total.
+const spread = (name) => [1, 2, 3, 4, 5].reduce((sum, i) => sum + many(4000, `${name}-${i}`), 0);
+const TOTAL = ['limit', { which: 'signin-total' }];
+
+test('more than 20,000 starts an hour in all give an alert, and none of them is refused', () => {
+  assert.equal(spread('x'), 20_000);
+  at += MINUTE;
+  assert.equal(start('one-more', 'y'), true);
+  assert.deepEqual(alerts, [], '20,000 when it looked');
+  at += MINUTE;
+  assert.equal(start('and-one', 'y'), true);
+  assert.deepEqual(alerts, [TOTAL]);
+});
+
+test('the alert for all of them goes out at most once an hour, and the one for an address beside it', () => {
+  const first = at;
+  spread('x');
+  start('one-more', 'y');
+  at = first + MINUTE;
+  start('a', 'y');
+  assert.deepEqual(alerts, [TOTAL]);
+  assert.equal(many(6001, 'z'), 6000);
+  assert.deepEqual(alerts, [TOTAL, ['limit', { which: 'signin' }]]);
+  at = first + 30 * MINUTE;
+  assert.equal(spread('later'), 20_000);
+  at = first + HOUR;
+  start('b', 'y');
+  assert.equal(alerts.length, 2, 'within the hour');
+  at = first + HOUR + MINUTE;
+  start('c', 'y');
+  assert.deepEqual(alerts.slice(2), [TOTAL]);
+  at = first + 2 * HOUR + 2 * MINUTE;
+  start('d', 'y');
+  assert.equal(alerts.length, 3, 'the starts are over an hour old');
+});
+
 test('any other kind of limit is a mistake', () => {
   for (const kind of ['checkout', 'signIn', '', undefined]) {
     assert.throws(() => limits.allow(kind, { caller: 'a', edge: 'b' }), RangeError);
