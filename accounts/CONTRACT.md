@@ -1,0 +1,133 @@
+# Accounts and sales: what a game or film has to do
+
+One account serves games.csarko.sh and films.csarko.sh. This is what a title does to use it.
+The real script does not exist yet. Build and test with the stand-in, `script/standin.js`.
+
+Every title loads one small script. This is the whole agreement, and it can be handed to the people or
+sessions building each title, together with a stand-in script that only fakes the answers.
+
+**Every title:**
+
+```js
+// ACCOUNT_JS is a build setting: "https://accounts.csarko.sh/v1/account.js", the test copy's, or the stand-in.
+// It loads beside the page. If it never arrives, the title works as before.
+const acct = import(/* @vite-ignore */ ACCOUNT_JS).catch(() => null)
+acct.then(a => a?.mark("noisefloor", slot))   // slot: an empty 44 by 44 px box on the title and pause screens
+```
+
+**A title with a paid part**, before it loads the first paid chapter:
+
+```js
+const a = await Promise.race([acct, new Promise(r => setTimeout(r, 8000, null))])
+const pass = a ? await a.open("noisefloor") : { state: "down" }
+```
+
+| Call | What it does |
+|---|---|
+| `a.mark(title, slot)` | Draws the mark. If the person's activity record is on, it also notes that the title was opened and how long it was on screen |
+| `a.open(title)` | Answers within 8 seconds and never throws. `pass.state` is `owned`, `not-owned`, `signed-out` or `down`. `{ fresh: true }` asks again, for **Check again** |
+| `pass.fetch(name)` | Fetches a paid file. If it is refused or does not arrive, it renews the ticket once and tries again, then fails |
+| `pass.url(name)` | The address of a paid file, for a video |
+| `a.price(title)` | `"$3.99"`, or `"US$3.99"` outside the US, without asking a server |
+| `a.buy(title, { chapter, host, changed })` | Starts buying. Call it directly inside the click, after saving |
+| `a.signIn(title, { chapter, host, changed })` | The same, for "Already bought it?" |
+| `a.note(title, chapter)` | Says a chapter was reached, or `"finished"` at the end. Does nothing unless the person's record is on |
+
+- `buy` and `signIn` answer `"tab"` when a new tab opened, `"here"` when this page is about to leave, and
+  `"blocked"` when the browser did not count the press as a click, which can happen with a controller. The
+  title shows its "Paused" screen for `"tab"`, and "Click, tap or press Enter to continue" for `"blocked"`.
+- `changed(pass)` runs when the sign-in or the purchase changes. If `pass.state` is `owned`, the title shows
+  **Carry on** and starts the chapter on that click. Otherwise its offer stays.
+- The script notices a purchase from the counter in the readable cookie and by asking the service, never
+  through the window it opened.
+- **`host` is the room for the panel.** It is an empty element over the paused title. The script leaves it
+  alone for now. If a panel is added later, the script draws it there and answers `"panel"`, and no title has
+  to change. The work would be in the script and the service: the panel's own screens, Stripe's embedded
+  payment form, letting a title start a payment, and a test inside every title.
+
+**Rules**
+
+1. Save the place, then check the pass, then load. This covers loading ahead, Resume, and addresses that jump
+   to a chapter.
+2. Paid files go in a folder of their own per release (`r7/…`), uploaded to the private storage. They are
+   never in a public repository and never in the public build. A release check fails if one is.
+3. Do not retry a paid file. `pass.fetch` has already tried twice.
+4. Pause, mute and let go of the mouse before calling `buy` or `signIn`.
+5. A film that meets an error asks for a new address and returns to the same second.
+6. No "Buy me tokens" on a title with a paid part.
+7. With the stand-in script, `localStorage["cs.fake"]` set to `owned`, `not-owned`, `signed-out` or `down`
+   gives that answer, so a title can be built and tested before any of this exists.
+8. A test build loads the test copy's script and uses save names of its own.
+
+Story text for the paid chapters may stay readable in the public code. The worlds, sound and video are what is
+locked.
+
+**The build setting** `ACCOUNT_JS` is one of three addresses:
+
+- `https://accounts.csarko.sh/v1/account.js`
+- `https://accounts-test.csarko.sh/v1/account.js`
+- the stand-in's own address
+
+## What the title itself shows
+
+Use these words as they are. The example is Noise Floor. Another title puts its own name, length and
+chapter in their places, and takes the price from `a.price`.
+
+### Buying, the first time
+
+1. The last free chapter ends. The game saves that the next chapter is the place to resume, pauses, and shows
+   its own offer: **"That was the free part. The rest of Noise Floor is about 20 minutes. Pay once."**
+   Buttons: **Keep playing, $3.99**, **Already bought it? Sign in**, **Not now**. "Not now" goes to the title
+   screen, and Resume brings the offer back.
+2. **Keep playing** opens a new tab at `accounts.csarko.sh/buy/noisefloor`. The game says "Paused. Finish in
+   the other tab, then come back here," with **Check again** and **Not now**.
+
+Steps 3 to 7 happen on the account pages. The title shows nothing of its own for them.
+
+8. The game has already noticed and shows **Carry on**. That click also brings back sound, fullscreen and the
+   mouse, which browsers only allow on a click.
+
+**On a phone** the steps are the same, but the phone may unload the game while the person pays. The game then
+opens at the same place, sees that it is bought, and shows **Carry on**. If the new tab cannot open,
+everything happens in the same tab and the buttons lead back to that chapter. Inside some apps' own browsers
+(Instagram's, for one) Google refuses to sign people in, so the page asks them to open it in Safari or Chrome.
+
+### When the state is `down`
+
+- A paid chapter is opened: "We can't check your purchase right now. Your place is saved."
+- Someone wants to buy: "Buying is off for the moment."
+
+## Files
+
+Paid files are asked for by release: `pass.fetch('r2/<name>')`, where `r2` is a build setting of the
+title. `pass.fetch` gives back a `Response`. A pass whose state is not `owned` opens nothing:
+`fetch` fails at once without asking for anything, and `url` gives `null`.
+
+## The stand-in
+
+Copy `standin.js` into the title's own development files, and never ship it in a release. It sends
+nothing anywhere.
+
+| Setting in `localStorage` | What it does |
+|---|---|
+| `cs.fake` = `owned`, `not-owned`, `signed-out` or `down` | The state `open` answers. Without it, or with any other value: `not-owned` |
+| `cs.fake.us` = `0` | `price` gives the price outside the US, `"US$3.99"` |
+| `cs.fake.buy` = `blocked` or `here` | `buy` and `signIn` give that answer, and `changed` does not run |
+
+- Without `cs.fake.buy`, `buy` and `signIn` answer `"tab"`. No tab opens. Two seconds later `cs.fake`
+  is `owned` and `changed` runs with an owned pass.
+- It reads paid files from `paid/` beside the page: `pass.fetch('r2/<name>')` asks for
+  `paid/r2/<name>`.
+- Every title costs $3.99 in it.
+
+## Your title's id
+
+The calls above name a title by its id. A title that is not listed yet uses its folder name as its id,
+and gets its entry in the list when it hands back its chapters.
+
+## What to hand back
+
+- The chapter list, in order.
+- Which chapters are free.
+- How an address opens a chapter.
+- The folder of paid files, laid out as the title will ask for them.
