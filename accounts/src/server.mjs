@@ -4,15 +4,27 @@
  */
 
 import http from 'node:http';
-import { createApp } from './app.mjs';
 import { readConfig } from './config.mjs';
 import { createLimits } from './limits.mjs';
 import { createLog } from './log.mjs';
+import { createProviders, createService } from './service.mjs';
+import { createFirestoreStore, createMemoryStore } from './store.mjs';
 
 const config = readConfig(process.env);
+const { copy } = config;
+const local = copy.name === 'local';
 const log = createLog((line) => process.stdout.write(`${line}\n`));
-const app = createApp({ copy: config.copy, routes: [], limits: createLimits({ now: Date.now, log }), log });
+const app = createService({
+  copy,
+  store: local ? createMemoryStore() : createFirestoreStore({ projectId: config.project, databaseId: config.database }),
+  providers: createProviders({ copy, keys: config.keys }),
+  limits: createLimits({ now: Date.now, log }),
+  log,
+});
 const server = http.createServer(app);
 
-server.listen(config.port, () => log.line('listening', { port: server.address().port, copy: config.copy.name }));
+// A local copy is for this computer: no other machine on its networks gets in.
+server.listen({ port: config.port, ...(local && { host: '127.0.0.1' }) }, () => {
+  log.line('listening', { port: server.address().port, copy: copy.name });
+});
 process.on('SIGTERM', () => server.close());

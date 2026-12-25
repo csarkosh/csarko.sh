@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { choices, createSigner, inMood, json, random, refusal } from './shared.mjs';
 
 const CLIENT = { id: 'local-google', secret: 'local-secret', redirectUri: 'http://accounts.csarko.localhost:4180/auth/google' };
-const PEOPLE = [
+export const PEOPLE = [
   { name: 'Ada', sub: '100000000000000000001', email: 'ada@example.com', emailVerified: true },
   { name: 'Ben', sub: '100000000000000000002', email: 'ben@example.com', emailVerified: true },
 ];

@@ -9,7 +9,7 @@
 import { choices, createSigner, inMood, json, random, refusal } from './shared.mjs';
 
 const CLIENT = { id: 'local-apple', redirectUri: 'http://accounts.csarko.localhost:4180/auth/apple' };
-const PEOPLE = [
+export const PEOPLE = [
   { name: 'Cleo', sub: '000001.0123456789abcdef0123456789abcdef.0001' },
   { name: 'Dan', sub: '000001.0123456789abcdef0123456789abcdef.0002' },
 ];
