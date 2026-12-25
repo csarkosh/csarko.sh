@@ -546,6 +546,9 @@ test('delete and download: the same account goes on, with a fresh session', asyn
   const ada = browser();
   await signIn(ada);
   const session = ada.cookie('__session');
+  const account = await local.store.get('people', ADA);
+  // A new address at Google, which only a sign-in that is one notes.
+  google.spoil = { claims: (good) => ({ ...good, email: 'new@example.com' }) };
   for (const goal of ['delete', 'download']) {
     clock += 11 * MINUTE;
     const went = await goAndReturn(ada, { goal, title: 'dayhike' });
@@ -556,7 +559,7 @@ test('delete and download: the same account goes on, with a fresh session', asyn
     assert.equal(ada.cookie('__session'), session);
     const sessions = await rows('sessions');
     assert.deepEqual(sessions.map((each) => each.freshAt), [new Date(clock)]);
-    assert.equal((await local.store.get('people', ADA)).seenAt.getTime(), clock);
+    assert.deepEqual(await local.store.get('people', ADA), account, `${goal} leaves the account as it is`);
     assert.deepEqual(answered(await ada.call('/api/finish', went.what)), [200, { done: true, next: `/?then=${goal}` }]);
   }
 });

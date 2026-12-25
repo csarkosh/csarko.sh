@@ -80,7 +80,8 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     });
   }
 
-  // Every sign-in notes when it was, and Google's address, which can change.
+  // A sign-in notes when it was, and Google's address, which can change. One made to delete or to
+  // download does not: it leaves the account as it is.
   async function noteSignIn(number, { email }) {
     const person = await people.touch(number, { seenAt: new Date(now()), email });
     if (!person) throw late(); // the account was deleted meanwhile
@@ -162,7 +163,7 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
       if (number !== attempt.whose || person.number !== attempt.whose) throw new Refusal(409, 'other-account');
       if (!await spend(id, async () => person)) return again(await attempts.read(id), person);
       await sessions.freshen(session);
-      return done(attempt, await noteSignIn(number, who));
+      return done(attempt, person);
     }
 
     const known = await people.find(who.provider, who.sub);
