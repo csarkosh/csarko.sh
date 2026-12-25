@@ -2,6 +2,7 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
@@ -9,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { createApp } from '../src/app.mjs';
-import { Refusal, callerOf, edgeOf, readBody } from '../src/http.mjs';
+import { Refusal, callerOf, createServer, edgeOf, readBody } from '../src/http.mjs';
 import { createLimits } from '../src/limits.mjs';
 import { createLog } from '../src/log.mjs';
 import { copyOf } from '../copies.mjs';
@@ -37,9 +38,9 @@ const routes = [
   route('POST', '/api/typo', 'pgae'),
 ];
 
-let server;
+let app, server;
 before(async () => {
-  const app = createApp({
+  app = createApp({
     copy, routes, log,
     limits: { allow: (...args) => allow(...args) },
     readPerson: (...args) => readPerson(...args),
@@ -292,6 +293,27 @@ test('a body cut off half way runs nothing and is no crash', async () => {
   await gone;
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(ran.length, 0);
+  assert.deepEqual(lines, []);
+});
+
+test('half a body gets 408 in time, and a whole request beside it is answered', { timeout: 5_000 }, async (t) => {
+  const usual = createServer(app);
+  assert.deepEqual([usual.requestTimeout, usual.headersTimeout], [10_000, 10_000]);
+
+  const quick = createServer(app, { requestTimeout: 300, connectionsCheckingInterval: 50 });
+  t.after(() => { quick.closeAllConnections(); quick.close(); });
+  await once(quick.listen(0, '127.0.0.1'), 'listening');
+  const { port } = quick.address();
+  const start = performance.now();
+  const socket = net.connect(port, '127.0.0.1');
+  socket.write(`POST /api/echo HTTP/1.1\r\nhost: a\r\norigin: ${PAGE}\r\ncontent-length: 20\r\n\r\n{"half":`);
+  const whole = await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', headers: { origin: PAGE }, body: '{"n":1}' });
+  assert.deepEqual([whole.status, await whole.json()], [200, { ok: true }]);
+  let answer = '';
+  for await (const chunk of socket.setEncoding('utf8')) answer += chunk;
+  assert.match(answer, /^HTTP\/1\.1 408 /);
+  assert.ok(performance.now() - start < 1500);
+  assert.deepEqual(ran.map((each) => each.body), [{ n: 1 }]);
   assert.deepEqual(lines, []);
 });
 

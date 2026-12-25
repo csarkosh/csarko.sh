@@ -8,11 +8,10 @@
 
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
-import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { copyOf } from './copies.mjs';
-import { readBody, send } from './src/http.mjs';
+import { createServer, readBody, send } from './src/http.mjs';
 import { createLimits } from './src/limits.mjs';
 import { createLog } from './src/log.mjs';
 import { createProviders, createService } from './src/service.mjs';
@@ -192,7 +191,7 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
   try {
     // Both, because a name under localhost stands for either, and only this computer reaches them.
     for (const host of ['127.0.0.1', '::1']) {
-      const server = http.createServer(answer);
+      const server = createServer(answer);
       await once(server.listen(port, host), 'listening');
       servers.push(server);
     }

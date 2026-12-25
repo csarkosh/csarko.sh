@@ -147,9 +147,34 @@ function fromFirestore(value) {
   return Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, fromFirestore(inner)]));
 }
 
-export function createFirestoreStore({ projectId, databaseId }) {
+// The owner's tools print the message.
+class StoreTimeout extends Error {
+  constructor(timeout) {
+    super(`the database did not answer within ${timeout / 1000} seconds`);
+    this.name = 'StoreTimeout';
+  }
+}
+
+/**
+ * Every call to the database rejects after `timeout` milliseconds, because the client itself waits
+ * for up to a minute, or for ever. It goes on by itself, so a write that was given up on may still land.
+ */
+export function createFirestoreStore({ projectId, databaseId, timeout = 5000 }) {
   // Over REST there is no gRPC to load, which keeps a cold start short.
   const db = new Firestore({ projectId, databaseId, preferRest: true });
+
+  async function inTime(call) {
+    let timer;
+    const over = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new StoreTimeout(timeout)), timeout);
+    });
+    try {
+      // The race also takes a failure that comes later, which would otherwise end the process.
+      return await Promise.race([call, over]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   const ref = (name, id) => {
     checkId(id);
@@ -157,18 +182,18 @@ export function createFirestoreStore({ projectId, databaseId }) {
   };
   const docOrNull = (snapshot) => (snapshot.exists ? fromFirestore(snapshot.data()) : null);
   const row = (snapshot) => ({ id: snapshot.id, ...fromFirestore(snapshot.data()) });
-  const matching = async (name, field, value) => (await db.collection(name).where(field, '==', value).get()).docs;
+  const matching = async (name, field, value) => (await inTime(db.collection(name).where(field, '==', value).get())).docs;
 
   return {
     async get(name, id) {
-      return docOrNull(await ref(name, id).get());
+      return docOrNull(await inTime(ref(name, id).get()));
     },
     async set(name, id, doc) {
       check(doc);
-      await ref(name, id).set(doc);
+      await inTime(ref(name, id).set(doc));
     },
     async remove(name, id) {
-      await ref(name, id).delete();
+      await inTime(ref(name, id).delete());
     },
     async list(name, field, value) {
       return (await matching(name, field, value)).map(row);
@@ -176,7 +201,7 @@ export function createFirestoreStore({ projectId, databaseId }) {
     async each(name, fn) {
       let page = db.collection(name).orderBy(FieldPath.documentId()).limit(PAGE);
       for (;;) {
-        const { docs } = await page.get();
+        const { docs } = await inTime(page.get());
         for (const snapshot of docs) await fn(row(snapshot));
         if (docs.length < PAGE) return;
         page = page.startAfter(docs.at(-1).id);
@@ -185,7 +210,7 @@ export function createFirestoreStore({ projectId, databaseId }) {
     async bump(name, id, by) {
       checkBump(by);
       const adds = Object.entries(by).map(([field, amount]) => [field, FieldValue.increment(amount)]);
-      await ref(name, id).set(Object.fromEntries(adds), { merge: true });
+      await inTime(ref(name, id).set(Object.fromEntries(adds), { merge: true }));
     },
     async removeWhere(name, field, value, { before } = {}) {
       const found = await matching(name, field, value);
@@ -193,12 +218,12 @@ export function createFirestoreStore({ projectId, databaseId }) {
       for (let start = 0; start < gone.length; start += PAGE) {
         const batch = db.batch();
         for (const snapshot of gone.slice(start, start + PAGE)) batch.delete(snapshot.ref);
-        await batch.commit();
+        await inTime(batch.commit());
       }
       return gone.length;
     },
     run(fn) {
-      return db.runTransaction(async (transaction) => fn({
+      return inTime(db.runTransaction(async (transaction) => fn({
         async get(name, id) {
           return docOrNull(await transaction.get(ref(name, id)));
         },
@@ -209,7 +234,7 @@ export function createFirestoreStore({ projectId, databaseId }) {
         remove(name, id) {
           transaction.delete(ref(name, id));
         },
-      }));
+      })));
     },
   };
 }

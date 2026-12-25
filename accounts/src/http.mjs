@@ -1,8 +1,9 @@
 /**
- * http.mjs: what comes in and goes out over HTTP: who sent a request, its body, the answer, and
- * the refusal that any step may throw.
+ * http.mjs: what comes in and goes out over HTTP: the server, who sent a request, its body, the
+ * answer, and the refusal that any step may throw.
  */
 
+import http from 'node:http';
 import { isIP } from 'node:net';
 
 export class Refusal extends Error {
@@ -14,6 +15,15 @@ export class Refusal extends Error {
     this.cookies = cookies;
     this.extra = extra;
   }
+}
+
+/**
+ * The server `app` answers through. A request that has not arrived whole after `requestTimeout` gets
+ * 408; Node's own five minutes would let a body that never ends hold a call all that time. Both
+ * numbers count only when the server is made with them.
+ */
+export function createServer(app, { requestTimeout = 10_000, connectionsCheckingInterval = 2_000 } = {}) {
+  return http.createServer({ requestTimeout, connectionsCheckingInterval }, app);
 }
 
 function forwardedFor(req) {

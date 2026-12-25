@@ -116,8 +116,8 @@ test('the client is made with the quota project set, on the names Terraform give
     openStore(copy, { create: (where) => made.push([where, process.env.GOOGLE_CLOUD_QUOTA_PROJECT]) });
   }
   assert.deepEqual(made, [
-    [{ projectId: PROJECT, databaseId: DATABASES.test }, PROJECT],
-    [{ projectId: PROJECT, databaseId: DATABASES.live }, PROJECT],
+    [{ projectId: PROJECT, databaseId: DATABASES.test, timeout: 30_000 }, PROJECT],
+    [{ projectId: PROJECT, databaseId: DATABASES.live, timeout: 30_000 }, PROJECT],
   ]);
 
   const terraform = (name) => readFileSync(new URL(`../_infra/${name}`, import.meta.url), 'utf8');

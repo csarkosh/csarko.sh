@@ -3,8 +3,8 @@
  * The only file the tests do not import.
  */
 
-import http from 'node:http';
 import { readConfig } from './config.mjs';
+import { createServer } from './http.mjs';
 import { createLimits } from './limits.mjs';
 import { createLog } from './log.mjs';
 import { createProviders, createService } from './service.mjs';
@@ -21,7 +21,7 @@ const app = createService({
   limits: createLimits({ now: Date.now, log }),
   log,
 });
-const server = http.createServer(app);
+const server = createServer(app);
 
 // A local copy is for this computer: no other machine on its networks gets in.
 server.listen({ port: config.port, ...(local && { host: '127.0.0.1' }) }, () => {

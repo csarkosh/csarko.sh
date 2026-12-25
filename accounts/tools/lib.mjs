@@ -24,7 +24,8 @@ const NO_LOGIN = /default credentials|invalid_grant|invalid_rapt|reauth|UNAUTHEN
 export function openStore(name, { create = createFirestoreStore } = {}) {
   // Firestore refuses a person's login that names no project to count the call against.
   process.env.GOOGLE_CLOUD_QUOTA_PROJECT = PROJECT;
-  return create({ projectId: PROJECT, databaseId: DATABASES[name] });
+  // Longer than the service waits: without a login the client tries for some ten seconds before it says so.
+  return create({ projectId: PROJECT, databaseId: DATABASES[name], timeout: 30_000 });
 }
 
 // The local copy's data is in the memory of the process that runs it, so the tool runs there.
