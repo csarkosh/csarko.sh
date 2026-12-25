@@ -25,9 +25,11 @@ variable "domain_name" {
 variable "first_apply" {
   description = <<-EOT
     True for the first apply of a new project only, on the command line
-    (`-var first_apply=true`): it writes a placeholder version into each key
-    secret, which Cloud Run needs before it will make a service. Never set it
-    in terraform.tfvars: the word `unset` would be written over the real keys.
+    (`-var first_apply=true`), and again for each repeat until one finishes: it
+    writes a placeholder version into each key secret, which Cloud Run needs
+    before it will make a service. Never set it in terraform.tfvars, and never
+    use it once accounts/tools/keys.sh has stored real keys: the word `unset`
+    would be written over them.
   EOT
   type        = bool
   default     = false

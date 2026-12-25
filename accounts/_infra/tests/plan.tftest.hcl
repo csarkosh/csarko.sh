@@ -140,19 +140,24 @@ run "a_later_apply" {
   }
 
   assert {
-    condition = alltrue([for s in google_cloud_run_v2_service.accounts :
+    condition = alltrue([for k, s in google_cloud_run_v2_service.accounts :
       s.template[0].scaling[0].min_instance_count == 0 &&
-      s.template[0].scaling[0].max_instance_count == 2 &&
+      s.template[0].scaling[0].max_instance_count == { live = 2, test = 1 }[k] &&
       s.template[0].timeout == "60s" &&
       s.template[0].containers[0].resources[0].cpu_idle == true &&
       s.template[0].containers[0].resources[0].limits == tomap({ cpu = "1", memory = "512Mi" })
     ])
-    error_message = "a service must be 0 to 2 copies, 1 CPU, 512Mi, 60 s, and billed only while it answers"
+    error_message = "a service must be 0 to 2 copies for live and 0 to 1 for test, 1 CPU, 512Mi, 60 s, and billed only while it answers"
   }
 
   assert {
-    condition     = alltrue([for s in google_cloud_run_v2_service.accounts : s.template[0].containers[0].startup_probe[0].http_get[0].path == "/health"])
-    error_message = "the startup check is on /health"
+    condition = alltrue([for s in google_cloud_run_v2_service.accounts :
+      s.template[0].containers[0].startup_probe[0].http_get[0].path == "/health" &&
+      s.template[0].containers[0].startup_probe[0].period_seconds == 1 &&
+      s.template[0].containers[0].startup_probe[0].timeout_seconds == 1 &&
+      s.template[0].containers[0].startup_probe[0].failure_threshold == 30
+    ])
+    error_message = "the startup check is on /health, once a second for 30 seconds"
   }
 
   assert {

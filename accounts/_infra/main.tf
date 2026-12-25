@@ -10,8 +10,10 @@ terraform {
   #   gcloud projects create csarko-accounts --name=csarko-accounts
   #   gcloud billing projects link csarko-accounts --billing-account=<billing account>
   #
-  # The first apply takes -var first_apply=true, and a plain apply follows it straight away
-  # (the first key versions, below, say why).
+  # The first apply takes -var first_apply=true. If it stops half-way, repeat it with the flag until
+  # one finishes, and only then follow it straight away with the plain one (the first key versions,
+  # below, say why). Never use the flag again once accounts/tools/keys.sh has stored real keys: it
+  # would write `unset` over them.
   backend "gcs" {
     bucket = "csarko-sh-tfstate"
     prefix = "csarko-accounts"
@@ -61,16 +63,18 @@ locals {
   # The two copies (accounts/copies.mjs). Whatever differs between them is a field here.
   copies = {
     live = {
-      service  = "accounts"
-      site     = "csarko-accounts"
-      address  = "accounts.${var.domain_name}"
-      database = "(default)"
+      service       = "accounts"
+      site          = "csarko-accounts"
+      address       = "accounts.${var.domain_name}"
+      database      = "(default)"
+      max_instances = 2
     }
     test = {
-      service  = "accounts-test"
-      site     = "csarko-accounts-test"
-      address  = "accounts-test.${var.domain_name}"
-      database = "test"
+      service       = "accounts-test"
+      site          = "csarko-accounts-test"
+      address       = "accounts-test.${var.domain_name}"
+      database      = "test"
+      max_instances = 1
     }
   }
 
@@ -310,7 +314,7 @@ resource "google_cloud_run_v2_service" "accounts" {
     timeout         = "60s"
     scaling {
       min_instance_count = 0
-      max_instance_count = 2
+      max_instance_count = each.value.max_instances
     }
     containers {
       # A stand-in for the first apply; the deploy script owns the image from then on.
@@ -348,7 +352,11 @@ resource "google_cloud_run_v2_service" "accounts" {
           }
         }
       }
+      # Google's own 10 seconds between checks would make every cold start wait for the second check.
       startup_probe {
+        period_seconds    = 1
+        timeout_seconds   = 1
+        failure_threshold = 30
         http_get {
           path = "/health"
         }
