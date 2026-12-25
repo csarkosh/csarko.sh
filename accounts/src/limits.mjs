@@ -7,13 +7,13 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const CALLER_A_MINUTE = 10;
 const CALLER_AN_HOUR = 60;
-// Behind one right-most address. Only a sender who goes around Hosting has one, and can name a new caller
-// with every call.
+// Behind one right-most address: whoever goes around Hosting can name a new caller with every call.
 const EDGE_AN_HOUR = 600;
 // All together. Past it somebody is told, but nothing is refused: that would be a cheap way to switch
 // signing in off for everybody.
 const ALERT_AN_HOUR = 20_000;
-// So many callers and right-most addresses are held, or a flood from countless networks would fill the memory.
+// So many callers are held, and as many right-most addresses, or a flood from countless networks would fill
+// the memory.
 const MOST_HELD = 100_000;
 
 export function createLimits({ now = Date.now, log }) {
@@ -28,8 +28,9 @@ export function createLimits({ now = Date.now, log }) {
 
   const lastHour = (map, key, at) => (map.get(key) ?? []).filter((time) => at - time < HOUR);
 
-  // The one written first is forgotten first, and may start anew.
+  // The one whose last start is the oldest is forgotten first, and may start anew.
   function hold(map, key, times) {
+    map.delete(key);
     map.set(key, times);
     if (map.size > MOST_HELD) map.delete(map.keys().next().value);
   }

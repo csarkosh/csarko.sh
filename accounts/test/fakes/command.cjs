@@ -68,10 +68,12 @@ const commands = {
       const tries = readFileSync(log, 'utf8').split('\n').filter((each) => each.includes('/health"')).length;
       if (tries <= answers.unhealthy) fail('503', 22);
     } else if (url.pathname === '/api/start') {
-      // Counted per caller once the call names a page; an empty one is told that it is wrong.
+      // Calls that name a page are answered in turn, and the last answer goes on.
       const named = (words) => words.some((word) => word.startsWith('Origin: '));
-      const starts = readFileSync(log, 'utf8').trim().split('\n').filter((each) => named(JSON.parse(each).args)).length;
-      say(!named(args) ? answers.startCode : starts > answers.startsAllowed ? '429' : '400');
+      const nth = readFileSync(log, 'utf8').trim().split('\n').filter((each) => named(JSON.parse(each).args)).length;
+      const code = named(args) ? answers.starts[Math.min(nth, answers.starts.length) - 1] : answers.startCode;
+      say(code);
+      if (code === '000') fail('no answer', 7);
     } else if (url.pathname === '/auth/google') say(answers.wayBack);
     else if (answers.stale.includes(url.host)) say('an older page');
     else process.stdout.write(served(url.pathname));

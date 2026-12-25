@@ -9,7 +9,7 @@
 # `test` goes from the tree as it is. `live` goes only from a clean tree at origin/master.
 # Exit status is non-zero if a check or a deploy fails, if a page is not served byte for byte on
 # the site's default address, if the service takes a call that no page of ours sent, if a cache may
-# keep what the service answers, or if nothing slows down a caller. The custom domain is only
+# keep what the service answers, or if it does not slow down a caller. The custom domain is only
 # reported on: its certificate takes a while after the first deploy.
 
 set -euo pipefail
@@ -141,12 +141,23 @@ for try in 1 2 3 4 5 6; do
 done
 echo "✓ $DEFAULT_URL/auth/google may not be kept by any cache"
 
-# Behind Hosting the service can count one caller's sign-ins only while it knows the networks Hosting calls
-# from. An empty call counts like any other and is not stored. Each running copy lets ten through a minute.
-for try in {1..25}; do
-  CODE="$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H "Origin: $SITE_URL" -H 'Content-Type: text/plain' -d '{}' "$DEFAULT_URL/api/start")" || true
-  [[ $CODE == 400 ]] || break
+# The service can count one caller's sign-ins only if it knows every address Hosting calls from: a call
+# from another one gets through. An empty call counts like any other and is not stored. Each running
+# service lets ten a minute through for one caller; one runs for test, and up to two for live, so a gap in
+# the list shows best on test. All over IPv4, or one caller could count as two.
+if [[ $COPY == live ]]; then MOST=20; else MOST=10; fi
+LET=0
+SECONDS=0
+for try in {1..30}; do
+  CODE="$(curl -s4 -m 20 -o /dev/null -w '%{http_code}' -H "Origin: $SITE_URL" -H 'Content-Type: text/plain' -d '{}' "$DEFAULT_URL/api/start")" || true
+  case "$CODE" in
+    400) LET=$((LET + 1)) ;;
+    429) ;;
+    *) die "run this again, or read the service's log: call $try to $DEFAULT_URL/api/start answered $CODE, not 400 or 429" ;;
+  esac
 done
-[[ $CODE == 429 ]] \
-  || die "compare HOSTING in accounts/src/http.mjs with the addresses Hosting calls from: call $try in a row to $DEFAULT_URL/api/start answered $CODE, not 429, so nothing slows a caller down"
-echo "✓ $DEFAULT_URL/api/start slows one caller down, at call $try"
+[[ $LET -gt 0 ]] \
+  || die "find out why before anyone uses this copy: $DEFAULT_URL/api/start refused all 30 calls, the first one too"
+[[ $LET -le $MOST ]] \
+  || die "run this again, and if it says the same compare HOSTING in accounts/src/http.mjs with the list it comes from: $DEFAULT_URL/api/start let $LET of 30 calls through in $SECONDS s, and $MOST a minute is the most"
+echo "✓ $DEFAULT_URL/api/start let $LET of 30 calls through in $SECONDS s, and no more; from this network the next sign-in can start in a minute"

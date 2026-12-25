@@ -112,9 +112,11 @@ test('a flood leaves nothing behind once it is an hour old', () => {
   assert.equal(limits.tracked, 1);
 });
 
-test('a flood from countless networks holds 100,000 of them, forgets the first and refuses nobody', () => {
+test('a flood from countless networks: 100,000 are held, the longest quiet one is forgotten, nobody is refused', () => {
+  assert.equal(start('second'), true);
   assert.equal(starts(11, 'first'), 10);
-  assert.equal(many(99_999), 99_999);
+  assert.equal(starts(10, 'second'), 9, 'its last start is the later one');
+  assert.equal(many(99_998), 99_998);
   assert.equal(start('first'), false, 'still held');
   assert.equal(start('one-more'), true);
   assert.equal(limits.tracked, 100_000);
@@ -133,6 +135,20 @@ test('more than 20,000 starts an hour in all give an alert, and none of them is 
   at += MINUTE;
   assert.equal(start('and-one'), true);
   assert.deepEqual(alerts, [TOTAL]);
+});
+
+test('that alert counts every start of the last hour, and none from before it', () => {
+  const each = (count) => { for (let i = 0; i < 2_100; i++) assert.equal(starts(count, `caller-${i}`), count); };
+  each(6);
+  at += 30 * MINUTE;
+  each(4);
+  at += 31 * MINUTE;
+  assert.equal(start('a'), true);
+  assert.deepEqual(alerts, [], '8,400 of the 21,000 are within the hour');
+  each(6);
+  at += MINUTE;
+  assert.equal(start('a'), true);
+  assert.deepEqual(alerts, [TOTAL], '21,001 are');
 });
 
 test('the alert for all of them goes out at most once an hour, and the one for an address beside it', () => {

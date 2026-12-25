@@ -461,16 +461,24 @@ test('the real limits count a caller through Hosting, whichever address Hosting 
   assert.equal(await start('198.51.100.8', 0), 200);
 });
 
-test('edgeOf gives nothing for a call through Hosting', () => {
+test('edgeOf gives nothing for a call through Hosting, and for no other', () => {
   const edge = (address) => edgeOf({ headers: { 'x-forwarded-for': `1.2.3.4, ${address}` }, socket: {} });
-  for (const address of [...HOSTING, '209.85.128.1', '2607:f8b0:4001::1', '::ffff:66.249.84.1']) {
-    assert.equal(edge(address), null, address);
-  }
-  // Right beside those networks, and in what Google rents out.
-  for (const address of ['64.233.192.1', '66.102.16.1', '66.249.96.1', '66.249.63.255', '74.126.0.1', '209.85.127.1',
-    '2607:f8b1::1', '34.82.0.1', '35.190.0.1', '2600:1900::1', '127.0.0.1']) {
-    assert.notEqual(edge(address), null, address);
-  }
+  // The first and the last address of each block.
+  for (const address of [
+    '64.233.172.0', '64.233.173.255', '66.102.6.0', '66.102.7.255', '66.102.8.0', '66.102.9.255',
+    '66.249.80.0', '66.249.83.255', '66.249.84.0', '66.249.85.255', '66.249.88.0', '66.249.88.255',
+    '66.249.93.0', '66.249.93.255', '74.125.208.0', '74.125.215.255', '142.250.32.0', '142.250.33.255',
+    '172.253.180.0', '172.253.183.255', '192.178.8.0', '192.178.15.255',
+    '2001:4860:4801:4000::', '2001:4860:4801:41ff:ffff:ffff:ffff:ffff', '::ffff:66.249.84.1',
+  ]) assert.equal(edge(address), null, address);
+  for (const address of [
+    '64.233.171.255', '64.233.174.0', '66.102.5.255', '66.102.10.0', '66.249.79.255', '66.249.86.0',
+    '66.249.87.255', '66.249.89.0', '66.249.92.255', '66.249.94.0', '74.125.207.255', '74.125.216.0',
+    '142.250.31.255', '142.250.34.0', '172.253.179.255', '172.253.184.0', '192.178.7.255', '192.178.16.0',
+    '2001:4860:4801:3fff::1', '2001:4860:4801:4200::',
+    // Google's crawler, a program somebody runs at Google, and what Google rents out.
+    '66.249.64.1', '107.178.200.1', '34.82.0.1', '35.200.0.1', '2600:1900::1',
+  ]) assert.ok(edge(address), address);
 });
 
 test('callerOf', () => {

@@ -169,7 +169,7 @@ test('test deploys the service, waits for it, then the site, and compares what i
     'curl https://own-test.example.com/',
     'curl https://site-test.example.com/api/start',
     'curl https://site-test.example.com/auth/google',
-    ...Array(11).fill('curl https://site-test.example.com/api/start'),
+    ...Array(30).fill('curl https://site-test.example.com/api/start'),
   ]);
   const calls = shell.calls();
   assert.deepEqual(calls.find(({ name }) => name === 'gcloud').args, [
@@ -189,6 +189,7 @@ test('test deploys the service, waits for it, then the site, and compares what i
   assert.ok(!wayBack.some((arg) => /^(-[a-zA-Z]*L|--location)/.test(arg)), 'the answer itself, not where it leads');
   const last = calls.at(-1).args;
   assert.ok(last.includes('Origin: https://own-test.example.com') && last.includes('{}'), 'as a page would, but empty');
+  assert.ok(last.includes('-s4'), 'over IPv4 only, or one caller could count as two');
   assert.match(stdout, /commit aaaaaaa/);
   assert.match(stdout, /not committed/);
   assert.ok(!calls.some(({ name, args }) => name === 'git' && args[0] === 'fetch'));
@@ -321,31 +322,50 @@ test('other bytes on the default address fail it, and on the custom domain are o
 });
 
 test('a start without an origin that is not refused fails the deploy', (t) => {
-  const { deploy } = tree(t, { startCode: '200' });
-  const { status, stderr } = deploy('test');
-  assert.equal(status, 1);
-  assert.match(stderr, /200, not 403/);
+  for (const startCode of ['200', '000']) {
+    const { deploy } = tree(t, { startCode });
+    const { status, stderr } = deploy('test');
+    assert.equal(status, 1, startCode);
+    assert.match(stderr, new RegExp(`answered ${startCode}, not 403`));
+  }
 });
 
-test('an answer of the service that a cache may keep fails the deploy', (t) => {
-  const { shell, deploy } = tree(t, { wayBack: '303 no-cache' });
-  const { status, stderr } = deploy('test');
-  assert.equal(status, 1);
-  assert.match(stderr, /"303 no-cache", not "303 no-store"/);
-  assert.equal(reached(shell).filter((each) => each.endsWith('/auth/google')).length, 6);
+test('an answer of the service that a cache may keep fails the deploy, and so does no answer of it', (t) => {
+  for (const wayBack of ['303 no-cache', '404 no-store']) {
+    const { shell, deploy } = tree(t, { wayBack });
+    const { status, stderr } = deploy('test');
+    assert.equal(status, 1, wayBack);
+    assert.match(stderr, new RegExp(`"${wayBack}", not "303 no-store"`));
+    assert.equal(reached(shell).filter((each) => each.endsWith('/auth/google')).length, 6);
+  }
 });
 
-test('a caller who is never slowed down through Hosting fails the deploy, and two running copies do not', (t) => {
-  const starts = (shell) => shell.calls().filter(({ args }) => args.some((arg) => /^Origin: /.test(arg))).length;
-  const never = tree(t, { startsAllowed: 1000 });
-  const failed = never.deploy('test');
-  assert.equal(failed.status, 1);
-  assert.match(failed.stderr, /HOSTING in accounts\/src\/http\.mjs/);
-  assert.equal(starts(never.shell), 25);
+const letThrough = (count) => Array(count).fill('400');
 
-  const two = tree(t, { startsAllowed: 20 });
-  assert.equal(two.deploy('test').status, 0);
-  assert.equal(starts(two.shell), 21);
+test('of 30 starts in a row each running service lets ten through: one runs for test, up to two for live', (t) => {
+  for (const [copy, starts, passes, words] of [
+    ['test', [...letThrough(10), '429'], true, /let 10 of 30 calls through in \d+ s, .* in a minute$/m],
+    // One of the 30 came from an address of Hosting's that the service does not know.
+    ['test', [...letThrough(10), '429', '429', '400', '429'], false, /HOSTING in accounts\/src\/http\.mjs.* let 11 of 30 /],
+    ['test', ['429'], false, /refused all 30 calls/],
+    ['live', [...letThrough(20), '429'], true, /let 20 of 30 calls through/],
+    ['live', [...letThrough(21), '429'], false, /HOSTING in accounts\/src\/http\.mjs.* let 21 of 30 /],
+  ]) {
+    const { deploy } = tree(t, { copy, starts });
+    const { status, stdout, stderr } = deploy(copy);
+    assert.match(passes ? stdout : stderr, words);
+    assert.equal(status, passes ? 0 : 1, `${words}`);
+  }
+});
+
+test('an answer that is neither a refusal nor the limit is told as what it is', (t) => {
+  for (const [starts, call, code] of [[[...letThrough(4), '500'], 5, '500'], [['000'], 1, '000']]) {
+    const { deploy } = tree(t, { starts });
+    const { status, stderr } = deploy('test');
+    assert.equal(status, 1, code);
+    assert.match(stderr, new RegExp(`call ${call} to \\S+ answered ${code}, not 400 or 429`));
+    assert.doesNotMatch(stderr, /HOSTING/);
+  }
 });
 
 test('the pages: one folder a copy, emptied and written, with no script and not to be indexed', (t) => {

@@ -26,17 +26,16 @@ export function createServer(app, { requestTimeout = 10_000, connectionsChecking
   return http.createServer({ requestTimeout, connectionsCheckingInterval }, app);
 }
 
-// The networks Firebase Hosting calls the service from: those of Google's own services, taken from
-// https://www.gstatic.com/ipranges/goog.json. Google rents none of them out, and its VPN and the programs
-// people run there call from others. One caller's calls arrive from ever new addresses in them: a month of
-// calls to the visit counter, which is behind Hosting too, came from 367 (2026-12-25).
+// Where Firebase Hosting calls the service from: the pool of Google's own fetchers, as Google lists it in
+// https://developers.google.com/static/crawling/ipranges/user-triggered-fetchers-google.json, in whole /24s.
+// One caller's calls arrive from ever new addresses in it: a month of calls to the visit counter, which is
+// behind Hosting too, came from 367 (2026-12-25). Google's crawlers, its VPN and what it rents out have other
+// pools.
 const HOSTING = new BlockList();
 for (const [network, bits] of [
-  ['64.233.160.0', 19], ['66.102.0.0', 20], ['66.249.64.0', 19], ['72.14.192.0', 18], ['74.125.0.0', 16],
-  ['108.177.0.0', 17], ['142.250.0.0', 15], ['172.217.0.0', 16], ['172.253.0.0', 16], ['173.194.0.0', 16],
-  ['192.178.0.0', 15], ['209.85.128.0', 17], ['216.58.192.0', 19], ['216.239.32.0', 19],
-  ['2001:4860::', 32], ['2404:6800::', 32], ['2607:f8b0::', 32], ['2800:3f0::', 32], ['2a00:1450::', 32],
-  ['2c0f:fb50::', 32],
+  ['64.233.172.0', 23], ['66.102.6.0', 23], ['66.102.8.0', 23], ['66.249.80.0', 22], ['66.249.84.0', 23],
+  ['66.249.88.0', 24], ['66.249.93.0', 24], ['74.125.208.0', 21], ['142.250.32.0', 23], ['172.253.180.0', 22],
+  ['192.178.8.0', 21], ['2001:4860:4801:4000::', 55],
 ]) HOSTING.addSubnet(network, bits, `ipv${isIP(network)}`);
 
 function forwardedFor(req) {
@@ -70,7 +69,7 @@ function networkOf(address) {
 }
 
 // The last address of X-Forwarded-For is added by Google's front end, so a sender cannot choose it. Null
-// for a call through Hosting: there it is Hosting's own, and says nothing about the sender.
+// where it is one of Hosting's, which says nothing about the sender.
 export function edgeOf(req) {
   const address = forwardedFor(req).at(-1) ?? req.socket.remoteAddress;
   return HOSTING.check(address ?? '', isIP(address ?? '') === 6 ? 'ipv6' : 'ipv4') ? null : networkOf(address);
