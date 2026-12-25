@@ -5,7 +5,7 @@
  */
 
 import { realpathSync } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { COPIES, copyOf } from './copies.mjs';
 
@@ -25,12 +25,27 @@ const PAGE = `<!doctype html>
 </html>
 `;
 
+// The page for the first tries on phones, at each address a try can land on, and what it loads.
+const TRY_FILES = [
+  ['try/index.html', 'try/index.html'],
+  ['try/index.html', 'finish/index.html'],
+  ['try/index.html', 'signin/index.html'],
+  ['try/try.js', 'try/try.js'],
+  ['copies.mjs', 'try/copies.js'],
+  ['countries.mjs', 'try/countries.js'],
+];
+
 /** Empties the copy's folder and writes its pages. */
 export async function build(copy) {
   const folder = new URL(`./public/${copyOf(copy.name).name}/`, import.meta.url);
   await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true });
   await writeFile(new URL('index.html', folder), PAGE);
+  if (copy.name === 'live') return;
+  for (const [from, to] of TRY_FILES) {
+    await mkdir(new URL('./', new URL(to, folder)), { recursive: true });
+    await copyFile(new URL(from, import.meta.url), new URL(to, folder));
+  }
 }
 
 // The real path, or a run through a symbolic link would quietly build nothing.

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>Sign-in tries, csarko.sh accounts</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0 auto; max-width: 36rem; padding: 1.25rem 1.25rem 4rem; font: 1.0625rem/1.5 system-ui, sans-serif; }
+h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
+h2 { margin: 2.25rem 0 .25rem; font-size: 1.125rem; }
+p { margin: .5rem 0; }
+button, .button {
+  display: block; box-sizing: border-box; width: 100%; min-height: 3rem; margin: .625rem 0; padding: .625rem 1rem;
+  border: 1px solid; border-radius: .5rem; background: none; color: inherit; font: inherit; text-align: center;
+  text-decoration: none;
+}
+button:disabled { opacity: .5; }
+label { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; }
+input[type="checkbox"] { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; }
+input[type="text"] { box-sizing: border-box; width: 4rem; min-height: 2.75rem; font: inherit; text-align: center; }
+#say { padding: .75rem 1rem; border: 1px solid; border-radius: .5rem; font-weight: 600; }
+#own { font: 600 1.25rem/1.4 ui-monospace, monospace; user-select: all; -webkit-user-select: all; }
+.results { white-space: pre-line; overflow-wrap: anywhere; }
+.small { font-size: .875rem; }
+[hidden] { display: none !important; }
+</style>
+<script type="module" src="/try/try.js"></script>
+</head>
+<body>
+<main>
+<h1>Sign-in tries</h1>
+<p id="say" role="status">One moment.</p>
+
+<section id="number" hidden>
+<p>This copy is for testing, and only accounts on its list get in. Your account number is</p>
+<p id="own"></p>
+<button id="copy-number">Copy the number</button>
+<p>Once the number is on the list, give it half a minute and press Try again. No need to go to Google once more.</p>
+</section>
+<button id="retry" hidden>Try again</button>
+
+<form id="form" hidden>
+<p>A new account for <span id="email"></span></p>
+<label><input id="country" type="text" maxlength="2" autocapitalize="characters" autocomplete="off">
+Country, two letters</label>
+<label><input id="agreed" type="checkbox"> I am 18 or older and I agree to the Terms (a draft on this copy)</label>
+<label id="record-row"><input id="record" type="checkbox"> Keep a record of what I play and watch</label>
+<button>Make my account</button>
+</form>
+
+<section id="back" hidden>
+<button id="to-game" hidden>Back to the game</button>
+<a class="button" href="/try">Back to the tries</a>
+</section>
+
+<section id="signin" hidden>
+<h2 id="signin-title">1. Sign in</h2>
+<label><input id="keep" type="checkbox" checked> Keep me signed in</label>
+<label><input id="late" type="checkbox"> Answer 8 seconds late (for number 6)</label>
+<button id="google">Continue with Google</button>
+</section>
+
+<div id="tries" hidden>
+<p>Do it once more in a private window. Google's screen should say csarko.sh and show nothing personal.</p>
+
+<h2>2. Cookies</h2>
+<p>Press this once you are signed in. It takes a few seconds.</p>
+<button id="cookies">Check the cookies</button>
+<p id="cookies-results" class="results" role="status"></p>
+
+<h2>3. Address</h2>
+<p>Press this on Wi-Fi. Then switch Wi-Fi off and press it again.</p>
+<button id="address">Show my address</button>
+<p id="address-results" class="results" role="status"></p>
+
+<div id="closing" hidden>
+<h2>4. Closing the tab</h2>
+<p>The next page stands in for a paused game. Press Keep playing there, sign in, and press Back to the game.</p>
+<a id="stand-in" class="button">Open the paused game</a>
+</div>
+
+<h2>5. A real game</h2>
+<p>Open a game, start it and pause it. Come back to this tab and sign in again. Then look at the game: is it still
+where you left it? Five times.</p>
+<a class="button" href="https://games.csarko.sh/noisefloor/" target="_blank" rel="noopener">Open Noise Floor</a>
+<a class="button" href="https://games.csarko.sh/deadstorage/" target="_blank" rel="noopener">Open Dead Storage</a>
+<p>How was it?</p>
+<button id="game-there">The game was still there</button>
+<button id="game-over">The game had started over</button>
+<p id="game-results" class="results" role="status"></p>
+
+<h2>6. Leaving while it signs in</h2>
+<p>Sign in again, and go to another app as soon as you have chosen your account at Google. Come back after a minute.
+Five times. To be sure that it is still signing in, tick "Answer 8 seconds late" once or twice.</p>
+<p id="leave-results" class="results"></p>
+
+<h2>7. On January 2</h2>
+<p>Open this page in Safari, without a visit to csarko.sh in between. It should still say that you are signed in.</p>
+</div>
+
+<section id="game" hidden>
+<p>Paused. This page stands in for a game.</p>
+<button id="play">Keep playing</button>
+</section>
+
+<h2>What was asked</h2>
+<p class="small">This copy notes in its log which try it was, how it ended, and on which phone and browser. No name,
+number or address.</p>
+<p id="asked" class="results small"></p>
+</main>
+</body>
+</html>

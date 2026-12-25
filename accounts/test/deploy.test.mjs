@@ -126,7 +126,10 @@ let trees = 0;
 function tree(t, answers = {}, { pages } = {}) {
   const root = path.join(scratch, `${trees += 1}`);
   mkdirSync(path.join(root, 'accounts'), { recursive: true });
-  for (const name of ['deploy.sh', 'build.mjs', 'copies.mjs', 'firebase.json']) {
+  mkdirSync(path.join(root, 'accounts', 'try'));
+  for (const name of [
+    'deploy.sh', 'build.mjs', 'copies.mjs', 'countries.mjs', 'firebase.json', 'try/index.html', 'try/try.js',
+  ]) {
     copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
   }
   if (pages !== undefined) {
@@ -165,8 +168,9 @@ test('test deploys the service, waits for it, then the site, and compares what i
     'curl https://service-test.example.com/health',
     'curl https://service-test.example.com/health',
     'npx -y firebase-tools deploy',
-    'curl https://site-test.example.com/',
-    'curl https://own-test.example.com/',
+    ...['site-test', 'own-test'].flatMap((site) => [
+      'finish', '', 'signin', 'try/copies.js', 'try/countries.js', 'try', 'try/try.js',
+    ].map((page) => `curl https://${site}.example.com/${page}`)),
     'curl https://site-test.example.com/api/start',
     'curl https://site-test.example.com/auth/google',
     ...Array(30).fill('curl https://site-test.example.com/api/start'),
@@ -368,22 +372,51 @@ test('an answer that is neither a refusal nor the limit is told as what it is', 
   }
 });
 
-test('the pages: one folder a copy, emptied and written, with no script and not to be indexed', (t) => {
+test('the pages: one folder a copy, emptied and written, the try page on all but live, and not to be indexed', (t) => {
   const { root } = tree(t);
   const build = (...args) => execFileSync(process.execPath, [path.join(root, 'accounts', 'build.mjs'), ...args], { encoding: 'utf8' });
   const folder = (copy) => path.join(root, 'accounts', 'public', copy);
+  const built = (copy) => readdirSync(folder(copy), { recursive: true, withFileTypes: true })
+    .filter((each) => each.isFile())
+    .map((each) => path.relative(folder(copy), path.join(each.parentPath, each.name)))
+    .sort();
+  const text = (copy, name) => readFileSync(path.join(folder(copy), name), 'utf8');
+  const pages = ['finish/index.html', 'signin/index.html', 'try/index.html'];
+  const checkPage = (page, name) => {
+    assert.match(page, /<h1[^>]*>[^<]+<\/h1>/, name);
+    assert.match(page, /<meta name="robots" content="noindex">/, name);
+    assert.doesNotMatch(page, /\u2014/, name);
+  };
+  const checkTry = (copy) => {
+    assert.deepEqual(built(copy), [
+      'finish/index.html', 'index.html', 'signin/index.html', 'try/copies.js', 'try/countries.js', 'try/index.html',
+      'try/try.js',
+    ]);
+    checkPage(text(copy, 'index.html'), 'index.html');
+    assert.doesNotMatch(text(copy, 'index.html'), /<script/i);
+    for (const name of pages) {
+      assert.equal(text(copy, name), read('try/index.html'), name);
+      checkPage(text(copy, name), name);
+      assert.deepEqual(text(copy, name).match(/<script\b[^>]*>/gi), ['<script type="module" src="/try/try.js">'], name);
+    }
+    for (const [from, to] of [
+      ['try/try.js', 'try/try.js'], ['copies.mjs', 'try/copies.js'], ['countries.mjs', 'try/countries.js'],
+    ]) {
+      assert.equal(text(copy, to), read(from), to);
+    }
+  };
   mkdirSync(folder('test'), { recursive: true });
   writeFileSync(path.join(folder('test'), 'old.html'), 'from before');
   build('test');
   assert.deepEqual(readdirSync(path.join(root, 'accounts', 'public')), ['test']);
-  assert.deepEqual(readdirSync(folder('test')), ['index.html']);
-  const page = readFileSync(path.join(folder('test'), 'index.html'), 'utf8');
-  assert.match(page, /<h1>[^<]+<\/h1>/);
-  assert.match(page, /<meta name="robots" content="noindex">/);
-  assert.doesNotMatch(page, /<script|\u2014/i);
+  checkTry('test');
 
   build();
   assert.deepEqual(readdirSync(path.join(root, 'accounts', 'public')).sort(), ['live', 'local', 'test']);
+  checkTry('local');
+  assert.deepEqual(built('live'), ['index.html']);
+  checkPage(text('live', 'index.html'), 'live');
+  assert.doesNotMatch(text('live', 'index.html'), /<script/i);
   assert.throws(() => execFileSync(process.execPath, [path.join(root, 'accounts', 'build.mjs'), '../elsewhere'], { stdio: 'pipe' }));
 });
 

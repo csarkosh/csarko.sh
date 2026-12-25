@@ -1,0 +1,35 @@
+# The first tries on phones
+
+What only a real phone can show, tried on the test copy with the page at `/try` (`accounts/try/`). The page
+notes how each try ended in the service's log, with the phone and the browser and without a name, a number
+or an address:
+
+```bash
+gcloud logging read 'resource.labels.service_name="accounts-test" jsonPayload.event="try"' \
+  --project csarko-accounts --freshness 1d --order asc \
+  --format 'value(timestamp, jsonPayload.phone, jsonPayload.browser, jsonPayload.row, jsonPayload.result)'
+```
+
+| Row in the log | Results |
+|---|---|
+| `signin` | `signed-in`, `lost` (the answer got lost, and the sign-in from before is still there), `new` (the form), `not-listed`, `cancelled`, `refused`, `late`, `down`, `no-trip` (begun in another tab), `no-answer`, `no-session` (answered, but no session cookie came back), `unknown` (answered, and then nobody could be asked who is signed in) |
+| `cookies` | After a sign-in, which of the two cookies are there: `both`, `session-only`, `mark-only`, `neither` |
+| `ordinary`, `partitioned`, `nameless` | A second session cookie, set for the whole domain: `cleared` by the service, `cleared-by-page`, `not-taken` by the browser, or `stuck`. `signed-out`: nobody was signed in, so it says nothing |
+| `address` | `as-expected`: two addresses, Hosting's last, the origin right. Else `another-shape`. The second time also `changed` or `unchanged` |
+| `country` | What the form would fill in: `us`, `other`, `empty` |
+| `game` | The paused game after a sign-in in another tab: `there` or `over` |
+| `leave` | Left for another app while it signed in: `first` (signed in by the first call), `second` (by the same call once more), `lost` (the answer got lost, and the sign-in from before is still there), `tap` (it got lost and nobody was signed in before, so Google's button once more) |
+| `close` | `asked` alone: the tab closed. `asked`, then `stayed`: it did not |
+
+## Results
+
+| Try | Good when | iPhone, Safari | Android, Chrome |
+|---|---|---|---|
+| Sign in with Google; again in a private window | Signed in both times, with the same account number | | |
+| Look at Google's screen | It says csarko.sh and nothing personal | | |
+| Two cookies in one answer; then a second session cookie, planted in three ways | Signed in, each time | | |
+| Caller address, over Wi-Fi and over mobile data | The second from the right is the phone's own; `Origin` arrives | | |
+| Start a live game, pause, sign in from a second tab, come back. Five times | Still there at least four times. Fewer: that kind of phone uses the same tab from the start | | |
+| Close this tab, after a real trip through Google | It closes. If not, the page's sentence is enough | | |
+| Leave for another app while the page is still signing in, come back after a minute. Five times, the first after the service has slept | Signed in, or one more tap on the Google button | | |
+| Day 8, in Safari, without a visit in between (2027-01-02) | Still signed in. If not, the privacy page's cookie table says so | | |
