@@ -34,3 +34,8 @@ _infra/modules/aws-mail/.build/
 
 # donate.csarko.sh is built from the prices JSON (donate/build.mjs); nothing in it is a source.
 donate/public/
+
+# accounts.csarko.sh: its packages, the built pages and Terraform's local folder.
+accounts/node_modules/
+accounts/public/
+accounts/_infra/.terraform/

@@ -1,0 +1,335 @@
+// What is deployed and how: firebase.json, the pages, dev.mjs sending the same headers, and deploy.sh
+// run in a copy of the tree with stand-ins for every program that would reach the cloud.
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startLocal } from '../dev.mjs';
+import { createShell } from './shell.mjs';
+import { freePort, send } from './helpers.mjs';
+
+const accounts = fileURLToPath(new URL('..', import.meta.url));
+const read = (name) => readFileSync(path.join(accounts, name), 'utf8');
+const { hosting } = JSON.parse(read('firebase.json'));
+const entry = (copy) => hosting.find((each) => each.public === `public/${copy}`);
+const headersOf = (copy, source) => Object.fromEntries(
+  entry(copy).headers.find((rule) => rule.source === source).headers.map(({ key, value }) => [key, value]),
+);
+
+const POLICY = "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; "
+  + "style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
+
+test('firebase.json has the test and the live site, each with its folder and its service', () => {
+  assert.deepEqual(hosting.map((each) => [each.site, each.public]), [
+    ['csarko-accounts-test', 'public/test'],
+    ['csarko-accounts', 'public/live'],
+  ]);
+  for (const [copy, serviceId] of [['test', 'accounts-test'], ['live', 'accounts']]) {
+    const each = entry(copy);
+    assert.deepEqual(each.rewrites, ['/api/**', '/auth/**', '/hooks/**']
+      .map((source) => ({ source, run: { serviceId, region: 'us-west1' } })));
+    assert.deepEqual([each.ignore, each.cleanUrls, each.trailingSlash], [['**/.*'], true, false]);
+  }
+});
+
+test('the headers: the policy, and the CORS of /v1/ alone', () => {
+  for (const copy of ['test', 'live']) {
+    const all = headersOf(copy, '**');
+    assert.equal(all['Content-Security-Policy'], POLICY);
+    assert.equal(all['Cross-Origin-Opener-Policy'], 'same-origin');
+    assert.equal(all['Cache-Control'], 'no-cache');
+    assert.equal(all['X-Content-Type-Options'], 'nosniff');
+    assert.equal(all['X-Frame-Options'], 'DENY');
+    assert.equal(all['Referrer-Policy'], 'strict-origin-when-cross-origin');
+    assert.match(all['Permissions-Policy'], /camera=\(\)/);
+    assert.equal(all['Accept-CH'], undefined);
+    assert.equal(all['X-Robots-Tag'], copy === 'test' ? 'noindex' : undefined);
+    assert.deepEqual(headersOf(copy, '/assets/**'), { 'Cache-Control': 'public, max-age=31536000, immutable' });
+    assert.deepEqual(headersOf(copy, '/v1/**'), {
+      'Cache-Control': 'public, max-age=300',
+      'Access-Control-Allow-Origin': '*',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    });
+    const cors = entry(copy).headers.filter((rule) => rule.headers.some(({ key }) => /^(Access-Control|Cross-Origin-Resource)/.test(key)));
+    assert.deepEqual(cors.map((rule) => rule.source), ['/v1/**']);
+  }
+});
+
+test('the two entries differ in the site, the folder, the service and the test site not being indexed', () => {
+  const plain = JSON.parse(JSON.stringify(entry('test'))
+    .replaceAll('csarko-accounts-test', 'csarko-accounts')
+    .replaceAll('public/test', 'public/live')
+    .replaceAll('"accounts-test"', '"accounts"'));
+  plain.headers[0].headers = plain.headers[0].headers.filter(({ key }) => key !== 'X-Robots-Tag');
+  assert.deepEqual(plain, entry('live'));
+});
+
+test('the local copy sends the live headers with its files, without upgrading to https', async (t) => {
+  // Files in a folder of its own; the headers still come from the real firebase.json.
+  const folder = mkdtempSync(path.join(tmpdir(), 'accounts-headers-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const name = 'probe';
+  for (const file of [`${name}.html`, `assets/${name}.js`, `v1/${name}.js`]) {
+    mkdirSync(path.dirname(path.join(folder, 'public', 'local', file)), { recursive: true });
+    writeFileSync(path.join(folder, 'public', 'local', file), 'probe');
+  }
+  const port = await freePort();
+  const local = await startLocal({ port, folder });
+  t.after(() => local.close());
+  const get = async (pathname) => {
+    const host = `accounts.csarko.localhost:${port}`;
+    const { status, headers } = await send(`http://127.0.0.1:${port}${pathname}`, { headers: { host } });
+    assert.equal(status, 200, pathname);
+    return headers;
+  };
+
+  const policy = POLICY.replace('; upgrade-insecure-requests', '');
+  const page = await get(`/${name}?from=test`);
+  for (const [key, value] of Object.entries(headersOf('live', '**'))) {
+    assert.equal(page[key.toLowerCase()], key === 'Content-Security-Policy' ? policy : value, key);
+  }
+  assert.equal(page['access-control-allow-origin'], undefined);
+  assert.equal(page['x-robots-tag'], undefined);
+
+  const asset = await get(`/assets/${name}.js`);
+  assert.equal(asset['cache-control'], 'public, max-age=31536000, immutable');
+  assert.equal(asset['content-security-policy'], policy);
+
+  const script = await get(`/v1/${name}.js`);
+  assert.deepEqual([script['cache-control'], script['access-control-allow-origin'], script['cross-origin-resource-policy']],
+    ['public, max-age=300', '*', 'cross-origin']);
+  assert.equal(script['content-security-policy'], policy);
+});
+
+// A tree of its own, so that building and deploying here never writes into the real one.
+const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-deploy-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+let trees = 0;
+
+// `pages` replaces the build with one that writes these files.
+function tree(t, answers = {}, { pages } = {}) {
+  const root = path.join(scratch, `${trees += 1}`);
+  mkdirSync(path.join(root, 'accounts'), { recursive: true });
+  for (const name of ['deploy.sh', 'build.mjs', 'copies.mjs', 'firebase.json']) {
+    copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
+  }
+  if (pages !== undefined) {
+    writeFileSync(path.join(root, 'accounts', 'build.mjs'), [
+      "import { mkdirSync, writeFileSync } from 'node:fs';",
+      "const folder = new URL(`./public/${process.argv[2]}/`, import.meta.url);",
+      `for (const [name, content] of Object.entries(${JSON.stringify(pages)})) {`,
+      '  mkdirSync(new URL(\'./\', new URL(name, folder)), { recursive: true });',
+      '  writeFileSync(new URL(name, folder), content);',
+      '}',
+    ].join('\n'));
+  }
+  const copy = answers.copy ?? 'test';
+  const shell = createShell({ site: path.join(root, 'accounts', 'public', copy), ...answers });
+  t.after(() => shell.remove());
+  const deploy = (...args) => spawnSync('/bin/bash', [path.join(root, 'accounts', 'deploy.sh'), ...args], {
+    env: { ...shell.env, ACCOUNTS_DEPLOY_PAUSE: '0' }, encoding: 'utf8', timeout: 30_000,
+  });
+  return { root, shell, deploy };
+}
+
+// Each call that reaches out, as one short line. Asking Terraform for a name and building do not.
+const reached = (shell) => shell.calls().filter(({ name }) => ['gcloud', 'npx', 'curl'].includes(name))
+  .map(({ name, args }) => {
+    if (name === 'curl') return `curl ${args.find((arg) => arg.startsWith('https://'))}`;
+    return `${name} ${args.slice(0, 3).join(' ')}`;
+  });
+
+test('test deploys the service, waits for it, then the site, and compares what is served', (t) => {
+  const { shell, deploy } = tree(t, { unhealthy: 2, git: { status: ' M accounts/dev.mjs\n', head: 'a'.repeat(40), master: 'b'.repeat(40) } });
+  const { status, stdout, stderr } = deploy('test');
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(reached(shell), [
+    'gcloud run deploy stand-in-service-test',
+    'curl https://service-test.example.com/health',
+    'curl https://service-test.example.com/health',
+    'curl https://service-test.example.com/health',
+    'npx -y firebase-tools deploy',
+    'curl https://site-test.example.com/',
+    'curl https://own-test.example.com/',
+    'curl https://site-test.example.com/api/start',
+  ]);
+  const calls = shell.calls();
+  assert.deepEqual(calls.find(({ name }) => name === 'gcloud').args, [
+    'run', 'deploy', 'stand-in-service-test', '--source', 'accounts', '--region', 'stand-in-region',
+    '--project', 'stand-in-project', '--build-service-account',
+    'projects/stand-in-project/serviceAccounts/build@stand-in-project.example.com', '--quiet',
+  ]);
+  assert.deepEqual(calls.find(({ name }) => name === 'npx').args, [
+    '-y', 'firebase-tools', 'deploy', '--config', 'accounts/firebase.json', '--only', 'hosting:csarko-accounts-test',
+    '--project', 'stand-in-project', '--non-interactive',
+  ]);
+  const start = calls.findLast(({ name }) => name === 'curl').args;
+  assert.ok(start.includes('-d'), 'it posts');
+  assert.ok(!start.some((arg) => /^origin:/i.test(arg)), 'without an origin');
+  assert.match(stdout, /commit aaaaaaa/);
+  assert.match(stdout, /not committed/);
+  assert.ok(!calls.some(({ name, args }) => name === 'git' && args[0] === 'fetch'));
+});
+
+test('live deploys from a clean tree at origin/master, to its own service and site', (t) => {
+  const { shell, deploy } = tree(t, { copy: 'live' });
+  const { status, stdout, stderr } = deploy('live');
+  assert.equal(status, 0, stderr);
+  assert.equal(reached(shell)[0], 'gcloud run deploy stand-in-service-live');
+  assert.ok(shell.calls().some(({ name, args }) => name === 'npx' && args.includes('hosting:csarko-accounts')));
+  const git = shell.calls().filter(({ name }) => name === 'git').map(({ args }) => args.join(' '));
+  assert.ok(git.indexOf('fetch --quiet origin master') < git.indexOf('rev-parse origin/master'));
+  assert.match(stdout, /commit 1111111, with nothing uncommitted/);
+});
+
+test('live is refused from another commit, from a changed tree and without a fresh master', (t) => {
+  const head = 'a'.repeat(40);
+  const cases = [
+    [{ git: { status: '', head, master: 'b'.repeat(40) } }, /origin\/master/],
+    [{ git: { status: '?? accounts/src/new.mjs\n', head, master: head } }, /commit or remove/],
+    [{ fail: ['git fetch'] }, /could not be fetched/],
+    [{ fail: ['git status'] }, /git could not say/],
+  ];
+  for (const [answers, message] of cases) {
+    const { shell, deploy } = tree(t, { copy: 'live', ...answers });
+    const { status, stderr } = deploy('live');
+    assert.equal(status, 1, stderr);
+    assert.match(stderr, message);
+    assert.deepEqual(reached(shell), []);
+  }
+});
+
+test('no argument, a wrong one and an extra word are refused before anything is called', (t) => {
+  for (const args of [[], ['local'], ['prod'], ['test', 'live']]) {
+    const { shell, deploy } = tree(t);
+    const { status, stderr } = deploy(...args);
+    assert.equal(status, 1, args.join(' '));
+    assert.match(stderr, /deploy\.sh test/);
+    assert.deepEqual(shell.calls(), []);
+  }
+});
+
+const html = (body) => `<!doctype html>\n<title>a page</title>\n${body}\n`;
+// Made of parts, so that this file holds no phone number.
+const PHONE = ['555', '010', '0100'].join('-');
+
+test('a page that breaks a rule stops the deploy before anything is called', (t) => {
+  const cases = [
+    ['<p>someone@example.com</p>', /email address/],
+    ['<a href="mailto:someone%40example.com">write</a>', /email address/],
+    ['<p>support@csarko.sh or support@csarko.sh.example.com</p>', /email address/],
+    [`<p>Call ${PHONE}</p>`, /phone number/],
+    ['<p>one \u2014 two</p>', /em-dash/],
+    ['<script>go()</script>', /script/],
+    ['<script src="/app.js"></script>', /script/],
+    ['<script type="module">go()</script>', /script/],
+    ['<script type="module" src="https://example.com/a.js"></script>', /script/],
+    ['<script type="module" src="//example.com/a.js"></script>', /script/],
+    ['<SCRIPT SRC="/a.js"></SCRIPT>', /script/],
+  ];
+  for (const [body, message] of cases) {
+    const { shell, deploy } = tree(t, {}, { pages: { 'index.html': html(body) } });
+    const { status, stderr } = deploy('test');
+    assert.equal(status, 1, body);
+    assert.match(stderr, message, body);
+    assert.deepEqual(reached(shell), [], body);
+  }
+});
+
+test('the support address, JSON data and modules of this site pass', (t) => {
+  const page = html([
+    '<p><a href="mailto:support@csarko.sh">support@csarko.sh</a>. Write to support@csarko.sh.</p>',
+    '<script type="application/json" id="data">{}</script>',
+    '<script type="application/ld+json">{}</script>',
+    '<script type="module" src="/assets/signin.js"></script>',
+  ].join('\n'));
+  const { deploy } = tree(t, {}, { pages: { 'index.html': page } });
+  const { status, stderr, stdout } = deploy('test');
+  assert.equal(status, 0, `${stdout}${stderr}`);
+});
+
+test('every built file is compared at the address Hosting serves it on', (t) => {
+  const pages = Object.fromEntries(['index.html', 'signin.html', 'terms/index.html', 'v1/account.js', '.hidden']
+    .map((name) => [name, `the file ${name}\n`]));
+  const { shell, deploy } = tree(t, {}, { pages });
+  const { status, stderr } = deploy('test');
+  assert.equal(status, 0, stderr);
+  const asked = reached(shell).filter((each) => each.startsWith('curl https://site-test.'))
+    .map((each) => new URL(each.slice('curl '.length)).pathname);
+  assert.deepEqual(asked.sort(), ['/', '/api/start', '/signin', '/terms', '/v1/account.js']);
+});
+
+test('the site is not deployed when the service never answers /health', (t) => {
+  const { shell, deploy } = tree(t, { unhealthy: 100 });
+  const { status, stderr } = deploy('test');
+  assert.equal(status, 1);
+  assert.match(stderr, /\/health/);
+  assert.equal(reached(shell).filter((each) => each.endsWith('/health')).length, 12);
+  assert.ok(!reached(shell).some((each) => each.startsWith('npx')));
+});
+
+test('a failed deploy of the service stops before the site', (t) => {
+  const { shell, deploy } = tree(t, { fail: ['gcloud run deploy'] });
+  const { status, stderr } = deploy('test');
+  assert.equal(status, 1);
+  assert.match(stderr, /service was not deployed/);
+  assert.deepEqual(reached(shell), ['gcloud run deploy stand-in-service-test']);
+});
+
+test('a name Terraform does not have stops it, saying what to do', (t) => {
+  const { shell, deploy } = tree(t, { outputs: {} });
+  const { status, stderr } = deploy('test');
+  assert.equal(status, 1);
+  assert.match(stderr, /^error: apply accounts\/_infra/m);
+  assert.deepEqual(reached(shell), []);
+});
+
+test('other bytes on the default address fail it, and on the custom domain are only said', (t) => {
+  const wrong = tree(t, { stale: ['site-test.example.com'] });
+  const failed = wrong.deploy('test');
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /did not land/);
+
+  const slow = tree(t, { stale: ['own-test.example.com'] });
+  const passed = slow.deploy('test');
+  assert.equal(passed.status, 0, passed.stderr);
+  assert.match(passed.stdout, /does not serve/);
+  assert.match(passed.stdout, /certificate/);
+});
+
+test('a start without an origin that is not refused fails the deploy', (t) => {
+  const { deploy } = tree(t, { startCode: '200' });
+  const { status, stderr } = deploy('test');
+  assert.equal(status, 1);
+  assert.match(stderr, /200, not 403/);
+});
+
+test('the pages: one folder a copy, emptied and written, with no script and not to be indexed', (t) => {
+  const { root } = tree(t);
+  const build = (...args) => execFileSync(process.execPath, [path.join(root, 'accounts', 'build.mjs'), ...args], { encoding: 'utf8' });
+  const folder = (copy) => path.join(root, 'accounts', 'public', copy);
+  mkdirSync(folder('test'), { recursive: true });
+  writeFileSync(path.join(folder('test'), 'old.html'), 'from before');
+  build('test');
+  assert.deepEqual(readdirSync(path.join(root, 'accounts', 'public')), ['test']);
+  assert.deepEqual(readdirSync(folder('test')), ['index.html']);
+  const page = readFileSync(path.join(folder('test'), 'index.html'), 'utf8');
+  assert.match(page, /<h1>[^<]+<\/h1>/);
+  assert.match(page, /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(page, /<script|\u2014/i);
+
+  build();
+  assert.deepEqual(readdirSync(path.join(root, 'accounts', 'public')).sort(), ['live', 'local', 'test']);
+  assert.throws(() => execFileSync(process.execPath, [path.join(root, 'accounts', 'build.mjs'), '../elsewhere'], { stdio: 'pipe' }));
+});
+
+test('the shell scripts are executable', () => {
+  for (const name of ['deploy.sh', 'tools/keys.sh']) {
+    assert.equal(spawnSync('/bin/test', ['-x', path.join(accounts, name)]).status, 0, name);
+  }
+});

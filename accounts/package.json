@@ -1,0 +1,15 @@
+{
+  "name": "csarko-accounts",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "9.4.1",
+    "jose": "6.3.1"
+  }
+}

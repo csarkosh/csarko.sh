@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars, which git ignores, and fill in both.
+
+# The service account admin's service runs as, in its own project.
+snapshot_caller = "<name>@<project>.iam.gserviceaccount.com"
+
+# The billing account: a monthly budget alert for this project. Empty makes none.
+billing_account_id = "XXXXXX-XXXXXX-XXXXXX"
+
+# monthly_budget_usd = 5
