@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../src/app.mjs';
-import { Refusal, callerOf } from '../src/http.mjs';
+import { Refusal, callerOf, edgeOf } from '../src/http.mjs';
 import { createLimits } from '../src/limits.mjs';
 import { createLog } from '../src/log.mjs';
 import { copyOf } from '../copies.mjs';
@@ -415,6 +415,36 @@ test('callerOf', () => {
   assert.equal(of(undefined), '127.0.0.1');
   assert.equal(of(''), '127.0.0.1');
   assert.equal(of(' , ,'), '127.0.0.1');
+});
+
+test('callerOf and edgeOf give the network to count, not the text that came', () => {
+  const sent = (forwarded, remoteAddress) =>
+    ({ headers: forwarded === undefined ? {} : { 'x-forwarded-for': forwarded }, socket: { remoteAddress } });
+  for (const [address, network] of [
+    ['1.2.3.4', '1.2.3.4'],
+    ['::ffff:1.2.3.4', '1.2.3.4'],
+    ['0:0:0:0:0:FFFF:102:304', '1.2.3.4'],
+    ['2001:db8:1:200::1', '2001:db8:1:200::/56'],
+    ['2001:DB8:1:2ff::9', '2001:db8:1:200::/56'],
+    ['2001:0db8:0001:02ab:0000:0000:0000:0001', '2001:db8:1:200::/56'],
+    ['2001:db8:1:300::1', '2001:db8:1:300::/56'],
+    ['64:ff9b::1.2.3.4', '64:ff9b:0:0::/56'],
+    ['fe80::1%en0', 'fe80:0:0:0::/56'],
+    ['::1', '0:0:0:0::/56'],
+    ['somebody', 'unknown'],
+    ['1.2.3.4:5678', 'unknown'],
+    ['[2001:db8::1]', 'unknown'],
+    ['2001:db8::1::2', 'unknown'],
+    ['x'.repeat(16_000), 'unknown'],
+  ]) {
+    const what = address.slice(0, 50);
+    assert.equal(callerOf(sent(`${address}, 10.0.0.1`, '127.0.0.1')), network, what);
+    assert.equal(edgeOf(sent(`10.0.0.1, ${address}`, '127.0.0.1')), network, what);
+    assert.equal(callerOf(sent(undefined, address)), network, what);
+    assert.equal(edgeOf(sent(undefined, address)), network, what);
+  }
+  assert.equal(callerOf(sent(undefined, undefined)), 'unknown');
+  assert.equal(edgeOf(sent(undefined, undefined)), 'unknown');
 });
 
 test('the server starts, answers, logs JSON lines and closes on SIGTERM', async () => {

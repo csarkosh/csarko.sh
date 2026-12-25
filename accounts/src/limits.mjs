@@ -7,24 +7,25 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const CALLER_A_MINUTE = 10;
 const CALLER_AN_HOUR = 60;
-const EDGE_AN_HOUR = 600;
+// Far above one caller's, because everybody who comes through Hosting may share one right-most address.
+const EDGE_AN_HOUR = 6_000;
 
 export function createLimits({ now = Date.now, log }) {
-  // Address to the times of its allowed starts, oldest first. A refused start is not written down,
-  // so made-up callers cannot grow these past what the totals let through.
+  // To the times of the allowed starts, oldest first. A refused start is not written down, so
+  // made-up callers cannot grow these past what the totals let through.
   const callers = new Map();
   const edges = new Map();
   let alertedAt = -Infinity;
   let sweptAt = -Infinity;
 
-  const lastHour = (map, address, at) => (map.get(address) ?? []).filter((time) => at - time < HOUR);
+  const lastHour = (map, key, at) => (map.get(key) ?? []).filter((time) => at - time < HOUR);
 
   function sweep(at) {
     if (at - sweptAt < MINUTE) return;
     sweptAt = at;
     for (const map of [callers, edges]) {
-      for (const [address, times] of map) {
-        if (at - times.at(-1) >= HOUR) map.delete(address);
+      for (const [key, times] of map) {
+        if (at - times.at(-1) >= HOUR) map.delete(key);
       }
     }
   }
@@ -43,15 +44,18 @@ export function createLimits({ now = Date.now, log }) {
         }
         return false;
       }
-      const byCaller = lastHour(callers, caller, at);
+      // Within its edge: a call sent straight to the service can name anybody as its caller, and
+      // must use up nothing but what is counted behind its own right-most address.
+      const within = `${edge} ${caller}`;
+      const byCaller = lastHour(callers, within, at);
       if (byCaller.length >= CALLER_AN_HOUR) return false;
       if (byCaller.filter((time) => at - time < MINUTE).length >= CALLER_A_MINUTE) return false;
-      callers.set(caller, [...byCaller, at]);
+      callers.set(within, [...byCaller, at]);
       edges.set(edge, [...byEdge, at]);
       return true;
     },
 
-    /** How many addresses are held. */
+    /** How many callers and right-most addresses are held. */
     get tracked() {
       return callers.size + edges.size;
     },

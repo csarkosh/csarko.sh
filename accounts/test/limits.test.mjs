@@ -48,7 +48,7 @@ test('one caller may start 60 times in any hour', () => {
 
 test('a refused start counts nowhere', () => {
   assert.equal(starts(1000, 'a'), 10);
-  assert.equal(many(590), 590);
+  assert.equal(many(5990), 5990);
   assert.equal(start('b'), false);
   at += MINUTE;
   assert.equal(start('a'), false);
@@ -56,23 +56,23 @@ test('a refused start counts nowhere', () => {
   assert.equal(starts(11, 'a'), 10);
 });
 
-test('600 an hour in total behind one right-most address, with one alert an hour', () => {
+test('6,000 an hour in total behind one right-most address, with one alert an hour', () => {
   const first = at;
-  assert.equal(many(600), 600);
+  assert.equal(many(6000), 6000);
   assert.equal(start('one-more'), false);
   assert.deepEqual(alerts, [['limit', { which: 'signin' }]]);
   at = first + HOUR - 1;
   assert.equal(start('still'), false);
   assert.equal(alerts.length, 1);
   at = first + HOUR;
-  assert.equal(many(601), 600);
+  assert.equal(many(6001), 6000);
   assert.equal(alerts.length, 2);
 });
 
 test('the alert goes out at most once an hour across right-most addresses', () => {
-  assert.equal(many(601, 'x'), 600);
+  assert.equal(many(6001, 'x'), 6000);
   at += 30 * MINUTE;
-  assert.equal(many(601, 'y'), 600);
+  assert.equal(many(6001, 'y'), 6000);
   assert.equal(alerts.length, 1);
   at += 30 * MINUTE;
   assert.equal(start('again', 'y'), false);
@@ -80,17 +80,23 @@ test('the alert goes out at most once an hour across right-most addresses', () =
 });
 
 test('made-up callers behind one right-most address do not stop a start behind another', () => {
-  assert.equal(many(600, '203.0.113.9'), 600);
+  assert.equal(many(6000, '203.0.113.9'), 6000);
   assert.equal(start('1.2.3.4', '203.0.113.9'), false);
   assert.equal(start('1.2.3.4', '10.0.0.1'), true);
 });
 
+// A call sent straight to the service can write any address second from the right.
+test('a caller named behind one right-most address uses up nothing of the same name behind another', () => {
+  assert.equal(starts(10, '198.51.100.9', '203.0.113.7'), 10);
+  assert.equal(starts(11, '198.51.100.9', '10.0.0.1'), 10);
+});
+
 test('a flood leaves nothing behind once it is an hour old', () => {
-  many(5000, 'x');
-  assert.equal(limits.tracked, 601, '600 callers and their right-most address; the refused ones are not held');
+  many(7000, 'x');
+  assert.equal(limits.tracked, 6001, '6,000 callers and their right-most address; the refused ones are not held');
   at += HOUR - 1;
   start('a');
-  assert.equal(limits.tracked, 603);
+  assert.equal(limits.tracked, 6003);
   at += 1;
   at += MINUTE;
   start('a');

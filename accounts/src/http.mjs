@@ -3,6 +3,8 @@
  * the refusal that any step may throw.
  */
 
+import { isIP } from 'node:net';
+
 export class Refusal extends Error {
   constructor(status, code, { cookies = [], extra = {} } = {}) {
     super(code);
@@ -18,15 +20,39 @@ function forwardedFor(req) {
   return (req.headers['x-forwarded-for'] ?? '').split(',').map((address) => address.trim()).filter(Boolean);
 }
 
+// The eight numbers of an IPv6 address. The URL parser writes every spelling in hex with at most one
+// "::", but it takes no zone, so that goes first.
+function groupsOf(address) {
+  const written = new URL(`http://[${address.split('%')[0]}]`).hostname.slice(1, -1);
+  const [left, right] = written.split('::').map((part) => (part ? part.split(':') : []));
+  const gap = right ? Array(8 - left.length - right.length).fill('0') : [];
+  return [...left, ...gap, ...(right ?? [])].map((group) => parseInt(group, 16));
+}
+
+// What the limits count. One household can send from any address of its IPv6 /56, so that is counted
+// as one. Text that is no address is all one too, so that a sender cannot make up callers from it.
+function networkOf(address) {
+  const version = isIP(address ?? '');
+  if (version === 4) return address;
+  if (version !== 6) return 'unknown';
+  const groups = groupsOf(address);
+  // An IPv4 address in IPv6 dress.
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    return groups.slice(6).flatMap((group) => [group >> 8, group & 0xff]).join('.');
+  }
+  const first56 = [...groups.slice(0, 3), groups[3] & 0xff00];
+  return `${first56.map((group) => group.toString(16)).join(':')}::/56`;
+}
+
 // The last address of X-Forwarded-For is added by Google's front end, so a sender cannot choose it.
 export function edgeOf(req) {
-  return forwardedFor(req).at(-1) ?? req.socket.remoteAddress;
+  return networkOf(forwardedFor(req).at(-1) ?? req.socket.remoteAddress);
 }
 
 // The one before it is who the front end was called by. Anything further left is the sender's own word.
 export function callerOf(req) {
   const addresses = forwardedFor(req);
-  return addresses.at(-2) ?? addresses[0] ?? req.socket.remoteAddress;
+  return networkOf(addresses.at(-2) ?? addresses[0] ?? req.socket.remoteAddress);
 }
 
 // An oversized body is refused at once; what is still on its way is read and dropped, so that the
