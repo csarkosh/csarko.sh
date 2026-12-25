@@ -3,8 +3,11 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { startLocal } from '../dev.mjs';
 import { accountNumber } from '../src/people.mjs';
+import { createAttempts } from '../src/signin/attempts.mjs';
 import { FORM, SUBS, cookiesSet, createBrowser, freePort, goAndReturn, leave, newKept, signIn } from './helpers.mjs';
 
 const MINUTE = 60_000;
@@ -68,7 +71,7 @@ function together(collection) {
 }
 
 const browser = () => createBrowser(local.origin);
-const signInPage = (query) => `${local.origin}/signin?${query}`;
+const signInPage = (query) => `${local.origin}/signin?${query}#_`;
 const answered = (response) => [response.status, response.body];
 const late = [410, { error: 'late' }];
 const hashed = (text) => createHash('sha256').update(text).digest('base64url');
@@ -87,7 +90,7 @@ test('a new person fills the form, then has a session', async () => {
   const went = await goAndReturn(ada);
   assert.equal(went.start.status, 200);
   assert.equal(went.back.status, 303);
-  assert.match(went.back.location, new RegExp(`^${local.origin}/finish\\?a=[0-9a-f]{64}&v=[A-Za-z0-9_-]{43}$`));
+  assert.match(went.back.location, new RegExp(`^${local.origin}/finish\\?a=[0-9a-f]{64}&v=[A-Za-z0-9_-]{43}#_$`));
   assert.equal(new URL(went.back.location).searchParams.get('a'), went.id);
 
   const first = await ada.call('/api/finish', went.what);
@@ -437,6 +440,85 @@ test('an attempt is answered once', async () => {
   const stored = await everything();
   assert.equal((await ada.press(went.page, 'Ben')).location, signInPage('why=late'));
   assert.deepEqual(await everything(), stored);
+});
+
+const junkCode = (id, i) => browser().request(`/auth/google?state=${id}&code=junk-${i}`);
+const refusedAt = (count) => Array(count).fill(signInPage('why=refused&title=dayhike'));
+const lateAt = (count) => Array(count).fill(signInPage('why=late'));
+
+test('one attempt is taken to Google five times and no more, one after the other or at once', async (t) => {
+  const { mock } = t.mock.method(globalThis, 'fetch');
+  const exchanges = () => mock.calls.filter((call) => call.arguments[0] === google.endpoints.token).length;
+
+  const { id } = await leave(browser(), { title: 'dayhike' });
+  const places = [];
+  for (let i = 0; i < 7; i += 1) places.push((await junkCode(id, i)).location);
+  assert.deepEqual(places, [...refusedAt(5), ...lateAt(2)]);
+  assert.equal(exchanges(), 5);
+  // What is not taken there goes on as before.
+  assert.equal((await browser().request(`/auth/google?state=${id}`)).location, signInPage('why=refused&title=dayhike'));
+
+  const other = await leave(browser(), { title: 'dayhike' });
+  const answers = await Promise.all(Array.from({ length: 10 }, (_, i) => junkCode(other.id, i)));
+  assert.deepEqual(answers.map((answer) => answer.location).sort(), [...lateAt(5), ...refusedAt(5)].sort());
+  assert.equal(exchanges(), 10);
+});
+
+test('a good return as the fifth still signs in, and what is not taken to the provider does not count', async () => {
+  const ada = browser();
+  const gone = await leave(ada);
+  for (let i = 0; i < 4; i += 1) await junkCode(gone.id, i);
+  for (const query of ['error=access_denied', 'error=server_error', 'code=', '']) {
+    for (let i = 0; i < 3; i += 1) await ada.request(`/auth/google?state=${gone.id}&${query}`);
+  }
+  const back = await ada.press(gone.page, 'Ada');
+  const v = new URL(back.location).searchParams.get('v');
+  assert.equal((await ada.call('/api/finish', { id: gone.id, v, kept: gone.kept, form: FORM })).body.done, true);
+});
+
+test('five tries at Apple too, and a good one after them is late', async () => {
+  const cleo = browser();
+  const gone = await leave(cleo, { person: 'Cleo', title: 'dayhike' });
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await postToApple({ state: gone.id, id_token: `junk-${i}` })).location, signInPage('why=refused&title=dayhike'));
+  }
+  assert.equal((await cleo.press(gone.page, 'Cleo')).location, signInPage('why=late'));
+});
+
+test('the tries of an attempt are held until it is answered or its time is over', async () => {
+  const attempts = createAttempts({ store: local.store, now });
+  const begin = async () => {
+    const { id } = await attempts.begin({ provider: 'google', keptHash: newKept().keptHash });
+    return [id, await attempts.read(id)];
+  };
+  const [first, second] = [await begin(), await begin()];
+  assert.equal(attempts.mayTry(...first), true);
+  assert.equal(attempts.mayTry(...first), true);
+  assert.equal(attempts.mayTry(...second), true);
+  assert.equal(attempts.tracked, 2);
+  assert.ok(await attempts.answer(first[0], 'google', { provider: 'google', sub: SUBS.Ada, email: null }));
+  assert.equal(attempts.tracked, 1);
+  clock += 10 * MINUTE;
+  assert.equal(attempts.mayTry(...await begin()), true);
+  assert.equal(attempts.tracked, 1);
+});
+
+// V8 can cut the state out of the address as a view that keeps the whole of it.
+test('the tries that are held do not hold on to the address', () => {
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc');
+  const heapUsed = () => { gc(); return process.memoryUsage().heapUsed; };
+  const attempts = createAttempts({ store: local.store, now });
+  const endsAt = new Date(clock + MINUTE);
+  const start = heapUsed();
+  for (let i = 0; i < 2000; i += 1) {
+    // One flat string of its own, as the HTTP parser hands an address over.
+    const query = Buffer.from(`state=${i.toString(16).padStart(64, '0')}&code=${'x'.repeat(15_000)}`).toString('latin1');
+    attempts.mayTry(new URLSearchParams(query).get('state'), { endsAt });
+  }
+  const held = heapUsed() - start;
+  assert.equal(attempts.tracked, 2000);
+  assert.ok(held < 5_000_000, `${held} bytes held`);
 });
 
 test('a form that does not pass stores nothing', async () => {

@@ -8,6 +8,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const TO_ANSWER = 10 * 60 * 1000;
 const TO_FINISH = 60 * 60 * 1000;
+const MOST_TRIES = 5;
 const ID = /^[0-9a-f]{64}$/;
 const VALUE = /^[A-Za-z0-9_-]{43}$/; // 32 bytes in base64url
 
@@ -19,6 +20,10 @@ const matches = (text, hash) => isValue(text) && timingSafeEqual(Buffer.from(has
 
 export function createAttempts({ store, now = Date.now, random = randomBytes }) {
   const newValue = () => random(32).toString('base64url');
+  // How often each attempt under way was taken to its provider, in this running copy of the service.
+  // By the hash of its ID, which is a string of its own: the ID can be a view that keeps the whole
+  // address it was cut from.
+  const tries = new Map();
 
   // Null when there is no such attempt or it has ended. `from` is the store, or a transaction.
   async function read(id, from = store) {
@@ -47,6 +52,23 @@ export function createAttempts({ store, now = Date.now, random = randomBytes }) 
       return { id, nonce, verifier };
     },
 
+    /** Counts one more try at the provider. Ask before the call, so that several at once count too. */
+    mayTry(id, { endsAt }) {
+      const key = hashOf(id);
+      const { count } = tries.get(key) ?? { count: 0 };
+      if (count === MOST_TRIES) return false;
+      if (count === 0) {
+        for (const [each, held] of tries) if (held.endsAt.getTime() <= now()) tries.delete(each);
+      }
+      tries.set(key, { count: count + 1, endsAt });
+      return true;
+    },
+
+    /** How many attempts have their tries held. */
+    get tracked() {
+      return tries.size;
+    },
+
     /** Notes who came back. Gives the value for the browser that did, or null when it is too late. */
     async answer(id, provider, who) {
       const v = newValue();
@@ -57,6 +79,7 @@ export function createAttempts({ store, now = Date.now, random = randomBytes }) 
         t.set('attempts', id, { ...rest, who, vHash: hashOf(v), endsAt: new Date(now() + TO_FINISH) });
         return true;
       });
+      tries.delete(hashOf(id)); // answered, now or before, or over: `awaiting` lets nobody try it again
       return answered ? v : null;
     },
 

@@ -109,6 +109,10 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     return { body: { url, id } };
   }
 
+  // With a fragment of its own: a browser would carry over that of the address it came from, which a
+  // crafted link can fill with a token.
+  const leadTo = (page, query) => ({ goTo: `${copy.origin}${page}?${query}#_` });
+
   // A person is looking at the browser here, so whatever happens leads to a page.
   const comeBack = (name) => async (call) => {
     const way = WAYS_BACK[name];
@@ -120,7 +124,7 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
       log.line('return', { ...about, result: why, ...failure });
       // A late return says nothing about the attempt it named.
       const query = new URLSearchParams({ why, ...(why !== 'late' && attempt && titleAndChapter(attempt)) });
-      return { goTo: `${copy.origin}/signin?${query}` };
+      return leadTo('/signin', query);
     }
 
     try {
@@ -132,12 +136,14 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
       const proof = sent.get(way.proof);
       if (!providers[name]) return toSignIn('down');
       if (!proof) return toSignIn('refused');
+      // Or made-up answers would have us ask the provider without end. The attempt stays as it was.
+      if (!attempts.mayTry(state, attempt)) return toSignIn('late');
 
       const who = await providers[name].finish(way.asked(proof, attempt));
       const v = await attempts.answer(state, name, who);
       if (!v) return toSignIn('late');
       log.line('return', { ...about, result: 'ok' });
-      return { goTo: `${copy.origin}/finish?${new URLSearchParams({ a: state, v })}` };
+      return leadTo('/finish', new URLSearchParams({ a: state, v }));
     } catch (error) {
       if (error instanceof SignInError) return toSignIn(error.why, { step: error.step, detail: error.detail });
       log.line('crash', { severity: 'ERROR', route: call.path, name: error?.name });
