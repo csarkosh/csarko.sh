@@ -33,6 +33,10 @@ for wait, typed in spec['steps']:
     if wanted not in screen[at:]:
         break
     at = screen.index(wanted, at) + len(wanted)
+    # No person is this quick. The bash of macOS can lose a Ctrl+C that arrives in the instant between
+    # its question and its read, and then it waits on until another key.
+    if typed.startswith('\x03'):
+        time.sleep(0.5)
     os.write(terminal, typed.encode())
 
 while more():

@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { createApp } from '../src/app.mjs';
-import { Refusal, callerOf, edgeOf } from '../src/http.mjs';
+import { Refusal, callerOf, edgeOf, readBody } from '../src/http.mjs';
 import { createLimits } from '../src/limits.mjs';
 import { createLog } from '../src/log.mjs';
 import { copyOf } from '../copies.mjs';
@@ -292,6 +293,14 @@ test('a body cut off half way runs nothing and is no crash', async () => {
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(ran.length, 0);
   assert.deepEqual(lines, []);
+});
+
+test('reading a body ends, refused, when the sender goes away', { timeout: 5_000 }, async () => {
+  const req = Object.assign(new Readable({ read() {} }), { headers: {} });
+  const reading = readBody(req, 100);
+  req.push('{"a":');
+  req.destroy(new Error('aborted'));
+  await assert.rejects(reading, (error) => error instanceof Refusal && error.status === 400);
 });
 
 test('a crash answers 500 and logs no more than the kind of error', async () => {

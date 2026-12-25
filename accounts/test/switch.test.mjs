@@ -4,8 +4,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import http from 'node:http';
-import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +12,7 @@ import { startLocal } from '../dev.mjs';
 import { createMemoryStore } from '../src/store.mjs';
 import { DATABASES, PROJECT, openStore, runTool } from '../tools/lib.mjs';
 import * as switchTool from '../tools/switch.mjs';
-import { send } from './helpers.mjs';
+import { freePort, send } from './helpers.mjs';
 
 const SWITCH = fileURLToPath(new URL('../tools/switch.mjs', import.meta.url));
 const NUMBER = '0123-abcd-efgh-jkmn';
@@ -139,7 +137,12 @@ function command(args, env) {
 }
 
 test('local: the command changes the running local copy', async (t) => {
-  const local = await startLocal();
+  // As typed, the command looks for the local copy on port 4180 and nowhere else.
+  const local = await startLocal().catch((error) => {
+    if (error.code !== 'EADDRINUSE') throw error;
+    return null;
+  });
+  if (!local) return t.skip('something listens on port 4180: stop the local copy, then run this again');
   t.after(() => local.close());
   assert.deepEqual(await command(['local', 'eu', 'off']), {
     code: 0, stdout: 'sales on, eu off, uk on, recording on, 0 people\n', stderr: '',
@@ -151,10 +154,11 @@ test('local: the command changes the running local copy', async (t) => {
 });
 
 test('the local copy runs a tool only for a request that says it is one', async (t) => {
-  const local = await startLocal({ port: 4183 });
+  const port = await freePort();
+  const local = await startLocal({ port });
   t.after(() => local.close());
-  const post = (body, headers = { 'x-local-tool': '1' }, method = 'POST') => send('http://127.0.0.1:4183/local/tool', {
-    method, headers: { host: 'accounts.csarko.localhost:4183', ...headers }, body,
+  const post = (body, headers = { 'x-local-tool': '1' }, method = 'POST') => send(`http://127.0.0.1:${port}/local/tool`, {
+    method, headers: { host: `accounts.csarko.localhost:${port}`, ...headers }, body,
   });
   const body = JSON.stringify({ tool: 'switch', args: ['uk', 'off'] });
 
@@ -177,10 +181,7 @@ test('the local copy runs a tool only for a request that says it is one', async 
 });
 
 test('local: when nobody answers, it says to start the local copy', async () => {
-  const server = http.createServer();
-  await once(server.listen(0, '127.0.0.1'), 'listening');
-  const { port } = server.address();
-  await new Promise((closed) => server.close(closed));
+  const port = await freePort();
   const lines = [];
   const code = await runTool(switchTool, ['local', 'eu', 'off'], {
     print: (line) => lines.push(line), origin: `http://127.0.0.1:${port}`,

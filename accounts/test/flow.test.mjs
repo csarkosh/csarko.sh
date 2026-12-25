@@ -2,17 +2,10 @@
 // session, who does not, and that whatever does not check out changes nothing.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
-import { existsSync, mkdirSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { startLocal } from '../dev.mjs';
 import { accountNumber } from '../src/people.mjs';
-import { createMemoryStore } from '../src/store.mjs';
-import { createSwitches } from '../src/switches.mjs';
-import { FORM, SUBS, cookiesSet, createBrowser, goAndReturn, leave, newKept, send, signIn } from './helpers.mjs';
+import { FORM, SUBS, cookiesSet, createBrowser, freePort, goAndReturn, leave, newKept, signIn } from './helpers.mjs';
 
 const MINUTE = 60_000;
 const COLLECTIONS = ['attempts', 'identities', 'people', 'sessions', 'switches'];
@@ -26,7 +19,7 @@ let google;
 let apple;
 
 before(async () => {
-  local = await startLocal({ now });
+  local = await startLocal({ port: await freePort(), now });
   ({ google, apple } = local.fakes);
 });
 after(() => local?.close());
@@ -519,29 +512,6 @@ test('closing the EU refuses a new German account and still signs an old one in'
   assert.equal((await ada.call('/api/finish', old.what)).body.done, true);
 });
 
-test('the switches are asked for at most every 30 seconds', async () => {
-  const store = createMemoryStore();
-  let time = 0;
-  const switches = createSwitches({ store, now: () => time });
-  const open = { sales: true, eu: true, uk: true, recording: true, people: [] };
-  assert.deepEqual(await switches.read(), open);
-  await store.set('switches', 'main', { sales: false, people: [ADA] });
-  time = 29_999;
-  assert.deepEqual(await switches.read(), open);
-  time = 30_000;
-  assert.deepEqual(await switches.read(), { ...open, sales: false, people: [ADA] });
-});
-
-test('switches that could not be read are asked for again', async () => {
-  const store = createMemoryStore();
-  const get = store.get;
-  store.get = async () => { throw new Error('down'); };
-  const switches = createSwitches({ store, now: () => 0 });
-  await assert.rejects(switches.read(), /down/);
-  store.get = get;
-  assert.equal((await switches.read()).sales, true);
-});
-
 test('delete and download: the same account goes on, with a fresh session', async () => {
   const ada = browser();
   await signIn(ada);
@@ -613,7 +583,7 @@ test('delete and download need a session, at the start and at the finish', async
 });
 
 test('a copy for listed people only tells anybody else their number', async (t) => {
-  const test = await startLocal({ port: 4181, now, copy: { listedOnly: true } });
+  const test = await startLocal({ port: await freePort(), now, copy: { listedOnly: true } });
   t.after(() => test.close());
   const ada = createBrowser(test.origin);
   const { what } = await goAndReturn(ada);
@@ -638,7 +608,7 @@ test('a copy for listed people only tells anybody else their number', async (t) 
 });
 
 test('a provider without keys is off, and the other still works', async (t) => {
-  const half = await startLocal({ port: 4182, now, keys: { google: { id: 'local-google' } } });
+  const half = await startLocal({ port: await freePort(), now, keys: { google: { id: 'local-google' } } });
   t.after(() => half.close());
   const visitor = createBrowser(half.origin);
   const off = await visitor.call('/api/start', { provider: 'google', keptHash: newKept().keptHash, goal: 'profile' });
@@ -697,8 +667,13 @@ test('nothing logged holds a code, a token, an email, a title or an address', as
   const atApple = await goAndReturn(browser(), { person: 'Cleo' });
   await browser().call('/api/start', { provider: 'ada@example.com', goal: 'noisefloor' });
   secrets.push(gone.id, gone.kept, gone.keptHash, v, ada.cookie('__session'), atApple.id, atApple.v);
-  for (const [, value] of gone.page.text.matchAll(/name="(?:code|state)" value="([^"]+)"/g)) secrets.push(value);
-  for (const [, value] of atApple.page.text.matchAll(/name="(?:code|id_token)" value="([^"]+)"/g)) secrets.push(value);
+  for (const [page, names] of [[gone.page, ['code', 'state']], [atApple.page, ['code', 'id_token']]]) {
+    for (const name of names) {
+      const values = [...page.text.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, 'g'))].map(([, value]) => value);
+      assert.ok(values.length > 0, `no ${name} was found on the provider's page`);
+      secrets.push(...values);
+    }
+  }
 
   const text = local.lines.join('\n');
   for (const secret of secrets) assert.ok(!text.includes(secret), secret);
@@ -716,96 +691,6 @@ test('nothing logged holds a code, a token, an email, a title or an address', as
     entry('return', 'ok', { provider: 'apple' }),
     { event: 'start', result: 'bad-request' },
   ]);
-});
-
-test('the local copy answers five names and no other', async () => {
-  const at = (host, pathname = '/health', address = '127.0.0.1') => send(`http://127.0.0.1:4180${pathname}`,
-    { hostname: address, headers: { host } });
-  for (const address of ['127.0.0.1', '::1']) {
-    assert.equal((await at('accounts.csarko.localhost:4180', '/health', address)).status, 200, address);
-  }
-  for (const host of ['localhost:4180', 'csarko.localhost:4180', 'accounts.csarko.localhost', 'accounts.csarko.sh',
-    'evil.accounts.csarko.localhost:4180', '127.0.0.1:4180']) {
-    assert.equal((await at(host)).status, 404, host);
-  }
-  assert.equal((await at('games.csarko.localhost:4180')).status, 404);
-  assert.equal((await at('accounts.csarko.localhost:4180', '/hooks/nothing')).headers['content-type'],
-    'application/json; charset=utf-8');
-});
-
-test('the local copy sends the files of its folders, and nothing outside them', async (t) => {
-  const accounts = fileURLToPath(new URL('..', import.meta.url));
-  const name = `probe-${process.pid}`;
-  const made = [];
-  function put(file, text) {
-    const folders = [];
-    for (let folder = path.dirname(file); !existsSync(folder); folder = path.dirname(folder)) folders.push(folder);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, text);
-    made.push({ file, folders });
-  }
-  t.after(() => {
-    for (const { file, folders } of made.reverse()) {
-      rmSync(file, { recursive: true, force: true });
-      for (const folder of folders) {
-        try { rmdirSync(folder); } catch { /* something else is in it now */ }
-      }
-    }
-  });
-  put(path.join(accounts, 'public', 'local', `${name}.html`), 'the accounts page');
-  put(path.join(accounts, 'public', 'local', name, 'inside', 'index.html'), 'a folder');
-  put(path.join(accounts, 'test', 'site', `${name}.mjs`), 'export default 1;');
-
-  const get = (host, pathname, method = 'GET') => send('http://127.0.0.1:4180/', {
-    method, path: pathname, headers: { host: `${host}.csarko.localhost:4180` },
-  });
-  const page = await get('accounts', `/${name}`);
-  assert.deepEqual([page.status, page.text, page.headers['content-type'], page.headers['cache-control']],
-    [200, 'the accounts page', 'text/html; charset=utf-8', 'no-cache']);
-  assert.equal((await get('accounts', `/${name}.html?why=late`)).text, 'the accounts page');
-  assert.equal((await get('accounts', `/${name}/inside`)).text, 'a folder');
-  assert.equal((await get('accounts', `/${name}/inside/`)).text, 'a folder');
-  for (const host of ['games', 'films']) {
-    const script = await get(host, `/test/${name}.mjs`);
-    assert.deepEqual([script.status, script.headers['content-type']], [200, 'text/javascript; charset=utf-8'], host);
-  }
-  assert.deepEqual([(await get('games', `/test/${name}.mjs`, 'HEAD')).text, (await get('games', '/', 'POST')).status], ['', 404]);
-
-  for (const [host, pathname] of [
-    ['accounts', '/nothing'], ['accounts', `/${name}/`], ['accounts', '/%'], ['accounts', '/%00'],
-    ['accounts', '*'], ['games', 'http://games.csarko.localhost/'],
-    ['accounts', '/../../package.json'], ['accounts', '/..%2f..%2fpackage.json'], ['games', '/test/../../package.json'],
-    ['games', '/test/..%2f..%2fpackage.json'], ['games', '/test/%2e%2e/%2e%2e/copies.mjs'], ['games', `/${name}`],
-  ]) {
-    assert.equal((await get(host, pathname)).status, 404, `${host} ${pathname}`);
-  }
-});
-
-test('server.mjs runs the same service, and a local one listens on 127.0.0.1 only', async () => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.mjs', import.meta.url))], {
-    env: { COPY: 'local', PORT: '0', KEYS: '{"apple":{"id":"an-id"}}' },
-    stdio: ['ignore', 'pipe', 'inherit'],
-    timeout: 10_000,
-  });
-  try {
-    const [first] = await once(child.stdout.setEncoding('utf8'), 'data');
-    const { port } = JSON.parse(first);
-    const start = (provider) => send(`http://127.0.0.1:${port}/api/start`, {
-      method: 'POST',
-      headers: { origin: local.origin },
-      body: JSON.stringify({ provider, keptHash: newKept().keptHash, goal: 'profile' }),
-    });
-    assert.deepEqual(JSON.parse((await start('google')).text), { error: 'off' });
-    const { url } = JSON.parse((await start('apple')).text);
-    assert.match(url, /^https:\/\/appleid\.apple\.com\/auth\/authorize\?/);
-    assert.equal(new URL(url).searchParams.get('redirect_uri'), `${local.origin}/auth/apple`);
-    await assert.rejects(send(`http://[::1]:${port}/health`), /ECONNREFUSED/);
-    const closed = once(child, 'exit');
-    child.kill('SIGTERM');
-    await closed;
-  } finally {
-    if (child.exitCode === null) child.kill('SIGKILL');
-  }
 });
 
 // Last, so that it sees every answer of this file.

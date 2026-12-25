@@ -4,14 +4,14 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, writeFileSync,
+  copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startLocal } from '../dev.mjs';
 import { createShell } from './shell.mjs';
-import { send } from './helpers.mjs';
+import { freePort, send } from './helpers.mjs';
 
 const accounts = fileURLToPath(new URL('..', import.meta.url));
 const read = (name) => readFileSync(path.join(accounts, name), 'utf8');
@@ -70,29 +70,20 @@ test('the two entries differ in the site, the folder, the service and the test s
 });
 
 test('the local copy sends the live headers with its files, without upgrading to https', async (t) => {
-  const made = [];
-  function put(name) {
-    const file = path.join(accounts, 'public', 'local', name);
-    const folders = [];
-    for (let folder = path.dirname(file); !existsSync(folder); folder = path.dirname(folder)) folders.push(folder);
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, 'probe');
-    made.push({ file, folders });
+  // Files in a folder of its own; the headers still come from the real firebase.json.
+  const folder = mkdtempSync(path.join(tmpdir(), 'accounts-headers-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const name = 'probe';
+  for (const file of [`${name}.html`, `assets/${name}.js`, `v1/${name}.js`]) {
+    mkdirSync(path.dirname(path.join(folder, 'public', 'local', file)), { recursive: true });
+    writeFileSync(path.join(folder, 'public', 'local', file), 'probe');
   }
-  t.after(() => {
-    for (const { file, folders } of made.reverse()) {
-      rmSync(file, { force: true });
-      for (const folder of folders) {
-        try { rmdirSync(folder); } catch { /* something else is in it now */ }
-      }
-    }
-  });
-  const name = `headers-${process.pid}`;
-  for (const file of [`${name}.html`, `assets/${name}.js`, `v1/${name}.js`]) put(file);
-  const local = await startLocal({ port: 4184 });
+  const port = await freePort();
+  const local = await startLocal({ port, folder });
   t.after(() => local.close());
   const get = async (pathname) => {
-    const { status, headers } = await send(`http://127.0.0.1:4184${pathname}`, { headers: { host: 'accounts.csarko.localhost:4184' } });
+    const host = `accounts.csarko.localhost:${port}`;
+    const { status, headers } = await send(`http://127.0.0.1:${port}${pathname}`, { headers: { host } });
     assert.equal(status, 200, pathname);
     return headers;
   };

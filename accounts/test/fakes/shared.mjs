@@ -9,8 +9,8 @@ export const random = () => randomBytes(32).toString('base64url');
 
 const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-// Made once, as this file loads, for all the fakes of a process. Making a key holds Node up, and on
-// macOS a connection opened just after such a pause can wait for ever.
+// Made once, as this file loads, for all the fakes of a process. Made later, some test runs on macOS
+// hung at their first request, and nobody found out why.
 const pair = () => generateKeyPairSync('rsa', { modulusLength: 2048 });
 const own = pair();
 const other = pair();

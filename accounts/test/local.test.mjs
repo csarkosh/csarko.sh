@@ -1,0 +1,108 @@
+// The local copy: which names it answers and which files it sends, and server.mjs run as one.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { copyOf } from '../copies.mjs';
+import { startLocal } from '../dev.mjs';
+import { freePort, newKept, send } from './helpers.mjs';
+
+test('the local copy answers five names and no other', async (t) => {
+  const port = await freePort();
+  const local = await startLocal({ port });
+  t.after(() => local.close());
+  const at = (host, pathname = '/health', address = '127.0.0.1') => send(`http://127.0.0.1:${port}${pathname}`,
+    { hostname: address, headers: { host } });
+  for (const address of ['127.0.0.1', '::1']) {
+    assert.equal((await at(`accounts.csarko.localhost:${port}`, '/health', address)).status, 200, address);
+  }
+  for (const host of [`localhost:${port}`, `csarko.localhost:${port}`, 'accounts.csarko.localhost', 'accounts.csarko.sh',
+    `evil.accounts.csarko.localhost:${port}`, `127.0.0.1:${port}`]) {
+    assert.equal((await at(host)).status, 404, host);
+  }
+  assert.equal((await at(`games.csarko.localhost:${port}`)).status, 404);
+  assert.equal((await at(`accounts.csarko.localhost:${port}`, '/hooks/nothing')).headers['content-type'],
+    'application/json; charset=utf-8');
+});
+
+test('the local copy sends the files of its folders, and nothing outside them', async (t) => {
+  // A folder of its own in place of accounts/, with the fronts' folder beside it.
+  const root = mkdtempSync(path.join(tmpdir(), 'accounts-local-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const name = 'probe';
+  function put(file, text) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  put(`accounts/public/local/${name}.html`, 'the accounts page');
+  put(`accounts/public/local/${name}/inside/index.html`, 'a folder');
+  put(`accounts/test/site/${name}.mjs`, 'export default 1;');
+  put('accounts/sample/index.html', 'the sample');
+  put('fronts/public/games/index.html', 'the games page');
+  put('fronts/public/films/index.html', 'the films page');
+  // In no folder that is served: what the ways out below would reach.
+  put('accounts/package.json', '{}');
+  put('accounts/copies.mjs', 'export {};');
+
+  const port = await freePort();
+  const local = await startLocal({ port, folder: path.join(root, 'accounts') });
+  t.after(() => local.close());
+  const get = (host, pathname, method = 'GET') => send(`http://127.0.0.1:${port}/`, {
+    method, path: pathname, headers: { host: `${host}.csarko.localhost:${port}` },
+  });
+  const page = await get('accounts', `/${name}`);
+  assert.deepEqual([page.status, page.text, page.headers['content-type'], page.headers['cache-control']],
+    [200, 'the accounts page', 'text/html; charset=utf-8', 'no-cache']);
+  assert.equal((await get('accounts', `/${name}.html?why=late`)).text, 'the accounts page');
+  assert.equal((await get('accounts', `/${name}/inside`)).text, 'a folder');
+  assert.equal((await get('accounts', `/${name}/inside/`)).text, 'a folder');
+  for (const host of ['games', 'films']) {
+    const script = await get(host, `/test/${name}.mjs`);
+    assert.deepEqual([script.status, script.headers['content-type']], [200, 'text/javascript; charset=utf-8'], host);
+    assert.equal((await get(host, '/')).text, `the ${host} page`);
+    assert.equal((await get(host, '/account-sample/')).text, 'the sample');
+  }
+  assert.deepEqual([(await get('games', `/test/${name}.mjs`, 'HEAD')).text, (await get('games', '/', 'POST')).status], ['', 404]);
+
+  for (const [host, pathname] of [
+    ['accounts', '/nothing'], ['accounts', `/${name}/`], ['accounts', '/%'], ['accounts', '/%00'],
+    ['accounts', '*'], ['games', 'http://games.csarko.localhost/'],
+    ['accounts', '/../../package.json'], ['accounts', '/..%2f..%2fpackage.json'], ['games', '/test/../../package.json'],
+    ['games', '/test/..%2f..%2fpackage.json'], ['games', '/test/%2e%2e/%2e%2e/copies.mjs'], ['games', `/${name}`],
+  ]) {
+    assert.equal((await get(host, pathname)).status, 404, `${host} ${pathname}`);
+  }
+});
+
+test('server.mjs runs the same service, and a local one listens on 127.0.0.1 only', async () => {
+  // A local copy answers to this origin whatever port it listens on.
+  const { origin } = copyOf('local');
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.mjs', import.meta.url))], {
+    env: { COPY: 'local', PORT: '0', KEYS: '{"apple":{"id":"an-id"}}' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+    timeout: 10_000,
+  });
+  try {
+    const [first] = await once(child.stdout.setEncoding('utf8'), 'data');
+    const { port } = JSON.parse(first);
+    const start = (provider) => send(`http://127.0.0.1:${port}/api/start`, {
+      method: 'POST',
+      headers: { origin },
+      body: JSON.stringify({ provider, keptHash: newKept().keptHash, goal: 'profile' }),
+    });
+    assert.deepEqual(JSON.parse((await start('google')).text), { error: 'off' });
+    const { url } = JSON.parse((await start('apple')).text);
+    assert.match(url, /^https:\/\/appleid\.apple\.com\/auth\/authorize\?/);
+    assert.equal(new URL(url).searchParams.get('redirect_uri'), `${origin}/auth/apple`);
+    await assert.rejects(send(`http://[::1]:${port}/health`), /ECONNREFUSED/);
+    const closed = once(child, 'exit');
+    child.kill('SIGTERM');
+    await closed;
+  } finally {
+    if (child.exitCode === null) child.kill('SIGKILL');
+  }
+});

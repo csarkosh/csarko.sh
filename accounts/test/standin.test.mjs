@@ -130,6 +130,18 @@ for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
   });
 }
 
+for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
+  test(`${name}: a browser that refuses storage still gets its tab and an owned pass`, () => {
+    Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('refused'); }, configurable: true });
+    const changed = mock.fn();
+    assert.equal(start('noisefloor', { changed }), 'tab');
+    assert.deepEqual(timers.map((timer) => timer.ms), [2000]);
+    runTimers();
+    assert.equal(changed.mock.callCount(), 1);
+    assert.equal(changed.mock.calls[0].arguments[0].state, 'owned');
+  });
+}
+
 test('the mark is one 28 px circle in the slot', () => {
   const slot = {
     children: [],

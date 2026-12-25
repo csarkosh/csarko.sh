@@ -264,6 +264,20 @@ test('Google refuses a wrong secret, verifier, return address or code', async ()
   await assert.rejects(elsewhere.finish({ code: another, verifier: VERIFIER, nonce: NONCE }), grant);
 });
 
+test('Google refuses a code that comes with no verifier', async () => {
+  const world = await fakeOf(createFakeGoogle);
+  const { id, secret, redirectUri } = world.fake.client;
+  async function exchange(more) {
+    const { code } = await askedGoogle(google(world));
+    const sent = { grant_type: 'authorization_code', client_id: id, client_secret: secret, redirect_uri: redirectUri, code };
+    const answer = await fetch(world.fake.endpoints.token, { method: 'POST', body: new URLSearchParams({ ...sent, ...more }) });
+    return [answer.status, (await answer.json()).error];
+  }
+  assert.deepEqual(await exchange({}), [400, 'invalid_grant']);
+  // The same request with the verifier goes through, so nothing else was wrong with it.
+  assert.deepEqual(await exchange({ code_verifier: VERIFIER }), [200, undefined]);
+});
+
 test("the fakes' pages refuse an unknown client and another return address", async () => {
   for (const [create, provider] of [[createFakeGoogle, google], [createFakeApple, apple]]) {
     const world = await fakeOf(create);
@@ -426,7 +440,10 @@ function handClock(t) {
   t.mock.method(globalThis, 'setTimeout', (run, ms, ...rest) => {
     if (!(ms >= 5000)) return real(run, ms, ...rest);
     waits.push({ run, due: passed + ms });
-    return {}; // clearTimeout takes it and does nothing
+    // A real timer, so that a library can call unref on it, stopped at once so that none is left.
+    const timer = real(() => {}, ms);
+    clearTimeout(timer);
+    return timer;
   });
   t.mock.method(AbortSignal, 'timeout', (ms) => {
     const controller = new AbortController();

@@ -123,8 +123,9 @@ async function sendFile(req, res, folders, headersFor = () => ({})) {
 /**
  * `copy` replaces fields of the local copy, `keys` replaces a provider's keys (null turns it off)
  * and `timeout` is how long a provider is waited for. `print` gets each log line as it is written.
+ * `folder` is where the files it serves are: its public/local, sample, test/site and ../fronts/public.
  */
-export async function startLocal({ port = 4180, now = Date.now, copy: changes, keys, timeout, print } = {}) {
+export async function startLocal({ port = 4180, now = Date.now, copy: changes, keys, timeout, print, folder = HERE } = {}) {
   const at = (name) => `http://${name}.csarko.localhost:${port}`;
   const copy = { ...copyOf('local'), origin: at('accounts'), games: at('games'), films: at('films'), ...changes };
   const store = createMemoryStore();
@@ -159,11 +160,11 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
   });
 
   const front = (name) => [
-    ['/account-sample/', path.join(HERE, 'sample')],
-    ['/test/', path.join(HERE, 'test', 'site')],
-    ['/', path.join(HERE, '..', 'fronts', 'public', name)],
+    ['/account-sample/', path.join(folder, 'sample')],
+    ['/test/', path.join(folder, 'test', 'site')],
+    ['/', path.join(folder, '..', 'fronts', 'public', name)],
   ];
-  const own = [['/', path.join(HERE, 'public', 'local')]];
+  const own = [['/', path.join(folder, 'public', 'local')]];
   const headers = await hostingHeaders();
   const handlers = {
     accounts: (req, res) => {

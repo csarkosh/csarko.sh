@@ -11,8 +11,9 @@ const CALLER_AN_HOUR = 60;
 const EDGE_AN_HOUR = 6_000;
 
 export function createLimits({ now = Date.now, log }) {
-  // To the times of the allowed starts, oldest first. A refused start is not written down, so
-  // made-up callers cannot grow these past what the totals let through.
+  // `callers` maps a right-most address with a caller behind it, written "edge caller", and `edges` a
+  // right-most address alone, each to the times of its allowed starts, oldest first. A refused start
+  // is not written down, so made-up callers cannot grow these past what the totals let through.
   const callers = new Map();
   const edges = new Map();
   let alertedAt = -Infinity;

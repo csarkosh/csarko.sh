@@ -5,7 +5,9 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import http from 'node:http';
+import net from 'node:net';
 import { TERMS_VERSION } from '../copies.mjs';
 
 export const SUBS = {
@@ -42,6 +44,15 @@ function formOf(page, label) {
     return { method: method.toUpperCase(), action: unescaped(action), fields: new URLSearchParams(fields) };
   }
   throw new Error(`the page has no button ${label}`);
+}
+
+/** A port that nothing listens on, asked of the system, so that no two tests share one. */
+export async function freePort() {
+  const server = net.createServer();
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  const { port } = server.address();
+  await new Promise((closed) => server.close(closed));
+  return port;
 }
 
 // A new connection each time: a test may close one local copy and start another on its port.
