@@ -17,15 +17,41 @@ mock_provider "google" {
 
 mock_provider "google-beta" {}
 
-# Stated here so that an owner's terraform.tfvars changes nothing below. `first_apply` is not
-# stated: the runs check what it does when nobody sets it.
+# Every variable is stated here, so that an owner's terraform.tfvars changes nothing below, but
+# `first_apply`: the runs check what it does when nobody sets it.
 variables {
-  snapshot_caller    = "snapshot-caller@example.invalid"
+  project_id         = "csarko-accounts"
+  region             = "us-west1"
+  aws_region         = "us-west-1"
+  domain_name        = "csarko.sh"
+  monthly_budget_usd = 5
   billing_account_id = ""
+  snapshot_caller    = "snapshot-caller@example.invalid"
 }
 
 run "a_later_apply" {
   command = plan
+
+  # Each site with an address of its own, so that the two cannot be crossed unseen.
+  override_module {
+    target = module.hosting_live
+    outputs = {
+      site_id              = "csarko-accounts"
+      default_url          = "https://live-site.example.invalid"
+      custom_domain_state  = {}
+      required_dns_updates = []
+    }
+  }
+
+  override_module {
+    target = module.hosting_test
+    outputs = {
+      site_id              = "csarko-accounts-test"
+      default_url          = "https://test-site.example.invalid"
+      custom_domain_state  = {}
+      required_dns_updates = []
+    }
+  }
 
   # ---- keys ----
 
@@ -63,16 +89,6 @@ run "a_later_apply" {
   assert {
     condition     = alltrue([for m in google_project_iam_member.data : length(m.condition) == 1 && m.condition[0].title != ""])
     error_message = "a data role without a titled condition"
-  }
-
-  assert {
-    condition     = google_project_iam_member.snapshot.member == "serviceAccount:snapshot-caller@example.invalid" && google_project_iam_member.snapshot.role == "roles/datastore.viewer"
-    error_message = "admin's service account must only view the data"
-  }
-
-  assert {
-    condition     = length(google_project_iam_member.snapshot.condition) == 1 && google_project_iam_member.snapshot.condition[0].title != "" && google_project_iam_member.snapshot.condition[0].expression == "resource.name == \"projects/csarko-accounts/databases/(default)\""
-    error_message = "admin's service account must read (default) only"
   }
 
   assert {
@@ -221,6 +237,19 @@ run "a_later_apply" {
   }
 
   assert {
+    condition = { for k, r in aws_route53_record.hosting : k => join(" ", r.records) } == {
+      live = "live-site.example.invalid"
+      test = "test-site.example.invalid"
+    }
+    error_message = "each address must lead to its own copy's site"
+  }
+
+  assert {
+    condition     = output.default_url_live == "https://live-site.example.invalid" && output.default_url_test == "https://test-site.example.invalid"
+    error_message = "the sites' own addresses are wrong in the outputs"
+  }
+
+  assert {
     condition = [output.project_id, output.region, output.service_live, output.service_test, output.site_live, output.site_test, output.url_live, output.url_test] == [
       "csarko-accounts", "us-west1", "accounts", "accounts-test", "csarko-accounts", "csarko-accounts-test", "https://accounts.csarko.sh", "https://accounts-test.csarko.sh",
     ]
@@ -252,6 +281,12 @@ run "the_first_apply" {
     }
     error_message = "a new project's services would find no version, or Google would be asked to destroy one"
   }
+
+  # Asked here, of the real modules: in the first run a stand-in answers for them.
+  assert {
+    condition     = output.site_live == "csarko-accounts" && output.site_test == "csarko-accounts-test"
+    error_message = "each hosting module must be given its own copy's site"
+  }
 }
 
 run "with_a_billing_account" {
@@ -259,6 +294,7 @@ run "with_a_billing_account" {
 
   variables {
     billing_account_id = "000000-000000-000000"
+    monthly_budget_usd = 8
   }
 
   assert {
@@ -267,8 +303,8 @@ run "with_a_billing_account" {
   }
 
   assert {
-    condition     = google_billing_budget.project[0].amount[0].specified_amount[0].units == "5" && google_billing_budget.project[0].amount[0].specified_amount[0].currency_code == "USD"
-    error_message = "the budget is 5 dollars"
+    condition     = google_billing_budget.project[0].amount[0].specified_amount[0].units == "8" && google_billing_budget.project[0].amount[0].specified_amount[0].currency_code == "USD"
+    error_message = "the budget is what monthly_budget_usd says, in dollars"
   }
 
   assert {

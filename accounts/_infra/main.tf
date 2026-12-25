@@ -221,19 +221,6 @@ resource "google_project_iam_member" "data" {
   depends_on = [google_firestore_database.live, google_firestore_database.test]
 }
 
-# Admin's service (another project) takes its daily counts from the live data.
-resource "google_project_iam_member" "snapshot" {
-  project = var.project_id
-  role    = "roles/datastore.viewer"
-  member  = "serviceAccount:${var.snapshot_caller}"
-  condition {
-    title      = "live database only"
-    expression = "resource.name == \"projects/${var.project_id}/databases/${local.copies.live.database}\""
-  }
-
-  depends_on = [google_firestore_database.live]
-}
-
 # Images are built as an account of their own: without one, a build runs as the project's
 # default account, which a new project may not have or which may do far too much.
 resource "google_service_account" "build" {

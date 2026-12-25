@@ -46,6 +46,6 @@ variable "billing_account_id" {
 }
 
 variable "snapshot_caller" {
-  description = "Email of the service account admin's service runs as, in another project: it may read the live database, and both services are told it as SNAPSHOT_CALLER."
+  description = "Email of the service account admin's service runs as, in another project: both services are told it as SNAPSHOT_CALLER. This Terraform gives that account no role."
   type        = string
 }
