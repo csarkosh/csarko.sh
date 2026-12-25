@@ -56,11 +56,12 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
 
   const done = (attempt, person) => ({ body: { done: true, next: afterFinish.get(attempt.goal)(attempt, person) } });
 
-  // A used attempt answers only to a browser signed in to the account it was used for. A session made
-  // before the use is the one the first answer was to replace, so that answer never arrived.
-  async function again(attempt, person, session) {
+  // A used attempt says "done" again only to a browser signed in to the account it was used for. It
+  // gives no new value, even where the first answer never arrived: nothing limits how often this is
+  // called, so it must not write.
+  function again(attempt, person) {
     if (!attempt?.usedAt || person?.number !== attempt.person) throw late();
-    return session.at < attempt.usedAt ? welcome(attempt, person, session) : done(attempt, person);
+    return done(attempt, person);
   }
 
   // Marks the attempt used, once, in one transaction with whatever `write` does, and gives the
@@ -138,10 +139,8 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
   };
 
   // Done, with a new value for the session, which every sign-in gives, and the mark that goes with it.
-  async function welcome(attempt, person, session) {
-    // A sign-in to delete or download does not choose how long to stay: that stays as it was.
-    const keep = NEEDS_SESSION.has(attempt.goal) ? session.keep : attempt.keep;
-    const { token } = await sessions.start(person.number, { how: 'google', keep, from: session?.id ?? null });
+  async function welcome(attempt, person, { keep, from }) {
+    const { token } = await sessions.start(person.number, { how: 'google', keep, from });
     const hint = { letter: letterOf(person), record: person.record, n: person.n, keep };
     return { ...done(attempt, person), cookies: [sessionCookie(token, { keep }), hintCookie(copy, hint)] };
   }
@@ -151,7 +150,7 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     const attempt = await attempts.proven(id, v, kept);
     if (!attempt) throw late();
     about.goal = attempt.goal;
-    if (attempt.usedAt) return again(attempt, person, session);
+    if (attempt.usedAt) return again(attempt, person);
 
     const { who } = attempt;
     about.provider = who.provider;
@@ -163,9 +162,9 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     if (NEEDS_SESSION.has(attempt.goal)) {
       if (!person) throw new Refusal(401, 'signed-out');
       if (number !== attempt.whose || person.number !== attempt.whose) throw new Refusal(409, 'other-account');
-      if (!await spend(id, async () => person)) return again(await attempts.read(id), person, session);
-      // Nothing on the account changes.
-      return welcome(attempt, person, session);
+      if (!await spend(id, async () => person)) return again(await attempts.read(id), person);
+      // Nothing on the account changes. The session is kept as the one it replaces was.
+      return welcome(attempt, person, { keep: session.keep, from: session.id });
     }
 
     if (!known && (form === undefined || form === null)) {
@@ -178,14 +177,14 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
       if (!found) throw late();
       return found;
     });
-    if (!spent) return again(await attempts.read(id), person, session);
+    if (!spent) return again(await attempts.read(id), person);
 
     // An address can change at Google. Only an account that goes by the ID follows it: any other
     // keeps the address it was made with.
     const byId = spent.number === accountNumber('google', who.sub);
     const signedIn = await people.touch(spent.number, byId ? { email: who.email } : {});
     if (!signedIn) throw late(); // the account was deleted meanwhile
-    return welcome(attempt, signedIn, session);
+    return welcome(attempt, signedIn, { keep: attempt.keep, from: session?.id ?? null });
   }
 
   // One line for each call, with nothing of the person or the title in it.

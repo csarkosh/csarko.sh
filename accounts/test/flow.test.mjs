@@ -88,8 +88,6 @@ const opens = async (value) => {
   const body = { provider: 'google', keptHash: newKept().keptHash, goal: 'delete' };
   return (await browser().call('/api/start', body, { headers: { cookie: `__session=${value}` } })).status;
 };
-// The row of a value of the session cookie, read without using it.
-const rowOf = (value) => local.store.get('sessions', createHash('sha256').update(value).digest('hex'));
 const logged = () => local.lines.map((line) => {
   const { severity, ...rest } = JSON.parse(line);
   return rest;
@@ -155,7 +153,7 @@ test('the attempt holds hashes, and less at each step', async () => {
 
   await ada.call('/api/finish', { id: gone.id, v, kept: gone.kept, form: FORM });
   assert.deepEqual(await attempt(), {
-    goal: 'profile', title: 'noisefloor', chapter: 'live', keep: true, keptHash: gone.keptHash, vHash, person: ADA,
+    goal: 'profile', title: 'noisefloor', chapter: 'live', keptHash: gone.keptHash, vHash, person: ADA,
     usedAt: new Date(clock), endsAt: new Date(clock + 60 * MINUTE),
   });
 });
@@ -410,57 +408,33 @@ test('an answer that got lost: the old value goes on, and a second sign-in works
   assert.equal(await opens(old), 401);
 });
 
-test('an answer that got lost: asking again gives the new value, kept as was asked', async () => {
-  const ada = browser();
-  await signIn(ada);
-  const old = ada.cookie('__session');
-  clock += MINUTE;
-  const { what } = await goAndReturn(ada, { keep: true });
-  // As above: the cookies of this answer never reach her browser.
-  await browser().call('/api/finish', what, { headers: { cookie: `__session=${old}` } });
-  assert.equal(ada.cookie('__session'), old);
+test('a finish that is repeated writes nothing, however often', async () => {
+  for (const [goal, next] of [['profile', '/'], ['delete', '/?then=delete'], ['download', '/?then=download']]) {
+    await wipe(local);
+    const ada = browser();
+    await signIn(ada);
+    const old = ada.cookie('__session');
+    clock += MINUTE;
+    const { what } = await goAndReturn(ada, { goal, keep: true });
+    // As above: the cookies of this answer never reach her browser.
+    await browser().call('/api/finish', what, { headers: { cookie: `__session=${old}` } });
+    const stored = await everything();
 
-  const again = await ada.call('/api/finish', what);
-  assert.deepEqual(answered(again), [200, { done: true, next: '/' }]);
-  assert.equal(again.cookies.length, 2);
-  const fresh = ada.cookie('__session');
-  assert.notEqual(fresh, old);
-  for (const name of ['__session', 'cs_account_local']) assert.equal(ada.attributes(name)['max-age'], '15552000', name);
-  assert.equal(await opens(old), 200);
-  assert.equal(await opens(fresh), 200);
-  assert.equal(await opens(old), 401);
-
-  const third = await ada.call('/api/finish', what);
-  assert.deepEqual(answered(third), [200, { done: true, next: '/' }]);
-  assert.deepEqual(third.cookies, []);
-  assert.equal(ada.cookie('__session'), fresh);
-  assert.deepEqual(answered(await browser().call('/api/finish', what)), late);
-});
-
-test('delete and download: asking again after a lost answer gives a new value, kept as the old one was', async () => {
-  for (const goal of ['delete', 'download']) {
-    for (const keep of [true, false]) {
-      await wipe(local);
-      const ada = browser();
-      await signIn(ada, { keep });
-      const old = ada.cookie('__session');
-      const account = await local.store.get('people', ADA);
-      clock += MINUTE;
-      const { what } = await goAndReturn(ada, { goal, keep: !keep });
-      await browser().call('/api/finish', what, { headers: { cookie: `__session=${old}` } });
-      clock += MINUTE;
-
+    for (let time = 1; time <= 20; time += 1) {
       const again = await ada.call('/api/finish', what);
-      assert.deepEqual(answered(again), [200, { done: true, next: `/?then=${goal}` }], `${goal} ${keep}`);
-      assert.equal(again.cookies.length, 2);
-      assert.notEqual(ada.cookie('__session'), old);
-      for (const name of ['__session', 'cs_account_local']) {
-        assert.equal(ada.attributes(name)['max-age'], keep ? '15552000' : undefined, `${name} ${keep}`);
-      }
-      const made = await rowOf(ada.cookie('__session'));
-      assert.deepEqual([made.keep, made.at], [keep, new Date(clock)]);
-      assert.deepEqual(await local.store.get('people', ADA), account);
+      assert.deepEqual(answered(again), [200, { done: true, next }], `${goal} ${time}`);
+      assert.deepEqual(again.cookies, [], `${goal} ${time}`);
     }
+    assert.deepEqual(await everything(), stored, goal);
+    assert.equal(ada.cookie('__session'), old);
+
+    assert.equal(await opens(old), 200);
+    await signIn(ada, { keep: true });
+    const fresh = ada.cookie('__session');
+    assert.notEqual(fresh, old);
+    assert.equal(ada.attributes('__session')['max-age'], '15552000', goal);
+    assert.equal(await opens(fresh), 200);
+    assert.equal(await opens(old), 401);
   }
 });
 
@@ -872,14 +846,13 @@ test('delete finished twice at once: both calls say done', async () => {
     const done = await Promise.all([1, 2].map(() => own.call('/api/finish', what))).finally(undo);
     const deleted = [200, { done: true, next: '/?then=delete' }];
     assert.deepEqual(done.map(answered), [deleted, deleted], person);
-    // Either call may be the one whose answer the browser keeps, so both give a new value.
-    assert.deepEqual(done.map((answer) => answer.cookies.length), [2, 2]);
+    assert.deepEqual(done.map((answer) => answer.cookies.length).sort(), [0, 2]);
     assert.equal(await opens(own.cookie('__session')), 200);
     assert.equal(await opens(old), 401);
   }
 });
 
-test('a sign-in finished twice at once by a browser that is signed in: both calls give a new value', async () => {
+test('a sign-in finished twice at once by a browser that is signed in: both calls say done', async () => {
   const ada = browser();
   await signIn(ada);
   const old = ada.cookie('__session');
@@ -888,7 +861,7 @@ test('a sign-in finished twice at once by a browser that is signed in: both call
   const undo = together('attempts');
   const done = await Promise.all([1, 2].map(() => ada.call('/api/finish', what))).finally(undo);
   assert.deepEqual(done.map(answered), [[200, { done: true, next: '/' }], [200, { done: true, next: '/' }]]);
-  assert.deepEqual(done.map((answer) => answer.cookies.length), [2, 2]);
+  assert.deepEqual(done.map((answer) => answer.cookies.length).sort(), [0, 2]);
   assert.equal(await opens(ada.cookie('__session')), 200);
   assert.equal(await opens(old), 401);
 });

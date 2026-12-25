@@ -25,6 +25,11 @@ test('the longest address that is taken', () => {
   assert.equal(`${local}@${domain}`.length, 254);
   assert.equal(readAddress(`${local}@${domain}`).address, `${local}@${domain}`);
   assert.equal(readAddress(`${local}@d${domain}`), null);
+  // A domain can also get shorter on its way into ASCII: soft hyphens are dropped. The length as typed counts too.
+  const hyphens = (count) => `sam@${'\u00AD'.repeat(count)}example.com`;
+  assert.equal(hyphens(239).length, 254);
+  assert.equal(readAddress(hyphens(239)).address, 'sam@example.com');
+  assert.equal(readAddress(hyphens(240)), null);
 });
 
 test('a part of the domain is at most 63 long, also when it grew on its way into ASCII', () => {
