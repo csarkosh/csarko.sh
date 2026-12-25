@@ -4,6 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawnSync } from 'node:child_process';
+import { rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createShell } from './shell.mjs';
@@ -173,8 +175,20 @@ test('a stored value that is neither the document nor unset stops it before it a
     assert.ok(!screen.includes('hush'), screen);
     assert.ok(!screen.includes(QUESTIONS[0]), screen);
     assert.match(screen, /Nothing was changed/);
+    // The warning comes before the command that empties it.
+    assert.match(screen, /drops every key it holds[\s\S]*printf unset \| gcloud secrets versions add stand-in-keys-test /);
     assert.deepEqual(changed(shell), []);
   }
+});
+
+test('when node fails for another reason, it says to run it again and nothing of emptying', async (t) => {
+  const shell = shellFor(t, { stored: JSON.stringify(STORED), fail: ['node'] });
+  const { screen, code } = await keys(shell, []);
+  assert.equal(code, 1, screen);
+  assert.match(screen, /run this again.*Nothing was changed/);
+  assert.doesNotMatch(screen, /unset|versions add|drops every key/);
+  assert.ok(!screen.includes(QUESTIONS[0]), screen);
+  assert.deepEqual(changed(shell), []);
 });
 
 test('bash -x shows no value', async (t) => {
@@ -210,6 +224,50 @@ test('the terminal echoes again afterwards, also after a refusal', async (t) => 
     assert.match(screen, typed.length === 1 ? /type the Google client ID again/ : /Nothing was typed/);
     assert.match(screen, /\secho\s/);
     assert.doesNotMatch(screen, /\s-echo\s/);
+  }
+});
+
+// keys.sh, then what the owner's shell would do after it: read what is waiting in the same terminal.
+const THEN_READ = ['-c', '/bin/bash "$1" test; echo "ended with $?"; printf "next> "; IFS= read -r -t 5 rest; echo "left: [$rest]"; stty -a', 'bash', KEYS];
+
+function assertGivenBack(screen) {
+  assert.match(screen, /\secho\s/);
+  assert.doesNotMatch(screen, /\s-echo\s/);
+  assert.match(screen, /\sicanon\s/);
+  assert.doesNotMatch(screen, /-icanon/);
+}
+
+test('what was typed ahead never reaches the shell after it, whatever ends the script', async (t) => {
+  const ahead = 'GOCSPX-made-up-typed-ahead';
+  const all = answering(TYPED.id, TYPED.secret, `${TYPED.apple}\r${ahead}`);
+  for (const [what, answers, typed, status] of [
+    ['a refusal, a whole line behind it', {}, [[QUESTIONS[0], `wrong\r${ahead}\r`]], 1],
+    ['a refusal, half a line behind it', {}, [[QUESTIONS[0], `wrong\r${ahead}`]], 1],
+    ['a failure before any question', { fail: ['gcloud secrets versions access'] }, [['Reading', `${ahead}\r`]], 1],
+    ['Ctrl+C', {}, [[QUESTIONS[0], `\x03${ahead}\r`]], 130],
+    ['a run that went well', {}, all, 0],
+    // That loop reads the list of versions, not the terminal.
+    ['a failure inside the loop over the older versions', { fail: ['gcloud secrets versions destroy'] }, all, 1],
+  ]) {
+    const shell = shellFor(t, answers);
+    const { screen } = await keys(shell, [...typed, ['next> ', '\r']], { argv: THEN_READ });
+    assert.match(screen, new RegExp(`ended with ${status}\\b`), `${what}\n${screen}`);
+    assert.match(screen, /left: \[\]/, `${what}\n${screen}`);
+    assert.ok(!screen.includes(ahead), `${what}\n${screen}`);
+    assertGivenBack(screen);
+  }
+});
+
+test('when what was typed ahead cannot be dropped, the script still ends as it did', async (t) => {
+  for (const [typed, status] of [[['', '', ''], 0], [['wrong'], 1]]) {
+    const shell = shellFor(t);
+    // Not written through the link, which leads to the system's own cat.
+    rmSync(path.join(shell.env.PATH, 'cat'));
+    writeFileSync(path.join(shell.env.PATH, 'cat'), '#!/bin/sh\nexit 7\n', { mode: 0o755 });
+    const argv = ['-c', '/bin/bash "$1" test; echo "ended with $?"; stty -a', 'bash', KEYS];
+    const { screen } = await keys(shell, answering(...typed), { argv });
+    assert.match(screen, new RegExp(`ended with ${status}\\b`), screen);
+    assertGivenBack(screen);
   }
 });
 

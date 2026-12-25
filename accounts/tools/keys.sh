@@ -29,7 +29,18 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 # Echo is off from here to the end, so that what is pasted before its question is asked is not
 # shown either.
 terminal="$(stty -g)"
-trap 'stty "$terminal"' EXIT
+# Lines that were typed or pasted ahead and never read are dropped before the echo comes back, or
+# the owner's shell would show them, run them and keep them in its history. With `min 0 time 1`
+# `cat` ends after a tenth of a second of nothing. Fd 3 is the terminal also where the script ends
+# inside something that reads other input. A second Ctrl+C must not leave the terminal half given
+# back, and nothing in here may change the exit code.
+give_back() {
+  trap '' HUP INT TERM
+  { stty -icanon min 0 time 1 && cat >/dev/null; } <&3 2>/dev/null || true
+  stty "$terminal" <&3 || true
+}
+exec 3<&0
+trap give_back EXIT
 trap 'exit 130' HUP INT TERM
 stty -echo
 
@@ -49,6 +60,7 @@ secret="$(tf "keys_$copy")"
 
 # Reads what is stored, and then what was typed, from a pipe, each ended by a zero byte. `flags`
 # says which of the three values are stored, never what they are. `merge` writes the new document.
+# Ends with 65 when what is stored is neither the document nor unset.
 KEYS_JS='
 const chunks = [];
 process.stdin.on("data", (chunk) => chunks.push(chunk)).on("end", () => {
@@ -62,7 +74,7 @@ process.stdin.on("data", (chunk) => chunks.push(chunk)).on("end", () => {
     // Nothing of the error is shown: it quotes the text.
   }
   if (!isObject(keys) || fields.some(([provider]) => keys[provider] !== undefined && !isObject(keys[provider]))) {
-    process.exitCode = 1;
+    process.exitCode = 65;
   } else if (process.argv[1] === "flags") {
     process.stdout.write(fields.map(([provider, field]) => (keys[provider]?.[field] ? "yes" : "no")).join(" "));
   } else {
@@ -76,8 +88,11 @@ process.stdin.on("data", (chunk) => chunks.push(chunk)).on("end", () => {
 
 stored="$(gcloud secrets versions access latest --secret="$secret" --project="$project" --no-log-http </dev/null)" \
   || die "sign in with gcloud auth login and run this again: what $secret holds could not be read"
-flags="$(printf '%s\0' "$stored" | node -e "$KEYS_JS" flags)" \
-  || die "empty it with \`printf unset | gcloud secrets versions add $secret --data-file=- --project=$project\` and run this again: what it holds is neither the keys' document nor the word unset. Nothing was changed."
+status=0
+flags="$(printf '%s\0' "$stored" | node -e "$KEYS_JS" flags)" || status=$?
+[[ $status != 65 ]] \
+  || die "what $secret holds is neither the keys' document nor the word unset. Nothing was changed. Emptying it drops every key it holds, also those that this script does not ask for. If that is what you want, run \`printf unset | gcloud secrets versions add $secret --data-file=- --project=$project\` and then this again."
+[[ $status == 0 ]] || die "run this again: what $secret holds could not be checked. Nothing was changed."
 read -r has_google_id has_google_secret has_apple_id <<<"$flags"
 
 question() { # question <name of the value> <yes or no: is one stored>

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STAND_IN = fileURLToPath(new URL('./fakes/command.cjs', import.meta.url));
-const SYSTEM = ['cut', 'dirname', 'find', 'grep', 'shasum', 'sleep', 'sort', 'stty'];
+const SYSTEM = ['cat', 'cut', 'dirname', 'find', 'grep', 'shasum', 'sleep', 'sort', 'stty'];
 const FAKED = ['curl', 'gcloud', 'git', 'node', 'npx', 'terraform'];
 
 // The names a script may ask Terraform for, with values that are only the stand-in's.
