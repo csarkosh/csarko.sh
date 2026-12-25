@@ -90,14 +90,24 @@ const when = (date) => new Date(date).toLocaleString('en-US', { dateStyle: 'long
 /** Says who is signed in here, and gives the answer. */
 async function showState() {
   const answer = await call('/api/try');
-  const { signedIn } = answer;
+  const { sessions, signedIn } = answer;
   if (answer.status !== 200) say(`The service answered ${answer.status || 'nothing'}. Load this page again.`);
-  else if (!signedIn) say('You are not signed in here.');
-  else {
+  else if (!signedIn) {
+    const why = sessions ? 'A cookie came, but its sign-in is over.' : 'This browser sent no cookie.';
+    say(`You are not signed in here. ${why}`);
+  } else {
     say(`You are signed in, since ${when(signedIn.since)} and until ${when(signedIn.until)}. Your account number is `
       + `${signedIn.number}. The mark for the games is ${hasMark() ? 'there' : 'missing'}.`);
   }
   return answer;
+}
+
+/** The same with a note, since whether a sign-in is still there after eight days is one of the tries. */
+async function visit() {
+  const { status, sessions, signedIn } = await showState();
+  const nobody = sessions ? 'session-over' : 'no-cookie';
+  await note('visit', status !== 200 ? 'no-answer' : signedIn ? 'signed-in' : nobody);
+  return signedIn;
 }
 
 // ---- signing in -------------------------------------------------------------
@@ -114,7 +124,7 @@ async function start() {
     call('/api/try'),
   ]);
   if (status !== 200) {
-    say(status === 429 ? 'Too many tries from this network. Wait a minute, then try again.'
+    say(status === 429 ? 'Too many tries from this network. Wait a minute, or an hour if that does not help.'
       : `Signing in could not start: ${status || 'no answer'} ${error}.`);
     at('google').disabled = false;
     return;
@@ -147,8 +157,7 @@ async function finish(form) {
   const { a, v, kept, late } = trip();
   for (const id of ['number', 'retry', 'form']) show(id, false);
   if (!a || !v || !kept) {
-    const { signedIn } = await showState();
-    if (signedIn) return show('back');
+    if (await visit()) return show('back');
     say('This sign-in began in another tab, or it is over. You can sign in here.');
     show('signin');
     return note('signin', 'no-trip');
@@ -217,25 +226,34 @@ async function finish(form) {
  * ours: it clears the other and says "again".
  */
 async function plant(line, clear) {
-  const before = await call('/api/try');
-  if (!before.signedIn) return 'signed-out';
+  const { status, signedIn } = await call('/api/try');
+  if (status !== 200) return 'no-answer';
+  if (!signedIn) return 'signed-out';
+  const isMine = (answer) => answer.signedIn?.number === signedIn.number;
+  const tells = (answer) => answer.status === 200 || answer.status === 409;
   document.cookie = line;
   const first = await ask('/api/try');
-  if (first.status === 200) return first.signedIn ? 'not-taken' : 'signed-out';
-  const second = await ask('/api/try');
-  if (second.signedIn?.number === before.signedIn.number) return 'cleared';
+  if (isMine(first)) return 'not-taken';
+  const both = first.status === 409;
+  const second = both ? await ask('/api/try') : first;
+  if (both && isMine(second)) return 'cleared';
   // The service cannot name this one. A page can, and the real pages will before their first call.
   document.cookie = clear;
-  const third = await ask('/api/try');
-  return third.signedIn?.number === before.signedIn.number ? 'cleared-by-page' : 'stuck';
+  const last = await ask('/api/try');
+  if (!tells(second) || !tells(last)) return 'no-answer';
+  if (!isMine(last)) return 'stuck';
+  // Without the "again", the first answer knew nobody: the browser had sent the second cookie alone.
+  return both ? 'cleared-by-page' : 'took-over';
 }
 
 const PLANTED = {
   cleared: 'taken away, and you are still signed in',
   'cleared-by-page': 'taken away by this page, and you are still signed in',
   'not-taken': 'this browser does not send it',
-  stuck: 'still there, which is not good',
+  'took-over': 'sent in place of yours, which is not good',
+  stuck: 'still there, or you are no longer signed in, which is not good',
   'signed-out': 'you are not signed in, so sign in first',
+  'no-answer': 'the service gave no good answer, so press it again',
 };
 
 async function checkCookies() {
@@ -322,17 +340,23 @@ async function open() {
   } else if (location.pathname === '/signin') {
     const why = query.get('why');
     const known = Object.hasOwn(WHY, why);
-    say(known ? WHY[why] : 'You can sign in here.');
+    const late = why === 'late';
+    // Also the answer to a way back that is asked for twice, as by a phone that slept through the first answer.
+    const { status, signedIn } = late ? await showState() : {};
+    if (signedIn) show('back');
+    else say(known ? WHY[why] : 'You can sign in here.');
     show('signin');
-    if (known) {
-      if (why === 'late' && leftOnTheWay()) await count('leave', 'tap');
-      await note('signin', why);
-    }
+    // Whoever began here and comes back too late has most likely left for another app, as number 6 asks.
+    const { kept, before } = trip();
+    const left = status === 200 && (kept || leftOnTheWay());
+    if (left && !signedIn) await count('leave', 'tap');
+    else if (left && signedIn.since === before) await count('leave', 'lost');
+    if (known) await note('signin', why);
   } else {
     show('signin');
     show('tries');
     show('closing', copy.name === 'test');
-    await showState();
+    await visit();
   }
 }
 
@@ -343,7 +367,8 @@ addEventListener('unhandledrejection', (event) => broken(event.reason));
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && signingIn) keepTrip({ left: true });
-  else if (!document.hidden && copy && location.pathname === '/try') showState();
+  // Not beside the calls for the second cookies, which it would take an answer from.
+  else if (!document.hidden && copy && location.pathname === '/try' && !at('cookies').disabled) visit();
 });
 // Back from Google with the browser's own button: the page is as it was left.
 addEventListener('pageshow', (event) => { if (event.persisted) at('google').disabled = false; });
