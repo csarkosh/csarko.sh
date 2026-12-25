@@ -668,11 +668,18 @@ dark token changes, regenerate them
   **`admin`, `apps` and `donate` CNAMEs**, each to its own Firebase Hosting site's web.app host
   (`cname_records` in `_infra/main.tf`; `donate` added 2026-10-30, for donate.csarko.sh). Everything
   else there belongs to someone else: the **mail records are `_infra/modules/aws-mail`'s**
-  (DKIM, `bounce.csarko.sh`, `_dmarc`, the trial `test.csarko.sh` MX, and the apex MX once
-  `mail_manage_apex_mx` is set; until then the apex MX is still Google Workspace's, and it is
-  never edited by hand either way) and `games`/`game` belong to `~/Projects/game-dayhike/_infra`.
+  (DKIM, `bounce.csarko.sh`, `_dmarc` and the apex MX, never edited by hand) and
+  `games`/`game` belong to `~/Projects/game-dayhike/_infra`.
   As of 2026-09-11 that is the whole zone — every older project subdomain was
   taken down (see History).
+- **Mail is Amazon SES's** (see `mail/` above): the apex MX has pointed at SES since
+  2026-10-30, and the Google Workspace subscription was cancelled on 2026-12-25, when the apex
+  SPF dropped Google, DMARC moved to `p=quarantine` and the trial `test.csarko.sh` MX was
+  removed. That state is `mail_manage_apex_mx = true`, `mail_cutover_complete = true` and
+  `mail_trial_subdomain = ""` in the git-ignored `_infra/terraform.tfvars`; a plan without
+  them would undo it. A free Cloud Identity plan stays at Google and keeps the group
+  `support@csarko.sh`, only so Google's sign-in screens can show that address (mail to it goes
+  through SES): leave everything at Google alone.
 - **Apex TXT is one record set.** If another apex TXT value is ever needed (SPF,
   a verification token), add it to the `txt_records` list in `_infra/main.tf`
   rather than creating a second record set. The SPF value is there already, from
