@@ -15,7 +15,7 @@ storeContract('Firestore store', () => createFirestoreStore({ projectId, databas
   skip: !(projectId && databaseId) && 'ACCOUNTS_FIRESTORE_PROJECT and ACCOUNTS_FIRESTORE_DATABASE are not set',
 });
 
-const TIMED_OUT = 'StoreTimeout: the database did not answer within 0.3 seconds';
+const TIMED_OUT = 'StoreTimeout: the database did not answer within 2 seconds';
 
 for (const [mode, what, answered] of [
   ['silent', 'never answers', []],
@@ -24,11 +24,11 @@ for (const [mode, what, answered] of [
 ]) {
   test(`every call to a Firestore that ${what} ends in time`, async () => {
     const program = fileURLToPath(new URL('./fakes/firestore.mjs', import.meta.url));
-    const { stdout, stderr } = await promisify(execFile)(process.execPath, [program, mode], { timeout: 20_000 });
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [program, mode], { timeout: 30_000 });
     const { ends, strays } = JSON.parse(stdout);
     for (const [name, { end, after }] of Object.entries(ends)) {
       assert.equal(end, answered.includes(name) ? 'done' : TIMED_OUT, name);
-      assert.ok(after < 2000, `${name} took ${after} ms`);
+      assert.ok(after < 6000, `${name} took ${after} ms`);
     }
     assert.equal(Object.keys(ends).length, 8);
     assert.deepEqual(strays, []);

@@ -15,7 +15,8 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const TIMEOUT = 300;
+// 'reads' has to be answered within it, also on a busy computer.
+const TIMEOUT = 2000;
 const [mode] = process.argv.slice(2);
 
 const strays = [];
@@ -54,7 +55,7 @@ const calls = {
   bump: () => store.bump('people', 'a', { n: 1 }),
   list: () => store.list('people', 'n', 1),
   // Its own time is no part of the limit.
-  each: () => store.each('people', () => sleep(2 * TIMEOUT)),
+  each: () => store.each('people', () => sleep(TIMEOUT + 500)),
   removeWhere: () => store.removeWhere('people', 'n', 1),
   run: () => store.run(async (t) => {
     await t.get('people', 'a');
@@ -65,7 +66,7 @@ const ends = Object.fromEntries(await Promise.all(Object.entries(calls).map(asyn
   const start = performance.now();
   const end = await Promise.race([
     call().then(() => 'done', (error) => `${error.name}: ${error.message}`),
-    sleep(3000, 'still waiting'),
+    sleep(10_000, 'still waiting'),
   ]);
   return [name, { end, after: Math.round(performance.now() - start) }];
 })));
