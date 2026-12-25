@@ -8,8 +8,9 @@
 #
 # `test` goes from the tree as it is. `live` goes only from a clean tree at origin/master.
 # Exit status is non-zero if a check or a deploy fails, if a page is not served byte for byte on
-# the site's default address, or if the service takes a call that no page of ours sent. The
-# custom domain is only reported on: its certificate takes a while after the first deploy.
+# the site's default address, if the service takes a call that no page of ours sent, or if a cache
+# may keep what the service answers. The custom domain is only reported on: its certificate takes a
+# while after the first deploy.
 
 set -euo pipefail
 
@@ -128,3 +129,14 @@ CODE="$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: applicati
 [[ $CODE == 403 ]] \
   || die "find out why before anyone uses this copy: POST $DEFAULT_URL/api/start without an Origin answered $CODE, not 403"
 echo "✓ $DEFAULT_URL/api/start turns away a call without an Origin"
+
+# Hosting puts the headers of firebase.json over the service's own on every answer that is no error,
+# so the service's no-store counts only if it comes out at the other end.
+for try in 1 2 3 4 5 6; do
+  CACHE="$(curl -s -m 20 -o /dev/null -w '%{http_code} %header{cache-control}' "$DEFAULT_URL/auth/google")" || true
+  if [[ $CACHE == '303 no-store' ]]; then break; fi
+  [[ $try -lt 6 ]] \
+    || die "look at the headers for /auth/** in accounts/firebase.json: $DEFAULT_URL/auth/google answered \"$CACHE\", not \"303 no-store\", so a cache may keep it"
+  sleep "$PAUSE"
+done
+echo "✓ $DEFAULT_URL/auth/google may not be kept by any cache"

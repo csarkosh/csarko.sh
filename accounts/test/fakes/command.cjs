@@ -68,6 +68,7 @@ const commands = {
       const tries = readFileSync(log, 'utf8').split('\n').filter((each) => each.includes('/health"')).length;
       if (tries <= answers.unhealthy) fail('503', 22);
     } else if (url.pathname === '/api/start') say(answers.startCode);
+    else if (url.pathname === '/auth/google') say(answers.wayBack);
     else if (answers.stale.includes(url.host)) say('an older page');
     else process.stdout.write(served(url.pathname));
   },

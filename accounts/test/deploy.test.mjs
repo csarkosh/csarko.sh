@@ -60,6 +60,17 @@ test('the headers: the policy, and the CORS of /v1/ alone', () => {
   }
 });
 
+// Hosting puts these headers over the service's own on every answer that is no error, and the later rule wins.
+test('no cache may keep what the service answers', () => {
+  for (const copy of ['test', 'live']) {
+    for (const { source } of entry(copy).rewrites) {
+      const caching = entry(copy).headers.filter((rule) => ['**', source].includes(rule.source))
+        .flatMap(({ headers }) => headers).filter(({ key }) => key === 'Cache-Control');
+      assert.equal(caching.at(-1).value, 'no-store', `${copy} ${source}`);
+    }
+  }
+});
+
 test('the two entries differ in the site, the folder, the service and the test site not being indexed', () => {
   const plain = JSON.parse(JSON.stringify(entry('test'))
     .replaceAll('csarko-accounts-test', 'csarko-accounts')
@@ -157,6 +168,7 @@ test('test deploys the service, waits for it, then the site, and compares what i
     'curl https://site-test.example.com/',
     'curl https://own-test.example.com/',
     'curl https://site-test.example.com/api/start',
+    'curl https://site-test.example.com/auth/google',
   ]);
   const calls = shell.calls();
   assert.deepEqual(calls.find(({ name }) => name === 'gcloud').args, [
@@ -168,7 +180,7 @@ test('test deploys the service, waits for it, then the site, and compares what i
     '-y', 'firebase-tools', 'deploy', '--config', 'accounts/firebase.json', '--only', 'hosting:csarko-accounts-test',
     '--project', 'stand-in-project', '--non-interactive',
   ]);
-  const start = calls.findLast(({ name }) => name === 'curl').args;
+  const start = calls.find(({ name, args }) => name === 'curl' && args.some((arg) => arg.endsWith('/api/start'))).args;
   assert.ok(start.includes('-d'), 'it posts');
   assert.ok(!start.some((arg) => /^origin:/i.test(arg)), 'without an origin');
   assert.match(stdout, /commit aaaaaaa/);
@@ -261,7 +273,7 @@ test('every built file is compared at the address Hosting serves it on', (t) => 
   assert.equal(status, 0, stderr);
   const asked = reached(shell).filter((each) => each.startsWith('curl https://site-test.'))
     .map((each) => new URL(each.slice('curl '.length)).pathname);
-  assert.deepEqual(asked.sort(), ['/', '/api/start', '/signin', '/terms', '/v1/account.js']);
+  assert.deepEqual(asked.sort(), ['/', '/api/start', '/auth/google', '/signin', '/terms', '/v1/account.js']);
 });
 
 test('the site is not deployed when the service never answers /health', (t) => {
@@ -307,6 +319,14 @@ test('a start without an origin that is not refused fails the deploy', (t) => {
   const { status, stderr } = deploy('test');
   assert.equal(status, 1);
   assert.match(stderr, /200, not 403/);
+});
+
+test('an answer of the service that a cache may keep fails the deploy', (t) => {
+  const { shell, deploy } = tree(t, { wayBack: '303 no-cache' });
+  const { status, stderr } = deploy('test');
+  assert.equal(status, 1);
+  assert.match(stderr, /"303 no-cache", not "303 no-store"/);
+  assert.equal(reached(shell).filter((each) => each.endsWith('/auth/google')).length, 6);
 });
 
 test('the pages: one folder a copy, emptied and written, with no script and not to be indexed', (t) => {
