@@ -88,6 +88,9 @@ test('Google\'s two questions are asked, and no other', async (t) => {
   assert.deepEqual([...screen.matchAll(/([A-Za-z][A-Za-z ]*) \((?:one is|none) stored/g)].map(([, name]) => name),
     ['Google client ID', 'Google client secret']);
   assert.doesNotMatch(screen, /apple/i);
+  // What is stored counts when nothing is typed.
+  assert.deepEqual(changed(shell), []);
+  assert.match(screen, /Google: ready\./);
 });
 
 test('every version but the new one goes, except those already destroyed', async (t) => {

@@ -225,3 +225,35 @@ test('a change to nobody writes nothing', async () => {
   assert.equal(await people.touch(ADA_NUMBER, { email: null }), null);
   assert.deepEqual(await rows('people'), []);
 });
+
+// The account goes after a transaction has read it and before its writes land.
+const goesMeanwhile = (number) => {
+  let gone = false;
+  return {
+    ...store,
+    run: (fn) => store.run(async (t) => {
+      const result = await fn(t);
+      if (!gone) {
+        gone = true;
+        await store.removeWhere('identities', 'person', number);
+        await store.remove('people', number);
+      }
+      return result;
+    }),
+  };
+};
+
+test('an account that goes while somebody joins it: null, and no way in is left', async () => {
+  await create(CLEO);
+  const meanwhile = goesMeanwhile(CLEO_NUMBER);
+  const overtaken = createPeople({ store: meanwhile, now });
+  assert.equal(await meanwhile.run((t) => overtaken.join(CLEO_NUMBER, { ...CLEO, sub: OTHER_ID }, t)), null);
+  assert.deepEqual(await everything(), [[], []]);
+});
+
+test('an account that goes while it is changed: null, and it does not come back', async () => {
+  await create(ADA);
+  const overtaken = createPeople({ store: goesMeanwhile(ADA_NUMBER), now });
+  assert.equal(await overtaken.touch(ADA_NUMBER, { email: null }), null);
+  assert.deepEqual(await everything(), [[], []]);
+});

@@ -11,7 +11,7 @@ const LOCAL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}$/;
 // domainToASCII reads its text like the host of a web address: it would quietly cut it at "/", "?"
 // or "#", decode "%61" and drop a tab or a line break.
 const NOT_IN_A_DOMAIN = /[\s\p{Cc}/?#%:\\[\]<>^|"]/u;
-const PART = /^[a-z0-9-]+$/;
+const PART = /^[a-z0-9-]{1,63}$/; // one part of a domain, between its dots
 
 /**
  * `{ address, key }`, or null when the text is no address. `address` is as it was typed, with the
@@ -26,6 +26,8 @@ export function readAddress(text) {
   const domain = domainToASCII(host);
   const parts = domain.split('.');
   if (parts.length < 2 || !parts.every((part) => PART.test(part)) || !/^[a-z]/.test(parts.at(-1))) return null;
+  // A domain in other letters grows when it becomes ASCII, so the length is asked again.
+  if (`${local}@${domain}`.length > MOST) return null;
 
   let name = local.toLowerCase();
   const at = domain === 'googlemail.com' ? 'gmail.com' : domain;

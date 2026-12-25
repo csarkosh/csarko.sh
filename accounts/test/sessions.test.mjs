@@ -298,7 +298,7 @@ test('two session cookies are still 409 {"error":"again"} with the clearing cook
       const answer = await me(cookie, body);
       assert.equal(answer.status, 409);
       assert.deepEqual(answer.body, { error: 'again' });
-      assert.equal(answer.cookies.length, 4);
+      assert.equal(answer.cookies.length, 8);
       assert.deepEqual(answer.cookies, clearStraySessions(copy, '/api/me'));
     }
   }

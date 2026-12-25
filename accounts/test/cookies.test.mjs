@@ -29,13 +29,14 @@ test('a letter outside ASCII is written so that a header can carry it', () => {
   assert.equal(cookie, 'cs_account=%C5%81.0.1; Domain=csarko.sh; Path=/; Secure; SameSite=Lax');
 });
 
-test('stray session cookies are cleared for the whole domain at every folder of the path', () => {
+test('stray session cookies are cleared for the whole domain at every folder of the path, also as partitioned ones', () => {
   const stray = (path) => `__session=; Domain=csarko.sh; Path=${path}; Max-Age=0; Secure; HttpOnly; SameSite=Lax`;
+  const both = (...paths) => paths.flatMap((path) => [stray(path), `${stray(path)}; Partitioned`]);
   const cleared = clearStraySessions(live, '/api/me');
-  assert.equal(cleared.length, 4);
-  assert.deepEqual(cleared, ['/', '/api', '/api/', '/api/me'].map(stray));
-  assert.deepEqual(clearStraySessions(live, '/'), [stray('/')]);
-  assert.deepEqual(clearStraySessions(live, '/api/me/'), ['/', '/api', '/api/', '/api/me', '/api/me/'].map(stray));
+  assert.equal(cleared.length, 8);
+  assert.deepEqual(cleared, both('/', '/api', '/api/', '/api/me'));
+  assert.deepEqual(clearStraySessions(live, '/'), both('/'));
+  assert.deepEqual(clearStraySessions(live, '/api/me/'), both('/', '/api', '/api/', '/api/me', '/api/me/'));
   assert.match(clearStraySessions(copyOf('local'), '/')[0], /; Domain=csarko\.localhost; /);
 });
 

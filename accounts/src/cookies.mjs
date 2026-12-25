@@ -47,12 +47,17 @@ export function clearHint(copy) {
 }
 
 // Another site of the domain can set a session cookie only for the whole domain, and at any path the
-// request matches: "/", each folder with and without its slash, and the path itself.
+// request matches: "/", each folder with and without its slash, and the path itself. A browser keeps
+// one set as "Partitioned" apart from an ordinary one of the same name, domain and path, so each is
+// cleared both ways.
 export function clearStraySessions(copy, path) {
   const paths = new Set(['/']);
   for (let slash = path.indexOf('/', 1); slash !== -1; slash = path.indexOf('/', slash + 1)) {
     paths.add(path.slice(0, slash)).add(path.slice(0, slash + 1));
   }
   paths.add(path);
-  return [...paths].map((each) => cookie(SESSION_COOKIE, '', { domain: copy.cookieDomain, path: each, maxAge: 0, httpOnly: true }));
+  return [...paths].flatMap((each) => {
+    const line = cookie(SESSION_COOKIE, '', { domain: copy.cookieDomain, path: each, maxAge: 0, httpOnly: true });
+    return [line, `${line}; Partitioned`];
+  });
 }

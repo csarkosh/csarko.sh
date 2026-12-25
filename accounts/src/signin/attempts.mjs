@@ -90,8 +90,8 @@ export function createAttempts({ store, now = Date.now, random = randomBytes }) 
     },
 
     /** Marks an attempt used, in the transaction that has read it. */
-    use(t, id, { goal, title, chapter, keptHash, vHash, endsAt }, person) {
-      t.set('attempts', id, { goal, title, chapter, keptHash, vHash, person, usedAt: new Date(now()), endsAt });
+    use(t, id, { goal, title, chapter, keep, keptHash, vHash, endsAt }, person) {
+      t.set('attempts', id, { goal, title, chapter, keep, keptHash, vHash, person, usedAt: new Date(now()), endsAt });
     },
   };
 }

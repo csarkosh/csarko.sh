@@ -27,6 +27,25 @@ test('the longest address that is taken', () => {
   assert.equal(readAddress(`${local}@d${domain}`), null);
 });
 
+test('a part of the domain is at most 63 long, also when it grew on its way into ASCII', () => {
+  for (const [longest, tooLong] of [
+    [`${'a'.repeat(63)}.com`, `${'a'.repeat(64)}.com`],
+    [`${'ü'.repeat(57)}.example`, `${'ü'.repeat(58)}.example`],
+  ]) {
+    assert.ok(readAddress(`sam@${longest}`), longest);
+    assert.equal(readAddress(`sam@${tooLong}`), null, tooLong);
+  }
+});
+
+test('the address that comes out is at most 254 long, also when the one typed is shorter', () => {
+  const local = 'a'.repeat(20);
+  const part = `ü${'b'.repeat(55)}`; // 63 long in ASCII
+  const typed = (last) => `${local}@${part}.${part}.${part}.${'c'.repeat(last)}.com`;
+  assert.equal(readAddress(typed(37)).address.length, 254);
+  assert.equal(typed(38).length, 234);
+  assert.equal(readAddress(typed(38)), null);
+});
+
 test('what is no address, or could be read as something else, is refused', () => {
   for (const bad of ['\u212Aim@example.com', 'sam@example', 'sam@@example.com', 'sam@example.com,kim', 'sam@example.com;kim',
     'sam@gmail.com(x)', 'sam@example..com', '+x@gmail.com', '...@gmail.com', 'sam@1.2.3.4', 'sam@[1.2.3.4]',
@@ -36,6 +55,8 @@ test('what is no address, or could be read as something else, is refused', () =>
     // Each of these would be read as another host, or lose a character, on the way through.
     'sam@example.com#x', 'sam@example.com\\x', 'sam@exam\tple.com', 'sam@exam\nple.com', 'sam@example.com\u0000',
     'sam@example.com<x>', 'sam@example.com |x', '@example.com', 'sam@', 'sam', null, 7, ['sam@example.com'],
+    // What stands behind a second @ must not simply be left off.
+    'sam@example.com@example.org', 'sam@gmail.com@example.org',
   ]) {
     assert.equal(readAddress(bad), null, inspect(bad));
   }
