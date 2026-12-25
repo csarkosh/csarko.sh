@@ -1,0 +1,104 @@
+// How often a sign-in may start: per caller, and in total behind one right-most address.
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createLimits } from '../src/limits.mjs';
+
+const SECOND = 1000, MINUTE = 60 * SECOND, HOUR = 60 * MINUTE;
+
+let at, alerts, limits;
+beforeEach(() => {
+  at = 1_700_000_000_000;
+  alerts = [];
+  limits = createLimits({ now: () => at, log: { alert: (kind, fields) => alerts.push([kind, fields]) } });
+});
+
+const start = (caller, edge = '10.0.0.1') => limits.allow('signin', { caller, edge });
+const starts = (count, caller, edge) => Array.from({ length: count }, () => start(caller, edge)).filter(Boolean).length;
+const many = (count, edge) => Array.from({ length: count }, (_, i) => start(`made-up-${i}`, edge)).filter(Boolean).length;
+
+test('one caller may start 10 times in any 60 seconds', () => {
+  const first = at;
+  assert.equal(start('a'), true);
+  at = first + 30 * SECOND;
+  assert.equal(starts(9, 'a'), 9);
+  assert.equal(start('a'), false);
+  assert.equal(start('b'), true);
+  at = first + MINUTE - 1;
+  assert.equal(start('a'), false);
+  at = first + MINUTE;
+  assert.equal(starts(2, 'a'), 1);
+  at = first + 90 * SECOND;
+  assert.equal(starts(10, 'a'), 9);
+});
+
+test('one caller may start 60 times in any hour', () => {
+  const first = at;
+  for (let minute = 0; minute < 6; minute++) {
+    at = first + minute * MINUTE;
+    assert.equal(starts(10, 'a'), 10);
+  }
+  at = first + 10 * MINUTE;
+  assert.equal(start('a'), false);
+  at = first + HOUR - 1;
+  assert.equal(start('a'), false);
+  at = first + HOUR;
+  assert.equal(starts(11, 'a'), 10);
+  assert.deepEqual(alerts, []);
+});
+
+test('a refused start counts nowhere', () => {
+  assert.equal(starts(1000, 'a'), 10);
+  assert.equal(many(590), 590);
+  assert.equal(start('b'), false);
+  at += MINUTE;
+  assert.equal(start('a'), false);
+  at += HOUR;
+  assert.equal(starts(11, 'a'), 10);
+});
+
+test('600 an hour in total behind one right-most address, with one alert an hour', () => {
+  const first = at;
+  assert.equal(many(600), 600);
+  assert.equal(start('one-more'), false);
+  assert.deepEqual(alerts, [['limit', { which: 'signin' }]]);
+  at = first + HOUR - 1;
+  assert.equal(start('still'), false);
+  assert.equal(alerts.length, 1);
+  at = first + HOUR;
+  assert.equal(many(601), 600);
+  assert.equal(alerts.length, 2);
+});
+
+test('the alert goes out at most once an hour across right-most addresses', () => {
+  assert.equal(many(601, 'x'), 600);
+  at += 30 * MINUTE;
+  assert.equal(many(601, 'y'), 600);
+  assert.equal(alerts.length, 1);
+  at += 30 * MINUTE;
+  assert.equal(start('again', 'y'), false);
+  assert.equal(alerts.length, 2);
+});
+
+test('made-up callers behind one right-most address do not stop a start behind another', () => {
+  assert.equal(many(600, '203.0.113.9'), 600);
+  assert.equal(start('1.2.3.4', '203.0.113.9'), false);
+  assert.equal(start('1.2.3.4', '10.0.0.1'), true);
+});
+
+test('a flood leaves nothing behind once it is an hour old', () => {
+  many(5000, 'x');
+  assert.equal(limits.tracked, 601, '600 callers and their right-most address; the refused ones are not held');
+  at += HOUR - 1;
+  start('a');
+  assert.equal(limits.tracked, 603);
+  at += 1;
+  at += MINUTE;
+  start('a');
+  assert.equal(limits.tracked, 2);
+});
+
+test('any other kind of limit is a mistake', () => {
+  for (const kind of ['checkout', 'signIn', '', undefined]) {
+    assert.throws(() => limits.allow(kind, { caller: 'a', edge: 'b' }), RangeError);
+  }
+});

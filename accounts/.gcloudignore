@@ -1,0 +1,10 @@
+# Nothing is uploaded unless it is named here: what the Dockerfile copies, and the Dockerfile.
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!src/
+!src/**
+!copies.mjs
+!titles.mjs
+!countries.mjs
