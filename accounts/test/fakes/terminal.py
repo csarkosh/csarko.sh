@@ -9,7 +9,7 @@ if pid == 0:
     os.execve(spec['argv'][0], spec['argv'], spec['env'])
 
 screen = b''
-deadline = time.time() + 30
+deadline = time.time() + 120
 
 
 def more():

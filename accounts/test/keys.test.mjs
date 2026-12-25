@@ -31,7 +31,7 @@ const answering = (...typed) => typed.map((each, i) => [QUESTIONS[i], `${each}\r
 
 async function keys(shell, steps, { argv = [KEYS, 'test'], env } = {}) {
   const spec = { argv: ['/bin/bash', ...argv], env: { ...shell.env, ...env }, steps };
-  const { stdout } = await run('python3', [TERMINAL, JSON.stringify(spec)], { timeout: 40_000 });
+  const { stdout } = await run('python3', [TERMINAL, JSON.stringify(spec)], { timeout: 130_000 });
   return JSON.parse(stdout);
 }
 

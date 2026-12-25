@@ -14,6 +14,7 @@ import { Refusal, callerOf, createServer, edgeOf, readBody } from '../src/http.m
 import { createLimits } from '../src/limits.mjs';
 import { createLog } from '../src/log.mjs';
 import { copyOf } from '../copies.mjs';
+import { firstLine } from './helpers.mjs';
 
 const copy = copyOf('live');
 const PAGE = 'https://accounts.csarko.sh';
@@ -549,7 +550,7 @@ test('the server starts, answers, logs JSON lines and closes on SIGTERM', async 
     timeout: 10_000,
   });
   try {
-    const [first] = await once(child.stdout.setEncoding('utf8'), 'data');
+    const first = await firstLine(child);
     const { severity, event, port, copy: name } = JSON.parse(first);
     assert.deepEqual([severity, event, name], ['INFO', 'listening', 'local']);
     assert.equal((await fetch(`http://127.0.0.1:${port}/health`)).status, 200);

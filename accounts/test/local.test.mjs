@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyOf } from '../copies.mjs';
 import { startLocal } from '../dev.mjs';
-import { createBrowser, freePort, leave, newKept, send } from './helpers.mjs';
+import { createBrowser, firstLine, freePort, leave, newKept, send } from './helpers.mjs';
 
 test('the local copy answers four names and no other', async (t) => {
   const port = await freePort();
@@ -97,7 +97,7 @@ test('server.mjs runs the same service, and a local one listens on 127.0.0.1 onl
     timeout: 10_000,
   });
   try {
-    const [first] = await once(child.stdout.setEncoding('utf8'), 'data');
+    const first = await firstLine(child);
     const { port, store, address } = JSON.parse(first);
     assert.deepEqual([store, address], ['memory', '127.0.0.1']);
     const start = (provider) => send(`http://127.0.0.1:${port}/api/start`, {
@@ -126,7 +126,7 @@ test('server.mjs as a copy in the cloud keeps its data in Firestore', async () =
     timeout: 10_000,
   });
   try {
-    const [first] = await once(child.stdout.setEncoding('utf8'), 'data');
+    const first = await firstLine(child);
     const { event, copy, store } = JSON.parse(first);
     assert.deepEqual([event, copy, store], ['listening', 'test', 'firestore']);
     const closed = once(child, 'exit');

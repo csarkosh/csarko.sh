@@ -39,3 +39,7 @@ donate/public/
 accounts/node_modules/
 accounts/public/
 accounts/_infra/.terraform/
+accounts/**/*.tfplan
+accounts/**/tfplan
+accounts/**/.env*
+accounts/**/*.pem

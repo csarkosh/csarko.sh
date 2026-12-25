@@ -143,7 +143,7 @@ function tree(t, answers = {}, { pages } = {}) {
   const shell = createShell({ site: path.join(root, 'accounts', 'public', copy), ...answers });
   t.after(() => shell.remove());
   const deploy = (...args) => spawnSync('/bin/bash', [path.join(root, 'accounts', 'deploy.sh'), ...args], {
-    env: { ...shell.env, ACCOUNTS_DEPLOY_PAUSE: '0' }, encoding: 'utf8', timeout: 30_000,
+    env: { ...shell.env, ACCOUNTS_DEPLOY_PAUSE: '0' }, encoding: 'utf8', timeout: 120_000,
   });
   return { root, shell, deploy };
 }

@@ -70,6 +70,16 @@ export function send(url, { method = 'GET', headers = {}, body, ...options } = {
   });
 }
 
+// A server that ends before it says anything would otherwise be waited for without end. 'close' comes
+// after all of its output, so a line said just before the end still counts.
+export async function firstLine(child) {
+  const ended = once(child, 'close').then(([code, signal]) => {
+    throw new Error(`the server ended before it said anything: code ${code}, signal ${signal}`);
+  });
+  const [first] = await Promise.race([once(child.stdout.setEncoding('utf8'), 'data'), ended]);
+  return first;
+}
+
 /** `origin` is the accounts pages'. Every browser has an address of its own, for the limits. */
 export function createBrowser(origin) {
   const jar = new Map();

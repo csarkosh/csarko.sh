@@ -459,7 +459,9 @@ resource "aws_route53_record" "hosting" {
 
 # ---- the budget ------------------------------------------------------------------
 
-# Alerts only: nothing stops at the amount. Off while billing_account_id is empty.
+# Alerts only: nothing stops at the amount. Off while billing_account_id is empty. The project has a second budget,
+# made by hand in the console because the provider cannot express it. Leave it there: imported here, it would lose
+# at the next apply what it is for.
 resource "google_billing_budget" "project" {
   count    = var.billing_account_id != "" ? 1 : 0
   provider = google.billing
