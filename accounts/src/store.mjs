@@ -1,0 +1,191 @@
+/**
+ * store.mjs: where the documents are kept, in Firestore or in memory, both in the same shape.
+ * A document is a plain object, and a field called `at` or ending in `At` holds a Date or null.
+ */
+
+import { isDeepStrictEqual } from 'node:util';
+import { FieldPath, FieldValue, Firestore, Timestamp } from '@google-cloud/firestore';
+
+const PAGE = 300; // documents read or deleted at a time
+const ATTEMPTS = 5; // as often as Firestore tries a transaction
+const DATE_FIELD = /^at$|At$/;
+
+// What neither store writes. The database deletes a row by itself only when its `endsAt` is a real
+// timestamp, so a number there would keep the row for ever.
+function check(value, field = 'document') {
+  if (value === undefined) throw new TypeError(`${field} is undefined`);
+  const isDate = value instanceof Date && !Number.isNaN(value.getTime());
+  if (DATE_FIELD.test(field) && value !== null && !isDate) throw new TypeError(`${field} is not a Date`);
+  if (Array.isArray(value)) {
+    for (const item of value) check(item, 'item');
+  } else if (typeof value === 'object' && value !== null && !isDate) {
+    for (const [name, inner] of Object.entries(value)) check(inner, name);
+  }
+}
+
+function checkBump(by) {
+  check(by);
+  if (Object.values(by).some((amount) => typeof amount !== 'number')) throw new TypeError('bump adds numbers');
+}
+
+const isOlder = (doc, before) => before === undefined || (doc.at instanceof Date && doc.at < before);
+
+export function createMemoryStore() {
+  // Name to id to document. A stored document is never changed in place: every write puts a new
+  // one, so a transaction sees a change as another object.
+  const collections = new Map();
+
+  const stored = (name, id) => collections.get(name)?.get(id);
+  // In the order of the ids, as Firestore gives them.
+  const entries = (name) => [...(collections.get(name) ?? [])].sort(([a], [b]) => (a < b ? -1 : 1));
+  const row = (id, doc) => ({ id, ...structuredClone(doc) });
+  const copyOrNull = (doc) => (doc === undefined ? null : structuredClone(doc));
+
+  // Without a document, the one that is there goes.
+  function write(name, id, doc) {
+    if (doc === undefined) {
+      collections.get(name)?.delete(id);
+      return;
+    }
+    if (!collections.has(name)) collections.set(name, new Map());
+    collections.get(name).set(id, doc);
+  }
+
+  function matching(name, field, value) {
+    if (value === undefined) throw new TypeError(`${field} is undefined`);
+    return entries(name).filter(([, doc]) => Object.hasOwn(doc, field) && isDeepStrictEqual(doc[field], value));
+  }
+
+  return {
+    async get(name, id) {
+      return copyOrNull(stored(name, id));
+    },
+    async set(name, id, doc) {
+      check(doc);
+      write(name, id, structuredClone(doc));
+    },
+    async remove(name, id) {
+      write(name, id);
+    },
+    async list(name, field, value) {
+      return matching(name, field, value).map(([id, doc]) => row(id, doc));
+    },
+    async each(name, fn) {
+      for (const [id] of entries(name)) {
+        const doc = stored(name, id);
+        if (doc !== undefined) await fn(row(id, doc));
+      }
+    },
+    async bump(name, id, by) {
+      checkBump(by);
+      const doc = { ...stored(name, id) };
+      for (const [field, amount] of Object.entries(by)) {
+        doc[field] = (typeof doc[field] === 'number' ? doc[field] : 0) + amount;
+      }
+      write(name, id, doc);
+    },
+    async removeWhere(name, field, value, { before } = {}) {
+      const gone = matching(name, field, value).filter(([, doc]) => isOlder(doc, before));
+      for (const [id] of gone) write(name, id);
+      return gone.length;
+    },
+    async run(fn) {
+      for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+        const reads = [];
+        const writes = [];
+        const result = await fn({
+          async get(name, id) {
+            if (writes.length) throw new Error('a transaction must read before it writes');
+            const doc = stored(name, id);
+            reads.push([name, id, doc]);
+            return copyOrNull(doc);
+          },
+          set(name, id, doc) {
+            check(doc);
+            writes.push([name, id, structuredClone(doc)]);
+          },
+          remove(name, id) {
+            writes.push([name, id]);
+          },
+        });
+        if (reads.every(([name, id, doc]) => stored(name, id) === doc)) {
+          for (const change of writes) write(...change);
+          return result;
+        }
+      }
+      throw new Error('the transaction gave up: what it read kept changing');
+    },
+  };
+}
+
+// Firestore gives its own timestamps back.
+function fromFirestore(value) {
+  if (value instanceof Timestamp) return value.toDate();
+  if (Array.isArray(value)) return value.map(fromFirestore);
+  if (typeof value !== 'object' || value === null || Object.getPrototypeOf(value) !== Object.prototype) return value;
+  return Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, fromFirestore(inner)]));
+}
+
+export function createFirestoreStore({ projectId, databaseId }) {
+  // Over REST there is no gRPC to load, which keeps a cold start short.
+  const db = new Firestore({ projectId, databaseId, preferRest: true });
+
+  const ref = (name, id) => db.collection(name).doc(id);
+  const docOrNull = (snapshot) => (snapshot.exists ? fromFirestore(snapshot.data()) : null);
+  const row = (snapshot) => ({ id: snapshot.id, ...fromFirestore(snapshot.data()) });
+  const matching = async (name, field, value) => (await db.collection(name).where(field, '==', value).get()).docs;
+
+  return {
+    async get(name, id) {
+      return docOrNull(await ref(name, id).get());
+    },
+    async set(name, id, doc) {
+      check(doc);
+      await ref(name, id).set(doc);
+    },
+    async remove(name, id) {
+      await ref(name, id).delete();
+    },
+    async list(name, field, value) {
+      return (await matching(name, field, value)).map(row);
+    },
+    async each(name, fn) {
+      let page = db.collection(name).orderBy(FieldPath.documentId()).limit(PAGE);
+      for (;;) {
+        const { docs } = await page.get();
+        for (const snapshot of docs) await fn(row(snapshot));
+        if (docs.length < PAGE) return;
+        page = page.startAfter(docs.at(-1).id);
+      }
+    },
+    async bump(name, id, by) {
+      checkBump(by);
+      const adds = Object.entries(by).map(([field, amount]) => [field, FieldValue.increment(amount)]);
+      await ref(name, id).set(Object.fromEntries(adds), { merge: true });
+    },
+    async removeWhere(name, field, value, { before } = {}) {
+      const found = await matching(name, field, value);
+      const gone = found.filter((snapshot) => isOlder(fromFirestore(snapshot.data()), before));
+      for (let start = 0; start < gone.length; start += PAGE) {
+        const batch = db.batch();
+        for (const snapshot of gone.slice(start, start + PAGE)) batch.delete(snapshot.ref);
+        await batch.commit();
+      }
+      return gone.length;
+    },
+    run(fn) {
+      return db.runTransaction(async (transaction) => fn({
+        async get(name, id) {
+          return docOrNull(await transaction.get(ref(name, id)));
+        },
+        set(name, id, doc) {
+          check(doc);
+          transaction.set(ref(name, id), doc);
+        },
+        remove(name, id) {
+          transaction.delete(ref(name, id));
+        },
+      }));
+    },
+  };
+}
