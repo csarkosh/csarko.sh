@@ -47,11 +47,22 @@ export function placeOf({ language, zone }) {
   return { region, zone };
 }
 
-// Lists of zones still hold old names (Asia/Calcutta), so names are compared in the form Intl resolves them to.
+// Zones that have a new name, for the countries open for accounts.
+const RENAMED_ZONES = new Map([
+  ['America/Coral_Harbour', 'America/Atikokan'],
+  ['Asia/Calcutta', 'Asia/Kolkata'],
+  ['Asia/Katmandu', 'Asia/Kathmandu'],
+  ['Asia/Saigon', 'Asia/Ho_Chi_Minh'],
+  ['Europe/Kiev', 'Europe/Kyiv'],
+]);
+
+// A browser and its lists of zones may use different names for one zone. Some engines rewrite both to one
+// form and others (Safari) give a name back as they got it, so the renamed zones are matched here too.
 function canonicalZone(zone) {
   if (!zone) return null; // Intl would read a missing zone as this machine's own
   try {
-    return new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone;
+    const resolved = new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone;
+    return RENAMED_ZONES.get(resolved) ?? resolved;
   } catch {
     return null;
   }

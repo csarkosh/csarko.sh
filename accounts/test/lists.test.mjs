@@ -154,3 +154,23 @@ test('every ISO country for the form', () => {
   assert.ok(all.every((c) => /^[A-Z]{2}$/.test(c)));
   assert.equal(new Set(all).size, all.length);
 });
+
+test('renamed zones match in an engine that gives names back as it got them', () => {
+  const real = Intl.DateTimeFormat;
+  Intl.DateTimeFormat = function (locale, { timeZone }) {
+    return { resolvedOptions: () => ({ timeZone }) };
+  };
+  try {
+    for (const [region, ...names] of [
+      ['CA', 'America/Coral_Harbour', 'America/Atikokan'],
+      ['IN', 'Asia/Calcutta', 'Asia/Kolkata'],
+      ['NP', 'Asia/Katmandu', 'Asia/Kathmandu'],
+      ['VN', 'Asia/Saigon', 'Asia/Ho_Chi_Minh'],
+      ['UA', 'Europe/Kiev', 'Europe/Kyiv'],
+    ]) {
+      for (const zone of names) assert.equal(guessCountry({ region, zone }), region, zone);
+    }
+  } finally {
+    Intl.DateTimeFormat = real;
+  }
+});
