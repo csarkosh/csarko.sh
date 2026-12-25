@@ -1,0 +1,265 @@
+.............................
+----------------------------------------------------------------------
+Ran 29 tests in 0.030s
+
+OK
+TAP version 13
+# Subtest: mail
+    # Subtest: declares itself as a skill named after its folder
+    ok 1 - declares itself as a skill named after its folder
+      ---
+      duration_ms: 0.405834
+      type: 'test'
+      ...
+    # Subtest: names only scripts that exist
+    ok 2 - names only scripts that exist
+      ---
+      duration_ms: 0.141541
+      type: 'test'
+      ...
+    # Subtest: carries no domain, bucket, table or address of its own
+    ok 3 - carries no domain, bucket, table or address of its own
+      ---
+      duration_ms: 0.176125
+      type: 'test'
+      ...
+    # Subtest: states the sending rule
+    ok 4 - states the sending rule
+      ---
+      duration_ms: 0.087083
+      type: 'test'
+      ...
+    # Subtest: passes its Python unit tests
+    ok 5 - passes its Python unit tests
+      ---
+      duration_ms: 156.866
+      type: 'test'
+      ...
+    # Subtest: prints its usage
+    ok 6 - prints its usage
+      ---
+      duration_ms: 113.8975
+      type: 'test'
+      ...
+    # Subtest: names the missing settings instead of tracebacking
+    ok 7 - names the missing settings instead of tracebacking
+      ---
+      duration_ms: 112.595708
+      type: 'test'
+      ...
+    # Subtest: asks for boto3 by name in its docs
+    ok 8 - asks for boto3 by name in its docs
+      ---
+      duration_ms: 0.188042
+      type: 'test'
+      ...
+    1..8
+ok 1 - mail
+  ---
+  duration_ms: 384.95675
+  type: 'suite'
+  ...
+# Subtest: marketplaces
+    # Subtest: share one marketplace name
+    ok 1 - share one marketplace name
+      ---
+      duration_ms: 0.275
+      type: 'test'
+      ...
+    # Subtest: offer Codex only plugins that Claude Code also offers, from the same directory
+    ok 2 - offer Codex only plugins that Claude Code also offers, from the same directory
+      ---
+      duration_ms: 0.071875
+      type: 'test'
+      ...
+    # Subtest: give each plugin a manifest for every agent that lists it, with matching name and version
+    ok 3 - give each plugin a manifest for every agent that lists it, with matching name and version
+      ---
+      duration_ms: 0.228083
+      type: 'test'
+      ...
+    # Subtest: list plugins from other repositories identically in both catalogs, tracking their main branch
+    ok 4 - list plugins from other repositories identically in both catalogs, tracking their main branch
+      ---
+      duration_ms: 0.41675
+      type: 'test'
+      ...
+    1..4
+ok 2 - marketplaces
+  ---
+  duration_ms: 1.314458
+  type: 'suite'
+  ...
+# Subtest: skills
+    # Subtest: general:call-recorder has a valid SKILL.md
+    ok 1 - general:call-recorder has a valid SKILL.md
+      ---
+      duration_ms: 0.59275
+      type: 'test'
+      ...
+    # Subtest: general:call-recorder references only files that exist
+    ok 2 - general:call-recorder references only files that exist
+      ---
+      duration_ms: 0.135375
+      type: 'test'
+      ...
+    # Subtest: general:call-recorder uses nothing only Claude Code has
+    ok 3 - general:call-recorder uses nothing only Claude Code has
+      ---
+      duration_ms: 0.227208
+      type: 'test'
+      ...
+    # Subtest: general:doc-preview has a valid SKILL.md
+    ok 4 - general:doc-preview has a valid SKILL.md
+      ---
+      duration_ms: 0.216083
+      type: 'test'
+      ...
+    # Subtest: general:doc-preview references only files that exist
+    ok 5 - general:doc-preview references only files that exist
+      ---
+      duration_ms: 0.202791
+      type: 'test'
+      ...
+    # Subtest: general:doc-preview uses nothing only Claude Code has
+    ok 6 - general:doc-preview uses nothing only Claude Code has
+      ---
+      duration_ms: 0.174584
+      type: 'test'
+      ...
+    # Subtest: general:linkedin has a valid SKILL.md
+    ok 7 - general:linkedin has a valid SKILL.md
+      ---
+      duration_ms: 0.04575
+      type: 'test'
+      ...
+    # Subtest: general:linkedin references only files that exist
+    ok 8 - general:linkedin references only files that exist
+      ---
+      duration_ms: 0.048
+      type: 'test'
+      ...
+    # Subtest: general:linkedin uses nothing only Claude Code has
+    ok 9 - general:linkedin uses nothing only Claude Code has
+      ---
+      duration_ms: 0.062542
+      type: 'test'
+      ...
+    # Subtest: general:mail has a valid SKILL.md
+    ok 10 - general:mail has a valid SKILL.md
+      ---
+      duration_ms: 0.022791
+      type: 'test'
+      ...
+    # Subtest: general:mail references only files that exist
+    ok 11 - general:mail references only files that exist
+      ---
+      duration_ms: 0.028209
+      type: 'test'
+      ...
+    # Subtest: general:mail uses nothing only Claude Code has
+    ok 12 - general:mail uses nothing only Claude Code has
+      ---
+      duration_ms: 0.027958
+      type: 'test'
+      ...
+    # Subtest: general:menubar-stats has a valid SKILL.md
+    ok 13 - general:menubar-stats has a valid SKILL.md
+      ---
+      duration_ms: 0.038792
+      type: 'test'
+      ...
+    # Subtest: general:menubar-stats references only files that exist
+    ok 14 - general:menubar-stats references only files that exist
+      ---
+      duration_ms: 0.026
+      type: 'test'
+      ...
+    # Subtest: general:menubar-stats uses nothing only Claude Code has
+    ok 15 - general:menubar-stats uses nothing only Claude Code has
+      ---
+      duration_ms: 0.026875
+      type: 'test'
+      ...
+    # Subtest: general:recruiter-replies has a valid SKILL.md
+    ok 16 - general:recruiter-replies has a valid SKILL.md
+      ---
+      duration_ms: 0.019916
+      type: 'test'
+      ...
+    # Subtest: general:recruiter-replies references only files that exist
+    ok 17 - general:recruiter-replies references only files that exist
+      ---
+      duration_ms: 0.024625
+      type: 'test'
+      ...
+    # Subtest: general:recruiter-replies uses nothing only Claude Code has
+    ok 18 - general:recruiter-replies uses nothing only Claude Code has
+      ---
+      duration_ms: 0.029917
+      type: 'test'
+      ...
+    # Subtest: general:search-console has a valid SKILL.md
+    ok 19 - general:search-console has a valid SKILL.md
+      ---
+      duration_ms: 0.019208
+      type: 'test'
+      ...
+    # Subtest: general:search-console references only files that exist
+    ok 20 - general:search-console references only files that exist
+      ---
+      duration_ms: 0.029833
+      type: 'test'
+      ...
+    # Subtest: general:search-console uses nothing only Claude Code has
+    ok 21 - general:search-console uses nothing only Claude Code has
+      ---
+      duration_ms: 0.02875
+      type: 'test'
+      ...
+    # Subtest: general-claude:doc-artifact has a valid SKILL.md
+    ok 22 - general-claude:doc-artifact has a valid SKILL.md
+      ---
+      duration_ms: 0.019167
+      type: 'test'
+      ...
+    # Subtest: general-claude:doc-artifact references only files that exist
+    ok 23 - general-claude:doc-artifact references only files that exist
+      ---
+      duration_ms: 0.018791
+      type: 'test'
+      ...
+    1..23
+ok 3 - skills
+  ---
+  duration_ms: 2.337
+  type: 'suite'
+  ...
+# Subtest: agent setup
+    # Subtest: points .claude/skills at .agents/skills
+    ok 1 - points .claude/skills at .agents/skills
+      ---
+      duration_ms: 0.080625
+      type: 'test'
+      ...
+    # Subtest: has CLAUDE.md import AGENTS.md
+    ok 2 - has CLAUDE.md import AGENTS.md
+      ---
+      duration_ms: 0.078416
+      type: 'test'
+      ...
+    1..2
+ok 4 - agent setup
+  ---
+  duration_ms: 0.194625
+  type: 'suite'
+  ...
+1..4
+# tests 37
+# suites 4
+# pass 37
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 419.477333
