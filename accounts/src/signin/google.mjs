@@ -1,9 +1,20 @@
 /**
- * google.mjs: signing in with Google: the address the browser is sent to, and the exchange of the
- * code it comes back with for a token that says who it is.
+ * google.mjs: signing in with Google: the address the browser is sent to, the exchange of the code
+ * it comes back with for a token that says who it is, and whether Google's word proves the address.
  */
 
+import { readAddress } from '../address.mjs';
 import { addressOf, createCheck, SignInError, withDeadline } from './token.mjs';
+
+const GOOGLES_DOMAINS = ['gmail.com', 'googlemail.com'];
+
+// The key of an address whose mailbox Google itself runs: its own, or a company's or school's, which
+// it marks with `hd`. The domain is compared as Google wrote it, not as readAddress would make it.
+function keyOf(email, hd) {
+  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  const runs = GOOGLES_DOMAINS.includes(domain) || (typeof hd === 'string' && hd !== '');
+  return runs ? readAddress(email)?.key ?? null : null;
+}
 
 export const GOOGLE = {
   authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -75,8 +86,9 @@ export function createGoogle({ id, secret, redirectUri, endpoints = GOOGLE, now 
     finish({ code, verifier, nonce }) {
       return withDeadline(timeout, async (signal) => {
         const token = await exchange(signal, code, verifier);
-        const { sub, email, email_verified: verified } = await check(token, { nonce, signal });
-        return { provider: 'google', sub, email: verified === true && typeof email === 'string' ? email : null };
+        const claims = await check(token, { nonce, signal });
+        const email = claims.email_verified === true && typeof claims.email === 'string' ? claims.email : null;
+        return { provider: 'google', sub: claims.sub, email, key: email === null ? null : keyOf(email, claims.hd) };
       });
     },
   };

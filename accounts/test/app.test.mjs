@@ -355,8 +355,7 @@ test('a route is told what was sent, by whom and from where', async () => {
   const page = ran.at(-1);
   assert.deepEqual(page.body, { b: 3 });
   assert.deepEqual(page.query.getAll('a'), ['1', '2']);
-  assert.ok(page.form instanceof URLSearchParams);
-  assert.equal(page.form.size, 0);
+  assert.equal('form' in page, false);
   assert.deepEqual(page.person, { id: 'p' });
   assert.deepEqual(page.session, { id: 's' });
   assert.equal(page.caller, '1.2.3.4');
@@ -365,23 +364,32 @@ test('a route is told what was sent, by whom and from where', async () => {
   assert.deepEqual(reads, ['/api/echo']);
 });
 
-test('a provider route gets a form and a query, and no origin or person check', async () => {
+test('a provider route gets a query and no body, and no origin or person check', async () => {
   readPerson = async () => { throw new Refusal(409, 'planted'); };
   await post('/auth/x', 'https://provider.example', 'code=a%20b&state=s', { 'content-type': 'application/x-www-form-urlencoded' });
   let got = ran.at(-1);
-  assert.equal(got.form.get('code'), 'a b');
-  assert.equal(got.form.get('state'), 's');
+  assert.deepEqual(got.body, {});
+  assert.equal('form' in got, false);
   assert.equal(got.person, null);
   assert.equal(got.session, null);
   assert.equal(got.caller, '127.0.0.1');
 
-  await call('GET', '/auth/x?code=c');
+  await call('GET', '/auth/x?code=a%20b');
   got = ran.at(-1);
-  assert.equal(got.query.get('code'), 'c');
-  assert.equal(got.form.size, 0);
+  assert.equal(got.query.get('code'), 'a b');
 
   assert.equal((await post('/api/machine', undefined, '{"day":1}')).status, 200);
   assert.deepEqual(ran.at(-1).body, { day: 1 });
+});
+
+test('the person is read with "again" only where the body says exactly true', async () => {
+  const asked = [];
+  readPerson = async (req, path, options) => { asked.push(options); return null; };
+  for (const body of ['', '{}', '{"again":false}', '{"again":"true"}', '{"again":1}', '{"again":true}']) {
+    await post('/api/echo', PAGE, body);
+    await post('/api/t', GAMES, body);
+  }
+  assert.deepEqual(asked.map((options) => options.again), [...Array(10).fill(false), true, true]);
 });
 
 test('a signed-in route answers 401 to nobody', async () => {
@@ -391,7 +399,7 @@ test('a signed-in route answers 401 to nobody', async () => {
   assert.equal(ran.length, 0);
 });
 
-test('an ended session stops a signed-in route, with its cookies, and no other', async () => {
+test('an ended session stops a signed-in route, with whatever cookies its refusal has, and no other', async () => {
   readPerson = async () => { throw new Refusal(401, 'signed-out', { cookies: ['s=; Max-Age=0'] }); };
   const stopped = await post('/api/mine', PAGE);
   assert.equal(stopped.status, 401);

@@ -21,6 +21,7 @@ export const TITLES = [
   unsold('downbelow', 'There’s Something Down Below', 'game', '/downbelow/'),
   unsold('ascentfromdarkness', 'The Ascent from Darkness', 'game', '/ascentfromdarkness/'),
   unsold('redhunt', 'The Red Hunt', 'game', '/redhunt/'),
+  unsold('deadstorage', 'Dead Storage', 'game', '/deadstorage/'),
   {
     id: 'noisefloor',
     name: 'Noise Floor',

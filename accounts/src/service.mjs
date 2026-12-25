@@ -6,20 +6,17 @@
 import { createApp } from './app.mjs';
 import { createPeople } from './people.mjs';
 import { createSessions, readPerson } from './sessions.mjs';
-import { createApple } from './signin/apple.mjs';
 import { createFlow } from './signin/flow.mjs';
 import { createGoogle } from './signin/google.mjs';
 import { createSwitches } from './switches.mjs';
 
 /** The ways to sign in that `keys` has all the fields for; the others are null. */
 export function createProviders({ copy, keys, endpoints = {}, now = Date.now, timeout }) {
-  const { google, apple } = keys;
-  const of = (create, name, client) => create({
-    ...client, redirectUri: `${copy.origin}/auth/${name}`, endpoints: endpoints[name], now, timeout,
-  });
+  const { google } = keys;
   return {
-    google: google?.id && google.secret ? of(createGoogle, 'google', { id: google.id, secret: google.secret }) : null,
-    apple: apple?.id ? of(createApple, 'apple', { id: apple.id }) : null,
+    google: google?.id && google.secret ? createGoogle({
+      id: google.id, secret: google.secret, redirectUri: `${copy.origin}/auth/google`, endpoints: endpoints.google, now, timeout,
+    }) : null,
   };
 }
 

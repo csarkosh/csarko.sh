@@ -1,17 +1,23 @@
 /**
- * people.mjs: the accounts. An account is a provider's ID, never an email address, and its number
- * is made from that ID. The ID itself is not kept once the sign-in is finished.
+ * people.mjs: the accounts and the ways into them. An account goes by its address where Google runs
+ * that mailbox, and by Google's ID everywhere else. Its number is made from the one it goes by when
+ * it is made, and stays. Each way in is a row named by a hash, so no ID is kept once the sign-in is
+ * finished.
+ *
+ * `who` is what a finished sign-in gives: { provider, sub, email, key }, with `key` null unless the
+ * address is proven.
  */
 
 import { createHash } from 'node:crypto';
 
 const DIGITS = '0123456789abcdefghjkmnpqrstvwxyz'; // base 32 without i, l, o and u
+const KINDS = ['google', 'address'];
 
 const sha256 = (text) => createHash('sha256').update(text).digest();
 
 // The first 80 bits of the hash, as 16 digits of 5 bits.
-export function accountNumber(provider, sub) {
-  let bits = BigInt(`0x${sha256(`${provider}:${sub}`).toString('hex', 0, 10)}`);
+export function accountNumber(kind, value) {
+  let bits = BigInt(`0x${sha256(`${kind}:${value}`).toString('hex', 0, 10)}`);
   let digits = '';
   for (let i = 0; i < 16; i += 1) {
     digits = DIGITS[Number(bits & 31n)] + digits;
@@ -32,31 +38,65 @@ export function letterOf({ email }) {
 }
 
 export function createPeople({ store, now = Date.now }) {
-  const identityOf = (provider, sub) => sha256(`${provider}:${sub}`).toString('hex');
+  const identityOf = (kind, value) => sha256(`${kind}:${value}`).toString('hex');
+  // The number a new account gets.
+  const numberOf = ({ sub, key }) => (key ? accountNumber('address', key) : accountNumber('google', sub));
 
-  // `from` is the store, or the transaction to read in.
-  async function find(provider, sub, from = store) {
-    const identity = await from.get('identities', identityOf(provider, sub));
-    const person = identity && await from.get('people', identity.person);
-    return person ? { ...person, number: identity.person } : null;
+  // Google's ID first and the address second, so that an address that changes at Google leaves the
+  // account as it is. A row of a deleted account leads to nobody. `from` is the store, or the
+  // transaction to read in.
+  async function find({ sub, key }, from = store) {
+    for (const [kind, value] of [['google', sub], ['address', key]]) {
+      const way = value && await from.get('identities', identityOf(kind, value));
+      const person = way && await from.get('people', way.person);
+      if (person) return { ...person, number: way.person };
+    }
+    return null;
+  }
+
+  const addWay = (t, kind, value, number) => {
+    t.set('identities', identityOf(kind, value), { person: number, kind, at: new Date(now()) });
+  };
+
+  // Inside a transaction that has written nothing yet. Adds the ID to the account that `who` was
+  // found to have. Null, with nothing written, when that is no longer the account `number`.
+  async function join(number, who, t) {
+    const person = await find(who, t);
+    if (person?.number !== number) return null;
+    // A row that is right already is not written again: a deletion goes by its time.
+    const way = await t.get('identities', identityOf('google', who.sub));
+    if (way?.person !== number) addWay(t, 'google', who.sub, number);
+    return person;
   }
 
   return {
-    find: (provider, sub) => find(provider, sub),
+    numberOf,
+    find: (who) => find(who),
+    join,
 
-    /** Inside a transaction that has written nothing yet. Somebody who is there already is left as they are. */
-    async create({ provider, sub, email, country, terms, record }, t) {
-      const known = await find(provider, sub, t);
-      if (known) return known;
-      const number = accountNumber(provider, sub);
+    /**
+     * Inside a transaction that has written nothing yet. When somebody is there already, the account
+     * stays as it is and the ID joins it.
+     */
+    async create(who, { country, terms, record }, t) {
+      const known = await find(who, t);
+      if (known) return join(known.number, who, t);
+      const number = numberOf(who);
       const at = now();
       const person = {
-        provider, email, country, terms, termsAt: new Date(at), record, recordAt: new Date(at),
+        email: who.email, country, terms, termsAt: new Date(at), record, recordAt: new Date(at),
         n: nextCounter(0, at), createdAt: new Date(at),
       };
       t.set('people', number, person);
-      t.set('identities', identityOf(provider, sub), { person: number, provider, at: new Date(at) });
+      addWay(t, 'google', who.sub, number);
+      if (who.key) addWay(t, 'address', who.key, number);
       return { ...person, number };
+    },
+
+    /** The kinds of ways into an account, each once: 'google', then 'address'. */
+    async waysOf(number) {
+      const ways = await store.list('identities', 'person', number);
+      return KINDS.filter((kind) => ways.some((way) => way.kind === kind));
     },
 
     /** Changes an account and moves its counter on. Null when there is no such account. */

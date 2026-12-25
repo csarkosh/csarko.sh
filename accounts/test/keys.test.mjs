@@ -17,7 +17,6 @@ const run = promisify(execFile);
 const TYPED = {
   id: '123-made-up.apps.googleusercontent.com',
   secret: 'GOCSPX-made-up-for-the-test',
-  apple: 'sh.csarko.accounts.test',
 };
 const STORED = {
   google: { id: '456-kept.apps.googleusercontent.com', secret: 'GOCSPX-kept-from-before' },
@@ -25,7 +24,7 @@ const STORED = {
   stripe: { key: 'a-field-of-a-later-part' },
   files: { key: 'another-one', id: 'k1' },
 };
-const QUESTIONS = ['Google client ID (', 'Google client secret (', 'Apple service ID ('];
+const QUESTIONS = ['Google client ID (', 'Google client secret ('];
 
 // Each answer is typed once its question is on the screen. A line is ended with Enter.
 const answering = (...typed) => typed.map((each, i) => [QUESTIONS[i], `${each}\r`]);
@@ -61,15 +60,11 @@ function assertNowhere(shell, screen, values) {
 
 test('the first keys: stored from a pipe, then the service is told, then the older version goes', async (t) => {
   const shell = shellFor(t);
-  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret, TYPED.apple));
+  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret));
   assert.equal(code, 0, screen);
-  assertNowhere(shell, screen, Object.values(TYPED).slice(0, 2));
-  assert.ok(!screen.includes('sh.csarko.accounts.test'));
+  assertNowhere(shell, screen, Object.values(TYPED));
 
-  assert.deepEqual(JSON.parse(added(shell).input), {
-    google: { id: TYPED.id, secret: TYPED.secret },
-    apple: { id: TYPED.apple },
-  });
+  assert.deepEqual(JSON.parse(added(shell).input), { google: { id: TYPED.id, secret: TYPED.secret } });
   assert.deepEqual(added(shell).args.slice(0, 4), ['secrets', 'versions', 'add', 'stand-in-keys-test']);
   assert.ok(added(shell).args.includes('--data-file=-'));
   assert.ok(added(shell).args.includes('--project=stand-in-project'));
@@ -82,13 +77,22 @@ test('the first keys: stored from a pipe, then the service is told, then the old
     '--project=stand-in-project', '--update-labels=keys=v2', '--quiet']);
   assert.deepEqual(gclouds(shell).at(-1).args, ['secrets', 'versions', 'destroy', '1',
     '--secret=stand-in-keys-test', '--project=stand-in-project', '--quiet']);
-  assert.equal(screen.match(/none stored yet/g).length, 3);
-  assert.match(screen, /Google: ready\. Apple: ready\./);
+  assert.equal(screen.match(/none stored yet/g).length, 2);
+  assert.match(screen, /Google: ready\./);
+});
+
+test('Google\'s two questions are asked, and no other', async (t) => {
+  const shell = shellFor(t, { stored: JSON.stringify(STORED) });
+  const { screen, code } = await keys(shell, answering('', ''));
+  assert.equal(code, 0, screen);
+  assert.deepEqual([...screen.matchAll(/([A-Za-z][A-Za-z ]*) \((?:one is|none) stored/g)].map(([, name]) => name),
+    ['Google client ID', 'Google client secret']);
+  assert.doesNotMatch(screen, /apple/i);
 });
 
 test('every version but the new one goes, except those already destroyed', async (t) => {
   const shell = shellFor(t, { added: '4', versions: '4\tENABLED\n3\tDISABLED\n2\tDESTROYED\n1\tENABLED\n' });
-  const { code, screen } = await keys(shell, answering(TYPED.id, TYPED.secret, TYPED.apple));
+  const { code, screen } = await keys(shell, answering(TYPED.id, TYPED.secret));
   assert.equal(code, 0, screen);
   assert.deepEqual(gclouds(shell).filter((call) => call.args[2] === 'destroy').map((call) => call.args[3]), ['3', '1']);
   assert.match(screen, /Stored as version 4,/);
@@ -96,37 +100,42 @@ test('every version but the new one goes, except those already destroyed', async
 
 test('only what was typed changes, and a field of a later part stays', async (t) => {
   const shell = shellFor(t, { stored: JSON.stringify(STORED) });
-  const { screen, code } = await keys(shell, answering('', TYPED.secret, ''));
+  const { screen, code } = await keys(shell, answering('', TYPED.secret));
   assert.equal(code, 0, screen);
   assert.deepEqual(JSON.parse(added(shell).input), { ...STORED, google: { id: STORED.google.id, secret: TYPED.secret } });
   assertNowhere(shell, screen, [TYPED.secret, STORED.google.id, STORED.google.secret, STORED.stripe.key, STORED.files.key]);
-  assert.equal(screen.match(/one is stored/g).length, 3);
+  assert.equal(screen.match(/one is stored/g).length, 2);
 });
 
-test('Enter three times writes nothing, and says what is missing', async (t) => {
-  const half = { google: STORED.google };
-  const shell = shellFor(t, { stored: JSON.stringify(half) });
-  const { screen, code } = await keys(shell, answering('', '', ''));
+// A stored entry that nothing asks for, whatever it holds, is left as it is.
+test('an entry for Apple that is stored is not looked at', async (t) => {
+  const shell = shellFor(t, { stored: '{"apple":7}' });
+  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret));
+  assert.equal(code, 0, screen);
+  assert.deepEqual(JSON.parse(added(shell).input), { apple: 7, google: { id: TYPED.id, secret: TYPED.secret } });
+});
+
+test('Enter twice writes nothing, and says what is missing', async (t) => {
+  const shell = shellFor(t);
+  const { screen, code } = await keys(shell, answering('', ''));
   assert.equal(code, 0, screen);
   assert.deepEqual(changed(shell), []);
-  assert.match(screen, /Google: ready\. Apple: the service ID is missing, so the button stays off\./);
+  assert.match(screen, /Google: the client ID and the client secret are missing, so the button stays off\./);
 });
 
 test('a Google half that is missing is named', async (t) => {
   const shell = shellFor(t);
-  const { screen, code } = await keys(shell, answering(TYPED.id, '', TYPED.apple));
+  const { screen, code } = await keys(shell, answering(TYPED.id, ''));
   assert.equal(code, 0, screen);
-  assert.match(screen, /Google: the client secret is missing, so the button stays off\. Apple: ready\./);
-  assert.deepEqual(JSON.parse(added(shell).input), { google: { id: TYPED.id }, apple: { id: TYPED.apple } });
+  assert.match(screen, /Google: the client secret is missing, so the button stays off\./);
+  assert.deepEqual(JSON.parse(added(shell).input), { google: { id: TYPED.id } });
 });
 
 test('a value that does not fit is refused without being repeated, and nothing is stored', async (t) => {
   const cases = [
     ['test', ['not-an-id.example.com'], /Google client ID.*ends in \.apps\.googleusercontent\.com/],
     ['test', ['', 'pasted-wrong-thing'], /Google client secret.*starts with GOCSPX-/],
-    ['test', ['', 'GOCSPX-two GOCSPX-pasted'], /Google client secret.*starts with GOCSPX-/],
-    ['test', ['', '', 'sh.csarko.accounts'], /Apple service ID.*exactly sh\.csarko\.accounts\.test\b/],
-    ['live', ['', '', 'sh.csarko.accounts.test'], /Apple service ID.*exactly sh\.csarko\.accounts\./],
+    ['live', ['', 'GOCSPX-two GOCSPX-pasted'], /Google client secret.*starts with GOCSPX-/],
   ];
   for (const [copy, typed, message] of cases) {
     const shell = shellFor(t);
@@ -134,15 +143,13 @@ test('a value that does not fit is refused without being repeated, and nothing i
     assert.equal(code, 1, screen);
     assert.match(screen, message);
     assert.deepEqual(changed(shell), []);
-    const value = typed.at(-1);
-    // The other copy's ID is part of the message that names the right one.
-    if (!value.startsWith('sh.csarko')) assert.ok(!screen.includes(value), value);
+    assert.ok(!screen.includes(typed.at(-1)), typed.at(-1));
   }
 });
 
-test('the live copy takes its own names and service ID', async (t) => {
+test('the live copy takes its own names', async (t) => {
   const shell = shellFor(t);
-  const { screen, code } = await keys(shell, answering('', '', 'sh.csarko.accounts'), { argv: [KEYS, 'live'] });
+  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret), { argv: [KEYS, 'live'] });
   assert.equal(code, 0, screen);
   assert.equal(added(shell).args[3], 'stand-in-keys-live');
   assert.ok(gclouds(shell).some((call) => call.args[3] === 'stand-in-service-live'));
@@ -150,7 +157,7 @@ test('the live copy takes its own names and service ID', async (t) => {
 
 test('when the service cannot be told, the older version is kept', async (t) => {
   const shell = shellFor(t, { fail: ['gcloud run services update'] });
-  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret, TYPED.apple));
+  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret));
   assert.equal(code, 1, screen);
   assert.deepEqual(changed(shell), ['secrets versions add', 'run services update']);
   assert.match(screen, /new keys are stored/);
@@ -161,14 +168,14 @@ test('when the service cannot be told, the older version is kept', async (t) => 
 
 test('when the new version cannot be added, the service is left alone', async (t) => {
   const shell = shellFor(t, { fail: ['gcloud secrets versions add'] });
-  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret, TYPED.apple));
+  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret));
   assert.equal(code, 1, screen);
   assert.deepEqual(changed(shell), ['secrets versions add']);
   assert.match(screen, /not stored/);
 });
 
 test('a stored value that is neither the document nor unset stops it before it asks', async (t) => {
-  for (const stored of ['hush{', '"hush"', '["hush"]', '{"google":"hush"}', '{"apple":7}']) {
+  for (const stored of ['hush{', '"hush"', '["hush"]', '{"google":"hush"}', '{"google":7}']) {
     const shell = shellFor(t, { stored });
     const { screen, code } = await keys(shell, []);
     assert.equal(code, 1, stored);
@@ -193,22 +200,22 @@ test('when node fails for another reason, it says to run it again and nothing of
 
 test('bash -x shows no value', async (t) => {
   const shell = shellFor(t, { stored: JSON.stringify(STORED) });
-  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret, TYPED.apple), { argv: ['-x', KEYS, 'test'] });
+  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret), { argv: ['-x', KEYS, 'test'] });
   assert.equal(code, 0, screen);
   assertNowhere(shell, screen, [TYPED.id, TYPED.secret, STORED.google.id, STORED.google.secret, STORED.files.key]);
 });
 
 test('names that are already in the environment do not carry a value out', async (t) => {
   const shell = shellFor(t, { stored: JSON.stringify(STORED) });
-  const env = { google_id: '1', google_secret: '1', apple_id: '1', stored: '1', document: '1' };
-  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret, ''), { argv: ['-a', KEYS, 'test'], env });
+  const env = { google_id: '1', google_secret: '1', stored: '1', document: '1' };
+  const { screen, code } = await keys(shell, answering(TYPED.id, TYPED.secret), { argv: ['-a', KEYS, 'test'], env });
   assert.equal(code, 0, screen);
   assertNowhere(shell, screen, [TYPED.id, TYPED.secret, STORED.google.secret, STORED.stripe.key]);
 });
 
 test('what is typed before its question is asked is not shown either', async (t) => {
   const shell = shellFor(t, { slow: 700 });
-  const early = [['Reading', `${TYPED.id}\r${TYPED.secret}\r`], [QUESTIONS[2], `${TYPED.apple}\r`]];
+  const early = [['Reading', `${TYPED.id}\r${TYPED.secret}\r`]];
   const { screen, code } = await keys(shell, early);
   assert.equal(code, 0, screen);
   assertNowhere(shell, screen, [TYPED.id, TYPED.secret]);
@@ -216,7 +223,7 @@ test('what is typed before its question is asked is not shown either', async (t)
 });
 
 test('the terminal echoes again afterwards, also after a refusal', async (t) => {
-  for (const typed of [['', '', ''], ['wrong']]) {
+  for (const typed of [['', ''], ['wrong']]) {
     const shell = shellFor(t);
     // stty is run again after the script, in the same terminal.
     const argv = ['-c', '/bin/bash "$1" test; stty -a', 'bash', KEYS];
@@ -239,7 +246,7 @@ function assertGivenBack(screen) {
 
 test('what was typed ahead never reaches the shell after it, whatever ends the script', async (t) => {
   const ahead = 'GOCSPX-made-up-typed-ahead';
-  const all = answering(TYPED.id, TYPED.secret, `${TYPED.apple}\r${ahead}`);
+  const all = answering(TYPED.id, `${TYPED.secret}\r${ahead}`);
   for (const [what, answers, typed, status] of [
     ['a refusal, a whole line behind it', {}, [[QUESTIONS[0], `wrong\r${ahead}\r`]], 1],
     ['a refusal, half a line behind it', {}, [[QUESTIONS[0], `wrong\r${ahead}`]], 1],
@@ -259,7 +266,7 @@ test('what was typed ahead never reaches the shell after it, whatever ends the s
 });
 
 test('when what was typed ahead cannot be dropped, the script still ends as it did', async (t) => {
-  for (const [typed, status] of [[['', '', ''], 0], [['wrong'], 1]]) {
+  for (const [typed, status] of [[['', ''], 0], [['wrong'], 1]]) {
     const shell = shellFor(t);
     // Not written through the link, which leads to the system's own cat.
     rmSync(path.join(shell.env.PATH, 'cat'));
@@ -284,7 +291,7 @@ test('Ctrl+C at a question changes nothing and gives the echo back', async (t) =
 test('a pipe as input is refused before anything is called', (t) => {
   const shell = shellFor(t);
   const { status, stderr } = spawnSync('/bin/bash', [KEYS, 'test'], {
-    env: shell.env, input: `${TYPED.id}\n${TYPED.secret}\n${TYPED.apple}\n`, encoding: 'utf8',
+    env: shell.env, input: `${TYPED.id}\n${TYPED.secret}\n`, encoding: 'utf8',
   });
   assert.equal(status, 1);
   assert.match(stderr, /terminal/);

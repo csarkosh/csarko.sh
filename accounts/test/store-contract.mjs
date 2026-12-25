@@ -64,7 +64,7 @@ export function storeContract(label, makeStore, { skip } = {}) {
       const doc = {
         at: new Date(1_700_000_000_123),
         endsAt: new Date(1_800_000_000_456),
-        freshAt: null,
+        goneAt: null,
         seen: [{ openedAt: new Date(5) }],
         deep: { firstAt: new Date(6) },
       };

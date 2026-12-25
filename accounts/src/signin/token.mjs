@@ -1,7 +1,7 @@
 /**
- * token.mjs: what Google and Apple sign-in share: the address the browser is sent to, the error a
- * sign-in gives, the one time limit it has, and the check of the signed token that says who
- * somebody is.
+ * token.mjs: what a sign-in with a provider is made of, whoever the provider is: the address the
+ * browser is sent to, the error a sign-in gives, the one time limit it has, and the check of the
+ * signed token that says who somebody is.
  */
 
 import { createRemoteJWKSet, customFetch, errors, jwtVerify } from 'jose';
@@ -19,7 +19,7 @@ export class SignInError extends Error {
   }
 }
 
-// Apple documents spaces as %20. A plus sign in a value is already %2B here.
+// A space is written %20, not "+". A plus sign in a value is already %2B here.
 export function addressOf(base, parameters) {
   return `${base}?${new URLSearchParams(parameters).toString().replaceAll('+', '%20')}`;
 }

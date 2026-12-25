@@ -1,7 +1,7 @@
 /**
- * dev.mjs: the whole of accounts on this computer: the service with a store in memory, stand-ins
- * for Google and Apple, and the files of the three sites, all on one port. The owner's tools reach
- * this copy's data through it, since that data is in its memory and nowhere else.
+ * dev.mjs: the whole of accounts on this computer: the service with a store in memory, a stand-in
+ * for Google, and the files of the three sites, all on one port. The owner's tools reach this copy's
+ * data through it, since that data is in its memory and nowhere else.
  *
  *   node accounts/dev.mjs
  */
@@ -19,8 +19,7 @@ import { createLog } from './src/log.mjs';
 import { createProviders, createService } from './src/service.mjs';
 import { createMemoryStore } from './src/store.mjs';
 import { run as runSwitch } from './tools/switch.mjs';
-import { PEOPLE as APPLE_PEOPLE, createFakeApple } from './test/fakes/apple.mjs';
-import { PEOPLE as GOOGLE_PEOPLE, createFakeGoogle } from './test/fakes/google.mjs';
+import { PEOPLE, createFakeGoogle } from './test/fakes/google.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const SERVICE_PATHS = /^\/(api|auth|hooks)\/|^\/health(\?|$)/;
@@ -140,18 +139,14 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
       origin: at('google'), now,
       client: { id: 'local-google', secret: 'local-secret', redirectUri: `${copy.origin}/auth/google` },
     }),
-    apple: createFakeApple({
-      origin: at('apple'), now,
-      client: { id: 'local-apple', redirectUri: `${copy.origin}/auth/apple` },
-    }),
   };
   const app = createService({
     copy,
     store,
     providers: createProviders({
       copy,
-      keys: { google: fakes.google.client, apple: fakes.apple.client, ...keys },
-      endpoints: { google: fakes.google.endpoints, apple: fakes.apple.endpoints },
+      keys: { google: fakes.google.client, ...keys },
+      endpoints: { google: fakes.google.endpoints },
       now,
       timeout,
     }),
@@ -176,7 +171,6 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
     games: (req, res) => sendFile(req, res, front('games')),
     films: (req, res) => sendFile(req, res, front('films')),
     google: fakes.google.handle,
-    apple: fakes.apple.handle,
   };
   const byHost = new Map(Object.entries(handlers).map(([name, handle]) => [`${name}.csarko.localhost:${port}`, handle]));
   const answer = (req, res) => {
@@ -213,8 +207,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     `Accounts  ${local.origin}`,
     `Games     ${games}`,
     `Films     ${films}`,
-    `Made-up people at Google: ${GOOGLE_PEOPLE.map(({ name, email }) => `${name} (${email})`).join(', ')}`,
-    `Made-up people at Apple:  ${APPLE_PEOPLE.map(({ name }) => name).join(', ')}`,
+    `Made-up people at Google: ${PEOPLE.map(({ name, email }) => `${name} (${email})`).join(', ')}`,
     'Ctrl+C ends it.',
   ].join('\n'));
 }

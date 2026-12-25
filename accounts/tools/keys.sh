@@ -7,15 +7,15 @@
 # Usage:
 #   accounts/tools/keys.sh <test|live>
 #
-# The secret is one JSON document, {"google":{"id","secret"},"apple":{"id"}}. Only the values
-# typed here change; anything else in it stays. Enter keeps what is stored.
+# The secret is one JSON document, {"google":{"id","secret"}}. Only the values typed here change;
+# anything else in it stays. Enter keeps what is stored.
 
 # First, so that `bash -x` cannot print a value and `bash -a` cannot hand one to a program. A name
 # that came in with the environment would be handed on too, so each one is dropped.
 { set +x; } 2>/dev/null
 set +a
 set -euo pipefail
-unset stored document google_id google_secret apple_id
+unset stored document google_id google_secret
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -59,13 +59,13 @@ service="$(tf "service_$copy")"
 secret="$(tf "keys_$copy")"
 
 # Reads what is stored, and then what was typed, from a pipe, each ended by a zero byte. `flags`
-# says which of the three values are stored, never what they are. `merge` writes the new document.
+# says which of the two values are stored, never what they are. `merge` writes the new document.
 # Ends with 65 when what is stored is neither the document nor unset.
 KEYS_JS='
 const chunks = [];
 process.stdin.on("data", (chunk) => chunks.push(chunk)).on("end", () => {
   const [stored, ...typed] = Buffer.concat(chunks).toString("utf8").split("\0");
-  const fields = [["google", "id"], ["google", "secret"], ["apple", "id"]];
+  const fields = [["google", "id"], ["google", "secret"]];
   const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
   let keys = null;
   try {
@@ -93,7 +93,7 @@ flags="$(printf '%s\0' "$stored" | node -e "$KEYS_JS" flags)" || status=$?
 [[ $status != 65 ]] \
   || die "what $secret holds is neither the keys' document nor the word unset. Nothing was changed. Emptying it drops every key it holds, also those that this script does not ask for. If that is what you want, run \`printf unset | gcloud secrets versions add $secret --data-file=- --project=$project\` and then this again."
 [[ $status == 0 ]] || die "run this again: what $secret holds could not be checked. Nothing was changed."
-read -r has_google_id has_google_secret has_apple_id <<<"$flags"
+read -r has_google_id has_google_secret <<<"$flags"
 
 question() { # question <name of the value> <yes or no: is one stored>
   local state="none stored yet, Enter leaves it out"
@@ -114,18 +114,10 @@ echo
 [[ -z $google_secret || ( $google_secret == GOCSPX-?* && $google_secret != *[[:space:]]* ) ]] \
   || die "type the Google client secret again: it starts with GOCSPX- and has no spaces. Nothing was changed."
 
-apple_wanted="sh.csarko.accounts"
-[[ $copy == live ]] || apple_wanted="sh.csarko.accounts.test"
-question "Apple service ID" "$has_apple_id"
-read -rs apple_id || die "$STOPPED"
-echo
-[[ -z $apple_id || $apple_id == "$apple_wanted" ]] \
-  || die "type the Apple service ID again: for the $copy copy it is exactly $apple_wanted. Nothing was changed."
-
-if [[ -z $google_id$google_secret$apple_id ]]; then
+if [[ -z $google_id$google_secret ]]; then
   echo "Nothing was typed, so nothing was changed."
 else
-  document="$(printf '%s\0' "$stored" "$google_id" "$google_secret" "$apple_id" | node -e "$KEYS_JS" merge)" \
+  document="$(printf '%s\0' "$stored" "$google_id" "$google_secret" | node -e "$KEYS_JS" merge)" \
     || die "run this again: the new keys were not stored"
   version="$(printf '%s' "$document" | gcloud secrets versions add "$secret" --project="$project" --data-file=- \
     --format='value(name.basename())' --no-log-http)" \
@@ -160,5 +152,4 @@ if ! there "$has_google_secret" "$google_secret"; then
   else missing="the client secret is missing"; fi
 fi
 if [[ -n $missing ]]; then google="$missing, so the button stays off"; else google="ready"; fi
-if there "$has_apple_id" "$apple_id"; then apple="ready"; else apple="the service ID is missing, so the button stays off"; fi
-echo "Google: $google. Apple: $apple."
+echo "Google: $google."

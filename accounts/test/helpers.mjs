@@ -13,10 +13,9 @@ import { TERMS_VERSION } from '../copies.mjs';
 export const SUBS = {
   Ada: '100000000000000000001',
   Ben: '100000000000000000002',
-  Cleo: '000001.0123456789abcdef0123456789abcdef.0001',
-  Dan: '000001.0123456789abcdef0123456789abcdef.0002',
+  Cleo: '100000000000000000003',
+  Dora: '100000000000000000004',
 };
-const APPLE_PEOPLE = ['Cleo', 'Dan'];
 
 // What the sign-up page sends, from a browser in the US that has not asked to be recorded.
 export const FORM = {
@@ -38,10 +37,10 @@ const UNESCAPED = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"' };
 const unescaped = (text) => text.replace(/&(amp|lt|gt|quot);/g, (entity) => UNESCAPED[entity]);
 
 function formOf(page, label) {
-  for (const [, method, action, inside] of page.matchAll(/<form method="(\w+)" action="([^"]*)">(.*?)<\/form>/gs)) {
+  for (const [, action, inside] of page.matchAll(/<form method="get" action="([^"]*)">(.*?)<\/form>/gs)) {
     if (!inside.includes(`<button>${label}</button>`)) continue;
     const fields = [...inside.matchAll(/name="([^"]*)" value="([^"]*)"/g)].map(([, name, value]) => [unescaped(name), unescaped(value)]);
-    return { method: method.toUpperCase(), action: unescaped(action), fields: new URLSearchParams(fields) };
+    return { action: unescaped(action), fields: new URLSearchParams(fields) };
   }
   throw new Error(`the page has no button ${label}`);
 }
@@ -101,10 +100,9 @@ export function createBrowser(origin) {
     .map((cookie) => `${cookie.name}=${cookie.value}`)
     .join('; ');
 
-  async function request(to, { method = 'GET', headers = {}, body, crossSite = false } = {}) {
+  async function request(to, { method = 'GET', headers = {}, body } = {}) {
     const url = new URL(to, origin);
-    // A form that another site posts carries none of ours: they are SameSite=Lax.
-    const cookies = crossSite && method === 'POST' ? '' : sentTo(url);
+    const cookies = sentTo(url);
     const answer = await send(url, {
       method,
       body,
@@ -143,16 +141,10 @@ export function createBrowser(origin) {
       });
     },
 
-    /** Presses a button on a page of Google's or Apple's, which are other sites to us. */
+    /** Presses a button on a page of Google's, which is another site to us. */
     press(page, label) {
-      const { method, action, fields } = formOf(page.text, label);
-      if (method === 'GET') return request(`${action}?${fields}`, { crossSite: true });
-      return request(action, {
-        method,
-        crossSite: true,
-        body: fields.toString(),
-        headers: { origin: new URL(page.url).origin, 'content-type': 'application/x-www-form-urlencoded' },
-      });
+      const { action, fields } = formOf(page.text, label);
+      return request(`${action}?${fields}`);
     },
 
     cookie: (name) => find(name)?.value ?? null,
@@ -169,16 +161,15 @@ export function newKept() {
   return { kept, keptHash: createHash('sha256').update(kept).digest('base64url') };
 }
 
-/** Starts a sign-in and opens the provider's page. Nothing has been answered yet. */
-export async function leave(browser, { provider, person = 'Ada', goal = 'profile', ...rest } = {}) {
+/** Starts a sign-in and opens Google's page. Nothing has been answered yet. */
+export async function leave(browser, { person = 'Ada', goal = 'profile', ...rest } = {}) {
   const { kept, keptHash } = newKept();
-  const asked = provider ?? (APPLE_PEOPLE.includes(person) ? 'apple' : 'google');
-  const start = await browser.call('/api/start', { provider: asked, keptHash, goal, ...rest });
+  const start = await browser.call('/api/start', { provider: 'google', keptHash, goal, ...rest });
   if (start.status !== 200) throw new Error(`start answered ${start.status} ${start.text}`);
   return { kept, keptHash, person, start, id: start.body.id, page: await browser.request(start.body.url) };
 }
 
-/** Comes back from the provider as that person. `what` is what `/api/finish` takes, without a form. */
+/** Comes back from Google as that person. `what` is what `/api/finish` takes, without a form. */
 export async function goAndReturn(browser, how) {
   const gone = await leave(browser, how);
   const back = await browser.press(gone.page, gone.person);

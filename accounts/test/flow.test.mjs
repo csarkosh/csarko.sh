@@ -1,5 +1,5 @@
-// Signing in over HTTP, through the local copy and its stand-ins for Google and Apple: who gets a
-// session, who does not, and that whatever does not check out changes nothing.
+// Signing in over HTTP, through the local copy and its stand-in for Google: who gets which account and
+// a session, who does not, and that whatever does not check out changes nothing.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -14,16 +14,16 @@ const MINUTE = 60_000;
 const COLLECTIONS = ['attempts', 'identities', 'people', 'sessions', 'switches'];
 const ADA = accountNumber('google', SUBS.Ada);
 const BEN = accountNumber('google', SUBS.Ben);
+const CLEO = accountNumber('address', 'cleo@gmail.com'); // Google runs her mailbox, so she goes by it
 
 let clock = Date.now();
 const now = () => clock;
 let local;
 let google;
-let apple;
 
 before(async () => {
   local = await startLocal({ port: await freePort(), now });
-  ({ google, apple } = local.fakes);
+  ({ google } = local.fakes);
 });
 after(() => local?.close());
 
@@ -47,7 +47,6 @@ beforeEach(async () => {
   google.mood = 'ok';
   google.spoil = null;
   google.issuer = 'https://accounts.google.com';
-  apple.spoil = null;
 });
 
 // Holds the first two reads of a collection until both are there, or the first `pairs` of two, so that
@@ -83,6 +82,12 @@ const none = async () => {
   assert.deepEqual(await rows('identities'), []);
   assert.deepEqual(await rows('sessions'), []);
 };
+// What a value of the session cookie still opens: 200 while it is good, 401 once it has ended. It asks
+// with a start that needs a session, so asking is a use of the value.
+const opens = async (value) => {
+  const body = { provider: 'google', keptHash: newKept().keptHash, goal: 'delete' };
+  return (await browser().call('/api/start', body, { headers: { cookie: `__session=${value}` } })).status;
+};
 const logged = () => local.lines.map((line) => {
   const { severity, ...rest } = JSON.parse(line);
   return rest;
@@ -104,14 +109,13 @@ test('a new person fills the form, then has a session', async () => {
   const done = await ada.call('/api/finish', { ...went.what, form: FORM });
   assert.deepEqual(answered(done), [200, { done: true, next: '/' }]);
   const person = await local.store.get('people', ADA);
-  assert.deepEqual([person.provider, person.email, person.country, person.terms, person.record],
-    ['google', 'ada@example.com', 'US', 'draft', false]);
+  assert.deepEqual([person.email, person.country, person.terms, person.record], ['ada@example.com', 'US', 'draft', false]);
   assert.equal(ada.cookie('cs_account_local'), `A.0.${person.n}`);
   assert.equal(ada.attributes('cs_account_local').domain, 'csarko.localhost');
   assert.match(ada.cookie('__session'), /^[A-Za-z0-9_-]{43}$/);
   assert.ok('httponly' in ada.attributes('__session'));
   const [session] = await rows('sessions');
-  assert.deepEqual([session.person, session.keep], [ADA, false]);
+  assert.deepEqual([session.person, session.how, session.keep], [ADA, 'google', false]);
 });
 
 test('a sign-in that began in a title leads back to it', async () => {
@@ -143,7 +147,7 @@ test('the attempt holds hashes, and less at each step', async () => {
   const back = await ada.press(gone.page, 'Ada');
   const v = new URL(back.location).searchParams.get('v');
   const { who, vHash, ...waiting } = await attempt();
-  assert.deepEqual(who, { provider: 'google', sub: SUBS.Ada, email: 'ada@example.com' });
+  assert.deepEqual(who, { provider: 'google', sub: SUBS.Ada, email: 'ada@example.com', key: null });
   assert.equal(vHash, hashed(v));
   assert.deepEqual(waiting, { ...begun, endsAt: new Date(clock + 60 * MINUTE) });
 
@@ -154,10 +158,28 @@ test('the attempt holds hashes, and less at each step', async () => {
   });
 });
 
-test('an Apple attempt has no verifier and no title', async () => {
-  const gone = await leave(browser(), { person: 'Cleo' });
-  const attempt = await local.store.get('attempts', gone.id);
-  assert.deepEqual([attempt.verifier, attempt.title, attempt.chapter, attempt.keep], [null, null, null, false]);
+test("an attempt can be answered only by the provider it was begun for, and only Google's gets a verifier", async () => {
+  const attempts = createAttempts({ store: local.store, now });
+  const begun = await attempts.begin({
+    provider: 'another', goal: 'profile', keptHash: newKept().keptHash, title: null, chapter: null, keep: false, whose: null,
+  });
+  assert.equal(begun.verifier, null);
+  const stored = await everything();
+  for (const sent of ['code=x', 'error=access_denied']) {
+    const answer = await browser().request(`/auth/google?state=${begun.id}&${sent}`);
+    assert.deepEqual([answer.status, answer.location], [303, signInPage('why=late')], sent);
+  }
+  assert.deepEqual(await everything(), stored);
+});
+
+test('/api/start with apple is 400 and /auth/apple is 404', async () => {
+  const start = await browser().call('/api/start', { provider: 'apple', keptHash: newKept().keptHash, goal: 'profile' });
+  assert.deepEqual(answered(start), [400, { error: 'bad-request' }]);
+  for (const method of ['GET', 'POST']) {
+    const answer = await browser().request('/auth/apple', { method });
+    assert.deepEqual(answered(answer), [404, { error: 'not-found' }], method);
+  }
+  assert.deepEqual(await rows('attempts'), []);
 });
 
 test('a returning person has a session at once', async () => {
@@ -178,21 +200,89 @@ test('a returning person has a session at once', async () => {
   assert.equal((await rows('people')).length, 1);
 });
 
-test('both Google issuers and Apple lead to the same steps', async () => {
+test('both Google issuers lead to the same account', async () => {
   await signIn(browser());
   google.issuer = 'accounts.google.com';
   const other = browser();
   const went = await goAndReturn(other);
   assert.deepEqual(answered(await other.call('/api/finish', went.what)), [200, { done: true, next: '/' }]);
   assert.equal((await rows('people')).length, 1);
+});
 
+test('somebody whose address Google has not verified signs in without one, and goes by the ID', async () => {
+  google.spoil = { claims: (good) => ({ ...good, email_verified: false }) };
   const cleo = browser();
-  const atApple = await goAndReturn(cleo, { person: 'Cleo' });
-  assert.equal(atApple.back.status, 303);
-  assert.deepEqual(answered(await cleo.call('/api/finish', atApple.what)), [200, { new: true, provider: 'apple', email: null }]);
-  assert.deepEqual(answered(await cleo.call('/api/finish', { ...atApple.what, form: FORM })), [200, { done: true, next: '/' }]);
-  const number = accountNumber('apple', SUBS.Cleo);
-  assert.equal(cleo.cookie('cs_account_local'), `-.0.${(await local.store.get('people', number)).n}`);
+  const went = await goAndReturn(cleo, { person: 'Cleo' });
+  assert.deepEqual(answered(await cleo.call('/api/finish', went.what)), [200, { new: true, provider: 'google', email: null }]);
+  assert.deepEqual(answered(await cleo.call('/api/finish', { ...went.what, form: FORM })), [200, { done: true, next: '/' }]);
+  const number = accountNumber('google', SUBS.Cleo);
+  const person = await local.store.get('people', number);
+  assert.equal(person.email, null);
+  assert.equal(cleo.cookie('cs_account_local'), `-.0.${person.n}`);
+  assert.deepEqual((await rows('identities')).map((row) => [row.person, row.kind]), [[number, 'google']]);
+});
+
+test('Cleo in two browsers: one person, zbwq-t951-4qt8-rf48, and both stay signed in; Ada is xrpk-wgnb-nd9m-vywd', async () => {
+  const [laptop, phone] = [browser(), browser()];
+  await signIn(laptop, { person: 'Cleo' });
+  await signIn(phone, { person: 'Cleo' });
+  assert.deepEqual((await rows('people')).map((row) => row.id), ['zbwq-t951-4qt8-rf48']);
+  for (const each of [laptop, phone, laptop]) assert.equal(await opens(each.cookie('__session')), 200);
+  assert.deepEqual((await rows('sessions')).map((session) => session.person), [CLEO, CLEO]);
+
+  await signIn(browser());
+  assert.deepEqual((await rows('people')).map((row) => row.id), ['xrpk-wgnb-nd9m-vywd', 'zbwq-t951-4qt8-rf48']);
+});
+
+test('a second ID at Google with the same proven address signs into the account, also before a deletion', async () => {
+  const cleo = browser();
+  await signIn(cleo, { person: 'Cleo' });
+  const account = await local.store.get('people', CLEO);
+  const identities = await rows('identities');
+  clock += MINUTE;
+  google.spoil = { claims: (good) => ({ ...good, sub: '100000000000000000009', email: 'cleo@googlemail.com' }) };
+
+  // A sign-in to delete counts as the same account, and writes no way in.
+  const before = await goAndReturn(cleo, { person: 'Cleo', goal: 'delete' });
+  assert.deepEqual(answered(await cleo.call('/api/finish', before.what)), [200, { done: true, next: '/?then=delete' }]);
+  assert.deepEqual(await rows('identities'), identities);
+
+  const other = browser();
+  const went = await goAndReturn(other, { person: 'Cleo' });
+  assert.deepEqual(answered(await other.call('/api/finish', went.what)), [200, { done: true, next: '/' }]);
+  assert.equal((await rows('identities')).length, 3);
+  assert.equal((await rows('people')).length, 1);
+  const person = await local.store.get('people', CLEO);
+  assert.deepEqual(person, { ...account, n: person.n }, 'the address stays the one the account was made with');
+  assert.ok(person.n > account.n);
+});
+
+test('the address of an account that goes by the ID follows Google; one that goes by its address keeps number, address and ways when it changes at Google', async () => {
+  const ada = browser();
+  await signIn(ada);
+  const cleo = browser();
+  await signIn(cleo, { person: 'Cleo' });
+  const account = await local.store.get('people', CLEO);
+  const kinds = async (number) => (await local.store.list('identities', 'person', number)).map((row) => row.kind).sort();
+
+  // Ada's new address is one Google runs. Her account still goes by the ID, and gets no address as a way in.
+  for (const [claims, email, letter] of [[{ email: 'zoe@gmail.com' }, 'zoe@gmail.com', 'Z'], [{ email_verified: false }, null, '-']]) {
+    clock += MINUTE;
+    google.spoil = { claims: (good) => ({ ...good, ...claims }) };
+    await signIn(ada);
+    assert.equal((await local.store.get('people', ADA)).email, email);
+    assert.equal(ada.cookie('cs_account_local').split('.')[0], letter);
+    assert.deepEqual(await kinds(ADA), ['google']);
+  }
+
+  google.spoil = { claims: (good) => ({ ...good, email: 'zoe@gmail.com' }) };
+  await signIn(cleo, { person: 'Cleo' });
+  const person = await local.store.get('people', CLEO);
+  assert.deepEqual(person, { ...account, n: person.n });
+  assert.equal(cleo.cookie('cs_account_local').split('.')[0], 'C');
+  assert.deepEqual(await kinds(CLEO), ['address', 'google']);
+  assert.equal((await rows('people')).length, 2);
+  assert.equal((await rows('identities')).length, 3);
 });
 
 test('"Keep me signed in" lasts 180 days, and only true asks for it', async () => {
@@ -272,29 +362,61 @@ test('two attempts at once: both finish, the last account stands', async () => {
   for (const went of [first, second]) {
     assert.deepEqual((await both.call('/api/finish', { ...went.what, form: FORM })).body, { done: true, next: '/' });
   }
-  assert.deepEqual((await rows('sessions')).map((session) => session.person), [BEN]);
+  const signedIn = async () => (await rows('sessions')).map((session) => session.person).sort();
+  assert.deepEqual(await signedIn(), [BEN, ADA], 'the value the browser no longer has waits for the new one to be used');
   assert.match(both.cookie('cs_account_local'), /^B\./);
+  assert.equal(await opens(both.cookie('__session')), 200);
+  assert.deepEqual(await signedIn(), [BEN]);
   assert.equal((await rows('people')).length, 2);
 });
 
-test('signing in where somebody else is signed in ends their session', async () => {
-  await signIn(browser(), { person: 'Ben' });
+test('signing in again, also as somebody else, ends the old value only once the new one is used', async () => {
   const shared = browser();
-  await signIn(shared, { person: 'Ada' });
-  await signIn(shared, { person: 'Ben' });
-  assert.deepEqual((await rows('sessions')).map((session) => session.person), [BEN, BEN]);
+  await signIn(shared);
+  for (const person of ['Ada', 'Ben']) {
+    const old = shared.cookie('__session');
+    await signIn(shared, { person });
+    const fresh = shared.cookie('__session');
+    assert.notEqual(fresh, old, person);
+    assert.equal(await opens(old), 200, person);
+    assert.equal(await opens(fresh), 200, person);
+    assert.equal(await opens(old), 401, person);
+  }
+  assert.deepEqual((await rows('sessions')).map((session) => session.person), [BEN]);
+});
+
+test('an answer that got lost: the old value goes on, and a second sign-in works', async () => {
+  const ada = browser();
+  await signIn(ada);
+  const old = ada.cookie('__session');
+  const { what } = await goAndReturn(ada);
+  // The call as the browser made it, with an answer whose cookies never reach it.
+  const lost = await browser().call('/api/finish', what, { headers: { cookie: `__session=${old}` } });
+  assert.deepEqual(answered(lost), [200, { done: true, next: '/' }]);
+  assert.equal(ada.cookie('__session'), old);
+  assert.equal(await opens(old), 200);
+
+  await signIn(ada);
+  const fresh = ada.cookie('__session');
+  assert.notEqual(fresh, old);
+  assert.equal(await opens(old), 200);
+  assert.equal(await opens(fresh), 200);
+  assert.equal(await opens(old), 401);
 });
 
 test('two tabs of one new person both finish, and there is one account', async () => {
-  const tabs = browser();
-  const first = await goAndReturn(tabs);
-  const second = await goAndReturn(tabs);
-  const undo = together('identities'); // both find nobody
-  const done = await Promise.all([first, second].map((went) => tabs.call('/api/finish', { ...went.what, form: FORM })))
-    .finally(undo);
-  assert.deepEqual(done.map(answered), [[200, { done: true, next: '/' }], [200, { done: true, next: '/' }]]);
-  assert.equal((await rows('people')).length, 1);
-  assert.equal((await rows('identities')).length, 1);
+  for (const [person, number, ways] of [['Ada', ADA, 1], ['Cleo', CLEO, 2]]) {
+    await wipe(local);
+    const tabs = browser();
+    const first = await goAndReturn(tabs, { person });
+    const second = await goAndReturn(tabs, { person });
+    const undo = together('identities'); // both find nobody
+    const done = await Promise.all([first, second].map((went) => tabs.call('/api/finish', { ...went.what, form: FORM })))
+      .finally(undo);
+    assert.deepEqual(done.map(answered), [[200, { done: true, next: '/' }], [200, { done: true, next: '/' }]], person);
+    assert.deepEqual((await rows('people')).map((row) => row.id), [number]);
+    assert.equal((await rows('identities')).length, ways);
+  }
 });
 
 test('one attempt finished twice at once makes one session', async () => {
@@ -343,7 +465,7 @@ test('601 seconds before Google answers is late, and so is 3,601 seconds on the 
 });
 
 test('Cancel leads back with the title and chapter, and the same attempt can still be answered', async () => {
-  for (const [person, more] of [['Ada', ''], ['Cleo', '&title=noisefloor&chapter=ear']]) {
+  for (const [person, more] of [['Ada', ''], ['Ben', '&title=noisefloor&chapter=ear']]) {
     const visitor = browser();
     const gone = await leave(visitor, { person, ...(more && { title: 'noisefloor', chapter: 'ear' }) });
     const stored = await everything();
@@ -354,19 +476,13 @@ test('Cancel leads back with the title and chapter, and the same attempt can sti
   }
 });
 
-const postToApple = (fields) => browser().request('/auth/apple', {
-  method: 'POST', crossSite: true, body: new URLSearchParams(fields).toString(),
-  headers: { origin: 'https://appleid.apple.com', 'content-type': 'application/x-www-form-urlencoded' },
-});
-
 test('an unknown or missing state is late, and nothing else is in the address', async () => {
   const stored = await everything();
   const answers = [
     await browser().request('/auth/google?code=x&title=dayhike'),
     await browser().request(`/auth/google?state=${'a'.repeat(64)}&code=x`),
     await browser().request('/auth/google?state=..%2F..&error=access_denied'),
-    await postToApple({ error: 'user_cancelled_authorize' }),
-    await postToApple({ error: 'user_cancelled_authorize', state: 'b'.repeat(64) }),
+    await browser().request('/auth/google?error=access_denied'),
   ];
   for (const answer of answers) {
     assert.deepEqual([answer.status, answer.location, answer.cookies], [303, signInPage('why=late'), []]);
@@ -376,19 +492,13 @@ test('an unknown or missing state is late, and nothing else is in the address', 
 
 test("an answer that is no sign-in is refused, and the attempt can still be answered", async () => {
   const where = 'title=dayhike';
-  const atGoogle = browser();
-  const gone = await leave(atGoogle, { title: 'dayhike' });
+  const ada = browser();
+  const gone = await leave(ada, { title: 'dayhike' });
   for (const query of ['error=server_error', 'error=user_cancelled_authorize', '', 'code=', 'code=of-nobody']) {
-    const answer = await atGoogle.request(`/auth/google?state=${gone.id}&${query}`);
+    const answer = await ada.request(`/auth/google?state=${gone.id}&${query}`);
     assert.equal(answer.location, signInPage(`why=refused&${where}`), query);
   }
-  assert.match((await atGoogle.press(gone.page, 'Ada')).location, /\/finish\?/);
-
-  const atApple = await leave(browser(), { person: 'Cleo', title: 'dayhike' });
-  for (const fields of [{ error: 'access_denied' }, {}, { id_token: 'no-token' }, { code: 'x' }]) {
-    const answer = await postToApple({ state: atApple.id, ...fields });
-    assert.equal(answer.location, signInPage(`why=refused&${where}`), JSON.stringify(fields));
-  }
+  assert.match((await ada.press(gone.page, 'Ada')).location, /\/finish\?/);
 });
 
 test('a token that does not check out is refused, and the log says which check', async () => {
@@ -427,16 +537,6 @@ test('a store that fails during the return leads to why=down, not to an error', 
     assert.equal(logged()[1].result, 'down');
     assert.doesNotMatch(local.lines.join('\n'), /example|database/);
   }
-});
-
-test("a return to the other provider's address with a good state is late, and the attempt can still be finished", async () => {
-  const ada = browser();
-  const gone = await leave(ada);
-  assert.equal((await postToApple({ state: gone.id, error: 'user_cancelled_authorize' })).location, signInPage('why=late'));
-  assert.equal((await postToApple({ state: gone.id, id_token: 'x' })).location, signInPage('why=late'));
-  const back = await ada.press(gone.page, 'Ada');
-  const v = new URL(back.location).searchParams.get('v');
-  assert.equal((await ada.call('/api/finish', { id: gone.id, v, kept: gone.kept, form: FORM })).body.done, true);
 });
 
 test('an attempt is answered once', async () => {
@@ -481,13 +581,11 @@ test('a good return as the fifth still signs in, and what is not taken to the pr
   assert.equal((await ada.call('/api/finish', { id: gone.id, v, kept: gone.kept, form: FORM })).body.done, true);
 });
 
-test('five tries at Apple too, and a good one after them is late', async () => {
-  const cleo = browser();
-  const gone = await leave(cleo, { person: 'Cleo', title: 'dayhike' });
-  for (let i = 0; i < 5; i += 1) {
-    assert.equal((await postToApple({ state: gone.id, id_token: `junk-${i}` })).location, signInPage('why=refused&title=dayhike'));
-  }
-  assert.equal((await cleo.press(gone.page, 'Cleo')).location, signInPage('why=late'));
+test('a good return after five tries is late', async () => {
+  const ada = browser();
+  const gone = await leave(ada, { title: 'dayhike' });
+  for (let i = 0; i < 5; i += 1) await junkCode(gone.id, i);
+  assert.equal((await ada.press(gone.page, 'Ada')).location, signInPage('why=late'));
 });
 
 test('the tries of an attempt are held until it is answered or its time is over', async () => {
@@ -501,7 +599,7 @@ test('the tries of an attempt are held until it is answered or its time is over'
   assert.equal(attempts.mayTry(...first), true);
   assert.equal(attempts.mayTry(...second), true);
   assert.equal(attempts.tracked, 2);
-  assert.ok(await attempts.answer(first[0], 'google', { provider: 'google', sub: SUBS.Ada, email: null }));
+  assert.ok(await attempts.answer(first[0], 'google', { provider: 'google', sub: SUBS.Ada, email: null, key: null }));
   assert.equal(attempts.tracked, 1);
   clock += 10 * MINUTE;
   assert.equal(attempts.mayTry(...await begin()), true);
@@ -539,9 +637,9 @@ test('two people coming back at once for one attempt: one is let in, the other i
 
 test('an account that is deleted while its person signs in is late, with no session', async () => {
   await signIn(browser());
-  const sessions = await rows('sessions');
   const ada = browser();
   const { what } = await goAndReturn(ada);
+  const [attempts, identities, , sessions] = await everything();
   const get = local.store.get;
   local.store.get = async (name, id) => {
     const found = await get(name, id);
@@ -549,6 +647,43 @@ test('an account that is deleted while its person signs in is late, with no sess
     return found;
   };
   const answer = await ada.call('/api/finish', what).finally(() => { local.store.get = get; });
+  assert.deepEqual(answered(answer), late);
+  assert.deepEqual(answer.cookies, []);
+  // The attempt has not been used, and nothing else is written either.
+  assert.deepEqual(await everything(), [attempts, identities, [], sessions, []]);
+});
+
+test('an account that create finds, and that is deleted before it is taken, is late, with no session', async () => {
+  await signIn(browser());
+  const ada = browser();
+  const { what } = await goAndReturn(ada);
+  const stored = await everything();
+  // Nobody is found at first, as if another tab made the account just after. It is gone again by the
+  // second look that is taken at it in the transaction.
+  const { get, run } = local.store;
+  local.store.get = async (name, id) => (name === 'identities' ? null : get(name, id));
+  local.store.run = (fn) => run((t) => {
+    let looked = 0;
+    return fn({ ...t, get: async (name, id) => (name === 'people' && (looked += 1) > 1 ? null : t.get(name, id)) });
+  });
+  const answer = await ada.call('/api/finish', { ...what, form: FORM }).finally(() => Object.assign(local.store, { get, run }));
+  assert.deepEqual(answered(answer), late);
+  assert.deepEqual(answer.cookies, []);
+  assert.deepEqual(await everything(), stored);
+});
+
+test('an account that is deleted just after the attempt is used is late, with no session', async () => {
+  await signIn(browser());
+  const sessions = await rows('sessions');
+  const ada = browser();
+  const { what } = await goAndReturn(ada);
+  const run = local.store.run;
+  local.store.run = async (fn) => {
+    const result = await run(fn);
+    if (result?.number === ADA) await local.store.remove('people', ADA);
+    return result;
+  };
+  const answer = await ada.call('/api/finish', what).finally(() => { local.store.run = run; });
   assert.deepEqual(answered(answer), late);
   assert.deepEqual(answer.cookies, []);
   assert.deepEqual(await rows('people'), []);
@@ -628,25 +763,40 @@ test('closing the EU refuses a new German account and still signs an old one in'
   assert.equal((await ada.call('/api/finish', old.what)).body.done, true);
 });
 
-test('delete and download: the same account goes on, with a fresh session', async () => {
-  const ada = browser();
-  await signIn(ada);
-  const session = ada.cookie('__session');
-  const account = await local.store.get('people', ADA);
-  // A new address at Google, which only a sign-in that is one notes.
-  google.spoil = { claims: (good) => ({ ...good, email: 'new@example.com' }) };
-  for (const goal of ['delete', 'download']) {
-    clock += 11 * MINUTE;
-    const went = await goAndReturn(ada, { goal, title: 'dayhike' });
-    assert.equal((await local.store.get('attempts', went.id)).whose, ADA);
-    const done = await ada.call('/api/finish', went.what);
-    assert.deepEqual(answered(done), [200, { done: true, next: `/?then=${goal}` }]);
-    assert.deepEqual(done.cookies, []);
-    assert.equal(ada.cookie('__session'), session);
-    const sessions = await rows('sessions');
-    assert.deepEqual(sessions.map((each) => each.freshAt), [new Date(clock)]);
-    assert.deepEqual(await local.store.get('people', ADA), account, `${goal} leaves the account as it is`);
-    assert.deepEqual(answered(await ada.call('/api/finish', went.what)), [200, { done: true, next: `/?then=${goal}` }]);
+test('delete and download give a new value too: kept as the old one was, both cookies sent, nothing changed on the account', async () => {
+  for (const keep of [true, false]) {
+    await wipe(local);
+    google.spoil = null;
+    const ada = browser();
+    await signIn(ada, { keep });
+    const account = await local.store.get('people', ADA);
+    const identities = await rows('identities');
+    // A new address at Google, which only a sign-in that is one notes.
+    google.spoil = { claims: (good) => ({ ...good, email: 'new@example.com' }) };
+    for (const goal of ['delete', 'download']) {
+      clock += 11 * MINUTE;
+      const old = ada.cookie('__session');
+      // What this sign-in was begun with does not count: the session is kept as it was.
+      const went = await goAndReturn(ada, { goal, title: 'dayhike', keep: !keep });
+      assert.equal((await local.store.get('attempts', went.id)).whose, ADA);
+      const done = await ada.call('/api/finish', went.what);
+      assert.deepEqual(answered(done), [200, { done: true, next: `/?then=${goal}` }]);
+      assert.equal(done.cookies.length, 2);
+      assert.notEqual(ada.cookie('__session'), old);
+      for (const name of ['__session', 'cs_account_local']) {
+        assert.equal(ada.attributes(name)['max-age'], keep ? '15552000' : undefined, `${name} ${keep}`);
+      }
+      assert.equal(ada.cookie('cs_account_local'), `A.0.${account.n}`);
+      assert.deepEqual(await local.store.get('people', ADA), account, `${goal} leaves the account as it is`);
+      assert.deepEqual(await rows('identities'), identities);
+
+      const again = await ada.call('/api/finish', went.what);
+      assert.deepEqual(answered(again), [200, { done: true, next: `/?then=${goal}` }]);
+      assert.deepEqual(again.cookies, []);
+      const sessions = await rows('sessions');
+      assert.deepEqual(sessions.map((each) => [each.person, each.how, each.keep, each.at]), [[ADA, 'google', keep, new Date(clock)]]);
+      assert.equal(await opens(old), 401);
+    }
   }
 });
 
@@ -657,6 +807,7 @@ test('delete finished twice at once: both calls say done', async () => {
   const undo = together('attempts');
   const done = await Promise.all([1, 2].map(() => ada.call('/api/finish', what))).finally(undo);
   assert.deepEqual(done.map(answered), [[200, { done: true, next: '/?then=delete' }], [200, { done: true, next: '/?then=delete' }]]);
+  assert.deepEqual(done.map((answer) => answer.cookies.length).sort(), [0, 2]);
 });
 
 test('delete and download: another account is refused and nothing changes', async () => {
@@ -698,7 +849,7 @@ test('delete and download need a session, at the start and at the finish', async
   assert.equal(ada.cookie('__session'), null);
 });
 
-test('a copy for listed people only tells anybody else their number', async (t) => {
+test('the list of people on the test copy is asked for the number of the account that was found, else for numberOf(who)', async (t) => {
   const test = await startLocal({ port: await freePort(), now, copy: { listedOnly: true } });
   t.after(() => test.close());
   const ada = createBrowser(test.origin);
@@ -716,6 +867,17 @@ test('a copy for listed people only tells anybody else their number', async (t) 
   assert.equal((await ada.call('/api/finish', what)).body.new, true);
   assert.equal((await ada.call('/api/finish', { ...what, form: FORM })).body.done, true);
 
+  // Ada's address is now one that Google runs. Her account is the one that is listed, as before.
+  test.fakes.google.spoil = { claims: (good) => ({ ...good, hd: 'example.com' }) };
+  const proven = createBrowser(test.origin);
+  const found = await goAndReturn(proven);
+  assert.equal((await proven.call('/api/finish', found.what)).body.done, true);
+  test.fakes.google.spoil = null;
+
+  const cleo = createBrowser(test.origin);
+  const fresh = await goAndReturn(cleo, { person: 'Cleo' });
+  assert.deepEqual(answered(await cleo.call('/api/finish', fresh.what)), [403, { error: 'not-listed', number: CLEO }]);
+
   await test.store.set('switches', 'main', { people: [] });
   clock += 31_000;
   const again = createBrowser(test.origin);
@@ -723,14 +885,15 @@ test('a copy for listed people only tells anybody else their number', async (t) 
   assert.equal((await again.call('/api/finish', known.what)).status, 403);
 });
 
-test('a provider without keys is off, and the other still works', async (t) => {
-  const half = await startLocal({ port: await freePort(), now, keys: { google: { id: 'local-google' } } });
-  t.after(() => half.close());
-  const visitor = createBrowser(half.origin);
-  const off = await visitor.call('/api/start', { provider: 'google', keptHash: newKept().keptHash, goal: 'profile' });
-  assert.deepEqual(answered(off), [503, { error: 'off' }]);
-  assert.deepEqual(await rows('attempts', half), []);
-  assert.equal((await signIn(visitor, { person: 'Cleo' })).done.body.done, true);
+test('a provider without keys is off: with half a key and with none', async (t) => {
+  for (const key of [{ id: 'local-google' }, { secret: 'local-secret' }, null]) {
+    const without = await startLocal({ port: await freePort(), now, keys: { google: key } });
+    t.after(() => without.close());
+    const start = { provider: 'google', keptHash: newKept().keptHash, goal: 'profile' };
+    const off = await createBrowser(without.origin).call('/api/start', start);
+    assert.deepEqual(answered(off), [503, { error: 'off' }], JSON.stringify(key));
+    assert.deepEqual(await rows('attempts', without), []);
+  }
 });
 
 test('an unknown title, chapter, goal or provider is 400', async () => {
@@ -738,6 +901,7 @@ test('an unknown title, chapter, goal or provider is 400', async () => {
   const good = { provider: 'google', keptHash: newKept().keptHash, goal: 'profile' };
   for (const body of [
     { ...good, provider: 'github' },
+    { ...good, provider: 'apple' },
     { ...good, provider: undefined },
     { ...good, provider: ['google'] },
     { ...good, goal: 'buy' },
@@ -767,8 +931,9 @@ test('the eleventh start in a minute is 429', async () => {
   assert.equal((await rows('attempts')).length, 10);
 });
 
-test('nothing logged holds a code, a token, an email, a title or an address', async () => {
-  const secrets = ['ada@', 'example.com', SUBS.Ada, SUBS.Cleo, ADA, 'noisefloor', 'archive', '192.0.2', '10.0.0.1', 'csarko'];
+test('nothing logged holds a code, a token, an email, a number, a title or an address', async () => {
+  const secrets = ['ada@', 'example.com', 'c.l.e.o', 'cleo@', 'gmail', SUBS.Ada, SUBS.Cleo, ADA, CLEO,
+    'noisefloor', 'archive', '192.0.2', '10.0.0.1', 'csarko'];
   const ada = browser();
   const gone = await leave(ada, { title: 'noisefloor', chapter: 'archive' });
   await ada.press(gone.page, 'Cancel');
@@ -780,11 +945,12 @@ test('nothing logged holds a code, a token, an email, a title or an address', as
   await ada.call('/api/finish', { ...what, form: FORM });
   await ada.call('/api/finish', what);
   await browser().call('/api/finish', what);
-  const atApple = await goAndReturn(browser(), { person: 'Cleo' });
+  const cleo = browser();
+  const atCleo = await signIn(cleo, { person: 'Cleo' });
   await browser().call('/api/start', { provider: 'ada@example.com', goal: 'noisefloor' });
-  secrets.push(gone.id, gone.kept, gone.keptHash, v, ada.cookie('__session'), atApple.id, atApple.v);
-  for (const [page, names] of [[gone.page, ['code', 'state']], [atApple.page, ['code', 'id_token']]]) {
-    for (const name of names) {
+  secrets.push(gone.id, gone.kept, gone.keptHash, v, ada.cookie('__session'), atCleo.id, atCleo.v, cleo.cookie('__session'));
+  for (const page of [gone.page, atCleo.page]) {
+    for (const name of ['code', 'state']) {
       const values = [...page.text.matchAll(new RegExp(`name="${name}" value="([^"]+)"`, 'g'))].map(([, value]) => value);
       assert.ok(values.length > 0, `no ${name} was found on the provider's page`);
       secrets.push(...values);
@@ -803,8 +969,10 @@ test('nothing logged holds a code, a token, an email, a title or an address', as
     entry('finish', 'done'),
     { event: 'finish', goal: 'profile', result: 'done' },
     { event: 'finish', goal: 'profile', result: 'late' },
-    entry('start', 'ok', { provider: 'apple' }),
-    entry('return', 'ok', { provider: 'apple' }),
+    entry('start', 'ok'),
+    entry('return', 'ok'),
+    entry('finish', 'new'),
+    entry('finish', 'done'),
     { event: 'start', result: 'bad-request' },
   ]);
 });

@@ -4,7 +4,7 @@
  * A route is { method, path, who, signedIn, limit, run(call) }. `who` is one of:
  *   page      the account pages' own calls: their origin only, a JSON body
  *   title     calls from games. and films.: those two origins by name, a JSON body
- *   provider  the way back from a sign-in provider: a form and a query
+ *   provider  the way back from a sign-in provider: a query
  *   machine   another program: a JSON body
  * The route checks for itself who a provider or a machine is.
  *
@@ -58,15 +58,15 @@ export function createApp({ copy, routes, limits, readPerson = async () => null,
     if (route.limit && !limits.allow(route.limit, { caller, edge: edgeOf(req) })) throw new Refusal(429, 'slow-down');
 
     const text = await readBody(req, MAX_BODY_BYTES);
-    const fromProvider = route.who === 'provider';
-    const body = fromProvider ? {} : jsonObject(text);
-    const form = new URLSearchParams(fromProvider && req.method === 'POST' ? text : '');
+    // Whatever a provider's route is sent as a body is read, within the same limit, and dropped.
+    const body = route.who === 'provider' ? {} : jsonObject(text);
 
     let found = null;
-    // Never for a provider or a machine: a planted cookie must not stop Google's or Apple's return.
+    // Never for a provider or a machine: a planted cookie must not stop Google's return.
     if (route.who === 'page' || route.who === 'title') {
       try {
-        found = await readPerson(req, path);
+        // `again` says that the caller was told "signed out" once already, and asks once more.
+        found = await readPerson(req, path, { again: body.again === true });
       } catch (error) {
         // Someone whose session has ended must still be able to sign in again.
         if (route.signedIn || !(error instanceof Refusal) || error.status !== 401) throw error;
@@ -76,7 +76,6 @@ export function createApp({ copy, routes, limits, readPerson = async () => null,
 
     return route.run({
       body,
-      form,
       query: new URLSearchParams(query),
       person: found?.person ?? null,
       session: found?.session ?? null,

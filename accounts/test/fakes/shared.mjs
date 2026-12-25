@@ -1,6 +1,6 @@
 /**
- * shared.mjs: what the stand-ins for Google and Apple on this computer share: their keys and tokens,
- * the page with a button for each person, and how they can be slow or down.
+ * shared.mjs: what a stand-in for a sign-in provider on this computer is made of: its keys and tokens,
+ * the page with a button for each person, and how it can be slow or down.
  */
 
 import { createHmac, generateKeyPairSync, randomBytes, sign as signWith } from 'node:crypto';
@@ -65,9 +65,9 @@ ${body}
 export const refusal = (res, provider, why) => html(res, 400, provider, `<p>Refused: ${escaped(why)}.</p>`);
 
 // One form for each choice, which sends its fields back to the service with no script.
-export function choices(res, provider, { method, action, list }) {
+export function choices(res, provider, { action, list }) {
   html(res, 200, provider, list.map(({ label, fields }) => [
-    `<form method="${method}" action="${escaped(action)}">`,
+    `<form method="get" action="${escaped(action)}">`,
     ...Object.entries(fields).map(([name, value]) => `<input type="hidden" name="${escaped(name)}" value="${escaped(value)}">`),
     `<button>${escaped(label)}</button>`,
     '</form>',

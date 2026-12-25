@@ -11,9 +11,9 @@ const us = { region: 'US', zone: 'America/Chicago' }, de = { region: 'DE', zone:
 test('the three copies', () => {
   assert.deepEqual(Object.keys(COPIES), ['live', 'test', 'local']);
   const shape = (c) => [c.name, c.origin, c.games, c.films, c.hintCookie, c.cookieDomain, c.prefix, c.listedOnly, c.providers];
-  assert.deepEqual(shape(copyOf('live')), ['live', 'https://accounts.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account', 'csarko.sh', 'cs.', false, ['google', 'apple']]);
-  assert.deepEqual(shape(copyOf('test')), ['test', 'https://accounts-test.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account_test', 'csarko.sh', 'cst.', true, ['google', 'apple']]);
-  assert.deepEqual(shape(copyOf('local')), ['local', 'http://accounts.csarko.localhost:4180', 'http://games.csarko.localhost:4180', 'http://films.csarko.localhost:4180', 'cs_account_local', 'csarko.localhost', 'csl.', false, ['google', 'apple']]);
+  assert.deepEqual(shape(copyOf('live')), ['live', 'https://accounts.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account', 'csarko.sh', 'cs.', false, ['google']]);
+  assert.deepEqual(shape(copyOf('test')), ['test', 'https://accounts-test.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account_test', 'csarko.sh', 'cst.', true, ['google']]);
+  assert.deepEqual(shape(copyOf('local')), ['local', 'http://accounts.csarko.localhost:4180', 'http://games.csarko.localhost:4180', 'http://films.csarko.localhost:4180', 'cs_account_local', 'csarko.localhost', 'csl.', false, ['google']]);
   for (const name of ['prod', '__proto__', 'constructor', '', undefined]) assert.throws(() => copyOf(name), RangeError);
   assert.equal(TERMS_VERSION, 'draft');
 });
@@ -36,6 +36,7 @@ test('the titles and their values', () => {
     ['downbelow', 'There’s Something Down Below', 'game', '/downbelow/'],
     ['ascentfromdarkness', 'The Ascent from Darkness', 'game', '/ascentfromdarkness/'],
     ['redhunt', 'The Red Hunt', 'game', '/redhunt/'],
+    ['deadstorage', 'Dead Storage', 'game', '/deadstorage/'],
     ['noisefloor', 'Noise Floor', 'game', '/noisefloor/'],
     ['sample', 'Sample', 'game', '/account-sample/'],
   ]);
@@ -57,6 +58,15 @@ test('the titles and their values', () => {
     path: '/account-sample/', testPath: '/account-sample/', query: 'part', folder: 'sample', copies: ['test', 'local'],
   });
   assert.equal(TITLES.every((t) => t.free.every((c) => t.chapters.includes(c))), true);
+});
+
+test('Dead Storage is a title of every copy that nothing is sold of', () => {
+  for (const name of ['live', 'test', 'local']) {
+    const title = titleOf('deadstorage', name);
+    assert.equal(playUrl(title, copyOf(name)), `${copyOf(name).games}/deadstorage/`);
+    assert.equal(isOnSale(title, copyOf(name)), false);
+    assert.equal(priceText(title, true), null);
+  }
 });
 
 test('where a title plays', () => {

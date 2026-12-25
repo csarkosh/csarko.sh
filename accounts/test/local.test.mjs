@@ -9,9 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyOf } from '../copies.mjs';
 import { startLocal } from '../dev.mjs';
-import { freePort, newKept, send } from './helpers.mjs';
+import { createBrowser, freePort, leave, newKept, send } from './helpers.mjs';
 
-test('the local copy answers five names and no other', async (t) => {
+test('the local copy answers four names and no other', async (t) => {
   const port = await freePort();
   const local = await startLocal({ port });
   t.after(() => local.close());
@@ -21,12 +21,21 @@ test('the local copy answers five names and no other', async (t) => {
     assert.equal((await at(`accounts.csarko.localhost:${port}`, '/health', address)).status, 200, address);
   }
   for (const host of [`localhost:${port}`, `csarko.localhost:${port}`, 'accounts.csarko.localhost', 'accounts.csarko.sh',
-    `evil.accounts.csarko.localhost:${port}`, `127.0.0.1:${port}`]) {
+    `evil.accounts.csarko.localhost:${port}`, `127.0.0.1:${port}`, `apple.csarko.localhost:${port}`]) {
     assert.equal((await at(host)).status, 404, host);
   }
   assert.equal((await at(`games.csarko.localhost:${port}`)).status, 404);
   assert.equal((await at(`accounts.csarko.localhost:${port}`, '/hooks/nothing')).headers['content-type'],
     'application/json; charset=utf-8');
+});
+
+test('the local copy stands in for Google with four people, and for nobody at Apple', async (t) => {
+  const local = await startLocal({ port: await freePort() });
+  t.after(() => local.close());
+  assert.deepEqual(Object.keys(local.fakes), ['google']);
+  const { page } = await leave(createBrowser(local.origin));
+  assert.deepEqual([...page.text.matchAll(/<button>([^<]*)<\/button>/g)].map(([, name]) => name),
+    ['Ada', 'Ben', 'Cleo', 'Dora', 'Cancel']);
 });
 
 test('the local copy sends the files of its folders, and nothing outside them', async (t) => {
@@ -82,7 +91,8 @@ test('server.mjs runs the same service, and a local one listens on 127.0.0.1 onl
   // A local copy answers to this origin whatever port it listens on.
   const { origin } = copyOf('local');
   const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.mjs', import.meta.url))], {
-    env: { COPY: 'local', PORT: '0', KEYS: '{"apple":{"id":"an-id"}}' },
+    // What is stored for a provider that is no longer one is left alone.
+    env: { COPY: 'local', PORT: '0', KEYS: '{"google":{"id":"an-id","secret":"made-up"},"apple":{"id":"an-id"}}' },
     stdio: ['ignore', 'pipe', 'inherit'],
     timeout: 10_000,
   });
@@ -95,10 +105,11 @@ test('server.mjs runs the same service, and a local one listens on 127.0.0.1 onl
       headers: { origin },
       body: JSON.stringify({ provider, keptHash: newKept().keptHash, goal: 'profile' }),
     });
-    assert.deepEqual(JSON.parse((await start('google')).text), { error: 'off' });
-    const { url } = JSON.parse((await start('apple')).text);
-    assert.match(url, /^https:\/\/appleid\.apple\.com\/auth\/authorize\?/);
-    assert.equal(new URL(url).searchParams.get('redirect_uri'), `${origin}/auth/apple`);
+    assert.deepEqual(JSON.parse((await start('apple')).text), { error: 'bad-request' });
+    const { url } = JSON.parse((await start('google')).text);
+    assert.match(url, /^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?/);
+    assert.equal(new URL(url).searchParams.get('redirect_uri'), `${origin}/auth/google`);
+    assert.equal((await send(`http://127.0.0.1:${port}/auth/apple`, { method: 'POST' })).status, 404);
     await assert.rejects(send(`http://[::1]:${port}/health`), /ECONNREFUSED/);
     const closed = once(child, 'exit');
     child.kill('SIGTERM');

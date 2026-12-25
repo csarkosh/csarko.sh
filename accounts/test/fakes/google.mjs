@@ -1,6 +1,7 @@
 /**
  * google.mjs: a stand-in for Google on this computer, for the tests and the local copy. It is as
- * strict about the client, the return address, the verifier and the code as Google is.
+ * strict about the client, the return address, the verifier and the code as Google is. Google does
+ * not run the mailbox of Ada or of Ben; it does Cleo's, at Gmail, and Dora's, a company's.
  *
  * `mood` ('ok', 'slow' or 'down') and `delay` are for what the service calls. `issuer` and `spoil`
  * ({ claims, signer }) change the tokens it gives out.
@@ -13,6 +14,8 @@ const CLIENT = { id: 'local-google', secret: 'local-secret', redirectUri: 'http:
 export const PEOPLE = [
   { name: 'Ada', sub: '100000000000000000001', email: 'ada@example.com', emailVerified: true },
   { name: 'Ben', sub: '100000000000000000002', email: 'ben@example.com', emailVerified: true },
+  { name: 'Cleo', sub: '100000000000000000003', email: 'c.l.e.o@gmail.com', emailVerified: true },
+  { name: 'Dora', sub: '100000000000000000004', email: 'dora@example.org', emailVerified: true, hd: 'example.org' },
 ];
 
 async function formOf(req) {
@@ -53,7 +56,6 @@ export function createFakeGoogle({ origin, people = PEOPLE, client = CLIENT, now
       return { label: person.name, fields: { code, state: asked.state } };
     });
     choices(res, 'Google', {
-      method: 'get',
       action: client.redirectUri,
       list: [...chosen, { label: 'Cancel', fields: { error: 'access_denied', state: asked.state } }],
     });
@@ -72,7 +74,7 @@ export function createFakeGoogle({ origin, people = PEOPLE, client = CLIENT, now
     const iat = Math.floor(now() / 1000);
     const claims = {
       iss: fake.issuer, azp: client.id, aud: client.id, sub: person.sub, email: person.email,
-      email_verified: person.emailVerified, nonce, iat, exp: iat + 3600,
+      email_verified: person.emailVerified, ...(person.hd && { hd: person.hd }), nonce, iat, exp: iat + 3600,
     };
     json(res, 200, {
       access_token: random(), expires_in: 3599, token_type: 'Bearer',
