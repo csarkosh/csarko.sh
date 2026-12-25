@@ -1,6 +1,7 @@
 /**
  * dev.mjs: the whole of accounts on this computer: the service with a store in memory, stand-ins
- * for Google and Apple, and the files of the three sites, all on one port.
+ * for Google and Apple, and the files of the three sites, all on one port. The owner's tools reach
+ * this copy's data through it, since that data is in its memory and nowhere else.
  *
  *   node accounts/dev.mjs
  */
@@ -11,10 +12,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { copyOf } from './copies.mjs';
+import { readBody, send } from './src/http.mjs';
 import { createLimits } from './src/limits.mjs';
 import { createLog } from './src/log.mjs';
 import { createProviders, createService } from './src/service.mjs';
 import { createMemoryStore } from './src/store.mjs';
+import { run as runSwitch } from './tools/switch.mjs';
 import { PEOPLE as APPLE_PEOPLE, createFakeApple } from './test/fakes/apple.mjs';
 import { PEOPLE as GOOGLE_PEOPLE, createFakeGoogle } from './test/fakes/google.mjs';
 
@@ -36,6 +39,48 @@ const TYPES = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
 };
+const TOOLS = { switch: runSwitch };
+const MAX_TOOL_BYTES = 10_240;
+
+// What Hosting sends with a file of the live site, by the rules of firebase.json: every rule that
+// matches the path counts, and the later one wins. The policy does not ask for https, which this
+// copy does not speak: its pages' own scripts would be asked for there.
+async function hostingHeaders() {
+  const { hosting } = JSON.parse(await readFile(path.join(HERE, 'firebase.json'), 'utf8'));
+  const rules = hosting.find((each) => each.public === 'public/live').headers.map(({ source, headers }) => {
+    // Only the two shapes of source the file uses are understood.
+    if (source !== '**' && !/^\/[^*?@{}()[\]]*\*\*$/.test(source)) throw new Error(`no way to match the header source ${source}`);
+    return { start: source.slice(0, -2), headers };
+  });
+  return (asked) => {
+    const found = {};
+    for (const { start, headers } of rules.filter((rule) => asked.startsWith(rule.start))) {
+      for (const { key, value } of headers) found[key.toLowerCase()] = value;
+    }
+    found['content-security-policy'] &&= found['content-security-policy'].replace('; upgrade-insecure-requests', '');
+    return found;
+  };
+}
+
+// A command of the owner's, run on this copy's data. The header is what no web page can send here:
+// a browser asks first whether it may, and is told there is nothing.
+async function answerTool(req, res, { store, copy }) {
+  if (req.method !== 'POST' || req.headers['x-local-tool'] !== '1') {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found\n');
+    return;
+  }
+  const lines = [];
+  try {
+    const { tool, args } = JSON.parse(await readBody(req, MAX_TOOL_BYTES));
+    if (!Object.hasOwn(TOOLS, tool) || !Array.isArray(args) || !args.every((word) => typeof word === 'string')) {
+      throw new TypeError('no such tool, or its words are not text');
+    }
+    const code = await TOOLS[tool]({ store, copy, args, print: (line) => lines.push(line) });
+    send(res, { body: { lines, code } });
+  } catch (error) {
+    send(res, { status: 400, body: { lines: [`The local copy could not do that: ${error.message}`], code: 1 } });
+  }
+}
 
 // The file a path names in `folders`, a list of [start of the path, folder] whose last start is "/".
 // The path is made plain before it is joined to a folder, so no ".." reaches outside one. As on the
@@ -61,7 +106,7 @@ async function fileFor(url, folders) {
   return null;
 }
 
-async function sendFile(req, res, folders) {
+async function sendFile(req, res, folders, headersFor = () => ({})) {
   const found = ['GET', 'HEAD'].includes(req.method) ? await fileFor(req.url, folders) : null;
   if (!found) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found\n');
@@ -71,6 +116,7 @@ async function sendFile(req, res, folders) {
     'content-type': TYPES[path.extname(found.name)] ?? 'application/octet-stream',
     'content-length': found.content.length,
     'cache-control': 'no-cache',
+    ...headersFor(req.url.split('?')[0]),
   }).end(found.content);
 }
 
@@ -118,8 +164,13 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
     ['/', path.join(HERE, '..', 'fronts', 'public', name)],
   ];
   const own = [['/', path.join(HERE, 'public', 'local')]];
+  const headers = await hostingHeaders();
   const handlers = {
-    accounts: (req, res) => (SERVICE_PATHS.test(req.url) ? app(req, res) : sendFile(req, res, own)),
+    accounts: (req, res) => {
+      if (req.url === '/local/tool') answerTool(req, res, { store, copy });
+      else if (SERVICE_PATHS.test(req.url)) app(req, res);
+      else sendFile(req, res, own, headers);
+    },
     games: (req, res) => sendFile(req, res, front('games')),
     films: (req, res) => sendFile(req, res, front('films')),
     google: fakes.google.handle,

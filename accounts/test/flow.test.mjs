@@ -769,7 +769,7 @@ test('the local copy sends the files of its folders, and nothing outside them', 
   assert.deepEqual([(await get('games', `/test/${name}.mjs`, 'HEAD')).text, (await get('games', '/', 'POST')).status], ['', 404]);
 
   for (const [host, pathname] of [
-    ['accounts', '/nothing'], ['accounts', '/'], ['accounts', `/${name}/`], ['accounts', '/%'], ['accounts', '/%00'],
+    ['accounts', '/nothing'], ['accounts', `/${name}/`], ['accounts', '/%'], ['accounts', '/%00'],
     ['accounts', '*'], ['games', 'http://games.csarko.localhost/'],
     ['accounts', '/../../package.json'], ['accounts', '/..%2f..%2fpackage.json'], ['games', '/test/../../package.json'],
     ['games', '/test/..%2f..%2fpackage.json'], ['games', '/test/%2e%2e/%2e%2e/copies.mjs'], ['games', `/${name}`],

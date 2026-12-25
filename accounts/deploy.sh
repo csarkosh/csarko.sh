@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+#
+# accounts/deploy.sh: build one copy of the account pages, deploy its service to Cloud Run and its
+# site to Firebase Hosting, then check what is served.
+#
+# Usage:
+#   accounts/deploy.sh <test|live>
+#
+# `test` goes from the tree as it is. `live` goes only from a clean tree at origin/master.
+# Exit status is non-zero if a check or a deploy fails, if a page is not served byte for byte on
+# the site's default address, or if the service takes a call that no page of ours sent. The
+# custom domain is only reported on: its certificate takes a while after the first deploy.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+die() { echo "error: $*" >&2; exit 1; }
+
+[[ $# -eq 1 && ( $1 == test || $1 == live ) ]] || die "run it as accounts/deploy.sh test, or accounts/deploy.sh live"
+COPY="$1"
+PAUSE="${ACCOUNTS_DEPLOY_PAUSE:-5}" # seconds between two tries; only the tests change it
+for tool in terraform gcloud npx node git curl; do command -v "$tool" >/dev/null || die "install $tool first, then run this again"; done
+
+CHANGES="$(git status --porcelain --untracked-files=normal)" || die "run this in the repository: git could not say what is changed"
+if [[ $COPY == live ]]; then
+  [[ -z $CHANGES ]] || die "commit or remove what \`git status\` shows: live is deployed only from a clean tree"
+  git fetch --quiet origin master || die "run this again once origin can be reached: master could not be fetched"
+  AT="$(git rev-parse HEAD)" || die "check out origin/master and run this again: git could not say which commit this is"
+  MASTER="$(git rev-parse origin/master)" || die "run \`git fetch origin master\`: git does not know origin/master"
+  [[ $AT == "$MASTER" ]] || die "check out origin/master and run this again: live is deployed from that commit and no other"
+fi
+SHORT="$(git rev-parse --short HEAD)" || die "run this in the repository: git could not say which commit this is"
+if [[ -z $CHANGES ]]; then echo "→ from     commit $SHORT, with nothing uncommitted"
+else echo "→ from     commit $SHORT, with changes that are not committed"; fi
+
+node accounts/build.mjs "$COPY" || die "fix what the build says above: the pages could not be built"
+
+# The guards, over the built pages: no email address but the support one, no phone number, no
+# em-dash, and no script but JSON data and modules of this site.
+PUBLIC="accounts/public/$COPY"
+PAGES=()
+while IFS= read -r page; do PAGES+=("$page"); done < <(find "$PUBLIC" -name '*.html' | sort)
+[[ ${#PAGES[@]} -gt 0 ]] || die "look at accounts/build.mjs: it built no page"
+if grep -HnEio "mailto:[^\"'<> ]*|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}" "${PAGES[@]}" \
+  | grep -viE ':(mailto:)?support@csarko\.sh$|@2x\.(png|jpe?g|webp|avif|svg)$'; then
+  die "take out the email address above: a page may name support@csarko.sh and no other"
+fi
+if grep -HnE '\+?1?[ .-]?\(?[0-9]{3}\)?[ .-][0-9]{3}[ .-][0-9]{4}' "${PAGES[@]}"; then
+  die "take out the phone number above: no page may have one"
+fi
+if grep -Hn $'\xe2\x80\x94' "${PAGES[@]}"; then die "write the lines above without an em-dash: no page may have one"; fi
+if grep -HnoiE '<script\b[^>]*>?' "${PAGES[@]}" \
+  | grep -viE '^[^:]+:[0-9]+:<script (type="application/(ld\+)?json"[^>]*|type="module" src="/[^"/\\][^"]*")>$'; then
+  die "make each script above <script type=\"module\" src=\"/…\"> or JSON data: a page may carry no other"
+fi
+
+[[ -d accounts/_infra/.terraform ]] || terraform -chdir=accounts/_infra init -input=false >/dev/null \
+  || die "sign in with gcloud auth application-default login and run this again: Terraform could not start"
+tf() {
+  local value
+  value="$(terraform -chdir=accounts/_infra output -raw "$1" 2>/dev/null)" && [[ -n $value ]] \
+    || die "apply accounts/_infra first; \`terraform -chdir=accounts/_infra output $1\` says what is wrong"
+  printf '%s' "$value"
+}
+PROJECT="$(tf project_id)"
+REGION="$(tf region)"
+SERVICE="$(tf "service_$COPY")"
+SITE="$(tf "site_$COPY")"
+BUILD_ACCOUNT="$(tf build_account)"
+SERVICE_URL="$(tf "service_url_$COPY")"
+DEFAULT_URL="$(tf "default_url_$COPY")"
+SITE_URL="$(tf "url_$COPY")"
+
+grep -q "\"site\": \"$SITE\"" accounts/firebase.json \
+  || die "give accounts/firebase.json a hosting entry for \"$SITE\", the site Terraform made"
+echo "→ project  $PROJECT"
+echo "→ service  $SERVICE"
+echo "→ site     $SITE"
+echo
+
+gcloud run deploy "$SERVICE" --source accounts --region "$REGION" --project "$PROJECT" \
+  --build-service-account "projects/$PROJECT/serviceAccounts/$BUILD_ACCOUNT" --quiet \
+  || die "read what gcloud said above and run this again: the service was not deployed, and the site is as it was"
+
+for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  if curl -fsS -m 20 -o /dev/null "$SERVICE_URL/health"; then break; fi
+  [[ $try -lt 12 ]] || die "read the service's log (gcloud run services logs read $SERVICE --region $REGION --project $PROJECT): $SERVICE_URL/health does not answer, and the site is as it was"
+  sleep "$PAUSE"
+done
+echo "✓ $SERVICE answers /health"
+
+npx -y firebase-tools deploy --config accounts/firebase.json --only "hosting:$SITE" --project "$PROJECT" --non-interactive \
+  || die "read what firebase said above and run this again: the service is new, the site is as it was"
+
+FILES=()
+while IFS= read -r file; do FILES+=("$file"); done < <(find "$PUBLIC" -type f ! -path '*/.*' | sort)
+
+serves_local() { # serves_local <base url> <path> <local file>
+  local got want
+  want="$(shasum -a 256 "$3" | cut -d' ' -f1)"
+  got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' "$1$2" | shasum -a 256 | cut -d' ' -f1)" || return 1
+  [[ "$got" == "$want" ]]
+}
+verify() { # verify <base url>
+  local file path try
+  for file in "${FILES[@]}"; do
+    path="/${file#"$PUBLIC"/}"
+    case "$path" in
+      */index.html) path="${path%/index.html}"; path="${path:-/}" ;;
+      *.html) path="${path%.html}" ;;
+    esac
+    for try in 1 2 3 4 5 6; do
+      if serves_local "$1" "$path" "$file"; then echo "✓ $1$path serves $file"; continue 2; fi
+      [[ $try -eq 6 ]] || sleep "$PAUSE"
+    done
+    echo "✗ $1$path does not serve $file (yet)"
+    return 1
+  done
+}
+
+echo
+verify "$DEFAULT_URL" || die "run this again, or look at the site's releases in the Firebase console: the deploy did not land on $DEFAULT_URL"
+verify "$SITE_URL" || echo "  (the custom domain may still be spreading, or its certificate still being issued; see \`terraform -chdir=accounts/_infra output custom_domain_state_$COPY\`)"
+
+# A browser names the page a call comes from; a call that names none must be turned away.
+CODE="$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$DEFAULT_URL/api/start")" || true
+[[ $CODE == 403 ]] \
+  || die "find out why before anyone uses this copy: POST $DEFAULT_URL/api/start without an Origin answered $CODE, not 403"
+echo "✓ $DEFAULT_URL/api/start turns away a call without an Origin"
