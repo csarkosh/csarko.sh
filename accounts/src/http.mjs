@@ -4,7 +4,7 @@
  */
 
 import http from 'node:http';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 export class Refusal extends Error {
   constructor(status, code, { cookies = [], extra = {} } = {}) {
@@ -25,6 +25,19 @@ export class Refusal extends Error {
 export function createServer(app, { requestTimeout = 10_000, connectionsCheckingInterval = 2_000 } = {}) {
   return http.createServer({ requestTimeout, connectionsCheckingInterval }, app);
 }
+
+// The networks Firebase Hosting calls the service from: those of Google's own services, taken from
+// https://www.gstatic.com/ipranges/goog.json. Google rents none of them out, and its VPN and the programs
+// people run there call from others. One caller's calls arrive from ever new addresses in them: a month of
+// calls to the visit counter, which is behind Hosting too, came from 367 (2026-12-25).
+const HOSTING = new BlockList();
+for (const [network, bits] of [
+  ['64.233.160.0', 19], ['66.102.0.0', 20], ['66.249.64.0', 19], ['72.14.192.0', 18], ['74.125.0.0', 16],
+  ['108.177.0.0', 17], ['142.250.0.0', 15], ['172.217.0.0', 16], ['172.253.0.0', 16], ['173.194.0.0', 16],
+  ['192.178.0.0', 15], ['209.85.128.0', 17], ['216.58.192.0', 19], ['216.239.32.0', 19],
+  ['2001:4860::', 32], ['2404:6800::', 32], ['2607:f8b0::', 32], ['2800:3f0::', 32], ['2a00:1450::', 32],
+  ['2c0f:fb50::', 32],
+]) HOSTING.addSubnet(network, bits, `ipv${isIP(network)}`);
 
 function forwardedFor(req) {
   return (req.headers['x-forwarded-for'] ?? '').split(',').map((address) => address.trim()).filter(Boolean);
@@ -56,12 +69,15 @@ function networkOf(address) {
   return `${first56.map((group) => group.toString(16)).join(':')}::/56`;
 }
 
-// The last address of X-Forwarded-For is added by Google's front end, so a sender cannot choose it.
+// The last address of X-Forwarded-For is added by Google's front end, so a sender cannot choose it. Null
+// for a call through Hosting: there it is Hosting's own, and says nothing about the sender.
 export function edgeOf(req) {
-  return networkOf(forwardedFor(req).at(-1) ?? req.socket.remoteAddress);
+  const address = forwardedFor(req).at(-1) ?? req.socket.remoteAddress;
+  return HOSTING.check(address ?? '', isIP(address ?? '') === 6 ? 'ipv6' : 'ipv4') ? null : networkOf(address);
 }
 
-// The one before it is who the front end was called by. Anything further left is the sender's own word.
+// The one before it is who called Hosting. In a call that went around Hosting it is already the sender's
+// own word, as anything further left always is.
 export function callerOf(req) {
   const addresses = forwardedFor(req);
   return networkOf(addresses.at(-2) ?? addresses[0] ?? req.socket.remoteAddress);

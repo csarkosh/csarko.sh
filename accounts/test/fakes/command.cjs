@@ -67,8 +67,12 @@ const commands = {
     if (url.pathname === '/health') {
       const tries = readFileSync(log, 'utf8').split('\n').filter((each) => each.includes('/health"')).length;
       if (tries <= answers.unhealthy) fail('503', 22);
-    } else if (url.pathname === '/api/start') say(answers.startCode);
-    else if (url.pathname === '/auth/google') say(answers.wayBack);
+    } else if (url.pathname === '/api/start') {
+      // Counted per caller once the call names a page; an empty one is told that it is wrong.
+      const named = (words) => words.some((word) => word.startsWith('Origin: '));
+      const starts = readFileSync(log, 'utf8').trim().split('\n').filter((each) => named(JSON.parse(each).args)).length;
+      say(!named(args) ? answers.startCode : starts > answers.startsAllowed ? '429' : '400');
+    } else if (url.pathname === '/auth/google') say(answers.wayBack);
     else if (answers.stale.includes(url.host)) say('an older page');
     else process.stdout.write(served(url.pathname));
   },

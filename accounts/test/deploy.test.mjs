@@ -169,6 +169,7 @@ test('test deploys the service, waits for it, then the site, and compares what i
     'curl https://own-test.example.com/',
     'curl https://site-test.example.com/api/start',
     'curl https://site-test.example.com/auth/google',
+    ...Array(11).fill('curl https://site-test.example.com/api/start'),
   ]);
   const calls = shell.calls();
   assert.deepEqual(calls.find(({ name }) => name === 'gcloud').args, [
@@ -183,6 +184,11 @@ test('test deploys the service, waits for it, then the site, and compares what i
   const start = calls.find(({ name, args }) => name === 'curl' && args.some((arg) => arg.endsWith('/api/start'))).args;
   assert.ok(start.includes('-d'), 'it posts');
   assert.ok(!start.some((arg) => /^origin:/i.test(arg)), 'without an origin');
+  const wayBack = calls.find(({ args }) => args.at(-1) === 'https://site-test.example.com/auth/google').args;
+  assert.equal(wayBack[wayBack.indexOf('-w') + 1], '%{http_code} %header{cache-control}');
+  assert.ok(!wayBack.some((arg) => /^(-[a-zA-Z]*L|--location)/.test(arg)), 'the answer itself, not where it leads');
+  const last = calls.at(-1).args;
+  assert.ok(last.includes('Origin: https://own-test.example.com') && last.includes('{}'), 'as a page would, but empty');
   assert.match(stdout, /commit aaaaaaa/);
   assert.match(stdout, /not committed/);
   assert.ok(!calls.some(({ name, args }) => name === 'git' && args[0] === 'fetch'));
@@ -273,7 +279,7 @@ test('every built file is compared at the address Hosting serves it on', (t) => 
   assert.equal(status, 0, stderr);
   const asked = reached(shell).filter((each) => each.startsWith('curl https://site-test.'))
     .map((each) => new URL(each.slice('curl '.length)).pathname);
-  assert.deepEqual(asked.sort(), ['/', '/api/start', '/auth/google', '/signin', '/terms', '/v1/account.js']);
+  assert.deepEqual([...new Set(asked)].sort(), ['/', '/api/start', '/auth/google', '/signin', '/terms', '/v1/account.js']);
 });
 
 test('the site is not deployed when the service never answers /health', (t) => {
@@ -327,6 +333,19 @@ test('an answer of the service that a cache may keep fails the deploy', (t) => {
   assert.equal(status, 1);
   assert.match(stderr, /"303 no-cache", not "303 no-store"/);
   assert.equal(reached(shell).filter((each) => each.endsWith('/auth/google')).length, 6);
+});
+
+test('a caller who is never slowed down through Hosting fails the deploy, and two running copies do not', (t) => {
+  const starts = (shell) => shell.calls().filter(({ args }) => args.some((arg) => /^Origin: /.test(arg))).length;
+  const never = tree(t, { startsAllowed: 1000 });
+  const failed = never.deploy('test');
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /HOSTING in accounts\/src\/http\.mjs/);
+  assert.equal(starts(never.shell), 25);
+
+  const two = tree(t, { startsAllowed: 20 });
+  assert.equal(two.deploy('test').status, 0);
+  assert.equal(starts(two.shell), 21);
 });
 
 test('the pages: one folder a copy, emptied and written, with no script and not to be indexed', (t) => {

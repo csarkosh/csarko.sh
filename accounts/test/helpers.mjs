@@ -107,7 +107,7 @@ export function createBrowser(origin) {
       method,
       body,
       headers: {
-        'x-forwarded-for': `${address}, 10.0.0.1`,
+        'x-forwarded-for': `${address}, 66.249.84.1`,
         ...(cookies && { cookie: cookies }),
         ...(body !== undefined && { 'content-length': Buffer.byteLength(body) }),
         ...headers,

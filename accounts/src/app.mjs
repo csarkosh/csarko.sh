@@ -86,7 +86,8 @@ export function createApp({ copy, routes, limits, readPerson = async () => null,
   }
 
   return async function app(req, res) {
-    // Split by hand: paths are matched exactly as sent, and no request target can make this throw.
+    // Split by hand: a path is matched as it arrives, and no request target can make this throw. On the way
+    // Hosting decodes letters and slashes in it, and makes a GET of a HEAD.
     const [path, ...rest] = req.url.split('?');
     if (req.method === 'GET' && path === '/health') {
       send(res, { body: { ok: true } });

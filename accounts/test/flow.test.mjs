@@ -997,7 +997,7 @@ test('the eleventh start in a minute is 429', async () => {
 
 test('nothing logged holds a code, a token, an email, a number, a title or an address', async () => {
   const secrets = ['ada@', 'example.com', 'c.l.e.o', 'cleo@', 'gmail', SUBS.Ada, SUBS.Cleo, ADA, CLEO,
-    'noisefloor', 'archive', '192.0.2', '10.0.0.1', 'csarko'];
+    'noisefloor', 'archive', '192.0.2', '66.249.84', 'csarko'];
   const ada = browser();
   const gone = await leave(ada, { title: 'noisefloor', chapter: 'archive' });
   await ada.press(gone.page, 'Cancel');

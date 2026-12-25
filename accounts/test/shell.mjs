@@ -48,7 +48,7 @@ export function createShell(changes = {}) {
     outputs: OUTPUTS,
     git: { status: '', head: HEAD, master: HEAD },
     stored: 'unset', added: '2', versions: '2\tENABLED\n1\tENABLED\n', slow: 0,
-    unhealthy: 0, startCode: '403', wayBack: '303 no-store', stale: [], site: null, fail: [],
+    unhealthy: 0, startCode: '403', startsAllowed: 10, wayBack: '303 no-store', stale: [], site: null, fail: [],
     ...changes,
   };
   writeFileSync(path.join(dir, 'answers.json'), JSON.stringify(answers));

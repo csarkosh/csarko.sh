@@ -447,6 +447,32 @@ test('the real limits plug in', async () => {
   assert.equal((await post('/api/start', PAGE)).status, 429);
 });
 
+// As the first deploy showed: Hosting calls from another of its addresses nearly every time.
+const HOSTING = ['64.233.172.5', '66.102.8.97', '66.249.84.1', '74.125.209.33', '142.250.32.34', '192.178.11.2'];
+
+test('the real limits count a caller through Hosting, whichever address Hosting calls from', async () => {
+  const limits = createLimits({ now: () => 0, log });
+  allow = (...args) => limits.allow(...args);
+  const start = async (caller, i) =>
+    (await post('/api/start', PAGE, '', { 'x-forwarded-for': `${caller}, ${HOSTING[i % HOSTING.length]}` })).status;
+  for (let i = 0; i < 10; i++) assert.equal(await start('198.51.100.7', i), 200);
+  for (let i = 0; i < 6; i++) assert.equal(await start('198.51.100.7', i), 429);
+  assert.equal(await start('203.0.113.5, 198.51.100.7', 0), 429, 'whoever the sender claims to be');
+  assert.equal(await start('198.51.100.8', 0), 200);
+});
+
+test('edgeOf gives nothing for a call through Hosting', () => {
+  const edge = (address) => edgeOf({ headers: { 'x-forwarded-for': `1.2.3.4, ${address}` }, socket: {} });
+  for (const address of [...HOSTING, '209.85.128.1', '2607:f8b0:4001::1', '::ffff:66.249.84.1']) {
+    assert.equal(edge(address), null, address);
+  }
+  // Right beside those networks, and in what Google rents out.
+  for (const address of ['64.233.192.1', '66.102.16.1', '66.249.96.1', '66.249.63.255', '74.126.0.1', '209.85.127.1',
+    '2607:f8b1::1', '34.82.0.1', '35.190.0.1', '2600:1900::1', '127.0.0.1']) {
+    assert.notEqual(edge(address), null, address);
+  }
+});
+
 test('callerOf', () => {
   const of = (forwarded, remoteAddress = '127.0.0.1') =>
     callerOf({ headers: forwarded === undefined ? {} : { 'x-forwarded-for': forwarded }, socket: { remoteAddress } });

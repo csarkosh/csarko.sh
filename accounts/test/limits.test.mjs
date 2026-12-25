@@ -1,4 +1,4 @@
-// How often a sign-in may start: per caller, and in total behind one right-most address.
+// How often a sign-in may start: per caller, and in total for a sender who goes around Hosting.
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLimits } from '../src/limits.mjs';
@@ -12,7 +12,8 @@ beforeEach(() => {
   limits = createLimits({ now: () => at, log: { alert: (kind, fields) => alerts.push([kind, fields]) } });
 });
 
-const start = (caller, edge = '10.0.0.1') => limits.allow('signin', { caller, edge });
+// No edge is a call that came through Hosting, as edgeOf gives it.
+const start = (caller, edge = null) => limits.allow('signin', { caller, edge });
 const starts = (count, caller, edge) => Array.from({ length: count }, () => start(caller, edge)).filter(Boolean).length;
 const many = (count, edge) => Array.from({ length: count }, (_, i) => start(`made-up-${i}`, edge)).filter(Boolean).length;
 
@@ -47,95 +48,111 @@ test('one caller may start 60 times in any hour', () => {
 });
 
 test('a refused start counts nowhere', () => {
-  assert.equal(starts(1000, 'a'), 10);
-  assert.equal(many(5990), 5990);
-  assert.equal(start('b'), false);
+  assert.equal(starts(1000, 'a', 'x'), 10);
+  assert.equal(many(590, 'x'), 590);
+  assert.equal(start('b', 'x'), false);
   at += MINUTE;
-  assert.equal(start('a'), false);
+  assert.equal(start('a', 'x'), false);
   at += HOUR;
-  assert.equal(starts(11, 'a'), 10);
+  assert.equal(starts(11, 'a', 'x'), 10);
 });
 
-test('6,000 an hour in total behind one right-most address, with one alert an hour', () => {
+test('through Hosting there is no total that somebody could use up for everybody', () => {
+  assert.equal(many(10_000), 10_000);
+  assert.equal(start('one-more'), true);
+  assert.deepEqual(alerts, []);
+});
+
+test('around Hosting, 600 an hour in total behind one right-most address, with one alert an hour', () => {
   const first = at;
-  assert.equal(many(6000), 6000);
-  assert.equal(start('one-more'), false);
+  assert.equal(many(600, 'x'), 600);
+  assert.equal(start('one-more', 'x'), false);
   assert.deepEqual(alerts, [['limit', { which: 'signin' }]]);
   at = first + HOUR - 1;
-  assert.equal(start('still'), false);
+  assert.equal(start('still', 'x'), false);
   assert.equal(alerts.length, 1);
   at = first + HOUR;
-  assert.equal(many(6001), 6000);
+  assert.equal(many(601, 'x'), 600);
   assert.equal(alerts.length, 2);
 });
 
 test('the alert goes out at most once an hour across right-most addresses', () => {
-  assert.equal(many(6001, 'x'), 6000);
+  assert.equal(many(601, 'x'), 600);
   at += 30 * MINUTE;
-  assert.equal(many(6001, 'y'), 6000);
+  assert.equal(many(601, 'y'), 600);
   assert.equal(alerts.length, 1);
   at += 30 * MINUTE;
   assert.equal(start('again', 'y'), false);
   assert.equal(alerts.length, 2);
 });
 
-test('made-up callers behind one right-most address do not stop a start behind another', () => {
-  assert.equal(many(6000, '203.0.113.9'), 6000);
+test('made-up callers behind one right-most address stop no start behind another, and none through Hosting', () => {
+  assert.equal(many(600, '203.0.113.9'), 600);
   assert.equal(start('1.2.3.4', '203.0.113.9'), false);
   assert.equal(start('1.2.3.4', '10.0.0.1'), true);
+  assert.equal(start('1.2.3.4'), true);
 });
 
 // A call sent straight to the service can write any address second from the right.
-test('a caller named behind one right-most address uses up nothing of the same name behind another', () => {
+test('a caller named behind one right-most address uses up nothing of the same name elsewhere', () => {
   assert.equal(starts(10, '198.51.100.9', '203.0.113.7'), 10);
   assert.equal(starts(11, '198.51.100.9', '10.0.0.1'), 10);
+  assert.equal(starts(11, '198.51.100.9'), 10);
 });
 
 test('a flood leaves nothing behind once it is an hour old', () => {
-  many(7000, 'x');
-  assert.equal(limits.tracked, 6001, '6,000 callers and their right-most address; the refused ones are not held');
+  many(700, 'x');
+  assert.equal(limits.tracked, 601, '600 callers and their right-most address; the refused ones are not held');
   at += HOUR - 1;
   start('a');
-  assert.equal(limits.tracked, 6003);
+  assert.equal(limits.tracked, 602);
   at += 1;
   at += MINUTE;
   start('a');
-  assert.equal(limits.tracked, 2);
+  assert.equal(limits.tracked, 1);
 });
 
-// 20,000 starts behind five right-most addresses, each of them below its own total.
-const spread = (name) => [1, 2, 3, 4, 5].reduce((sum, i) => sum + many(4000, `${name}-${i}`), 0);
+test('a flood from countless networks holds 100,000 of them, forgets the first and refuses nobody', () => {
+  assert.equal(starts(11, 'first'), 10);
+  assert.equal(many(99_999), 99_999);
+  assert.equal(start('first'), false, 'still held');
+  assert.equal(start('one-more'), true);
+  assert.equal(limits.tracked, 100_000);
+  assert.equal(start('first'), true, 'forgotten');
+  for (let i = 0; i < 100_001; i++) assert.equal(start('a', `edge-${i}`), true);
+  assert.equal(limits.tracked, 200_000);
+});
+
 const TOTAL = ['limit', { which: 'signin-total' }];
 
 test('more than 20,000 starts an hour in all give an alert, and none of them is refused', () => {
-  assert.equal(spread('x'), 20_000);
+  assert.equal(many(19_400) + many(600, 'x'), 20_000);
   at += MINUTE;
-  assert.equal(start('one-more', 'y'), true);
+  assert.equal(start('one-more'), true);
   assert.deepEqual(alerts, [], '20,000 when it looked');
   at += MINUTE;
-  assert.equal(start('and-one', 'y'), true);
+  assert.equal(start('and-one'), true);
   assert.deepEqual(alerts, [TOTAL]);
 });
 
 test('the alert for all of them goes out at most once an hour, and the one for an address beside it', () => {
   const first = at;
-  spread('x');
-  start('one-more', 'y');
+  many(20_001);
   at = first + MINUTE;
-  start('a', 'y');
+  start('a');
   assert.deepEqual(alerts, [TOTAL]);
-  assert.equal(many(6001, 'z'), 6000);
+  assert.equal(many(601, 'z'), 600);
   assert.deepEqual(alerts, [TOTAL, ['limit', { which: 'signin' }]]);
   at = first + 30 * MINUTE;
-  assert.equal(spread('later'), 20_000);
+  assert.equal(many(20_001), 20_001);
   at = first + HOUR;
-  start('b', 'y');
+  start('b');
   assert.equal(alerts.length, 2, 'within the hour');
   at = first + HOUR + MINUTE;
-  start('c', 'y');
+  start('c');
   assert.deepEqual(alerts.slice(2), [TOTAL]);
   at = first + 2 * HOUR + 2 * MINUTE;
-  start('d', 'y');
+  start('d');
   assert.equal(alerts.length, 3, 'the starts are over an hour old');
 });
 
