@@ -47,7 +47,7 @@ export function createShell(changes = {}) {
   const answers = {
     outputs: OUTPUTS,
     git: { status: '', head: HEAD, master: HEAD },
-    stored: 'unset', added: '2', versions: '2\tenabled\n1\tenabled\n', slow: 0,
+    stored: 'unset', added: '2', versions: '2\tENABLED\n1\tENABLED\n', slow: 0,
     unhealthy: 0, startCode: '403', stale: [], site: null, fail: [],
     ...changes,
   };

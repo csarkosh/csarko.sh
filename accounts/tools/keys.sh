@@ -127,7 +127,9 @@ The new keys are stored as version $version of $secret, and the older version wa
   versions="$(gcloud secrets versions list "$secret" --project="$project" --format='value(name.basename(),state)' </dev/null)" \
     || die "destroy the older versions of $secret by hand: they could not be listed. The new keys are in use."
   while read -r number state; do
-    [[ -n $number && $number != "$version" && $state != destroyed ]] || continue
+    [[ -n $number && $number != "$version" ]] || continue
+    # This format prints the API's own word, in capitals; gcloud's table shows it in small letters.
+    case $state in DESTROYED|destroyed) continue ;; esac
     gcloud secrets versions destroy "$number" --secret="$secret" --project="$project" --quiet </dev/null \
       || die "run \`gcloud secrets versions destroy $number --secret=$secret --project=$project\`: that older version is still there. The new keys are in use."
   done <<<"$versions"

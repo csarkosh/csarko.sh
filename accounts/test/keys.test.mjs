@@ -85,10 +85,11 @@ test('the first keys: stored from a pipe, then the service is told, then the old
 });
 
 test('every version but the new one goes, except those already destroyed', async (t) => {
-  const shell = shellFor(t, { added: '4', versions: '4\tenabled\n3\tdisabled\n2\tdestroyed\n1\tenabled\n' });
+  const shell = shellFor(t, { added: '4', versions: '4\tENABLED\n3\tDISABLED\n2\tDESTROYED\n1\tENABLED\n' });
   const { code, screen } = await keys(shell, answering(TYPED.id, TYPED.secret, TYPED.apple));
   assert.equal(code, 0, screen);
   assert.deepEqual(gclouds(shell).filter((call) => call.args[2] === 'destroy').map((call) => call.args[3]), ['3', '1']);
+  assert.match(screen, /Stored as version 4,/);
 });
 
 test('only what was typed changes, and a field of a later part stays', async (t) => {

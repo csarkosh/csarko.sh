@@ -54,7 +54,10 @@ const commands = {
       say(`${answers.stored}\n`);
     } else if (asked('secrets', 'versions', 'add')) say(`${answers.added}\n`);
     else if (asked('secrets', 'versions', 'list')) say(answers.versions);
-    else if (!asked('secrets', 'versions', 'destroy') && !asked('run', 'deploy') && !asked('run', 'services', 'update')) {
+    else if (asked('secrets', 'versions', 'destroy')) {
+      // The real service refuses a version that is destroyed already.
+      if (answers.versions.split('\n').includes(`${args[3]}\tDESTROYED`)) fail(`version ${args[3]} is destroyed already`);
+    } else if (!asked('run', 'deploy') && !asked('run', 'services', 'update')) {
       fail(`no answer for ${line}`, 99);
     }
   },
