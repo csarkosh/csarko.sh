@@ -10,6 +10,16 @@ const PAGE = 300; // documents read or deleted at a time
 const ATTEMPTS = 5; // as often as Firestore tries a transaction
 const DATE_FIELD = /^at$|At$/;
 
+const isPlain = (object) => [Object.prototype, null].includes(Object.getPrototypeOf(object));
+
+// Neither store takes an ID that Firestore would not. Firestore itself reads a slash as a step into
+// another collection, so it would not even refuse that one.
+function checkId(id) {
+  const fits = typeof id === 'string' && !['', '.', '..'].includes(id) && !id.includes('/')
+    && !(id.startsWith('__') && id.endsWith('__'));
+  if (!fits) throw new TypeError('no document can have this ID');
+}
+
 // What neither store writes. The database deletes a row by itself only when its `endsAt` is a real
 // timestamp, so a number there would keep the row for ever.
 function check(value, field = 'document') {
@@ -17,8 +27,12 @@ function check(value, field = 'document') {
   const isDate = value instanceof Date && !Number.isNaN(value.getTime());
   if (DATE_FIELD.test(field) && value !== null && !isDate) throw new TypeError(`${field} is not a Date`);
   if (Array.isArray(value)) {
-    for (const item of value) check(item, 'item');
-  } else if (typeof value === 'object' && value !== null && !isDate) {
+    for (const item of value) {
+      if (Array.isArray(item)) throw new TypeError(`${field} has an array directly inside it`);
+      check(item, 'item');
+    }
+  } else if (['object', 'function'].includes(typeof value) && value !== null && !isDate) {
+    if (!isPlain(value)) throw new TypeError(`${field} is neither a plain object nor a Date`);
     for (const [name, inner] of Object.entries(value)) check(inner, name);
   }
 }
@@ -58,13 +72,16 @@ export function createMemoryStore() {
 
   return {
     async get(name, id) {
+      checkId(id);
       return copyOrNull(stored(name, id));
     },
     async set(name, id, doc) {
+      checkId(id);
       check(doc);
       write(name, id, structuredClone(doc));
     },
     async remove(name, id) {
+      checkId(id);
       write(name, id);
     },
     async list(name, field, value) {
@@ -77,6 +94,7 @@ export function createMemoryStore() {
       }
     },
     async bump(name, id, by) {
+      checkId(id);
       checkBump(by);
       const doc = { ...stored(name, id) };
       for (const [field, amount] of Object.entries(by)) {
@@ -95,16 +113,19 @@ export function createMemoryStore() {
         const writes = [];
         const result = await fn({
           async get(name, id) {
+            checkId(id);
             if (writes.length) throw new Error('a transaction must read before it writes');
             const doc = stored(name, id);
             reads.push([name, id, doc]);
             return copyOrNull(doc);
           },
           set(name, id, doc) {
+            checkId(id);
             check(doc);
             writes.push([name, id, structuredClone(doc)]);
           },
           remove(name, id) {
+            checkId(id);
             writes.push([name, id]);
           },
         });
@@ -130,7 +151,10 @@ export function createFirestoreStore({ projectId, databaseId }) {
   // Over REST there is no gRPC to load, which keeps a cold start short.
   const db = new Firestore({ projectId, databaseId, preferRest: true });
 
-  const ref = (name, id) => db.collection(name).doc(id);
+  const ref = (name, id) => {
+    checkId(id);
+    return db.collection(name).doc(id);
+  };
   const docOrNull = (snapshot) => (snapshot.exists ? fromFirestore(snapshot.data()) : null);
   const row = (snapshot) => ({ id: snapshot.id, ...fromFirestore(snapshot.data()) });
   const matching = async (name, field, value) => (await db.collection(name).where(field, '==', value).get()).docs;

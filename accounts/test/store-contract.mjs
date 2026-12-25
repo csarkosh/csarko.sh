@@ -6,6 +6,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { inspect } from 'node:util';
 
 export function storeContract(label, makeStore, { skip } = {}) {
   describe(label, { skip, timeout: 120_000 }, () => {
@@ -97,6 +98,52 @@ export function storeContract(label, makeStore, { skip } = {}) {
       assert.equal(await store.get(name, 'a'), null);
       await store.set(name, 'a', { at: null, format: 1 });
       assert.deepEqual(await store.get(name, 'a'), { at: null, format: 1 });
+    });
+
+    test('an ID that Firestore would not take is refused, in every call that takes one', async () => {
+      const name = collection();
+      for (const id of [undefined, null, 5, ['a'], '', '.', '..', 'a/b', '/a', 'a/', '__', '__a__']) {
+        const what = inspect(id);
+        await assert.rejects(async () => store.get(name, id), TypeError, what);
+        await assert.rejects(async () => store.set(name, id, { n: 1 }), TypeError, what);
+        await assert.rejects(async () => store.remove(name, id), TypeError, what);
+        await assert.rejects(async () => store.bump(name, id, { n: 1 }), TypeError, what);
+        await assert.rejects(store.run((t) => t.get(name, id)), TypeError, what);
+        await assert.rejects(store.run(async (t) => { t.set(name, id, { n: 1 }); }), TypeError, what);
+        await assert.rejects(store.run(async (t) => { t.remove(name, id); }), TypeError, what);
+      }
+      assert.deepEqual(await all(store, name), []);
+      // Close to those, and fine.
+      for (const id of ['...', '.a', '_', '__a', 'a__', 'a.b']) {
+        await store.set(name, id, { n: 1 });
+        assert.deepEqual(await store.get(name, id), { n: 1 }, id);
+      }
+    });
+
+    test('an array directly inside an array, and an object that is not plain, are refused', async () => {
+      const name = collection();
+      const wrong = [
+        { list: [[1]] },
+        { inner: { list: [1, []] } },
+        { map: new Map() },
+        { inner: { words: new Set() } },
+        { bytes: Buffer.from('a') },
+        { list: [/a/] },
+        { link: new URL('https://example.com/') },
+        { one: new (class One {})() },
+        { run: () => {} },
+        { when: new Date(NaN) },
+        new Map(),
+      ];
+      for (const doc of wrong) {
+        const what = inspect(doc);
+        await assert.rejects(async () => store.set(name, 'a', doc), TypeError, what);
+        await assert.rejects(store.run(async (t) => { t.set(name, 'a', doc); }), TypeError, what);
+      }
+      assert.equal(await store.get(name, 'a'), null);
+      // Arrays with an object between them, and an object with no prototype, are fine.
+      await store.set(name, 'a', { list: [{ list: [1] }], bare: Object.assign(Object.create(null), { n: 1 }) });
+      assert.deepEqual(await store.get(name, 'a'), { list: [{ list: [1] }], bare: { n: 1 } });
     });
 
     test('bump creates and adds', async () => {
