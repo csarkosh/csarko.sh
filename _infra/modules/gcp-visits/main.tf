@@ -128,6 +128,10 @@ resource "google_cloud_run_v2_service" "visits" {
         }
       }
       startup_probe {
+        # Check every second: the 10 s default made each cold start wait for the second check.
+        period_seconds    = 1
+        timeout_seconds   = 1
+        failure_threshold = 30
         http_get {
           path = "/healthcheck"
         }
