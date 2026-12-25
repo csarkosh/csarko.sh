@@ -89,6 +89,14 @@ test('prices, chapters and sale', () => {
   assert.equal(isOnSale(nf, copyOf('local')), true);
 });
 
+test('a copy given in the wrong form is a mistake, not a quiet wrong answer', () => {
+  for (const copy of [live, undefined, null, 5, ['live']]) assert.throws(() => titleOf('noisefloor', copy), TypeError);
+  for (const copy of ['test', undefined, null, {}, ['test']]) {
+    assert.throws(() => isOnSale(nf, copy), TypeError);
+    assert.throws(() => playUrl(nf, copy), TypeError);
+  }
+});
+
 test('76 countries may have accounts and buy', () => {
   const open = ('CM EG KE NG UG ZA ZM ZW AM AU AZ BN GE HK ID IL IN JP KG KW KZ LA MO MY NP NZ PH QA SA SG TH TJ TW VN BY CH GB IS LI MD NO UA '
     + 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK BB BM KY MX VG CA US').split(' ').sort();

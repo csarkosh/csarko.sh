@@ -50,19 +50,22 @@ beforeEach(async () => {
   apple.spoil = null;
 });
 
-// Holds the first two reads of a collection until both are there, so that two calls are under way
-// together, each having read what it did before the other wrote. Gives the way to undo it.
-function together(collection) {
+// Holds the first two reads of a collection until both are there, or the first `pairs` of two, so that
+// two calls are under way together, each having read what it did before the other wrote. Gives the way
+// to undo it.
+function together(collection, pairs = 1) {
   const get = local.store.get;
+  let left = pairs;
   let waiting = [];
   local.store.get = async (name, id) => {
     const found = await get(name, id);
-    if (name === collection && waiting) {
+    if (name === collection && left > 0) {
       await new Promise((go) => {
         waiting.push(go);
         if (waiting.length < 2) return;
         for (const each of waiting) each();
-        waiting = null;
+        waiting = [];
+        left -= 1;
       });
     }
     return found;
@@ -133,7 +136,9 @@ test('the attempt holds hashes, and less at each step', async () => {
   assert.equal(asked.get('nonce'), nonce);
   assert.match(nonce, /^[A-Za-z0-9_-]{43}$/);
   assert.match(verifier, /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(verifier, nonce);
   assert.equal(asked.get('code_challenge'), hashed(verifier));
+  assert.ok(!gone.start.body.url.includes(verifier), 'only its hash goes to Google');
 
   const back = await ada.press(gone.page, 'Ada');
   const v = new URL(back.location).searchParams.get('v');
@@ -519,6 +524,35 @@ test('the tries that are held do not hold on to the address', () => {
   const held = heapUsed() - start;
   assert.equal(attempts.tracked, 2000);
   assert.ok(held < 5_000_000, `${held} bytes held`);
+});
+
+test('two people coming back at once for one attempt: one is let in, the other is late', async () => {
+  const both = browser();
+  const gone = await leave(both);
+  // Both see it unanswered. A second look outside the transaction would be held as well, and show.
+  const undo = together('attempts', 2);
+  const backs = await Promise.all(['Ada', 'Ben'].map((person) => both.press(gone.page, person))).finally(undo);
+  const places = backs.map((back) => back.location);
+  assert.equal(places.filter((place) => place === signInPage('why=late')).length, 1);
+  assert.equal(places.filter((place) => place.startsWith(`${local.origin}/finish?`)).length, 1);
+});
+
+test('an account that is deleted while its person signs in is late, with no session', async () => {
+  await signIn(browser());
+  const sessions = await rows('sessions');
+  const ada = browser();
+  const { what } = await goAndReturn(ada);
+  const get = local.store.get;
+  local.store.get = async (name, id) => {
+    const found = await get(name, id);
+    if (name === 'people') await local.store.remove(name, id); // just after it was looked up
+    return found;
+  };
+  const answer = await ada.call('/api/finish', what).finally(() => { local.store.get = get; });
+  assert.deepEqual(answered(answer), late);
+  assert.deepEqual(answer.cookies, []);
+  assert.deepEqual(await rows('people'), []);
+  assert.deepEqual(await rows('sessions'), sessions);
 });
 
 test('a form that does not pass stores nothing', async () => {

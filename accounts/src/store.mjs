@@ -1,6 +1,7 @@
 /**
  * store.mjs: where the documents are kept, in Firestore or in memory, both in the same shape.
  * A document is a plain object, and a field called `at` or ending in `At` holds a Date or null.
+ * `kind` says which store it is, 'memory' or 'firestore'.
  */
 
 import { isDeepStrictEqual } from 'node:util';
@@ -37,6 +38,11 @@ function check(value, field = 'document') {
   }
 }
 
+function checkDoc(doc) {
+  if (typeof doc !== 'object' || doc === null || !isPlain(doc)) throw new TypeError('a document is a plain object');
+  check(doc);
+}
+
 function checkBump(by) {
   check(by);
   if (Object.values(by).some((amount) => typeof amount !== 'number')) throw new TypeError('bump adds numbers');
@@ -71,13 +77,14 @@ export function createMemoryStore() {
   }
 
   return {
+    kind: 'memory',
     async get(name, id) {
       checkId(id);
       return copyOrNull(stored(name, id));
     },
     async set(name, id, doc) {
       checkId(id);
-      check(doc);
+      checkDoc(doc);
       write(name, id, structuredClone(doc));
     },
     async remove(name, id) {
@@ -121,7 +128,7 @@ export function createMemoryStore() {
           },
           set(name, id, doc) {
             checkId(id);
-            check(doc);
+            checkDoc(doc);
             writes.push([name, id, structuredClone(doc)]);
           },
           remove(name, id) {
@@ -185,11 +192,12 @@ export function createFirestoreStore({ projectId, databaseId, timeout = 5000 }) 
   const matching = async (name, field, value) => (await inTime(db.collection(name).where(field, '==', value).get())).docs;
 
   return {
+    kind: 'firestore',
     async get(name, id) {
       return docOrNull(await inTime(ref(name, id).get()));
     },
     async set(name, id, doc) {
-      check(doc);
+      checkDoc(doc);
       await inTime(ref(name, id).set(doc));
     },
     async remove(name, id) {
@@ -228,7 +236,7 @@ export function createFirestoreStore({ projectId, databaseId, timeout = 5000 }) 
           return docOrNull(await transaction.get(ref(name, id)));
         },
         set(name, id, doc) {
-          check(doc);
+          checkDoc(doc);
           transaction.set(ref(name, id), doc);
         },
         remove(name, id) {

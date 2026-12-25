@@ -57,7 +57,14 @@ export const TITLES = [
   },
 ];
 
+// A copy given in the wrong form throws, because the answer would be wrong without a sign of it.
+function checkCopy(copy) {
+  if (typeof copy?.name !== 'string') throw new TypeError('copy is not one of COPIES');
+}
+
+/** `copy` is the copy's name here, and the copy itself in the functions below. */
 export function titleOf(id, copy) {
+  if (typeof copy !== 'string') throw new TypeError('copy is not the name of a copy');
   return TITLES.find((title) => title.id === id && title.copies.includes(copy)) ?? null;
 }
 
@@ -67,6 +74,7 @@ export function chapterOk(title, chapter) {
 
 // A chapter that is not the title's is dropped, so nothing from outside reaches the address.
 export function playUrl(title, copy, chapter = null) {
+  checkCopy(copy);
   const site = title.kind === 'film' || title.id === 'films' ? copy.films : copy.games;
   const path = (copy.name === 'test' && title.testPath) || title.path;
   return `${site}${path}${chapterOk(title, chapter) ? `?${title.query}=${chapter}` : ''}`;
@@ -78,5 +86,6 @@ export function priceText(title, inUs) {
 }
 
 export function isOnSale(title, copy) {
+  checkCopy(copy);
   return title.onSale.includes(copy.name);
 }

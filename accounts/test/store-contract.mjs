@@ -146,6 +146,18 @@ export function storeContract(label, makeStore, { skip } = {}) {
       assert.deepEqual(await store.get(name, 'a'), { list: [{ list: [1] }], bare: { n: 1 } });
     });
 
+    test('a document that is itself no plain object is refused', async () => {
+      const name = collection();
+      for (const doc of ['text', '', 5, true, null, undefined, [], [{ n: 1 }], new Date(5)]) {
+        const what = inspect(doc);
+        await assert.rejects(async () => store.set(name, 'a', doc), TypeError, what);
+        await assert.rejects(store.run(async (t) => { t.set(name, 'a', doc); }), TypeError, what);
+      }
+      assert.equal(await store.get(name, 'a'), null);
+      await store.set(name, 'a', {});
+      assert.deepEqual(await store.get(name, 'a'), {});
+    });
+
     test('bump creates and adds', async () => {
       const name = collection();
       await store.bump(name, 'a', { opens: 1, seconds: 30 });

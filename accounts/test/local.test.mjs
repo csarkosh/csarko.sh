@@ -88,7 +88,8 @@ test('server.mjs runs the same service, and a local one listens on 127.0.0.1 onl
   });
   try {
     const [first] = await once(child.stdout.setEncoding('utf8'), 'data');
-    const { port } = JSON.parse(first);
+    const { port, store, address } = JSON.parse(first);
+    assert.deepEqual([store, address], ['memory', '127.0.0.1']);
     const start = (provider) => send(`http://127.0.0.1:${port}/api/start`, {
       method: 'POST',
       headers: { origin },
@@ -102,6 +103,24 @@ test('server.mjs runs the same service, and a local one listens on 127.0.0.1 onl
     const closed = once(child, 'exit');
     child.kill('SIGTERM');
     await closed;
+  } finally {
+    if (child.exitCode === null) child.kill('SIGKILL');
+  }
+});
+
+test('server.mjs as a copy in the cloud keeps its data in Firestore', async () => {
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.mjs', import.meta.url))], {
+    env: { COPY: 'test', PORT: '0', GOOGLE_CLOUD_PROJECT: 'a-project', FIRESTORE_DATABASE: 'a-database' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+    timeout: 10_000,
+  });
+  try {
+    const [first] = await once(child.stdout.setEncoding('utf8'), 'data');
+    const { event, copy, store } = JSON.parse(first);
+    assert.deepEqual([event, copy, store], ['listening', 'test', 'firestore']);
+    const closed = once(child, 'exit');
+    child.kill('SIGTERM');
+    assert.deepEqual(await closed, [0, null]);
   } finally {
     if (child.exitCode === null) child.kill('SIGKILL');
   }

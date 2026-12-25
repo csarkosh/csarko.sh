@@ -84,6 +84,13 @@ test('the image gets every file the code imports', () => {
   for (const file of [...files, 'package.json', 'package-lock.json']) assert.ok(lands(file), `${file} is not copied`);
 });
 
+test('the image runs as a user that is not root', () => {
+  const lines = read('Dockerfile').split('\n');
+  const last = lines.findLastIndex((line) => /^\s*USER\s/i.test(line));
+  assert.equal(lines[last], 'USER node');
+  assert.ok(last < lines.findIndex((line) => line.startsWith('CMD ')), 'before CMD');
+});
+
 // git reads .gcloudignore's rules the way gcloud does, so it is asked in a folder of its own.
 const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-upload-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
