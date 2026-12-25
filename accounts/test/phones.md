@@ -23,8 +23,8 @@ gcloud logging read 'resource.labels.service_name="accounts-test" jsonPayload.ev
 
 ## Results
 
-Android with Chrome 159 on 2026-12-25. No finished sign-in has arrived from an iPhone yet. Two more were begun that
-day and never came back from Google; the log does not say on which device.
+Android with Chrome 159 on 2026-12-25; the iPhone's turn is still to come. Two more sign-ins were begun that day and
+never came back from Google; the log does not say on which device.
 
 | Try | Good when | iPhone, Safari | Android, Chrome |
 |---|---|---|---|
@@ -35,4 +35,4 @@ day and never came back from Google; the log does not say on which device.
 | Start a live game, pause, sign in from a second tab, come back. Five times | Still there at least four times. Fewer: that kind of phone uses the same tab from the start | | "Still there" twice, the first time perhaps about the stand-in; three or four more to go |
 | Close this tab, after a real trip through Google | It closes. If not, the page's sentence is enough | | It closed |
 | Leave for another app while the page is still signing in, come back after a minute. Five times, the first after the service has slept | Signed in, or one more tap on the Google button | | Not tried yet |
-| Day 8, in Safari, without a visit in between (2027-01-02) | Still signed in. If not, the privacy page's cookie table says so | | For Safari only |
+| Eight days after the last sign-in there, in Safari, without a visit in between | Still signed in. If not, the privacy page's cookie table says so | | For Safari only |
