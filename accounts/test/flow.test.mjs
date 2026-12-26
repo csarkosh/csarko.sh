@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { copyOf } from '../copies.mjs';
 import { startLocal } from '../dev.mjs';
+import { clearAll } from '../src/cookies.mjs';
 import { accountNumber } from '../src/people.mjs';
+import { idOf } from '../src/sessions.mjs';
 import { createAttempts } from '../src/signin/attempts.mjs';
 import {
   FORM, SUBS, atCall, cookiesSet, createBrowser, freePort, goAndReturn, leave, newKept, runsAgain, signIn,
@@ -87,7 +90,8 @@ const none = async () => {
 // What a value of the session cookie still opens: 200 while it is good, 401 once it has ended. It asks
 // with a start that needs a session, so asking is a use of the value.
 const opens = async (value) => {
-  const body = { provider: 'google', keptHash: newKept().keptHash, goal: 'delete' };
+  const number = (await local.store.get('sessions', idOf(value)))?.person;
+  const body = { provider: 'google', keptHash: newKept().keptHash, goal: 'delete', number };
   return (await browser().call('/api/start', body, { headers: { cookie: `__session=${value}` } })).status;
 };
 const logged = () => local.lines.map((line) => {
@@ -246,7 +250,7 @@ test('a second ID at Google with the same proven address signs into the account,
 
   // A sign-in to delete counts as the same account, and writes no way in.
   const before = await goAndReturn(cleo, { person: 'Cleo', goal: 'delete' });
-  assert.deepEqual(answered(await cleo.call('/api/finish', before.what)), [200, { done: true, next: '/?then=delete' }]);
+  assert.deepEqual(answered(await cleo.call('/api/finish', before.what)), [200, { done: true, next: '/' }]);
   assert.deepEqual(await rows('identities'), identities);
 
   const other = browser();
@@ -411,7 +415,8 @@ test('an answer that got lost: the old value goes on, and a second sign-in works
 });
 
 test('a finish that is repeated writes nothing, however often', async () => {
-  for (const [goal, next] of [['profile', '/'], ['delete', '/?then=delete'], ['download', '/?then=download']]) {
+  for (const goal of ['profile', 'delete', 'download']) {
+    const next = '/';
     await wipe(local);
     const ada = browser();
     await signIn(ada);
@@ -858,10 +863,12 @@ test('delete and download give a new value too: kept as the old one was, both co
       clock += 11 * MINUTE;
       const old = ada.cookie('__session');
       // What this sign-in was begun with does not count: the session is kept as it was.
-      const went = await goAndReturn(ada, { goal, title: 'dayhike', keep: !keep });
+      const went = await goAndReturn(ada, { goal, title: 'noisefloor', chapter: 'party', keep: !keep });
       assert.equal((await local.store.get('attempts', went.id)).whose, ADA);
       const done = await ada.call('/api/finish', went.what);
-      assert.deepEqual(answered(done), [200, { done: true, next: `/?then=${goal}` }]);
+      // The way back to the title is kept, as after any other sign-in.
+      const next = '/?back=noisefloor&chapter=party';
+      assert.deepEqual(answered(done), [200, { done: true, next }]);
       assert.equal(done.cookies.length, 2);
       assert.notEqual(ada.cookie('__session'), old);
       for (const name of ['__session', 'cs_account_local']) {
@@ -872,7 +879,7 @@ test('delete and download give a new value too: kept as the old one was, both co
       assert.deepEqual(await rows('identities'), identities);
 
       const again = await ada.call('/api/finish', went.what);
-      assert.deepEqual(answered(again), [200, { done: true, next: `/?then=${goal}` }]);
+      assert.deepEqual(answered(again), [200, { done: true, next }]);
       assert.deepEqual(again.cookies, []);
       const sessions = await rows('sessions');
       assert.deepEqual(sessions.map((each) => [each.person, each.how, each.keep, each.at]), [[ADA, 'google', keep, new Date(clock)]]);
@@ -891,7 +898,7 @@ test('delete finished twice at once: both calls say done', async () => {
     const { what } = await goAndReturn(own, { person, goal: 'delete' });
     const undo = together('attempts'); // both see it unused
     const done = await Promise.all([1, 2].map(() => own.call('/api/finish', what))).finally(undo);
-    const deleted = [200, { done: true, next: '/?then=delete' }];
+    const deleted = [200, { done: true, next: '/' }];
     assert.deepEqual(done.map(answered), [deleted, deleted], person);
     assert.deepEqual(done.map((answer) => answer.cookies.length).sort(), [0, 2]);
     assert.equal(await opens(own.cookie('__session')), 200);
@@ -932,8 +939,7 @@ test('a sign-in whose every step the database runs again ends as any other', asy
     const sessions = (await rows('sessions')).length;
     let done = await own.call('/api/finish', went.what);
     if (done.body.new) done = await own.call('/api/finish', { ...went.what, form: FORM });
-    const next = goal === 'profile' ? '/' : `/?then=${goal}`;
-    assert.deepEqual(answered(done), [200, { done: true, next }], what);
+    assert.deepEqual(answered(done), [200, { done: true, next: '/' }], what);
     assert.equal(done.cookies.length, 2, what);
     assert.notEqual(own.cookie('__session'), old, what);
     assert.equal((await rows('sessions')).length, sessions + 1, what);
@@ -971,7 +977,58 @@ test('delete: somebody whose address has changed at Google since still gets to t
   await signIn(cleo, { person: 'Cleo' });
   google.spoil = { claims: (good) => ({ ...good, email: 'zoe@gmail.com' }) };
   const went = await goAndReturn(cleo, { person: 'Cleo', goal: 'delete' });
-  assert.deepEqual(answered(await cleo.call('/api/finish', went.what)), [200, { done: true, next: '/?then=delete' }]);
+  assert.deepEqual(answered(await cleo.call('/api/finish', went.what)), [200, { done: true, next: '/' }]);
+});
+
+test('a start to delete or to download names the account that is signed in, or nothing is stored', async () => {
+  const ada = browser();
+  await signIn(ada);
+  await signIn(browser(), { person: 'Ben' });
+  const stored = await everything();
+  const start = (who, goal, more) => who.call('/api/start', {
+    provider: 'google', keptHash: newKept().keptHash, goal, ...more,
+  });
+  for (const goal of ['delete', 'download']) {
+    clock += 61 * MINUTE; // past the hour that the limit on starting a sign-in counts
+    for (const number of [accountNumber('google', SUBS.Ben), ADA.toUpperCase(), '', undefined, 5]) {
+      const answer = await start(ada, goal, { number });
+      const at = `${goal} ${number}`;
+      assert.deepEqual([answered(answer), answer.cookies], [[409, { error: 'other-account' }], []], at);
+    }
+    // What does not fit is said first, and so is that nobody is signed in.
+    assert.deepEqual(answered(await start(ada, goal, { keptHash: 'short' })), [400, { error: 'bad-request' }]);
+    assert.deepEqual(answered(await start(browser(), goal, { number: ADA })), [401, { error: 'signed-out' }]);
+  }
+  assert.deepEqual(await everything(), stored);
+  clock += 61 * MINUTE;
+  for (const goal of ['delete', 'download']) {
+    assert.equal((await start(ada, goal, { number: ADA })).status, 200, goal);
+  }
+  // A plain sign-in names no account, and one that is sent all the same is not looked at.
+  assert.equal((await start(ada, 'profile', { number: 'somebody' })).status, 200);
+});
+
+test('a start or a finish that finds nobody signed in clears the cookies only when asked again', async () => {
+  const ada = browser();
+  await signIn(ada);
+  const went = await goAndReturn(ada, { goal: 'delete' });
+  await local.store.removeWhere('sessions', 'person', ADA);
+  const asks = [
+    ['/api/start', { provider: 'google', keptHash: newKept().keptHash, goal: 'delete', number: ADA }],
+    ['/api/finish', went.what],
+  ];
+  for (const [path, body] of asks) {
+    const once = await ada.call(path, body);
+    assert.deepEqual([answered(once), once.cookies], [[401, { error: 'signed-out' }], []], path);
+  }
+  const mark = ada.cookie('cs_account_local');
+  assert.ok(mark);
+  for (const [path, body] of asks) {
+    const again = await ada.call(path, { ...body, again: true });
+    const expected = [[401, { error: 'signed-out' }], clearAll(copyOf('local'), path)];
+    assert.deepEqual([answered(again), again.cookies], expected, path);
+  }
+  assert.deepEqual([ada.cookie('__session'), ada.cookie('cs_account_local')], [null, null]);
 });
 
 test('delete and download need a session, at the start and at the finish', async () => {
@@ -1119,10 +1176,17 @@ test('nothing logged holds a code, a token, an email, a number, a title or an ad
 });
 
 // Last, so that it sees every answer of this file.
-test('a cookie is set by a finished sign-in, the mark alone by me, and by nothing else', () => {
+test('a cookie is set by a finished sign-in, the mark alone by me, both are cleared by a start or finish asked again '
+  + 'that finds nobody, and nothing else sets one', () => {
   assert.ok(cookiesSet.length > 10);
+  const clearedBy = (where) => clearAll(copyOf('local'), where).map((line) => line.slice(0, line.indexOf('=')));
   for (const { method, path: where, status, body, names } of cookiesSet) {
     if (where === '/api/me') assert.deepEqual([method, status, names], ['POST', 200, ['cs_account_local']]);
-    else assert.deepEqual([method, where, status, body.done], ['POST', '/api/finish', 200, true]);
+    else if (status === 401) {
+      const asked = [method, ['/api/start', '/api/finish'].includes(where), body.error, names];
+      assert.deepEqual(asked, ['POST', true, 'signed-out', clearedBy(where)]);
+    } else {
+      assert.deepEqual([method, where, status, body.done], ['POST', '/api/finish', 200, true]);
+    }
   }
 });

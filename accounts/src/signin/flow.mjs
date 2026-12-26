@@ -10,6 +10,7 @@ import { chapterOk, titleOf } from '../../titles.mjs';
 import { signedInCookies } from '../cookies.mjs';
 import { Refusal } from '../http.mjs';
 import { kindOf, logged } from '../log.mjs';
+import { signedOut } from '../sessions.mjs';
 import { createAttempts, hashOf, isValue } from './attempts.mjs';
 import { SignInError } from './token.mjs';
 
@@ -50,8 +51,8 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
   // Goal to (attempt, person) => the address the page goes on to.
   const afterFinish = new Map([
     ['profile', backHome],
-    ['delete', () => '/?then=delete'],
-    ['download', () => '/?then=download'],
+    ['delete', backHome],
+    ['download', backHome],
   ]);
 
   const done = (attempt, person) => ({ body: { done: true, next: afterFinish.get(attempt.goal)(attempt, person) } });
@@ -85,8 +86,8 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
     });
   }
 
-  async function start({ body, person }, about) {
-    const { provider, keptHash, goal, keep } = body;
+  async function start({ body, person, path }, about) {
+    const { provider, keptHash, goal, keep, number } = body;
     const title = body.title ?? null;
     const chapter = body.chapter ?? null;
     const known = title === null ? null : titleOf(title, copy.name);
@@ -96,7 +97,9 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
       || (chapter !== null && !(known && chapterOk(known, chapter)))) throw new Refusal(400, 'bad-request');
 
     const needsSession = NEEDS_SESSION.has(goal);
-    if (needsSession && !person) throw new Refusal(401, 'signed-out');
+    if (needsSession && !person) throw signedOut(copy, path, body.again === true);
+    // The page that leads here may still show the account of before: the one it shows is the one signed in.
+    if (needsSession && number !== person.number) throw new Refusal(409, 'other-account');
     if (!providers[provider]) throw new Refusal(503, 'off');
 
     const { id, nonce, verifier } = await attempts.begin({
@@ -155,7 +158,7 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
     return { ...done(attempt, person), cookies: signedInCookies(copy, person, token, { keep }) };
   }
 
-  async function finish({ body, person, session, headers }, about) {
+  async function finish({ body, person, session, headers, path }, about) {
     const { id, v, kept, form } = body;
     const attempt = await attempts.proven(id, v, kept);
     if (!attempt) throw late();
@@ -173,7 +176,7 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
     let settle;
     let keep = attempt.keep;
     if (NEEDS_SESSION.has(attempt.goal)) {
-      if (!person) throw new Refusal(401, 'signed-out');
+      if (!person) throw signedOut(copy, path, body.again === true);
       if (number !== attempt.whose || person.number !== attempt.whose) throw new Refusal(409, 'other-account');
       // Nothing on the account changes. The session is kept as the one it replaces was.
       settle = (t) => people.readAgain(person, t);

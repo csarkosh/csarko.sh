@@ -97,6 +97,14 @@ export function createSessions({ store, now = Date.now, random = randomBytes }) 
 }
 
 /**
+ * The answer to a browser that nobody is signed in to. Only one that was asked again clears the cookies:
+ * before that they may have changed while the call was on its way.
+ */
+export const signedOut = (copy, path, again) => new Refusal(401, 'signed-out', {
+  cookies: again ? clearAll(copy, path) : [],
+});
+
+/**
  * For createApp: who the request's session cookie stands for, or null when it brought none. An
  * ended value is 401. It clears the cookies only when the caller asks `again`, because the first
  * call may have left before the value changed. Asked again without any, the mark is cleared too:
@@ -112,10 +120,7 @@ export function readPerson({ copy, sessions, store }) {
     const session = tokens.length === 1 ? await sessions.read(tokens[0]) : null;
     const person = session && await store.get('people', session.person);
     // A session that is older than its account was for one that has been deleted.
-    if (!person || session.at < person.createdAt) {
-      const cookies = again ? clearAll(copy, path) : [];
-      throw new Refusal(401, 'signed-out', { cookies });
-    }
+    if (!person || session.at < person.createdAt) throw signedOut(copy, path, again);
     return { person: { ...person, number: session.person }, session };
   };
 }

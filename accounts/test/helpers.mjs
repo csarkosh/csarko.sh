@@ -245,10 +245,20 @@ export function newKept() {
   return { kept, keptHash: createHash('sha256').update(kept).digest('base64url') };
 }
 
+/**
+ * What a sign-in to delete or to download names: the account that this browser is signed in to, as the page
+ * that leads there shows it. Nothing where nobody is, and for any other goal.
+ */
+async function namedFor(browser, goal) {
+  if (goal !== 'delete' && goal !== 'download') return {};
+  return { number: (await browser.call('/api/me', {})).body.person?.number };
+}
+
 /** Starts a sign-in and opens Google's page. Nothing has been answered yet. */
 export async function leave(browser, { person = 'Ada', goal = 'profile', ...rest } = {}) {
   const { kept, keptHash } = newKept();
-  const start = await browser.call('/api/start', { provider: 'google', keptHash, goal, ...rest });
+  const account = await namedFor(browser, goal);
+  const start = await browser.call('/api/start', { provider: 'google', keptHash, goal, ...account, ...rest });
   if (start.status !== 200) throw new Error(`start answered ${start.status} ${start.text}`);
   return { kept, keptHash, person, start, id: start.body.id, page: await browser.request(start.body.url) };
 }

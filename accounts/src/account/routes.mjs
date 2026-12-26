@@ -11,7 +11,7 @@ import { beingDeleted } from '../deletions.mjs';
 import { Refusal } from '../http.mjs';
 import { logged } from '../log.mjs';
 import { isAccountNumber } from '../people.mjs';
-import { idOf } from '../sessions.mjs';
+import { idOf, signedOut } from '../sessions.mjs';
 
 const COUNTRIES = new Set(allCountries());
 
@@ -25,10 +25,7 @@ const SETTINGS = new Map([
 const oldestFirst = (a, b) => a.at - b.at;
 
 export function createAccount({ copy, store, sessions, people, deletions, switches, log, now = Date.now }) {
-  // The route's own "signed out". As `readPerson` does, it clears the cookies only when asked again.
-  const signedOut = ({ body, path }) => new Refusal(401, 'signed-out', {
-    cookies: body.again === true ? clearAll(copy, path) : [],
-  });
+  const refuseSignedOut = ({ body, path }) => signedOut(copy, path, body.again === true);
 
   // The value of the session cookie, if there is one. Two are refused before a route runs.
   const sessionValue = ({ headers }) => readCookies(headers.cookie, SESSION_COOKIE)[0];
@@ -73,7 +70,7 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
 
     const { changed, askedAt } = await store.run(async (t) => {
       const held = await people.readAgain(person, t);
-      if (!held) throw signedOut(call);
+      if (!held) throw refuseSignedOut(call);
       const changes = {};
       // The country it is already is never refused, also where it is closed now.
       if (country !== undefined && country !== held.country) {
@@ -99,7 +96,7 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
     const { body, person, path } = call;
     const everywhere = body.everywhere === true;
     // Without a session there is nothing to end here, and nothing says whose the other sessions are.
-    if (!person && everywhere) throw signedOut(call);
+    if (!person && everywhere) throw refuseSignedOut(call);
     if (everywhere) sameAccount(call);
     if (person) await (everywhere ? sessions.endAll(person.number) : sessions.end(sessionValue(call)));
     return { body: { done: true }, cookies: clearAll(copy, path) };
@@ -115,6 +112,8 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
   function asking(call) {
     const { body, person, session } = call;
     if (person) {
+      // An account that is made anew gets the number of the one before it, so a delete also names since when.
+      if (body.since !== person.createdAt.toISOString()) throw new Refusal(409, 'other-account');
       confirm(call);
       return { by: session.id, createdAt: person.createdAt };
     }
@@ -125,7 +124,7 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
 
   async function remove(call) {
     const asks = asking(call);
-    if (!asks || !await deletions.ask(call.body.number, asks)) throw signedOut(call);
+    if (!asks || !await deletions.ask(call.body.number, asks)) throw refuseSignedOut(call);
     return { body: { done: true }, cookies: clearAll(copy, call.path) };
   }
 
@@ -135,7 +134,7 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
     const [ways, signIns, activity] = await Promise.all(['identities', 'sessions', 'activity']
       .map(async (name) => (await store.list(name, 'person', number)).sort(oldestFirst)));
     // While they were read the account may have gone: some rows are missing then, or are a new account's.
-    if (!await people.readAgain(call.person)) throw signedOut(call);
+    if (!await people.readAgain(call.person)) throw refuseSignedOut(call);
     // Field by field, except for the activity: the rows of ways in and of sessions are named by hashes,
     // and a session's may hold one.
     return {

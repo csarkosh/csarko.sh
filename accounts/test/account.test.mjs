@@ -59,6 +59,8 @@ const holding = (value, name, body) => call(createBrowser(local.origin), name, b
 });
 const opens = async (value) => (await holding(value, 'me')).status;
 const answered = (answer) => [answer.status, answer.body];
+// What a call of `delete` names: the account the page shows, by its number and since when it is.
+const shownBy = ({ number, asks }) => ({ number, since: asks.createdAt.toISOString() });
 const DONE = [200, { done: true }];
 const SIGNED_OUT = [401, { error: 'signed-out' }];
 const TROUBLE = [500, { error: 'trouble' }];
@@ -243,14 +245,14 @@ test('delete and download without a fresh sign-in are 403 {"error":"not-fresh"}'
   clock += 1;
   const held = await everything();
   for (const name of ['delete', 'download']) {
-    const refused = await call(ada.browser, name, { number: ADA });
+    const refused = await call(ada.browser, name, shownBy(ada));
     assert.deepEqual([answered(refused), refused.cookies], [[403, { error: 'not-fresh' }], []], name);
   }
   assert.deepEqual(await everything(), held);
   assert.equal((await call(ada.browser, 'me')).body.fresh, false);
   // Signed in again for it, it is fresh.
   await signIn(ada.browser, { person: 'Ada', goal: 'delete' });
-  assert.deepEqual(answered(await call(ada.browser, 'delete', { number: ADA })), DONE);
+  assert.deepEqual(answered(await call(ada.browser, 'delete', shownBy(ada))), DONE);
 });
 
 test('the download holds the person, sessions by date, activity and orders, and no token or hash', async () => {
@@ -532,7 +534,7 @@ test('settings and delete whose every step the database runs again do what they 
   await anew();
   const ada = await member('Ada', ADA, RECORDING);
   const again = runsAgain(local.store);
-  const gone = await call(ada.browser, 'delete', { number: ADA }).finally(again.undo);
+  const gone = await call(ada.browser, 'delete', shownBy(ada)).finally(again.undo);
   assert.deepEqual([answered(gone), gone.cookies], [DONE, cleared('delete')]);
   await assertGone(ADA);
 });
@@ -606,20 +608,46 @@ test('delete and download: another number is 409 {"error":"other-account"}, fres
   + 'and changes nothing', async () => {
   const ada = await member('Ada', ADA);
   await member('Ben', BEN);
+  const { since } = shownBy(ada);
   const refused = async () => {
     const held = await everything();
     for (const name of ['delete', 'download']) {
       for (const number of [BEN, ADA.toUpperCase(), '', undefined, 5]) {
-        const answer = await call(ada.browser, name, { number });
+        const answer = await call(ada.browser, name, { number, since });
         const at = `${name} ${number}`;
         assert.deepEqual([answered(answer), answer.cookies], [[409, { error: 'other-account' }], []], at);
       }
+    }
+    // Asked before whether the sign-in is fresh, as the number is.
+    for (const other of [iso(clock + 1), since.replace('Z', '+00:00'), '', undefined, Date.parse(since)]) {
+      const answer = await call(ada.browser, 'delete', { number: ADA, since: other });
+      assert.deepEqual([answered(answer), answer.cookies], [[409, { error: 'other-account' }], []], `${other}`);
     }
     assert.deepEqual(await everything(), held);
   };
   await refused();
   clock += 11 * MINUTE;
   await refused();
+});
+
+test('the delete of a page that shows an account of before leaves the one made anew under its number', async () => {
+  const cleo = await member('Cleo', CLEO);
+  const { list } = local.store;
+  local.store.list = async () => STOP();
+  const failed = await call(cleo.browser, 'delete', shownBy(cleo)).finally(() => { local.store.list = list; });
+  assert.deepEqual(answered(failed), TROUBLE);
+
+  // In another tab: signing in finishes that deletion, and the form makes a new account.
+  clock += MINUTE;
+  await signIn(cleo.browser, { person: 'Cleo' });
+  const anew = await person(CLEO);
+  assert.equal(+anew.createdAt, clock);
+  const held = await everything();
+  const old = await call(cleo.browser, 'delete', shownBy(cleo));
+  assert.deepEqual([answered(old), old.cookies], [[409, { error: 'other-account' }], []]);
+  assert.deepEqual(await everything(), held);
+  assert.deepEqual(answered(await call(cleo.browser, 'delete', { number: CLEO, since: iso(clock) })), DONE);
+  await assertGone(CLEO);
 });
 
 test('a delete ends the sessions in every browser, clears the cookies here, and the person signs up again '
@@ -629,7 +657,7 @@ test('a delete ends the sessions in every browser, clears the cookies here, and 
   await signIn(phone, { person: 'Cleo', keep: true });
   const phones = phone.cookie('__session');
 
-  const gone = await call(laptop.browser, 'delete', { number: CLEO });
+  const gone = await call(laptop.browser, 'delete', shownBy(laptop));
   assert.deepEqual([answered(gone), gone.cookies], [DONE, cleared('delete')]);
   assert.deepEqual([laptop.browser.cookie('__session'), laptop.browser.cookie('cs_account_local')], [null, null]);
   await assertGone(CLEO);
@@ -651,7 +679,8 @@ test('a delete sent again after its answer was lost says done, to the browser th
   await member('Ben', BEN);
   // The browser keeps its cookie: the answer that clears it never reached it.
   const send = (value, body = { number: CLEO }) => holding(value, 'delete', body);
-  assert.deepEqual(answered(await send(laptop.session)), DONE);
+  assert.deepEqual(answered(await send(laptop.session, shownBy(laptop))), DONE);
+  // With the session gone there is no account to hold `since` against, and none is asked for.
   const again = await send(laptop.session);
   assert.deepEqual([answered(again), again.cookies], [DONE, cleared('delete')]);
 
@@ -677,7 +706,7 @@ test('a delete sent again after its answer was lost says done, to the browser th
   const cleo = await member('Cleo', CLEO);
   const { list } = local.store;
   local.store.list = async () => STOP();
-  const failed = await call(cleo.browser, 'delete', { number: CLEO }).finally(() => { local.store.list = list; });
+  const failed = await call(cleo.browser, 'delete', shownBy(cleo)).finally(() => { local.store.list = list; });
   assert.deepEqual(answered(failed), TROUBLE);
   const stopped = await everything();
   await refused(await send('made-up'));
@@ -694,7 +723,7 @@ test('a delete that fails at any call is 500 with the cookies left alone, and th
       const at = `${side} call ${n}`;
       await anew();
       const cleo = await member('Cleo', CLEO);
-      const send = () => call(cleo.browser, 'delete', { number: CLEO });
+      const send = () => call(cleo.browser, 'delete', shownBy(cleo));
       const spy = atCall(local.store, { at: n, side, tick, act: STOP });
       const failed = await send().finally(spy.undo);
       if (n > spy.calls()) break;
@@ -717,7 +746,7 @@ test('two deletes at once both say done', async () => {
       const at = `${side} call ${n}`;
       await anew();
       const cleo = await member('Cleo', CLEO);
-      const send = () => holding(cleo.session, 'delete', { number: CLEO });
+      const send = () => holding(cleo.session, 'delete', shownBy(cleo));
       let second;
       const spy = atCall(local.store, { at: n, side, tick, act: async () => { second = await send(); } });
       const first = await send().finally(spy.undo);
@@ -823,7 +852,7 @@ test('the five calls answer the account pages only', async () => {
   const ada = await member('Ada', ADA);
   const held = await everything();
   const calls = {
-    me: {}, settings: { forget: true, number: ADA }, download: { number: ADA }, delete: { number: ADA }, signout: {},
+    me: {}, settings: { forget: true, number: ADA }, download: { number: ADA }, delete: shownBy(ada), signout: {},
   };
   for (const [name, body] of Object.entries(calls)) {
     for (const origin of [local.origin.replace('accounts', 'games'), 'https://example.com', null]) {
@@ -909,7 +938,7 @@ test('settings, signout, delete and download write one line each with the result
   await call(createBrowser(local.origin), 'signout', { everywhere: true });
   await call(ada.browser, 'signout', {});
   await call(ben.browser, 'delete', { number: ADA });
-  await call(ben.browser, 'delete', { number: BEN });
+  await call(ben.browser, 'delete', shownBy(ben));
   const line = (event, result) => ({ severity: 'INFO', event, result });
   assert.deepEqual(local.lines.map((each) => JSON.parse(each)), [
     line('settings', 'ok'), line('settings', 'bad-request'),

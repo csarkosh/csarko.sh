@@ -52,7 +52,8 @@ async function secondId(claims = {}) {
 
 // 200 while a value of the session cookie is good, 401 once it has ended.
 async function opens(value) {
-  const body = { provider: 'google', keptHash: newKept().keptHash, goal: 'delete' };
+  const number = (await local.store.get('sessions', idOf(value)))?.person;
+  const body = { provider: 'google', keptHash: newKept().keptHash, goal: 'delete', number };
   const headers = { cookie: `__session=${value}` };
   return (await createBrowser(local.origin).call('/api/start', body, { headers })).status;
 }
