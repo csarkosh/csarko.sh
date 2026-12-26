@@ -87,6 +87,7 @@ export function withGoogle(theme, logos) {
   }, theme);
 }
 
+// What every page wears.
 const CSS = `
     [hidden] { display: none !important; }
     /* The footer stays at the bottom, so that it does not jump when a script shows a state. */
@@ -110,10 +111,18 @@ const CSS = `
     b { font-weight: 600; color: var(--text); }
     .lead { margin: 0 0 24px; font-size: inherit; color: var(--prose); }
     .fine { font-size: 14px; line-height: 1.6; color: var(--muted); }
-    main p a, main label a { color: var(--accent); text-decoration: underline;
+    main :is(p, li, td, label) a { color: var(--accent); text-decoration: underline;
       text-decoration-color: var(--accent-underline); text-underline-offset: 3px;
       transition: text-decoration-color var(--md-duration-short3) var(--md-easing-standard); }
-    main p a:hover, main label a:hover { text-decoration-color: var(--accent); }
+    main :is(p, li, td, label) a:hover { text-decoration-color: var(--accent); }
+
+    @media (max-width: 480px) {
+      .wrap { padding-inline: 20px; }
+      main { padding-block: 28px 48px; }
+    }`;
+
+// And what a page with states or controls wears besides.
+const CONTROLS = `
     .number { font-family: var(--mono); font-size: .95em; white-space: nowrap; user-select: all;
       -webkit-user-select: all; }
 
@@ -227,8 +236,6 @@ const CSS = `
     @keyframes stuck { to { visibility: visible; } }
 
     @media (max-width: 480px) {
-      .wrap { padding-inline: 20px; }
-      main { padding-block: 28px 48px; }
       .row dt, .row label { flex-basis: 100%; font-size: 14px; }
       .row label { margin-bottom: 6px; }
       .pair { flex-basis: 100%; }
@@ -241,9 +248,12 @@ const CSS = `
 
 /**
  * A page. `path` is null for the one that answers a missing address. `scripts` holds the page's own script
- * and then every file that one loads, each as its address.
+ * and then every file that one loads, each as its address. `controls` is false for a page that is only read,
+ * and `css` is what this page alone needs.
  */
-export function accountPage({ title, description, path, noindex = false, copy, theme, main, scripts = [], head = '' }) {
+export function accountPage({
+  title, description, path, noindex = false, copy, theme, main, scripts = [], head = '', controls = true, css = '',
+}) {
   const canonical = path === null ? null : `${copy.origin}${path}`;
   const hiddenFromSearch = noindex || copy.name === 'test';
   const [own, ...loaded] = scripts;
@@ -260,7 +270,7 @@ export function accountPage({ title, description, path, noindex = false, copy, t
     description,
     canonical,
     extraMeta: lines.map((line) => `  ${line}\n`).join(''),
-    extraCss: CSS,
+    extraCss: CSS + (controls ? CONTROLS : '') + css,
     graph: hiddenFromSearch ? null : [{
       '@type': 'WebPage', '@id': canonical, url: canonical, name: title, description, inLanguage: 'en',
       isPartOf: { '@type': 'WebSite', '@id': `${SITE}#website`, name: 'csarko.sh', url: SITE },

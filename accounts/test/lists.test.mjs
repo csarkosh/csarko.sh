@@ -15,7 +15,7 @@ test('the three copies', () => {
   assert.deepEqual(shape(copyOf('test')), ['test', 'https://accounts-test.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account_test', 'csarko.sh', 'cst.', true, ['google']]);
   assert.deepEqual(shape(copyOf('local')), ['local', 'http://accounts.csarko.localhost:4180', 'http://games.csarko.localhost:4180', 'http://films.csarko.localhost:4180', 'cs_account_local', 'csarko.localhost', 'csl.', false, ['google']]);
   for (const name of ['prod', '__proto__', 'constructor', '', undefined]) assert.throws(() => copyOf(name), RangeError);
-  assert.equal(TERMS_VERSION, 'draft');
+  assert.match(TERMS_VERSION, /^(?:draft|\d{4}-\d\d-\d\d)$/);
 });
 
 test('a title is found by its id, only in a copy that has it', () => {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { copyOf } from '../copies.mjs';
+import { TERMS_VERSION, copyOf } from '../copies.mjs';
 import { startLocal } from '../dev.mjs';
 import { clearAll } from '../src/cookies.mjs';
 import { accountNumber } from '../src/people.mjs';
@@ -115,7 +115,7 @@ test('a new person fills the form, then has a session', async () => {
   const done = await ada.call('/api/finish', { ...went.what, form: FORM });
   assert.deepEqual(answered(done), [200, { done: true, next: '/' }]);
   const person = await local.store.get('people', ADA);
-  assert.deepEqual([person.email, person.country, person.terms, person.record], ['ada@example.com', 'US', 'draft', false]);
+  assert.deepEqual([person.email, person.country, person.terms, person.record], ['ada@example.com', 'US', TERMS_VERSION, false]);
   assert.equal(ada.cookie('cs_account_local'), `A.0.${person.n}`);
   assert.equal(ada.attributes('cs_account_local').domain, 'csarko.localhost');
   assert.match(ada.cookie('__session'), /^[A-Za-z0-9_-]{43}$/);

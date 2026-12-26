@@ -3,8 +3,8 @@
  *
  *   node accounts/build.mjs [local|test|live]     without a name, all three
  *
- * The words and the markup are in pages/, the scripts in pages/client/. The colours, the fonts and the icons
- * come from the site's own public/ folder, as it is committed.
+ * The words and the markup are in pages/, the legal texts in legal/, the scripts in pages/client/. The
+ * colours, the fonts and the icons come from the site's own public/ folder, as it is committed.
  *
  * The pages are tested with `npm run test:pages`, and by the site-quality skill's `check.py --pages
  * accounts/public/<copy>`, which takes `--except try/index.html` for local and test.
@@ -18,7 +18,7 @@ import { siteHead } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { COPIES, copyOf } from './copies.mjs';
 import { finishPage } from './pages/finish.mjs';
 import { homePage } from './pages/home.mjs';
-import { legalPages } from './pages/legal.mjs';
+import { LEGAL, legalPages } from './pages/legal.mjs';
 import { notFoundPage } from './pages/notfound.mjs';
 import { withGoogle } from './pages/shell.mjs';
 import { signinPage } from './pages/signin.mjs';
@@ -70,6 +70,12 @@ async function googleLogos() {
   return Object.fromEntries(logos);
 }
 
+/** The Markdown of each legal page by its name. */
+async function legalTexts() {
+  const texts = LEGAL.map(async (name) => [name, await readFile(from(`legal/${name}.md`), 'utf8')]);
+  return Object.fromEntries(await Promise.all(texts));
+}
+
 /** Empties the copy's folder and writes its pages. The folder is public/<copy> in `base`, a file: address. */
 export async function build(copy, base = from('./')) {
   const folder = new URL(`public/${copyOf(copy.name).name}/`, base);
@@ -82,8 +88,8 @@ export async function build(copy, base = from('./')) {
   const write = async (file, content) => writeFile(await place(file), content);
   const copyTo = async (source, file) => copyFile(from(source), await place(file));
 
-  const [index, client, logos] = await Promise.all([
-    readFile(from('../public/index.html'), 'utf8'), clientFiles(), googleLogos(),
+  const [index, client, logos, texts] = await Promise.all([
+    readFile(from('../public/index.html'), 'utf8'), clientFiles(), googleLogos(), legalTexts(),
   ]);
   const site = siteHead(index);
   const theme = withGoogle(site.theme, { dark: logos.dark.address, light: logos.light.address });
@@ -92,7 +98,7 @@ export async function build(copy, base = from('./')) {
     'signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js') }),
     'finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js') }),
     '404.html': notFoundPage({ copy, theme }),
-    ...Object.fromEntries(legalPages({ copy, theme }).map(({ name, html }) => [`${name}/index.html`, html])),
+    ...Object.fromEntries(legalPages({ copy, theme, texts }).map(({ name, html }) => [`${name}/index.html`, html])),
   };
 
   await rm(folder, { recursive: true, force: true });

@@ -145,8 +145,18 @@ const ADDRESSES = [
 ];
 const unhashed = (name) => name.replace(/\.[0-9a-f]{8}\./, '.#.');
 
-// `pages` replaces the build with one that writes these files.
-function tree(t, answers = {}, { pages } = {}) {
+/** Gives every legal text a date, as the approval does, because live takes no draft. */
+function approve(root) {
+  const change = (file, from, to) => {
+    const name = path.join(root, 'accounts', file);
+    writeFileSync(name, readFileSync(name, 'utf8').replace(from, to));
+  };
+  for (const name of ['terms', 'privacy', 'refunds']) change(`legal/${name}.md`, /^\{date: .*\}$/m, '{date: 2027-01-04}');
+  change('copies.mjs', /TERMS_VERSION = '.*'/, "TERMS_VERSION = '2027-01-04'");
+}
+
+// `pages` replaces the build with one that writes these files. `approved` dates the legal texts.
+function tree(t, answers = {}, { pages, approved = answers.copy === 'live' } = {}) {
   const root = path.join(scratch, `${trees += 1}`);
   mkdirSync(path.join(root, 'accounts'), { recursive: true });
   mkdirSync(path.join(root, 'accounts', 'try'));
@@ -156,7 +166,10 @@ function tree(t, answers = {}, { pages } = {}) {
   ]) {
     copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
   }
-  cpSync(path.join(accounts, 'pages'), path.join(root, 'accounts', 'pages'), { recursive: true });
+  for (const name of ['pages', 'legal']) {
+    cpSync(path.join(accounts, name), path.join(root, 'accounts', name), { recursive: true });
+  }
+  if (approved) approve(root);
   for (const name of READ_ONLY) symlinkSync(path.join(accounts, '..', name), path.join(root, name));
   if (pages !== undefined) {
     writeFileSync(path.join(root, 'accounts', 'build.mjs'), [
@@ -249,6 +262,18 @@ test('live is refused from another commit, from a changed tree and without a fre
     assert.match(stderr, message);
     assert.deepEqual(reached(shell), []);
   }
+});
+
+test('a legal text that is still a draft keeps live back, and test takes it', (t) => {
+  const page = { 'terms/index.html': '<!doctype html>\n<p class="fine" data-draft>Draft, not in force yet.</p>\n' };
+  const live = tree(t, { copy: 'live' }, { pages: page, approved: false });
+  const refused = live.deploy('live');
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /terms\/index\.html/);
+  assert.match(refused.stderr, /live shows no draft/);
+  assert.deepEqual(reached(live.shell), []);
+  const taken = tree(t, {}, { pages: page }).deploy('test');
+  assert.equal(taken.status, 0, taken.stderr);
 });
 
 test('no argument, a wrong one and an extra word are refused before anything is called', (t) => {

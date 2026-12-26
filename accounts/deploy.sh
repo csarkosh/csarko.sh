@@ -51,6 +51,9 @@ if grep -HnE '\+?1?[ .-]?\(?[0-9]{3}\)?[ .-][0-9]{3}[ .-][0-9]{4}' "${PAGES[@]}"
   die "take out the phone number above: no page may have one"
 fi
 if grep -Hn $'\xe2\x80\x94' "${PAGES[@]}"; then die "write the lines above without an em-dash: no page may have one"; fi
+if [[ $COPY == live ]] && grep -Hno 'data-draft>[^<]*' "${PAGES[@]}"; then
+  die "put the day of its approval into each text above, in accounts/legal/, and the terms' day into TERMS_VERSION too: live shows no draft"
+fi
 if grep -HnoiE '<script\b[^>]*>?' "${PAGES[@]}" \
   | grep -viE '^[^:]+:[0-9]+:<script (type="application/(ld\+)?json"[^>]*|type="module" src="/[^"/\\][^"]*")>$'; then
   die "make each script above <script type=\"module\" src=\"/…\"> or JSON data: a page may carry no other"
