@@ -9,6 +9,11 @@ Usage:
   check.py --live [URL]           + the deployed site: headers, caching, 404, robots, sitemap, www
   check.py --lighthouse [URL]     + Lighthouse, dark and light themes: SEO, Accessibility, Best Practices 100; Performance >= 95
   check.py --observatory [HOST]   + Mozilla HTTP Observatory: grade must be A+
+  check.py --admin                instead of the site, the checks of the admin pages
+  check.py --pages DIR [--except FILE] [--lighthouse URL]
+                                  instead of the site, the checks any folder of pages takes: performance,
+                                  accessibility, theme, internal links, 404, assets, layout, motion, and no
+                                  script that ends in an error
 
 Exit status is non-zero if any check FAILs. WARNs are printed but don't fail.
 The rules each check protects are explained in .agents/skills/site-quality/SKILL.md.
@@ -20,6 +25,7 @@ import html as htmllib
 import http.server
 import importlib.util
 import json
+import posixpath
 import re
 import shutil
 import struct
@@ -54,6 +60,9 @@ BUDGET_FONTS = 100_000
 BUDGET_PORTRAIT_AVIF_480 = 25_000
 BUDGET_ANY_PORTRAIT = 90_000
 BUDGET_SCRIPTS = 10_000  # all JavaScript the page loads, first- and third-party (third-party measured live)
+# The account pages' first page is a whole application (the account, its settings, later purchases and refunds),
+# and the lists that the account service and its pages share are 7,200 bytes of it.
+BUDGET_SCRIPTS_ACCOUNTS = 32_000
 
 BUDGET_HTML_DOCS_INDEX = 80_000  # the research index lists every doc with its card, about 1.7 KB each; 29 docs crossed BUDGET_HTML on 2026-10-14
 BUDGET_HTML_PROJECTS = 60_000  # /projects carries the shared theme blocks, now with the Material 3 motion tokens (+1.2 KB took it from 49.2 KB past BUDGET_HTML) (2026-10-29); raised 2026-10-30 for the Buy me tokens lines, which were removed 2026-10-31 (size about 50.6 KB)
@@ -178,14 +187,21 @@ def image_size(path):
     return None
 
 
-def local_path(url):
-    """Map a same-site URL (absolute, root-relative or relative) to a file in public/; None if third-party."""
-    if url.startswith(SITE):
+def local_path(url, public=PUBLIC, address="/"):
+    """Map a same-site URL to a file in `public`; None if third-party. A relative URL starts from
+    `address`, the page or script that names it. csarko.sh is the same site only for public/."""
+    if public == PUBLIC and url.startswith(SITE):
         url = url[len(SITE):]
     elif re.match(r"^(?:[a-z]+:|//)", url):
         return None
-    rel = url.split("#")[0].split("?")[0].lstrip("/")
-    return PUBLIC / (rel or "index.html")
+    url = url.split("#")[0].split("?")[0]
+    rel = posixpath.normpath(posixpath.join(posixpath.dirname(address), url)).lstrip("/")
+    return public / (rel or "index.html")
+
+
+def shown(folder):
+    """A folder as a check's message names it."""
+    return f"{folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder}/"
 
 
 def origin(url):
@@ -248,7 +264,12 @@ def canonical_for(rel):
     return f"{SITE}/{path}"
 
 
-def resolve_internal(href, public=PUBLIC):
+def served_address(rel):
+    """The path Firebase serves a page at."""
+    return canonical_for(rel)[len(SITE):]
+
+
+def resolve_internal(href, public=PUBLIC, where="public/"):
     """(file, None) for a root-relative link Firebase serves directly, or (None, problem)."""
     path = href.split("#")[0].split("?")[0]
     if path == "/":
@@ -257,11 +278,11 @@ def resolve_internal(href, public=PUBLIC):
         return None, "has a trailing slash (Firebase redirects it)"
     if path.endswith(".html"):
         return None, "ends in .html (Firebase redirects it to the clean URL)"
-    rel = path.lstrip("/")
+    rel = posixpath.normpath("/" + path).lstrip("/")
     for candidate in (public / rel, public / f"{rel}.html", public / rel / "index.html"):
         if candidate.is_file():
             return candidate, None
-    return None, "does not resolve to a file in public/"
+    return None, f"does not resolve to a file in {where}"
 
 
 _FILLED_BLOCKS = re.compile(
@@ -484,22 +505,66 @@ def resource_refs(page, html):
     return [(k, u) for k, u in refs if u and not u.startswith(("data:", "#"))]
 
 
-def performance_checks(page, html, name):
+# A comment, or a string, which is kept: it may hold what only looks like the start of a comment.
+_JS_TEXT = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|//[^\n]*|/\*.*?\*/""", re.S)
+# What a script loads by name: `import` and `export ... from` where a statement starts, and `import()`.
+_JS_IMPORT = re.compile(
+    r"""(?:^|[;}])[ \t]*(?:import\b(?:[\w$*{}\s,]+?\bfrom\b)?|export\b[\w$*{}\s,]+?\bfrom\b)\s*["']([^"'\n]+)["']"""
+    r"""|(?<![\w$.])import\s*\(\s*["'`]([^"'`$\n]+)["'`]""", re.M)
+
+
+# An import that names a file starts like a path or has a scheme; a bare name is for an import map.
+_JS_PATH = re.compile(r"[./]|[a-z][a-z0-9+.-]*:")
+
+
+def page_scripts(page, public=PUBLIC, address="/"):
+    """The address of every script the page loads: those its tags name and all that their imports
+    load, followed all the way down, each file once. A file's address comes back from the root."""
+    named = [(a["src"], address) for a, _ in page.scripts if a.get("src")]
+    texts = [(body, address) for a, body in page.scripts if not a.get("src")]
+    found = {}
+    while named or texts:
+        if texts:
+            js, base = texts.pop()
+            code = _JS_TEXT.sub(lambda m: m[1] or " ", js)
+            named += [(u, base) for m in _JS_IMPORT.finditer(code) if _JS_PATH.match(u := m[1] or m[2])]
+            continue
+        url, base = named.pop(0)
+        path = local_path(url, public, base)
+        if path is None:
+            found[url] = url
+        elif path not in found:
+            found[path] = "/" + path.relative_to(public).as_posix()
+            if path.is_file():
+                texts.append((path.read_text(encoding="utf-8-sig"), found[path]))
+    return list(found.values())
+
+
+def script_budget(public):
+    return BUDGET_SCRIPTS_ACCOUNTS if ROOT / "accounts" in public.resolve().parents else BUDGET_SCRIPTS
+
+
+def performance_checks(page, html, name, public=PUBLIC):
     print(f"performance ({name})")
+    address = served_address(name)
     size = len(html.encode())
-    budget = {"doc": BUDGET_HTML_DOC, "docs-index": BUDGET_HTML_DOCS_INDEX, "projects-index": BUDGET_HTML_PROJECTS}.get(page_kind(name), BUDGET_HTML)
+    # The bigger budgets are for csarko.sh's research and /projects, not for another folder's pages.
+    kind = page_kind(name) if public == PUBLIC else None
+    budget = {"doc": BUDGET_HTML_DOC, "docs-index": BUDGET_HTML_DOCS_INDEX,
+              "projects-index": BUDGET_HTML_PROJECTS}.get(kind, BUDGET_HTML)
     check(size <= budget, f"HTML {size:,} B (budget {budget:,})")
 
-    refs = resource_refs(page, html)
-    missing = [u for _, u in refs if (p := local_path(u)) is not None and not p.exists()]
+    scripts = page_scripts(page, public, address)
+    refs = [r for r in resource_refs(page, html) if r[0] != "script"] + [("script", u) for u in scripts]
+    missing = [u for _, u in refs if (p := local_path(u, public, address)) is not None and not p.exists()]
     check(not missing, f"every referenced file exists {missing or ''}")
     allowed = {o for origins in THIRD_PARTY.values() for o in origins}
-    third_party = sorted({u for _, u in refs if local_path(u) is None})
+    third_party = sorted({u for _, u in refs if local_path(u, public, address) is None})
     stray = [u for u in third_party if origin(u) not in allowed]
     check(not stray, f"third-party resources beyond the allowlist: {stray or 'none'}")
 
     css = css_of(html)
-    font_files = {p for u in re.findall(r'url\("([^"]+\.woff2)"\)', css) if (p := local_path(u))}
+    font_files = {p for u in re.findall(r'url\("([^"]+\.woff2)"\)', css) if (p := local_path(u, public, address))}
     font_bytes = sum(p.stat().st_size for p in font_files if p.exists())
     check(font_bytes <= BUDGET_FONTS, f"fonts {font_bytes:,} B (budget {BUDGET_FONTS:,})")
     web_families = re.findall(r'@font-face\s*\{[^}]*font-family:\s*"([^"]+)"[^}]*url\(', css)
@@ -513,21 +578,22 @@ def performance_checks(page, html, name):
         check(fb and stack, f'"{fam}" has a metric-matched "{fam} Fallback" next in its font stack (prevents font-swap layout shift)')
     for src in sorted((SKILL / "assets/fonts").glob("*.woff2")):
         expected = f"{src.stem}.{hashlib.sha256(src.read_bytes()).hexdigest()[:8]}.woff2"
-        if font_files and expected not in {p.name for p in font_files}:
+        # Only a page that loads this font can load an old build of it.
+        if any(p.name.startswith(f"{src.stem}.") and p.name != expected for p in font_files):
             fail(f"{name} references a stale build of {src.name} — run generate-assets.sh")
 
-    js = 0
+    js = sum(p.stat().st_size for u in scripts if (p := local_path(u, public)) and p.is_file())
     for attrs, body in page.scripts:
         if attrs.get("src"):
             if not ({"async", "defer"} & set(attrs)) and attrs.get("type") != "module":
                 fail(f"<script src={attrs['src']}> blocks rendering — add defer or async")
-            p = local_path(attrs["src"])
-            js += p.stat().st_size if p and p.exists() else 0
         else:
             js += len(body.encode())
-    check(js <= BUDGET_SCRIPTS, f"first-party JavaScript {js:,} B (budget {BUDGET_SCRIPTS:,}; third-party is measured with --live)")
+    budget = script_budget(public)
+    check(js <= budget, f"first-party JavaScript {js:,} B (budget {budget:,}; third-party is measured with --live)")
 
-    if name != "index.html":
+    # The rest is about csarko.sh's home page; another folder's assets are checked once for all its pages.
+    if name != "index.html" or public != PUBLIC:
         return
 
     # The hero portrait is the Largest Contentful Paint element.
@@ -551,18 +617,24 @@ def performance_checks(page, html, name):
     else:
         fail("no 480w AVIF portrait (desktop 2x) — run generate-assets.sh")
     check(not re.search(r"\.(?:hero|hero-text|portrait)\b[^{]*\{[^}]*animation", css), "no animation above the fold")
+    asset_checks()
 
-    # Hashed assets: immutable caching is only safe if every name matches its content.
-    bad = [f.name for f in sorted((PUBLIC / "assets").glob("*"))
+
+def asset_checks(public=PUBLIC):
+    """Hashed assets: immutable caching is only safe if every name matches its content."""
+    if not (public / "assets").is_dir():
+        return
+    files = sorted(f for f in (public / "assets").rglob("*") if f.is_file())
+    bad = [f.name for f in files
            if not (m := re.fullmatch(r"(.+)\.([0-9a-f]{8})\.([a-z0-9]+)", f.name))
            or hashlib.sha256(f.read_bytes()).hexdigest()[:8] != m.group(2)]
-    check(not bad, f"public/assets/ names match content hashes {bad or ''}")
+    check(not bad, f"{shown(public)}assets/ names match content hashes {bad or ''}")
     referenced = set()
-    for other in [*PUBLIC.glob("*.html"), *(PUBLIC / DOCS_DIR).glob("*.html"),
-                  *(PUBLIC / PROJECTS_DIR).glob("*.html")]:
-        referenced |= set(re.findall(r"assets/([A-Za-z0-9._-]+)", other.read_text(encoding="utf-8")))
-    unused = sorted(f.name for f in (PUBLIC / "assets").glob("*") if f.name not in referenced)
-    (warn if unused else ok)(f"unreferenced files in public/assets/: {unused or 'none'}")
+    for other in public.rglob("*.html"):
+        text = other.read_text(encoding="utf-8")
+        referenced |= set(re.findall(r"assets/(?:[A-Za-z0-9._-]+/)*([A-Za-z0-9._-]+)", text))
+    unused = sorted(f.name for f in files if f.name not in referenced)
+    (warn if unused else ok)(f"unreferenced files in {shown(public)}assets/: {unused or 'none'}")
 
 
 # ----------------------------------------------------------------- accessibility
@@ -694,11 +766,11 @@ def security_checks(pages):
     check(immutable and "immutable" in json.dumps(immutable), "/assets/** is cached immutably (names are content hashes)")
 
 
-def not_found_checks():
-    path = PUBLIC / "404.html"
+def not_found_checks(public=PUBLIC):
+    path = public / "404.html"
     print("404 page")
     if not path.exists():
-        fail("public/404.html is missing (Firebase would serve its own off-brand page)")
+        fail(f"{shown(public)}404.html is missing (Firebase would serve its own off-brand page)")
         return None
     page, html = parse(path)
     check("noindex" in " ".join(page.meta.get("robots", [])), '404.html has <meta name="robots" content="noindex">')
@@ -709,14 +781,14 @@ def not_found_checks():
     return page, html
 
 
-def internal_link_checks(pages):
+def internal_link_checks(pages, public=PUBLIC):
     print("internal links")
     bad = []
     for rel, (page, _) in pages.items():
         for a in page.anchors:
             href = a.get("href", "")
             if href.startswith("/") and not href.startswith("//"):
-                _, problem = resolve_internal(href)
+                _, problem = resolve_internal(href, public, shown(public))
                 if problem:
                     bad.append(f"{rel}: {href} {problem}")
     check(not bad, f"root-relative links resolve without a redirect {bad or ''}")
@@ -753,56 +825,12 @@ def docs_build_checks():
 LAYOUT_WIDTHS = (320, 360, 390, 768, 1440)
 
 
-def layout_checks():
-    print("layout (headless Chrome)")
-    if not Path(CHROME).exists():
-        warn("Google Chrome not found — layout checks skipped")
-        return
-    targets = ["index.html"] + [rel for rel in (f"{PROJECTS_DIR}/index.html", f"{DOCS_DIR}/index.html", newest_doc())
-                                if rel and (PUBLIC / rel).exists()]
-    frames = [{"key": f"{rel} {w}px", "width": w, "src": (PUBLIC / rel).as_uri()} for rel in targets for w in LAYOUT_WIDTHS]
-    with tempfile.TemporaryDirectory() as tmp:
-        harness = Path(tmp) / "layout.html"
-        harness.write_text("""<!doctype html><html><body><pre id="result">pending</pre><script>
-const frames = %s, out = {}; let pending = frames.length;
-for (const {key, width: w, src} of frames) {
-  const f = document.createElement('iframe');
-  f.style.cssText = `width:${w}px;height:800px;border:0`;
-  f.src = src;
-  f.onload = () => setTimeout(() => {
-    const d = f.contentDocument, links = [...d.querySelectorAll('.nav ul a')];
-    const wm = d.querySelector('.wordmark').getBoundingClientRect();
-    // A link marked data-collapsible may fold away on a narrow screen (the home page's section
-    // jumps do, so its bar matches the docs pages); every other link has to stay visible. The
-    // one-line and gap measurements only make sense for the links actually on screen.
-    const shown = links.filter(a => a.getBoundingClientRect().width > 0);
-    const first = shown[0] && shown[0].getBoundingClientRect();
-    out[key] = {
-      hidden: links.filter(a => { const r = a.getBoundingClientRect(); return (r.width === 0 && !a.dataset.collapsible) || r.right > w; }).map(a => a.getAttribute('aria-label') || a.textContent),
-      navOneLine: new Set(shown.map(a => Math.round(a.getBoundingClientRect().top))).size === 1,
-      gap: first ? Math.round(first.left - wm.right) : null,
-      overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
-      buttonsOverflow: [...d.querySelectorAll('.btn')].some(b => b.getBoundingClientRect().right > w),
-      skipLinkHidden: d.querySelector('.skip-link').getBoundingClientRect().bottom <= 0,
-    };
-    if (--pending === 0) document.getElementById('result').textContent = JSON.stringify(out);
-  }, 300);
-  document.body.appendChild(f);
-}
-</script></body></html>""" % json.dumps(frames))
-        dom = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--allow-file-access-from-files",
-                              "--virtual-time-budget=15000", "--dump-dom", harness.as_uri()],
-                             capture_output=True, text=True, timeout=180).stdout
-    m = re.search(r'<pre id="result">(.*?)</pre>', dom, re.S)
-    try:
-        data = json.loads(htmllib.unescape(m.group(1)))
-    except (AttributeError, json.JSONDecodeError):
-        warn("layout harness produced no result — checks skipped")
-        return
+def layout_verdicts(frames, data, public=PUBLIC):
+    """Judge each frame's measurements. A frame of another folder than public/ without them fails."""
     for frame in frames:
         r = data.get(frame["key"])
         if r is None:
-            warn(f"{frame['key']}: no layout result")
+            (warn if public == PUBLIC else fail)(f"{frame['key']}: no layout result")
             continue
         problems = []
         if r["hidden"]:
@@ -817,8 +845,103 @@ for (const {key, width: w, src} of frames) {
             problems.append("a button runs off the screen")
         if not r["skipLinkHidden"]:
             problems.append("skip link is visible without keyboard focus")
-        check(not problems, f"{frame['key']}: {'; '.join(problems) or 'all nav links visible on one line, no overflow'}")
+        verdict = "; ".join(problems) or "all nav links visible on one line, no overflow"
+        check(not problems, f"{frame['key']}: {verdict}")
 
+
+def served_dom(public, harness):
+    """The harness's DOM after headless Chrome has run it beside `public`'s pages, served over HTTP
+    at their clean URLs: modules and addresses from the root don't load from file://."""
+    class Handler(serve.Handler):
+        def do_GET(self):
+            if self.path != "/__layout":
+                return super().do_GET()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(harness.encode())
+
+        def log_message(self, *args):
+            pass
+    Handler.public = public
+    server = QuietServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        return subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--virtual-time-budget=30000", "--dump-dom",
+                               f"http://127.0.0.1:{server.server_address[1]}/__layout"],
+                              capture_output=True, text=True, timeout=180).stdout
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def layout_checks(public=PUBLIC, pages=None):
+    """Measure pages at each of LAYOUT_WIDTHS: the site's home page, its two lists and its newest
+    doc, or every one of `pages` of another folder."""
+    print("layout (headless Chrome)")
+    site = public == PUBLIC
+    if not Path(CHROME).exists():
+        if site:
+            warn("Google Chrome not found — layout checks skipped")
+        else:
+            fail("Google Chrome not found, so no page has a layout result")
+        return
+    if site:
+        pages = ["index.html"] + [rel for rel in (f"{PROJECTS_DIR}/index.html", f"{DOCS_DIR}/index.html", newest_doc())
+                                  if rel and (PUBLIC / rel).exists()]
+    frames = [{"key": f"{rel} {w}px", "width": w, "src": (PUBLIC / rel).as_uri() if site else served_address(rel)}
+              for rel in pages for w in LAYOUT_WIDTHS]
+    harness = """<!doctype html><html><body><pre id="result">pending</pre><script>
+const frames = %s, out = {};
+for (const {key, width: w, src} of frames) {
+  const f = document.createElement('iframe');
+  f.style.cssText = `width:${w}px;height:800px;border:0`;
+  f.src = src;
+  f.onload = () => { const d = f.contentDocument;
+    // A frame that left its page, by its load event or after it, has another page to show: no result.
+    // The navigation's address is asked, because a page may rewrite location without loading another.
+    const at = d?.defaultView.performance.getEntriesByType('navigation')[0]?.name;
+    if (!at || new URL(at).pathname !== new URL(src, location.href).pathname) return;
+    setTimeout(() => {
+    if (f.contentDocument !== d) return;
+    const links = [...d.querySelectorAll('.nav ul a')];
+    const wm = d.querySelector('.wordmark'), skip = d.querySelector('.skip-link');
+    // A link marked data-collapsible may fold away on a narrow screen (the home page's section
+    // jumps do, so its bar matches the docs pages); every other link has to stay visible. The
+    // one-line and gap measurements only make sense for the links actually on screen.
+    const shown = links.filter(a => a.getBoundingClientRect().width > 0);
+    const first = shown[0] && shown[0].getBoundingClientRect();
+    out[key] = {
+      hidden: links.filter(a => { const r = a.getBoundingClientRect(); return (r.width === 0 && !a.dataset.collapsible) || r.right > w; }).map(a => a.getAttribute('aria-label') || a.textContent),
+      navOneLine: !links.length || new Set(shown.map(a => Math.round(a.getBoundingClientRect().top))).size === 1,
+      gap: first && wm ? Math.round(first.left - wm.getBoundingClientRect().right) : null,
+      overflowX: d.documentElement.scrollWidth > d.documentElement.clientWidth,
+      buttonsOverflow: [...d.querySelectorAll('.btn')].some(b => b.getBoundingClientRect().right > w),
+      skipLinkHidden: !skip || skip.getBoundingClientRect().bottom <= 0,
+    };
+    document.getElementById('result').textContent = JSON.stringify(out);
+  }, 300); };
+  document.body.appendChild(f);
+}
+</script></body></html>""" % json.dumps(frames)
+    if site:
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "layout.html"
+            file.write_text(harness)
+            dom = subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--allow-file-access-from-files",
+                                  "--virtual-time-budget=15000", "--dump-dom", file.as_uri()],
+                                 capture_output=True, text=True, timeout=180).stdout
+    else:
+        dom = served_dom(public, harness)
+    m = re.search(r'<pre id="result">(.*?)</pre>', dom, re.S)
+    try:
+        data = json.loads(htmllib.unescape(m.group(1)))
+    except (AttributeError, json.JSONDecodeError):
+        if site:
+            warn("layout harness produced no result — checks skipped")
+            return
+        data = {}
+    layout_verdicts(frames, data, public)
 
 
 PILL_WIDTH = 320
@@ -885,6 +1008,13 @@ for (const {key, src} of frames) {
 _serve_spec = importlib.util.spec_from_file_location("serve", ROOT / ".agents/skills/preview/scripts/serve.py")
 serve = importlib.util.module_from_spec(_serve_spec)
 _serve_spec.loader.exec_module(serve)
+
+
+class QuietServer(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # An iframe removed mid-load, or Chrome leaving, drops its connection; that is not a failure.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
 # The harness: each case opens its page in a fresh same-origin iframe at its width, awaits the
 # iframe's load, runs its steps and reports the problems they found. Chrome runs it twice, the
@@ -1025,7 +1155,22 @@ const t = {
 </script></body></html>"""
 
 
-def motion_checks(public_root: Path, pages: list[tuple[str, str]], redirects=None) -> None:
+# Put ahead of everything in each page that motion_checks serves with `note_errors`: what goes wrong in
+# the page's scripts is taken down for the case that asks. A script that did not load says so at its element
+# and no further up, which only a capturing listener hears. Another host's script is left out: it comes from a
+# service that may not be there.
+NOTE_ERRORS = """<script>window.__errors = [];
+addEventListener('error', (e) => {
+  if (e instanceof ErrorEvent) __errors.push(e.message);
+  else if (e.target.tagName === 'SCRIPT' && (!e.target.src || new URL(e.target.src).origin === location.origin)) {
+    const which = e.target.src ? `the script ${new URL(e.target.src).pathname}` : 'a script written in the page';
+    __errors.push(`${which}, or one that it imports, did not load`);
+  }
+}, true);
+addEventListener('unhandledrejection', (e) => __errors.push(`unhandled rejection: ${e.reason}`));</script>"""
+
+
+def motion_checks(public_root: Path, pages: list[tuple[str, str]], redirects=None, note_errors=False) -> None:
     """Drive the given pages' motion in headless Chrome and fail on anything their steps report.
 
     `public_root` is served on a free localhost port with Firebase's clean URLs (serve.py's
@@ -1036,7 +1181,8 @@ def motion_checks(public_root: Path, pages: list[tuple[str, str]], redirects=Non
     prefers-reduced-motion), run: async (iframe, t) => [problem, ...]}, `t` being the harness's
     helpers (sleep, until, settled, loaded, heightEases, visible, open, only, ghostsStay,
     ghostsAt). Without a url, run gets no iframe and opens its own with t.open. An empty list
-    from run is a pass; a case that throws or runs past CASE_MS (30 s) fails on its own."""
+    from run is a pass; a case that throws or runs past CASE_MS (30 s) fails on its own.
+    With `note_errors` each page is served with NOTE_ERRORS in it."""
     root = public_root.resolve()
     print(f"motion (headless Chrome, {root.relative_to(ROOT) if root.is_relative_to(ROOT) else root}/)")
     if not Path(CHROME).exists():
@@ -1069,6 +1215,14 @@ def motion_checks(public_root: Path, pages: list[tuple[str, str]], redirects=Non
             if self.path == "/__motion/hold":
                 posted.wait(budget)
                 return self.reply()
+            if note_errors:
+                status, target = serve.route(self.public, self.path, self.redirects)
+                if status == 200 and target.suffix == ".html":
+                    html = target.read_bytes()
+                    # After the doctype, without which a page is drawn by other rules.
+                    doctype = re.search(rb"<!doctype[^>]*>", html, re.I)
+                    at = doctype.end() if doctype else 0
+                    return self.reply(html[:at] + NOTE_ERRORS.encode() + html[at:])
             super().do_GET()
 
         def do_POST(self):
@@ -1086,13 +1240,7 @@ def motion_checks(public_root: Path, pages: list[tuple[str, str]], redirects=Non
             pass
     Handler.redirects = (serve.load_redirects() if public_root.resolve() == PUBLIC.resolve() else ()) if redirects is None else redirects
 
-    class Server(http.server.ThreadingHTTPServer):
-        def handle_error(self, request, client_address):
-            # A case's iframe removed mid-load drops its connection; that is not a failure.
-            if not isinstance(sys.exc_info()[1], ConnectionError):
-                super().handle_error(request, client_address)
-
-    server = Server(("127.0.0.1", 0), Handler)
+    server = QuietServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/__motion"
     results = {}
@@ -1431,21 +1579,29 @@ def lighthouse(base):
             lighthouse_run(url, theme, scheme)
 
 
-def lighthouse_run(url, theme, scheme):
+LIGHTHOUSE_CATEGORIES = "seo,accessibility,performance,best-practices"
+
+
+def lighthouse_run(url, theme, scheme, categories=LIGHTHOUSE_CATEGORIES):
     print(f"lighthouse ({theme} theme): {url}")
     name = re.sub(r"[^a-z0-9]+", "-", url.split("://", 1)[-1].lower()).strip("-")
     out = f"/tmp/csarko-sh-lighthouse-{name}-{theme}.json"
     # Lighthouse's emulated phone carries a stock user agent, which the visits collector would
     # count as a visitor; naming Lighthouse in it makes the collector flag the run as a bot.
     ua = "Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36 Chrome-Lighthouse"
+    # An earlier run's report must not stand in for a run that writes none.
+    Path(out).unlink(missing_ok=True)
     subprocess.run(["npx", "-y", "lighthouse@12", url, "--quiet", f"--emulated-user-agent={ua}",
                     f"--chrome-flags=--headless=new --blink-settings=preferredColorScheme={scheme}",
-                    "--only-categories=seo,accessibility,performance,best-practices",
+                    f"--only-categories={categories}",
                     "--output=json", f"--output-path={out}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         report = json.load(open(out))
     except (OSError, json.JSONDecodeError):
         fail("Lighthouse did not produce a report")
+        return
+    if "runtimeError" in report:
+        fail(f"Lighthouse could not judge the page: {report['runtimeError']['message']}")
         return
     for key, cat in report["categories"].items():
         score, floor = round(cat["score"] * 100), (95 if key == "performance" else 100)
@@ -2042,7 +2198,156 @@ def admin_checks():
     motion_checks(ADMIN, admin_motion_pages())
 
 
+# ---- --pages: the checks any folder of pages takes, on a folder of its own
+
+PAGES_OPTIONS = ("--pages", "--except", "--lighthouse")
+
+
+def pages_options(argv):
+    """The value of each option of a --pages call. Anything else in it is a failure, so that a
+    check somebody asked for is not left out without a word."""
+    values, rest = {}, iter(argv)
+    for flag in rest:
+        if flag not in PAGES_OPTIONS:
+            fail(f"--pages takes --except and --lighthouse, not {flag}")
+            continue
+        value = next(rest, "")
+        if not value or value.startswith("--"):
+            fail(f"{flag} needs a value")
+        elif flag in values:
+            fail(f"{flag} is given twice")
+        else:
+            values[flag] = value
+    return values
+
+
+def folder_pages(public, excluded=None):
+    """Every *.html below `public` by its path from there, without `excluded`. Finding nothing to
+    check is a failure."""
+    if not public.is_dir():
+        fail(f"{public} is not a folder")
+        return []
+    pages = sorted(p.relative_to(public).as_posix() for p in public.rglob("*.html") if p.is_file())
+    if excluded and excluded not in pages:
+        fail(f"--except {excluded} names no page of {shown(public)}")
+        return []
+    pages = [rel for rel in pages if rel != excluded]
+    if not pages:
+        fail(f"no page to check in {shown(public)}")
+    return pages
+
+
+def _moved_js(url):
+    """A case's `moved()`: empty while the frame `f` holds the page at `url`, else where it went."""
+    return """const moved = () => {
+            const at = f.contentDocument?.defaultView?.performance.getEntriesByType('navigation')[0]?.name;
+            const path = at && new URL(at).pathname;
+            return path === new URL(%s, location.href).pathname ? '' : `the page moved to ${path || 'another site'}`;
+          };""" % url
+
+
+def folder_motion_pages(pages):
+    """Three motion cases for each page: at a phone's width, what begins by itself comes to an end;
+    under reduced motion nothing runs; and no script ends in an error, as NOTE_ERRORS took them down."""
+    named = ("`${a.effect.target?.id || a.effect.target?.className || a.effect.target?.localName}"
+             " ${a.transitionProperty || a.animationName || 'animation'}`")
+    cases = []
+    for rel in pages:
+        url = json.dumps(served_address(rel))
+        cases.append((f"{rel} at 390 px: what begins by itself comes to an end", """
+        { url: %s, width: 390, run: async (f, t) => {
+          %s
+          await t.sleep(300);
+          if (!moved()) await t.settled(f.contentDocument, 5000).catch((e) => { if (!moved()) throw e; });
+          if (moved()) return [moved()];
+          return f.contentDocument.getAnimations().filter((a) => a.playState === 'running')
+            .map((a) => %s + ' does not come to an end');
+        } }""" % (url, _moved_js(url), named)))
+        # Watched from the first frame: a short animation is over soon after the load.
+        cases.append((f"{rel} under reduced motion: nothing runs", """{ reduced: true, run: async (_, t) => {
+          const seen = new Set();
+          const note = (d) => d.getAnimations().forEach((a) => {
+            if (a.playState !== 'paused' && a.effect?.getComputedTiming().activeDuration > 0) seen.add(%s + ' runs');
+          });
+          const f = await t.open(%s, 390, note);
+          %s
+          for (const end = performance.now() + 500; performance.now() < end; await t.sleep(10)) {
+            if (f.contentDocument) note(f.contentDocument);
+          }
+          return moved() ? [moved()] : [...seen];
+        } }""" % (named, url, _moved_js(url))))
+        # The wait is for what a script goes on to do after the page's load.
+        cases.append((f"{rel}: its scripts run without an error", """
+        { url: %s, width: 390, run: async (f, t) => {
+          %s
+          await t.sleep(500);
+          return moved() ? [moved()] : f.contentWindow.__errors ?? ["the page's errors were not listened for"];
+        } }""" % (url, _moved_js(url))))
+    return cases
+
+
+def lighthouse_runs(public, pages, base):
+    """(url, categories) for each page Lighthouse judges. It marks a noindex page down on SEO for
+    just that, so such a page has no SEO score."""
+    runs = []
+    for rel in pages:
+        if rel == "404.html":
+            continue
+        noindex = "noindex" in " ".join(parse(public / rel)[0].meta.get("robots", []))
+        categories = LIGHTHOUSE_CATEGORIES.removeprefix("seo,") if noindex else LIGHTHOUSE_CATEGORIES
+        runs.append((base.rstrip("/") + served_address(rel), categories))
+    return runs
+
+
+def pages_checks(argv):
+    options = pages_options(argv)
+    if failures:
+        return
+    public, excluded = Path(options["--pages"]).resolve(), options.get("--except")
+    if public == PUBLIC:
+        fail("public/ is the site itself: run check.py without --pages")
+        return
+    names = folder_pages(public, excluded)
+    if not names:
+        return
+    pages = {rel: parse(public / rel) for rel in names}
+    for rel, (page, html) in pages.items():
+        performance_checks(page, html, rel, public)
+        accessibility_checks(page, rel)
+        theme_checks(html, rel)
+    if excluded != "404.html":
+        not_found_checks(public)
+    internal_link_checks(pages, public)
+    asset_checks(public)
+    layout_checks(public, names)
+    motion_checks(public, folder_motion_pages(names), note_errors=True)
+    if "--lighthouse" in options:
+        for url, categories in lighthouse_runs(public, names, options["--lighthouse"]):
+            for theme, scheme in (("dark", 0), ("light", 1)):
+                lighthouse_run(url, theme, scheme, categories)
+
+
+# Every option in the usage above.
+OPTIONS = ("--newest-doc", "--live", "--lighthouse", "--observatory", "--admin", "--pages", "--except")
+
+
 def main(argv):
+    # A mistyped option would otherwise run the site's checks in the place of the ones asked for, and pass.
+    unknown = [a for a in argv if a.startswith("--") and a not in OPTIONS]
+    for a in unknown:
+        fail(f"check.py has no option {a}")
+    if unknown:
+        return 1
+
+    if "--pages" in argv:
+        pages_checks(argv)
+        print()
+        if failures:
+            print(f"✗ {len(failures)} page check(s) failed, {len(warnings)} warning(s)")
+            return 1
+        print(f"✓ page checks passed ({len(warnings)} warning(s))")
+        return 0
+
     if "--newest-doc" in argv:
         print(newest_doc() or "")
         return 0

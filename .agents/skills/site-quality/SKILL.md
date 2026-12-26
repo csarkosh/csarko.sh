@@ -31,6 +31,7 @@ $S/check.py                    # static: SEO, performance budgets, a11y, headers
 $S/check.py --live             # + deployed site: live headers, caching, 404, redirects, third-party JS
 $S/check.py --lighthouse       # + Lighthouse on the home page, /film and the newest doc, once per theme (SEO/A11y/Best Practices 100, Performance ≥ 95)
 $S/check.py --observatory      # + Mozilla HTTP Observatory (must be A+)
+$S/check.py --pages DIR        # only another folder's pages, script errors too; --except FILE, --lighthouse URL
 $S/generate-assets.sh          # rebuild EVERYTHING generated (see below) — deterministic
 node $S/build_docs.mjs         # just the pages built from Markdown: docs/published/*.md → public/research/, docs/games/*.md → public/games/ and docs/films/*.md → public/film/, plus the sitemap and the home sections (generate-assets.sh runs it)
 ```
@@ -105,7 +106,10 @@ animation left, even after a second click mid-glide or All; `?filter=` opens fil
 animating; under reduced motion a click is final at once; after a resize the glide starts from the
 cards' new places; and a doc's word definition fades in and out. Each case is a JavaScript object
 literal (`public_motion_pages()`), so the admin's cases can run through the same function with their
-own root.
+own root. With `--pages` each page is also served with a listener ahead of its own scripts
+(`NOTE_ERRORS`), and an uncaught error or an unhandled rejection, or a script file of its own host that
+is not there, fails that page with its message. These are taken down until half a second after the page's
+load, so what goes wrong later is not seen. What is only written to the console does not count.
 
 **Accessibility** — the first element in `<body>` is the skip link, and its
 target has `tabindex="-1"`; alt on every image; in-page links resolve; new-tab
