@@ -47,6 +47,8 @@ async function anew() {
 beforeEach(anew);
 
 const call = (browser, name, body = {}, options) => browser.call(`/api/${name}`, body, options);
+// A call of `settings` from the browser of `who`, whose page shows their own account.
+const change = (who, body) => call(who.browser, 'settings', { ...body, number: who.number });
 // A call from a browser that holds this value of the session cookie, whatever it was answered before.
 const holding = (value, name, body) => call(createBrowser(local.origin), name, body, {
   headers: { cookie: `__session=${value}` },
@@ -108,7 +110,7 @@ test('country US to DE turns the record off and removes what was recorded', asyn
   await member('Ben', BEN);
   const held = await person(ADA);
   clock += MINUTE;
-  const moved = await call(ada.browser, 'settings', { country: 'DE' });
+  const moved = await change(ada, { country: 'DE' });
   const stored = await person(ADA);
   assert.deepEqual(stored, { ...held, country: 'DE', record: false, recordAt: new Date(clock), n: stored.n });
   assert.ok(stored.n > held.n);
@@ -125,7 +127,7 @@ test('country US to DE turns the record off and removes what was recorded', asyn
     const { recordAt } = await person(ADA);
     for (const country of countries) {
       clock += MINUTE;
-      const answer = await call(ada.browser, 'settings', { country });
+      const answer = await change(ada, { country });
       const found = await person(ADA);
       assert.equal(answer.status, 200, country);
       assert.deepEqual([found.country, found.record, found.recordAt], [country, on, recordAt]);
@@ -134,7 +136,7 @@ test('country US to DE turns the record off and removes what was recorded', asyn
     assert.equal(await recordRow(ADA), null);
   };
   await untouched(['US', 'FR'], false);
-  await call(ada.browser, 'settings', { record: true });
+  await change(ada, { record: true });
   await untouched(['DE', 'US', 'US'], true);
 });
 
@@ -142,7 +144,7 @@ test('a closed country is 403 {"error":"closed"} and nothing changes', async () 
   const ada = await member('Ada', ADA, RECORDING);
   const refused = async (country) => {
     const held = await everything();
-    const answer = await call(ada.browser, 'settings', { country });
+    const answer = await change(ada, { country });
     assert.deepEqual([answered(answer), answer.cookies], [[403, { error: 'closed' }], []], country);
     assert.deepEqual(await everything(), held, country);
   };
@@ -161,7 +163,7 @@ test('record off or forget removes the rows and leaves deletions/<number>.record
   const removes = async (body, off) => {
     await record(ADA);
     clock += MINUTE;
-    const answer = await call(ada.browser, 'settings', body);
+    const answer = await change(ada, body);
     assert.equal(answer.status, 200);
     assert.deepEqual(await rowsFor('activity', ADA), []);
     assert.deepEqual(await recordRow(ADA), removal(off));
@@ -178,7 +180,7 @@ test('record off or forget removes the rows and leaves deletions/<number>.record
   assert.deepEqual(await person(ADA), switched);
 
   // Forgetting leaves the switch on.
-  await call(ada.browser, 'settings', { record: true });
+  await change(ada, { record: true });
   const on = await person(ADA);
   const forgot = await removes({ forget: true }, false);
   assert.deepEqual(await person(ADA), on);
@@ -194,12 +196,37 @@ test('sign out everywhere ends every session of that person and no other', async
   const ben = await member('Ben', BEN);
   const bens = await rowsFor('sessions', BEN);
 
-  const out = await call(laptop.browser, 'signout', { everywhere: true });
+  const out = await call(laptop.browser, 'signout', { everywhere: true, number: ADA });
   assert.deepEqual([answered(out), out.cookies], [DONE, cleared('signout')]);
   assert.deepEqual([laptop.browser.cookie('__session'), laptop.browser.cookie('cs_account_local')], [null, null]);
   assert.deepEqual(await rowsFor('sessions', ADA), []);
   assert.deepEqual(await rowsFor('sessions', BEN), bens);
   assert.deepEqual([await opens(laptop.session), await opens(phones), await opens(ben.session)], [401, 401, 200]);
+});
+
+// A page that was open before somebody else signed in here still shows the account of before.
+test('settings and signing out everywhere are for the account the page shows', async () => {
+  const shared = await member('Ada', ADA);
+  await signIn(shared.browser, { person: 'Ben', ...RECORDING });
+  // The first read of Ben's value ends Ada's session.
+  assert.equal((await call(shared.browser, 'me')).body.person.number, BEN);
+  const held = await everything();
+  const asks = [...CHANGES.map((body) => ['settings', body]), ['signout', { everywhere: true }]];
+  for (const [name, body] of asks) {
+    for (const number of [ADA, undefined]) {
+      const answer = await call(shared.browser, name, { ...body, number });
+      const at = `${name} ${JSON.stringify(body)} ${number}`;
+      assert.deepEqual([answered(answer), answer.cookies], [[409, { error: 'other-account' }], []], at);
+    }
+  }
+  assert.deepEqual(await everything(), held);
+  for (const [name, body] of asks) {
+    assert.equal((await call(shared.browser, name, { ...body, number: BEN })).status, 200, JSON.stringify(body));
+  }
+  assert.deepEqual(await rowsFor('sessions', BEN), []);
+  // Signing out of this browser alone ends what it holds, whatever the page shows.
+  await signIn(shared.browser, { person: 'Ben' });
+  assert.deepEqual(answered(await call(shared.browser, 'signout', { number: ADA })), DONE);
 });
 
 test('delete and download without a fresh sign-in are 403 {"error":"not-fresh"}', async () => {
@@ -303,16 +330,16 @@ test('settings takes exactly one of its three fields, and only values it knows',
   const ada = await member('Ada', ADA);
   const held = await everything();
   const bad = [
-    {}, { again: true }, { country: 'DE', record: true }, { record: true, forget: true }, { record: true, more: 1 },
-    { more: 1 }, { country: 'de' }, { country: 'XX' }, { country: 'EU' }, { country: null }, { country: 5 },
-    { record: 'yes' }, { record: 1 }, { record: null }, { forget: false }, { forget: 'true' },
+    {}, { again: true }, { number: ADA }, { country: 'DE', record: true }, { record: true, forget: true },
+    { record: true, more: 1 }, { more: 1 }, { country: 'de' }, { country: 'XX' }, { country: 'EU' }, { country: null },
+    { country: 5 }, { record: 'yes' }, { record: 1 }, { record: null }, { forget: false }, { forget: 'true' },
   ];
   for (const body of bad) {
     const answer = await call(ada.browser, 'settings', body);
     assert.deepEqual([answered(answer), answer.cookies], [[400, { error: 'bad-request' }], []], JSON.stringify(body));
   }
   assert.deepEqual(await everything(), held);
-  assert.equal((await call(ada.browser, 'settings', { record: true, again: true })).status, 200);
+  assert.equal((await change(ada, { record: true, again: true })).status, 200);
 });
 
 test('the country it is already changes nothing, also where it is closed now', async () => {
@@ -321,7 +348,7 @@ test('the country it is already changes nothing, also where it is closed now', a
   clock += MINUTE;
   const held = await everything();
   const { n } = await person(ADA);
-  const same = await call(ada.browser, 'settings', { country: 'DE' });
+  const same = await change(ada, { country: 'DE' });
   assert.deepEqual([same.status, same.body.person.country, same.cookies], [200, 'DE', [mark(1, n)]]);
   assert.deepEqual(await everything(), held);
 });
@@ -331,7 +358,7 @@ test('the record switched on stores the choice and removes nothing; forgetting w
   const ada = await member('Ada', ADA);
   const held = await person(ADA);
   clock += MINUTE;
-  assert.equal((await call(ada.browser, 'settings', { record: true })).body.person.record, true);
+  assert.equal((await change(ada, { record: true })).body.person.record, true);
   const on = await person(ADA);
   assert.deepEqual(on, { ...held, record: true, recordAt: new Date(clock), n: on.n });
   assert.ok(on.n > held.n);
@@ -339,14 +366,14 @@ test('the record switched on stores the choice and removes nothing; forgetting w
   assert.equal(await recordRow(ADA), null);
   // Once more: it is on already.
   clock += MINUTE;
-  await call(ada.browser, 'settings', { record: true });
+  await change(ada, { record: true });
   assert.deepEqual(await person(ADA), on);
 
-  await call(ada.browser, 'settings', { record: false });
+  await change(ada, { record: false });
   const off = await person(ADA);
   await record(ADA);
   clock += MINUTE;
-  assert.equal((await call(ada.browser, 'settings', { forget: true })).status, 200);
+  assert.equal((await change(ada, { forget: true })).status, 200);
   assert.deepEqual(await person(ADA), off);
   assert.deepEqual(await rowsFor('activity', ADA), []);
   assert.deepEqual(await recordRow(ADA), removal(true));
@@ -361,7 +388,7 @@ test('a change whose removal fails is 500 and stands, and resume() finishes the 
     clock += MINUTE;
     const { removeWhere } = local.store;
     local.store.removeWhere = async () => STOP();
-    const failed = await call(ada.browser, 'settings', body).finally(() => { local.store.removeWhere = removeWhere; });
+    const failed = await change(ada, body).finally(() => { local.store.removeWhere = removeWhere; });
     assert.deepEqual([answered(failed), failed.cookies], [TROUBLE, []]);
     const stored = await person(ADA);
     assert.deepEqual([stored.country, stored.record], [country, on]);
@@ -386,7 +413,7 @@ test('a settings call that fails at any call has stored the change with the remo
         const ada = await member('Ada', ADA, RECORDING);
         const held = await person(ADA);
         const spy = atCall(local.store, { at: n, side, tick, act: STOP });
-        const failed = await call(ada.browser, 'settings', body).finally(spy.undo);
+        const failed = await change(ada, body).finally(spy.undo);
         if (n > spy.calls()) break;
         stops += 1;
         assert.deepEqual([answered(failed), failed.cookies], [TROUBLE, []], at);
@@ -396,7 +423,7 @@ test('a settings call that fails at any call has stored the change with the remo
         else assert.deepEqual(stored, held, at);
         await local.resume();
         assert.equal((await rowsFor('activity', ADA)).length, asked ? 0 : 1, at);
-        assert.equal((await call(ada.browser, 'settings', body)).status, 200, at);
+        assert.equal((await change(ada, body)).status, 200, at);
         assert.deepEqual(await rowsFor('activity', ADA), [], at);
       }
     }
@@ -413,7 +440,7 @@ test('two settings at once both count', async () => {
         const at = `${JSON.stringify(other)} ${side} call ${n} of ${JSON.stringify(one)}`;
         await anew();
         const ada = await member('Ada', ADA, IN_GERMANY);
-        const send = (body) => holding(ada.session, 'settings', body);
+        const send = (body) => holding(ada.session, 'settings', { ...body, number: ADA });
         let second;
         const spy = atCall(local.store, { at: n, side, tick, act: async () => { second = await send(other); } });
         const first = await send(one).finally(spy.undo);
@@ -435,11 +462,11 @@ test('settings of an account that is being deleted are 401 and change nothing', 
   await assert.rejects(broken.ask(ADA, ada.asks), TypeError);
   const held = await everything();
   for (const body of CHANGES) {
-    const answer = await call(ada.browser, 'settings', body);
+    const answer = await change(ada, body);
     assert.deepEqual([answered(answer), answer.cookies], [SIGNED_OUT, []], JSON.stringify(body));
   }
   assert.deepEqual(await everything(), held);
-  const again = await call(ada.browser, 'settings', { forget: true, again: true });
+  const again = await change(ada, { forget: true, again: true });
   assert.deepEqual([answered(again), again.cookies], [SIGNED_OUT, cleared('settings')]);
 });
 
@@ -599,7 +626,10 @@ test('two deletes at once both say done', async () => {
 
 test('settings and signing out at every call of a deletion bring nothing back', async () => {
   let runs = 0;
-  const others = [...CHANGES.map((body) => ['settings', body]), ['signout', {}], ['signout', { everywhere: true }]];
+  const others = [
+    ...CHANGES.map((body) => ['settings', { ...body, number: CLEO }]),
+    ['signout', {}], ['signout', { everywhere: true, number: CLEO }],
+  ];
   for (const [name, body] of others) {
     for (const side of ['before', 'after']) {
       for (let n = 1; ; n += 1) {
@@ -642,7 +672,7 @@ test('a settings call from before a deletion changes nothing of an account made 
             stored = await everything();
           },
         });
-        const answer = await holding(first.session, 'settings', body).finally(spy.undo);
+        const answer = await holding(first.session, 'settings', { ...body, number: CLEO }).finally(spy.undo);
         if (n > spy.calls()) break;
         runs += 1;
         assert.ok([200, 401].includes(answer.status), `${at}: ${answer.status}`);
@@ -686,7 +716,9 @@ test('a download is whole or 401, also when the account is deleted while it runs
 test('the five calls answer the account pages only', async () => {
   const ada = await member('Ada', ADA);
   const held = await everything();
-  const calls = { me: {}, settings: { forget: true }, download: { number: ADA }, delete: { number: ADA }, signout: {} };
+  const calls = {
+    me: {}, settings: { forget: true, number: ADA }, download: { number: ADA }, delete: { number: ADA }, signout: {},
+  };
   for (const [name, body] of Object.entries(calls)) {
     for (const origin of [local.origin.replace('accounts', 'games'), 'https://example.com', null]) {
       const answer = await ada.browser.request(`/api/${name}`, {
@@ -734,7 +766,7 @@ test('settings, signout, delete and download write one line each with the result
   const ben = await member('Ben', BEN);
   local.lines.length = 0;
   await call(ada.browser, 'me');
-  await call(ada.browser, 'settings', { country: 'DE' });
+  await change(ada, { country: 'DE' });
   await call(ada.browser, 'settings', {});
   await call(ada.browser, 'download', { number: ADA });
   await call(ada.browser, 'download', { number: BEN });

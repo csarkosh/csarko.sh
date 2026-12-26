@@ -31,6 +31,12 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
   // The values of the session cookie. Where a route has a session, there is exactly one.
   const sessionValues = ({ headers }) => readCookies(headers.cookie, SESSION_COOKIE);
 
+  // A page can still show the account of before, after somebody else has signed in in the same browser. So
+  // whatever acts on the account names the one it shows.
+  function sameAccount({ body, person }) {
+    if (body.number !== person.number) throw new Refusal(409, 'other-account');
+  }
+
   async function answerFor(person, session) {
     const { number, email, country, record, createdAt: since } = person;
     // The address opens nothing yet, so it is not told as a way in.
@@ -53,8 +59,9 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
 
   async function settings(call) {
     const { body, person, session } = call;
-    const [name, ...more] = Object.keys(body).filter((key) => key !== 'again');
+    const [name, ...more] = Object.keys(body).filter((key) => key !== 'again' && key !== 'number');
     if (more.length || !SETTINGS.get(name)?.(body[name])) throw new Refusal(400, 'bad-request');
+    sameAccount(call);
     const { country, record, forget } = body;
     const rules = country === undefined ? null : await switches.read();
     const { number } = person;
@@ -85,14 +92,15 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
     const everywhere = body.everywhere === true;
     // Without a session there is nothing to end here, and nothing says whose the other sessions are.
     if (!person && everywhere) throw signedOut(call);
+    if (everywhere) sameAccount(call);
     if (person) await (everywhere ? sessions.endAll(person.number) : sessions.end(sessionValues(call)[0]));
     return { body: { done: true }, cookies: clearAll(copy, path) };
   }
 
-  // Delete and download are for the account the browser is signed in to, and only just after signing in.
-  function confirm({ body, person, session }) {
-    if (body.number !== person.number) throw new Refusal(409, 'other-account');
-    if (!sessions.isFresh(session)) throw new Refusal(403, 'not-fresh');
+  // Delete and download are only for somebody who has just signed in.
+  function confirm(call) {
+    sameAccount(call);
+    if (!sessions.isFresh(call.session)) throw new Refusal(403, 'not-fresh');
   }
 
   // Who `deletions.ask` is told this browser is, or null when there is nothing to ask with.

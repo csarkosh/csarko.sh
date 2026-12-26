@@ -303,7 +303,7 @@ export function lookInto(running, now) {
       await record(number);
       const session = browser.cookie('__session');
       const { createdAt } = await running().store.get('people', number);
-      return { browser, session, asks: { by: idOf(session), createdAt } };
+      return { browser, number, session, asks: { by: idOf(session), createdAt } };
     },
   };
 }
