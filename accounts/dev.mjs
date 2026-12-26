@@ -106,17 +106,27 @@ async function fileFor(url, folders) {
   return null;
 }
 
-async function sendFile(req, res, folders, headersFor = () => ({})) {
-  const found = ['GET', 'HEAD'].includes(req.method) ? await fileFor(req.url, folders) : null;
+// `hosting` gives the headers of firebase.json for a path, where the site is one of its sites. There a
+// missing address gets the folder's 404.html, as on Hosting, with the headers that every page has.
+async function sendFile(req, res, folders, hosting) {
+  const reading = ['GET', 'HEAD'].includes(req.method);
+  let found = reading ? await fileFor(req.url, folders) : null;
+  let status = 200;
+  let asked = req.url.split('?')[0];
+  if (!found && reading && hosting) {
+    status = 404;
+    asked = '/404.html';
+    found = await fileFor(asked, folders);
+  }
   if (!found) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found\n');
     return;
   }
-  res.writeHead(200, {
+  res.writeHead(status, {
     'content-type': TYPES[path.extname(found.name)] ?? 'application/octet-stream',
     'content-length': found.content.length,
     'cache-control': 'no-cache',
-    ...headersFor(req.url.split('?')[0]),
+    ...hosting?.(asked),
   }).end(found.content);
 }
 

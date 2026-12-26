@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import http from 'node:http';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +86,50 @@ test('the local copy sends the files of its folders, and nothing outside them', 
   ]) {
     assert.equal((await get(host, pathname)).status, 404, `${host} ${pathname}`);
   }
+});
+
+test('a missing address of the account site is answered with its 404 page, as Hosting answers it', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'accounts-missing-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const put = (file, text) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  };
+  const own = 'nothing is here: café';
+  put('accounts/public/local/404.html', own);
+  // The other sites are not the account site: a 404 page of theirs is not used.
+  put('fronts/public/games/404.html', 'of the games');
+  const port = await freePort();
+  const local = await startLocal({ port, folder: path.join(root, 'accounts') });
+  t.after(() => local.close());
+  const get = (host, pathname, method = 'GET') => send(`http://127.0.0.1:${port}/`, {
+    method, path: pathname, headers: { host: `${host}.csarko.localhost:${port}` },
+  });
+  const { hosting } = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'));
+  const everyPage = hosting.find((each) => each.public === 'public/live').headers.find((rule) => rule.source === '**');
+
+  // The last one is under a path with headers of its own: they are for files that are there.
+  for (const pathname of ['/nothing', '/a/deeper/one?why=late', '/%', '/assets/nothing.png']) {
+    const { status, headers, text } = await get('accounts', pathname);
+    assert.deepEqual([status, text, headers['content-type'], headers['content-length']],
+      [404, own, 'text/html; charset=utf-8', String(Buffer.byteLength(own))], pathname);
+    for (const { key, value } of everyPage.headers) {
+      const sent = key === 'Content-Security-Policy' ? value.replace('; upgrade-insecure-requests', '') : value;
+      assert.equal(headers[key.toLowerCase()], sent, `${pathname} ${key}`);
+    }
+  }
+  const head = await get('accounts', '/nothing', 'HEAD');
+  assert.deepEqual([head.status, head.text, head.headers['content-length']], [404, '', String(Buffer.byteLength(own))]);
+
+  const plain = async (host, method) => {
+    const { status, text } = await get(host, '/nothing', method);
+    assert.deepEqual([status, text], [404, 'Not found\n'], `${method} ${host}`);
+  };
+  await plain('accounts', 'POST');
+  await plain('games', 'GET');
+  await plain('films', 'GET');
+  rmSync(path.join(root, 'accounts', 'public', 'local', '404.html'));
+  await plain('accounts', 'GET');
 });
 
 test('server.mjs runs the same service, and a local one listens on 127.0.0.1 only', async () => {

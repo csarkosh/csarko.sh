@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync,
+  copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -122,16 +122,42 @@ const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-deploy-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 let trees = 0;
 
+// What the build reads of the repository, outside accounts/.
+const READ_ONLY = ['.agents', 'donate', 'public'];
+
+// What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
+const BUILT = [
+  '404.html', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/copies.js',
+  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/signin.js', 'client/titles.js',
+  'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'privacy/index.html',
+  'refunds/index.html', 'signin/index.html', 'terms/index.html',
+];
+// The page for the first tries on phones, which live does not have.
+const TRY = ['try/copies.js', 'try/countries.js', 'try/index.html', 'try/try.js'];
+// The address Hosting serves each of them on, in the order deploy.sh asks for them.
+const ADDRESSES = [
+  '404', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/copies.js',
+  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/signin.js', 'client/titles.js',
+  'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'privacy', 'refunds', 'signin', 'terms',
+  'try/copies.js', 'try/countries.js', 'try', 'try/try.js',
+];
+const unhashed = (name) => name.replace(/\.[0-9a-f]{8}\./, '.#.');
+
 // `pages` replaces the build with one that writes these files.
 function tree(t, answers = {}, { pages } = {}) {
   const root = path.join(scratch, `${trees += 1}`);
   mkdirSync(path.join(root, 'accounts'), { recursive: true });
   mkdirSync(path.join(root, 'accounts', 'try'));
   for (const name of [
-    'deploy.sh', 'build.mjs', 'copies.mjs', 'countries.mjs', 'firebase.json', 'try/index.html', 'try/try.js',
+    'deploy.sh', 'build.mjs', 'copies.mjs', 'countries.mjs', 'titles.mjs', 'firebase.json', 'try/index.html',
+    'try/try.js',
   ]) {
     copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
   }
+  cpSync(path.join(accounts, 'pages'), path.join(root, 'accounts', 'pages'), { recursive: true });
+  for (const name of READ_ONLY) symlinkSync(path.join(accounts, '..', name), path.join(root, name));
   if (pages !== undefined) {
     writeFileSync(path.join(root, 'accounts', 'build.mjs'), [
       "import { mkdirSync, writeFileSync } from 'node:fs';",
@@ -162,15 +188,13 @@ test('test deploys the service, waits for it, then the site, and compares what i
   const { shell, deploy } = tree(t, { unhealthy: 2, git: { status: ' M accounts/dev.mjs\n', head: 'a'.repeat(40), master: 'b'.repeat(40) } });
   const { status, stdout, stderr } = deploy('test');
   assert.equal(status, 0, stderr);
-  assert.deepEqual(reached(shell), [
+  assert.deepEqual(reached(shell).map(unhashed), [
     'gcloud run deploy stand-in-service-test',
     'curl https://service-test.example.com/health',
     'curl https://service-test.example.com/health',
     'curl https://service-test.example.com/health',
     'npx -y firebase-tools deploy',
-    ...['site-test', 'own-test'].flatMap((site) => [
-      'finish', '', 'signin', 'try/copies.js', 'try/countries.js', 'try', 'try/try.js',
-    ].map((page) => `curl https://${site}.example.com/${page}`)),
+    ...['site-test', 'own-test'].flatMap((site) => ADDRESSES.map((page) => `curl https://${site}.example.com/${page}`)),
     'curl https://site-test.example.com/api/start',
     'curl https://site-test.example.com/auth/google',
     ...Array(30).fill('curl https://site-test.example.com/api/start'),
@@ -372,35 +396,20 @@ test('an answer that is neither a refusal nor the limit is told as what it is', 
   }
 });
 
-test('the pages: one folder a copy, emptied and written, the try page on all but live, and not to be indexed', (t) => {
+test('the pages: one folder a copy, emptied and written, the try page on all but live', (t) => {
   const { root } = tree(t);
   const build = (...args) => execFileSync(process.execPath, [path.join(root, 'accounts', 'build.mjs'), ...args], { encoding: 'utf8' });
   const folder = (copy) => path.join(root, 'accounts', 'public', copy);
   const built = (copy) => readdirSync(folder(copy), { recursive: true, withFileTypes: true })
     .filter((each) => each.isFile())
-    .map((each) => path.relative(folder(copy), path.join(each.parentPath, each.name)))
+    .map((each) => unhashed(path.relative(folder(copy), path.join(each.parentPath, each.name))))
     .sort();
   const text = (copy, name) => readFileSync(path.join(folder(copy), name), 'utf8');
-  const pages = ['finish/index.html', 'signin/index.html', 'try/index.html'];
-  const checkPage = (page, name) => {
-    assert.match(page, /<h1[^>]*>[^<]+<\/h1>/, name);
-    assert.match(page, /<meta name="robots" content="noindex">/, name);
-    assert.doesNotMatch(page, /\u2014/, name);
-  };
   const checkTry = (copy) => {
-    assert.deepEqual(built(copy), [
-      'finish/index.html', 'index.html', 'signin/index.html', 'try/copies.js', 'try/countries.js', 'try/index.html',
-      'try/try.js',
-    ]);
-    checkPage(text(copy, 'index.html'), 'index.html');
-    assert.doesNotMatch(text(copy, 'index.html'), /<script/i);
-    for (const name of pages) {
-      assert.equal(text(copy, name), read('try/index.html'), name);
-      checkPage(text(copy, name), name);
-      assert.deepEqual(text(copy, name).match(/<script\b[^>]*>/gi), ['<script type="module" src="/try/try.js">'], name);
-    }
+    assert.deepEqual(built(copy), [...BUILT, ...TRY].sort(), copy);
     for (const [from, to] of [
-      ['try/try.js', 'try/try.js'], ['copies.mjs', 'try/copies.js'], ['countries.mjs', 'try/countries.js'],
+      ['try/index.html', 'try/index.html'], ['try/try.js', 'try/try.js'], ['copies.mjs', 'try/copies.js'],
+      ['countries.mjs', 'try/countries.js'],
     ]) {
       assert.equal(text(copy, to), read(from), to);
     }
@@ -414,9 +423,7 @@ test('the pages: one folder a copy, emptied and written, the try page on all but
   build();
   assert.deepEqual(readdirSync(path.join(root, 'accounts', 'public')).sort(), ['live', 'local', 'test']);
   checkTry('local');
-  assert.deepEqual(built('live'), ['index.html']);
-  checkPage(text('live', 'index.html'), 'live');
-  assert.doesNotMatch(text('live', 'index.html'), /<script/i);
+  assert.deepEqual(built('live'), BUILT);
   assert.throws(() => execFileSync(process.execPath, [path.join(root, 'accounts', 'build.mjs'), '../elsewhere'], { stdio: 'pipe' }));
 });
 

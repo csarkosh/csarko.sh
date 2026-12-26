@@ -2,50 +2,112 @@
  * build.mjs: writes the pages of the account sites into accounts/public/<copy>, which git ignores.
  *
  *   node accounts/build.mjs [local|test|live]     without a name, all three
+ *
+ * The words and the markup are in pages/, the scripts in pages/client/. The colours, the fonts and the icons
+ * come from the site's own public/ folder, as it is committed.
+ *
+ * The pages are tested with `npm run test:pages`, and by the site-quality skill's `check.py --pages
+ * accounts/public/<copy>`, which takes `--except try/index.html` for local and test.
  */
 
+import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
-import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { siteHead } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { COPIES, copyOf } from './copies.mjs';
+import { finishPage } from './pages/finish.mjs';
+import { homePage } from './pages/home.mjs';
+import { legalPages } from './pages/legal.mjs';
+import { notFoundPage } from './pages/notfound.mjs';
+import { withGoogle } from './pages/shell.mjs';
+import { signinPage } from './pages/signin.mjs';
 
-const PAGE = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<meta name="robots" content="noindex">
-<title>csarko.sh accounts</title>
-</head>
-<body>
-<h1>csarko.sh accounts</h1>
-<p>One account for the games and films of csarko.sh.</p>
-</body>
-</html>
-`;
+const from = (file) => new URL(file, import.meta.url);
 
-// The page for the first tries on phones, at each address a try can land on, and what it loads.
+const ICONS = ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png'];
+// What the service and the pages both go by. A browser gets them as modules beside the pages' own.
+const LISTS = ['copies', 'titles', 'countries'];
+// The page for the first tries on phones. It goes away when they are done.
 const TRY_FILES = [
   ['try/index.html', 'try/index.html'],
-  ['try/index.html', 'finish/index.html'],
-  ['try/index.html', 'signin/index.html'],
   ['try/try.js', 'try/try.js'],
   ['copies.mjs', 'try/copies.js'],
   ['countries.mjs', 'try/countries.js'],
 ];
 
-/** Empties the copy's folder and writes its pages. */
-export async function build(copy) {
-  const folder = new URL(`./public/${copyOf(copy.name).name}/`, import.meta.url);
+/** The code without the comments that have lines to themselves, which nobody's browser needs. */
+export const withoutComments = (code) => code
+  .replace(/^[ \t]*\/\*[\s\S]*?\*\/[ \t]*\n/gm, '')
+  .replace(/^[ \t]*\/\/.*\n/gm, '')
+  .replace(/\n{2,}/g, '\n')
+  .replace(/^\n/, '');
+
+/** Each script by its name, as a browser gets it. */
+async function clientFiles() {
+  const own = (await readdir(from('pages/client/'))).filter((file) => file.endsWith('.js'));
+  const files = [
+    ...own.map((file) => [file, `pages/client/${file}`]),
+    ...LISTS.map((name) => [`${name}.js`, `${name}.mjs`]),
+  ];
+  return new Map(await Promise.all(files.map(async ([name, source]) => (
+    [name, withoutComments(await readFile(from(source), 'utf8'))]
+  ))));
+}
+
+/** The addresses of a script and of all that it loads, itself first, so that a page can ask for them at once. */
+function loadedBy(files, name) {
+  const names = new Set([name]);
+  for (const each of names) {
+    if (!files.has(each)) throw new Error(`no script is called ${each}`);
+    for (const [, file] of files.get(each).matchAll(/\bfrom '\.\/([^']+)'/g)) names.add(file);
+  }
+  return [...names].map((each) => `/client/${each}`);
+}
+
+// Named by their own bytes, because a browser may keep whatever is in /assets/ for a year.
+async function googleLogos() {
+  const logos = await Promise.all(['dark', 'light'].map(async (scheme) => {
+    const bytes = await readFile(from(`pages/google/${scheme}.png`));
+    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
+    return [scheme, { address: `/assets/google-${scheme}.${hash}.png`, bytes }];
+  }));
+  return Object.fromEntries(logos);
+}
+
+/** Empties the copy's folder and writes its pages. The folder is public/<copy> in `base`, a file: address. */
+export async function build(copy, base = from('./')) {
+  const folder = new URL(`public/${copyOf(copy.name).name}/`, base);
+  /** Where a file of the copy goes, its folder made. */
+  const place = async (file) => {
+    const to = new URL(file, folder);
+    await mkdir(new URL('./', to), { recursive: true });
+    return to;
+  };
+  const write = async (file, content) => writeFile(await place(file), content);
+  const copyTo = async (source, file) => copyFile(from(source), await place(file));
+
+  const [index, client, logos] = await Promise.all([
+    readFile(from('../public/index.html'), 'utf8'), clientFiles(), googleLogos(),
+  ]);
+  const site = siteHead(index);
+  const theme = withGoogle(site.theme, { dark: logos.dark.address, light: logos.light.address });
+  const pages = {
+    'index.html': homePage({ copy, theme, scripts: loadedBy(client, 'home.js') }),
+    'signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js') }),
+    'finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js') }),
+    '404.html': notFoundPage({ copy, theme }),
+    ...Object.fromEntries(legalPages({ copy, theme }).map(({ name, html }) => [`${name}/index.html`, html])),
+  };
+
   await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true });
-  await writeFile(new URL('index.html', folder), PAGE);
-  if (copy.name === 'live') return;
-  for (const [from, to] of TRY_FILES) {
-    await mkdir(new URL('./', new URL(to, folder)), { recursive: true });
-    await copyFile(new URL(from, import.meta.url), new URL(to, folder));
-  }
+  for (const [file, html] of Object.entries(pages)) await write(file, site.fill(html));
+  for (const [name, code] of client) await write(`client/${name}`, code);
+  for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);
+  for (const file of site.fontFiles) await copyTo(`../public/assets/${file}`, `assets/${file}`);
+  for (const file of ICONS) await copyTo(`../public/${file}`, file);
+  if (copy.name !== 'live') for (const [source, file] of TRY_FILES) await copyTo(source, file);
 }
 
 // The real path, or a run through a symbolic link would quietly build nothing.
