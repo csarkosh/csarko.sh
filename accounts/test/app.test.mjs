@@ -12,7 +12,7 @@ import { runInNewContext } from 'node:vm';
 import { createApp } from '../src/app.mjs';
 import { Refusal, callerOf, createServer, edgeOf, readBody } from '../src/http.mjs';
 import { createLimits } from '../src/limits.mjs';
-import { createLog } from '../src/log.mjs';
+import { createLog, logged } from '../src/log.mjs';
 import { copyOf } from '../copies.mjs';
 import { firstLine } from './helpers.mjs';
 
@@ -335,6 +335,23 @@ test('a crash answers 500 and logs no more than the kind of error', async () => 
   assert.equal(answer.status, 500);
   assert.deepEqual(answer.json, { error: 'trouble' });
   assert.deepEqual(lines, [{ severity: 'ERROR', event: 'crash', route: '/api/echo', name: 'TypeError' }]);
+});
+
+test('a logged route writes one line a call, with its result and what it noted', async () => {
+  const thing = logged(log, 'thing', async (call, about) => {
+    about.goal = call.goal;
+    if (call.fails) throw call.fails;
+    return { body: call.body };
+  });
+  const answer = { body: { done: true } };
+  assert.deepEqual(await thing({ goal: 'a', ...answer }), answer);
+  await thing({ goal: 'b', body: { new: true } });
+  await thing({ goal: 'c', body: {} });
+  await assert.rejects(thing({ goal: 'd', fails: new Refusal(403, 'closed') }), Refusal);
+  // A crash is the shell's to log.
+  await assert.rejects(thing({ goal: 'e', fails: new TypeError('who@example.com') }), TypeError);
+  const line = (goal, result) => ({ severity: 'INFO', event: 'thing', goal, result });
+  assert.deepEqual(lines, [line('a', 'done'), line('b', 'new'), line('c', 'ok'), line('d', 'closed')]);
 });
 
 test('a crash before the route, or in writing its answer, is answered the same way', async () => {

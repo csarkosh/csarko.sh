@@ -1,0 +1,666 @@
+// What somebody does with their account, over HTTP: see it, change it, sign out, take with them what is kept,
+// and delete it. Also with another of these, or a deletion, at every call to the database.
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TERMS_VERSION, copyOf } from '../copies.mjs';
+import { startLocal } from '../dev.mjs';
+import { clearAll } from '../src/cookies.mjs';
+import { createDeletions } from '../src/deletions.mjs';
+import { createLog } from '../src/log.mjs';
+import { accountNumber } from '../src/people.mjs';
+import { idOf } from '../src/sessions.mjs';
+import { FORM, STOP, SUBS, atCall, createBrowser, freePort, goAndReturn, lookInto, signIn } from './helpers.mjs';
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const ADA = accountNumber('google', SUBS.Ada);
+const BEN = accountNumber('google', SUBS.Ben);
+const CLEO = accountNumber('address', 'cleo@gmail.com'); // Google runs her mailbox, so she goes by it
+const SECOND_ID = '100000000000000000009'; // another ID at Google, with Cleo's address
+const RECORDING = { form: { record: true } }; // signs up in the US with the record on
+// One change of each kind that `settings` takes, for somebody in the US with the record on.
+const CHANGES = [{ record: true }, { record: false }, { forget: true }, { country: 'DE' }];
+
+let clock = Date.now();
+const now = () => clock;
+// A real clock moves between one call to the database and the next.
+const tick = () => { clock += 3; };
+let local;
+let deletions;
+
+before(async () => { local = await startLocal({ port: await freePort(), now }); });
+after(() => local?.close());
+
+const { rows, rowsFor, record, everything, empty, assertGone, member } = lookInto(() => local, now);
+
+async function anew() {
+  // Past the hour the limits count, and the half minute the switches are kept.
+  clock += 61 * MINUTE;
+  local.fakes.google.spoil = null;
+  await empty();
+  await local.store.remove('switches', 'main');
+  local.lines.length = 0;
+  deletions = createDeletions({ store: local.store, now, log: createLog(() => {}) });
+}
+beforeEach(anew);
+
+const call = (browser, name, body = {}, options) => browser.call(`/api/${name}`, body, options);
+// A call from a browser that holds this value of the session cookie, whatever it was answered before.
+const holding = (value, name, body) => call(createBrowser(local.origin), name, body, {
+  headers: { cookie: `__session=${value}` },
+});
+const opens = async (value) => (await holding(value, 'me')).status;
+const answered = (answer) => [answer.status, answer.body];
+const DONE = [200, { done: true }];
+const SIGNED_OUT = [401, { error: 'signed-out' }];
+const TROUBLE = [500, { error: 'trouble' }];
+const cleared = (name) => clearAll(copyOf('local'), `/api/${name}`);
+// Ada's mark, in a browser that was not asked to keep her signed in.
+const mark = (on, n) => `cs_account_local=A.${on}.${n}; Domain=csarko.localhost; Path=/; Secure; SameSite=Lax`;
+const person = (number) => local.store.get('people', number);
+const recordRow = (number) => local.store.get('deletions', `${number}.record`);
+const iso = (at) => new Date(at).toISOString();
+const removal = (off) => ({ askedAt: new Date(clock), off, done: true, endsAt: new Date(clock + 30 * DAY) });
+
+test('me renews once in 24 hours, only from the account pages, and then sends the session and the mark cookie '
+  + 'with a new Max-Age; a session that is not kept is never made longer', async () => {
+  const { browser, session } = await member('Ada', ADA, { keep: true });
+  const row = () => local.store.get('sessions', idOf(session));
+  const signedIn = await row();
+  const { n } = await person(ADA);
+  const both = [
+    `__session=${session}; Path=/; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax`,
+    `cs_account_local=A.0.${n}; Domain=csarko.localhost; Path=/; Max-Age=15552000; Secure; SameSite=Lax`,
+  ];
+  const me = async () => {
+    const answer = await call(browser, 'me');
+    assert.equal(answer.status, 200);
+    return answer.cookies;
+  };
+  clock += DAY - 1;
+  assert.deepEqual(await me(), []);
+  assert.deepEqual(await row(), signedIn);
+
+  clock += 1;
+  for (const origin of [local.origin.replace('accounts', 'games'), 'https://example.com']) {
+    const refused = await call(browser, 'me', {}, { headers: { origin } });
+    assert.deepEqual([refused.status, refused.cookies], [403, []], origin);
+  }
+  assert.deepEqual(await row(), signedIn);
+  assert.deepEqual(await me(), both);
+  assert.deepEqual(await row(), { ...signedIn, endsAt: new Date(clock + 180 * DAY), renewedAt: new Date(clock) });
+  assert.deepEqual(await me(), []);
+  clock += DAY;
+  assert.deepEqual(await me(), both);
+
+  const ben = await member('Ben', BEN);
+  const short = await local.store.get('sessions', ben.asks.by);
+  clock += DAY;
+  const later = await call(ben.browser, 'me');
+  assert.deepEqual([later.status, later.cookies], [200, []]);
+  assert.deepEqual(await local.store.get('sessions', ben.asks.by), short);
+});
+
+test('country US to DE turns the record off and removes what was recorded', async () => {
+  const ada = await member('Ada', ADA, RECORDING);
+  await member('Ben', BEN);
+  const held = await person(ADA);
+  clock += MINUTE;
+  const moved = await call(ada.browser, 'settings', { country: 'DE' });
+  const stored = await person(ADA);
+  assert.deepEqual(stored, { ...held, country: 'DE', record: false, recordAt: new Date(clock), n: stored.n });
+  assert.ok(stored.n > held.n);
+  assert.deepEqual([moved.status, moved.body.person.country, moved.body.person.record], [200, 'DE', false]);
+  assert.deepEqual(moved.cookies, [mark(0, stored.n)]);
+  assert.deepEqual(await rowsFor('activity', ADA), []);
+  assert.equal((await rowsFor('activity', BEN)).length, 1);
+  assert.deepEqual(await recordRow(ADA), removal(true));
+
+  // No other change of country touches the record, nor does leaving the US while it is off.
+  await local.store.remove('deletions', `${ADA}.record`);
+  await record(ADA);
+  const untouched = async (countries, on) => {
+    const { recordAt } = await person(ADA);
+    for (const country of countries) {
+      clock += MINUTE;
+      const answer = await call(ada.browser, 'settings', { country });
+      const found = await person(ADA);
+      assert.equal(answer.status, 200, country);
+      assert.deepEqual([found.country, found.record, found.recordAt], [country, on, recordAt]);
+    }
+    assert.equal((await rowsFor('activity', ADA)).length, 1);
+    assert.equal(await recordRow(ADA), null);
+  };
+  await untouched(['US', 'FR'], false);
+  await call(ada.browser, 'settings', { record: true });
+  await untouched(['DE', 'US', 'US'], true);
+});
+
+test('a closed country is 403 {"error":"closed"} and nothing changes', async () => {
+  const ada = await member('Ada', ADA, RECORDING);
+  const refused = async (country) => {
+    const held = await everything();
+    const answer = await call(ada.browser, 'settings', { country });
+    assert.deepEqual([answered(answer), answer.cookies], [[403, { error: 'closed' }], []], country);
+    assert.deepEqual(await everything(), held, country);
+  };
+  await refused('CN'); // never open
+  for (const [off, country] of [['eu', 'DE'], ['uk', 'GB']]) {
+    await local.store.set('switches', 'main', { [off]: false });
+    clock += MINUTE;
+    await refused(country);
+  }
+});
+
+test('record off or forget removes the rows and leaves deletions/<number>.record with its date and whether '
+  + 'it was switched off', async () => {
+  const ada = await member('Ada', ADA, RECORDING);
+  await member('Ben', BEN);
+  const removes = async (body, off) => {
+    await record(ADA);
+    clock += MINUTE;
+    const answer = await call(ada.browser, 'settings', body);
+    assert.equal(answer.status, 200);
+    assert.deepEqual(await rowsFor('activity', ADA), []);
+    assert.deepEqual(await recordRow(ADA), removal(off));
+    return answer;
+  };
+
+  const held = await person(ADA);
+  const off = await removes({ record: false }, true);
+  const switched = await person(ADA);
+  assert.deepEqual(switched, { ...held, record: false, recordAt: new Date(clock), n: switched.n });
+  assert.deepEqual([off.body.person.record, off.cookies], [false, [mark(0, switched.n)]]);
+  // Off already: the rows go all the same, and the account is not written again.
+  await removes({ record: false }, true);
+  assert.deepEqual(await person(ADA), switched);
+
+  // Forgetting leaves the switch on.
+  await call(ada.browser, 'settings', { record: true });
+  const on = await person(ADA);
+  const forgot = await removes({ forget: true }, false);
+  assert.deepEqual(await person(ADA), on);
+  assert.deepEqual([forgot.body.person.record, forgot.cookies], [true, [mark(1, on.n)]]);
+  assert.equal((await rowsFor('activity', BEN)).length, 1);
+});
+
+test('sign out everywhere ends every session of that person and no other', async () => {
+  const laptop = await member('Ada', ADA);
+  const phone = createBrowser(local.origin);
+  await signIn(phone, { person: 'Ada', keep: true });
+  const phones = phone.cookie('__session');
+  const ben = await member('Ben', BEN);
+  const bens = await rowsFor('sessions', BEN);
+
+  const out = await call(laptop.browser, 'signout', { everywhere: true });
+  assert.deepEqual([answered(out), out.cookies], [DONE, cleared('signout')]);
+  assert.deepEqual([laptop.browser.cookie('__session'), laptop.browser.cookie('cs_account_local')], [null, null]);
+  assert.deepEqual(await rowsFor('sessions', ADA), []);
+  assert.deepEqual(await rowsFor('sessions', BEN), bens);
+  assert.deepEqual([await opens(laptop.session), await opens(phones), await opens(ben.session)], [401, 401, 200]);
+});
+
+test('delete and download without a fresh sign-in are 403 {"error":"not-fresh"}', async () => {
+  const ada = await member('Ada', ADA);
+  clock += 10 * MINUTE - 1;
+  assert.equal((await call(ada.browser, 'download', { number: ADA })).status, 200);
+  assert.equal((await call(ada.browser, 'me')).body.fresh, true);
+  clock += 1;
+  const held = await everything();
+  for (const name of ['delete', 'download']) {
+    const refused = await call(ada.browser, name, { number: ADA });
+    assert.deepEqual([answered(refused), refused.cookies], [[403, { error: 'not-fresh' }], []], name);
+  }
+  assert.deepEqual(await everything(), held);
+  assert.equal((await call(ada.browser, 'me')).body.fresh, false);
+  // Signed in again for it, it is fresh.
+  await signIn(ada.browser, { person: 'Ada', goal: 'delete' });
+  assert.deepEqual(answered(await call(ada.browser, 'delete', { number: ADA })), DONE);
+});
+
+test('the download holds the person, sessions by date, activity and orders, and no token or hash', async () => {
+  const laptop = await member('Cleo', CLEO, RECORDING);
+  const made = clock;
+  clock += MINUTE;
+  const phone = createBrowser(local.origin);
+  await signIn(phone, { person: 'Cleo', keep: true });
+  const first = phone.cookie('__session');
+  // A second ID at Google with her address. It signs in on the phone too: the row of the phone's first
+  // sign-in is there until the new value is read, and the new row holds its name.
+  local.fakes.google.spoil = { claims: (good) => ({ ...good, sub: SECOND_ID }) };
+  clock += MINUTE;
+  await signIn(phone, { person: 'Cleo' });
+  const second = phone.cookie('__session');
+
+  // Rows whose names are in the other order than their dates.
+  const signedIn = (at, keep) => ({
+    how: 'google', keep, at: new Date(at), renewedAt: new Date(at), endsAt: new Date(at + (keep ? 180 : 2) * DAY),
+  });
+  await local.store.set('sessions', '0'.repeat(64), { person: CLEO, ...signedIn(clock + 1, false) });
+  await local.store.set('sessions', 'f'.repeat(64), { person: CLEO, ...signedIn(made - DAY, false) });
+  const newest = { person: CLEO, title: 'noisefloor', seconds: 40, at: new Date(clock) };
+  await local.store.set('activity', 'a-newest', newest);
+  await local.store.set('activity', 'z-oldest', { person: CLEO, title: 'ascent', at: new Date(made - MINUTE) });
+  await record(BEN);
+
+  clock += MINUTE;
+  const answer = await call(laptop.browser, 'download', { number: CLEO });
+  assert.deepEqual([answer.status, answer.cookies], [200, []]);
+  const { account: { ways, ...account }, ...rest } = answer.body;
+  assert.deepEqual(account, {
+    number: CLEO, email: 'c.l.e.o@gmail.com', country: 'US', terms: TERMS_VERSION, termsAt: iso(made),
+    record: true, recordAt: iso(made), since: iso(made),
+  });
+  // Her ID and her address are of one time, the second ID is later.
+  assert.deepEqual(ways.map((way) => `${way.since} ${way.kind}`).sort(), [
+    `${iso(made)} address`, `${iso(made)} google`, `${iso(made + 2 * MINUTE)} google`,
+  ]);
+  assert.deepEqual(ways.at(-1), { kind: 'google', since: iso(made + 2 * MINUTE) });
+  const row = (at, keep) => JSON.parse(JSON.stringify(signedIn(at, keep)));
+  assert.deepEqual(rest, {
+    signIns: [
+      row(made - DAY, false), row(made, false), row(made + MINUTE, true), row(made + 2 * MINUTE, false),
+      row(made + 2 * MINUTE + 1, false),
+    ],
+    activity: [
+      { title: 'ascent', at: iso(made - MINUTE) },
+      { title: 'dayhike', at: iso(made) },
+      { title: 'noisefloor', seconds: 40, at: iso(made + 2 * MINUTE) },
+    ],
+    orders: [],
+  });
+
+  const names = [...await rows('sessions'), ...await rows('identities'), ...await rows('activity')].map(({ id }) => id);
+  for (const secret of [laptop.session, first, second, ...names]) assert.ok(!answer.text.includes(secret), secret);
+  assert.doesNotMatch(answer.text, /[0-9a-f]{64}|[A-Za-z0-9_-]{43}/);
+});
+
+test('me says who it is, since when, and when this browser signed in', async () => {
+  const laptop = await member('Cleo', CLEO);
+  const made = clock;
+  clock += HOUR;
+  const phone = createBrowser(local.origin);
+  await signIn(phone, { person: 'Cleo' });
+  local.lines.length = 0;
+  const expected = (at, fresh) => ({
+    person: {
+      number: CLEO, email: 'c.l.e.o@gmail.com', country: 'US', record: false, since: iso(made), ways: ['google'],
+    },
+    purchases: [],
+    fresh,
+    signedInAt: iso(at),
+  });
+  const onPhone = await call(phone, 'me');
+  assert.deepEqual([onPhone.status, onPhone.body, onPhone.cookies], [200, expected(clock, true), []]);
+  assert.deepEqual((await call(laptop.browser, 'me')).body, expected(made, false));
+  assert.deepEqual(answered(await call(createBrowser(local.origin), 'me')), SIGNED_OUT);
+  assert.deepEqual(local.lines, []);
+});
+
+test('settings takes exactly one of its three fields, and only values it knows', async () => {
+  const ada = await member('Ada', ADA);
+  const held = await everything();
+  const bad = [
+    {}, { again: true }, { country: 'DE', record: true }, { record: true, forget: true }, { record: true, more: 1 },
+    { more: 1 }, { country: 'de' }, { country: 'XX' }, { country: 'EU' }, { country: null }, { country: 5 },
+    { record: 'yes' }, { record: 1 }, { record: null }, { forget: false }, { forget: 'true' },
+  ];
+  for (const body of bad) {
+    const answer = await call(ada.browser, 'settings', body);
+    assert.deepEqual([answered(answer), answer.cookies], [[400, { error: 'bad-request' }], []], JSON.stringify(body));
+  }
+  assert.deepEqual(await everything(), held);
+  assert.equal((await call(ada.browser, 'settings', { record: true, again: true })).status, 200);
+});
+
+test('the country it is already changes nothing, also where it is closed now', async () => {
+  const form = { country: 'DE', place: { region: 'DE', zone: 'Europe/Berlin' }, record: true };
+  const ada = await member('Ada', ADA, { form });
+  await local.store.set('switches', 'main', { eu: false });
+  clock += MINUTE;
+  const held = await everything();
+  const { n } = await person(ADA);
+  const same = await call(ada.browser, 'settings', { country: 'DE' });
+  assert.deepEqual([same.status, same.body.person.country, same.cookies], [200, 'DE', [mark(1, n)]]);
+  assert.deepEqual(await everything(), held);
+});
+
+test('the record switched on stores the choice and removes nothing; forgetting while it is off leaves '
+  + 'off: true', async () => {
+  const ada = await member('Ada', ADA);
+  const held = await person(ADA);
+  clock += MINUTE;
+  assert.equal((await call(ada.browser, 'settings', { record: true })).body.person.record, true);
+  const on = await person(ADA);
+  assert.deepEqual(on, { ...held, record: true, recordAt: new Date(clock), n: on.n });
+  assert.ok(on.n > held.n);
+  assert.equal((await rowsFor('activity', ADA)).length, 1);
+  assert.equal(await recordRow(ADA), null);
+  // Once more: it is on already.
+  clock += MINUTE;
+  await call(ada.browser, 'settings', { record: true });
+  assert.deepEqual(await person(ADA), on);
+
+  await call(ada.browser, 'settings', { record: false });
+  const off = await person(ADA);
+  await record(ADA);
+  clock += MINUTE;
+  assert.equal((await call(ada.browser, 'settings', { forget: true })).status, 200);
+  assert.deepEqual(await person(ADA), off);
+  assert.deepEqual(await rowsFor('activity', ADA), []);
+  assert.deepEqual(await recordRow(ADA), removal(true));
+});
+
+test('a change whose removal fails is 500 and stands, and resume() finishes the removal', async () => {
+  for (const [body, country, on] of [
+    [{ record: false }, 'US', false], [{ forget: true }, 'US', true], [{ country: 'DE' }, 'DE', false],
+  ]) {
+    await anew();
+    const ada = await member('Ada', ADA, RECORDING);
+    clock += MINUTE;
+    const { removeWhere } = local.store;
+    local.store.removeWhere = async () => STOP();
+    const failed = await call(ada.browser, 'settings', body).finally(() => { local.store.removeWhere = removeWhere; });
+    assert.deepEqual([answered(failed), failed.cookies], [TROUBLE, []]);
+    const stored = await person(ADA);
+    assert.deepEqual([stored.country, stored.record], [country, on]);
+    assert.equal((await rowsFor('activity', ADA)).length, 1);
+    assert.equal((await recordRow(ADA)).done, false);
+    // What was recorded after it was asked for is not what was to go.
+    await record(ADA, clock + 1);
+    await local.resume();
+    assert.deepEqual((await rowsFor('activity', ADA)).map((row) => +row.at), [clock + 1]);
+    assert.equal((await recordRow(ADA)).done, true);
+  }
+});
+
+test('settings of an account that is being deleted are 401 and change nothing', async () => {
+  const ada = await member('Ada', ADA, RECORDING);
+  // A deletion that was asked for and has removed nothing yet, so the session still opens.
+  const broken = createDeletions({ store: { ...local.store, removeWhere: STOP }, now, log: createLog(() => {}) });
+  await assert.rejects(broken.ask(ADA, ada.asks), TypeError);
+  const held = await everything();
+  for (const body of CHANGES) {
+    const answer = await call(ada.browser, 'settings', body);
+    assert.deepEqual([answered(answer), answer.cookies], [SIGNED_OUT, []], JSON.stringify(body));
+  }
+  assert.deepEqual(await everything(), held);
+  const again = await call(ada.browser, 'settings', { forget: true, again: true });
+  assert.deepEqual([answered(again), again.cookies], [SIGNED_OUT, cleared('settings')]);
+});
+
+test('signing out ends this session alone; without one it says done and writes nothing; everywhere without '
+  + 'one is 401', async () => {
+  const laptop = await member('Ada', ADA);
+  const phone = createBrowser(local.origin);
+  await signIn(phone, { person: 'Ada' });
+  const out = await call(laptop.browser, 'signout', {});
+  assert.deepEqual([answered(out), out.cookies], [DONE, cleared('signout')]);
+  assert.deepEqual([await opens(laptop.session), await opens(phone.cookie('__session'))], [401, 200]);
+
+  const held = await everything();
+  // No session, an ended one, a made-up one.
+  for (const headers of [{}, { cookie: `__session=${laptop.session}` }, { cookie: '__session=made-up' }]) {
+    const send = (body) => call(createBrowser(local.origin), 'signout', body, { headers });
+    const none = await send({});
+    assert.deepEqual([answered(none), none.cookies], [DONE, cleared('signout')]);
+    const all = await send({ everywhere: true });
+    assert.deepEqual([answered(all), all.cookies], [SIGNED_OUT, []]);
+    const again = await send({ everywhere: true, again: true });
+    assert.deepEqual([answered(again), again.cookies], [SIGNED_OUT, cleared('signout')]);
+  }
+  assert.deepEqual(await everything(), held);
+});
+
+test('delete and download: another number is 409 {"error":"other-account"}, fresh or not, '
+  + 'and changes nothing', async () => {
+  const ada = await member('Ada', ADA);
+  await member('Ben', BEN);
+  const refused = async () => {
+    const held = await everything();
+    for (const name of ['delete', 'download']) {
+      for (const number of [BEN, ADA.toUpperCase(), '', undefined, 5]) {
+        const answer = await call(ada.browser, name, { number });
+        const at = `${name} ${number}`;
+        assert.deepEqual([answered(answer), answer.cookies], [[409, { error: 'other-account' }], []], at);
+      }
+    }
+    assert.deepEqual(await everything(), held);
+  };
+  await refused();
+  clock += 11 * MINUTE;
+  await refused();
+});
+
+test('a delete ends the sessions in every browser, clears the cookies here, and the person signs up again '
+  + 'as somebody new', async () => {
+  const laptop = await member('Cleo', CLEO, RECORDING);
+  const phone = createBrowser(local.origin);
+  await signIn(phone, { person: 'Cleo', keep: true });
+  const phones = phone.cookie('__session');
+
+  const gone = await call(laptop.browser, 'delete', { number: CLEO });
+  assert.deepEqual([answered(gone), gone.cookies], [DONE, cleared('delete')]);
+  assert.deepEqual([laptop.browser.cookie('__session'), laptop.browser.cookie('cs_account_local')], [null, null]);
+  await assertGone(CLEO);
+  assert.deepEqual([await opens(laptop.session), await opens(phones)], [401, 401]);
+
+  clock += MINUTE;
+  const went = await goAndReturn(laptop.browser, { person: 'Cleo' });
+  assert.equal((await laptop.browser.call('/api/finish', went.what)).body.new, true);
+  assert.equal((await laptop.browser.call('/api/finish', { ...went.what, form: FORM })).body.done, true);
+  const { body } = await call(laptop.browser, 'me');
+  assert.deepEqual([body.person.number, body.person.since, body.person.record], [CLEO, iso(clock), false]);
+});
+
+test('a delete sent again after its answer was lost says done, to the browser that asked and to nobody '
+  + 'else', async () => {
+  const laptop = await member('Cleo', CLEO);
+  const phone = createBrowser(local.origin);
+  await signIn(phone, { person: 'Cleo' });
+  await member('Ben', BEN);
+  // The browser keeps its cookie: the answer that clears it never reached it.
+  const send = (value, body = { number: CLEO }) => holding(value, 'delete', body);
+  assert.deepEqual(answered(await send(laptop.session)), DONE);
+  const again = await send(laptop.session);
+  assert.deepEqual([answered(again), again.cookies], [DONE, cleared('delete')]);
+
+  const held = await everything();
+  const refused = async (answer, cookies = []) => {
+    assert.deepEqual([answered(answer), answer.cookies], [SIGNED_OUT, cookies]);
+  };
+  await refused(await call(createBrowser(local.origin), 'delete', { number: CLEO }));
+  await refused(await send(phone.cookie('__session')));
+  await refused(await send('made-up'));
+  await refused(await send('made-up', { number: CLEO, again: true }), cleared('delete'));
+  for (const number of [BEN, `${CLEO}.record`, 'a/b', '', undefined, 5]) {
+    await refused(await send(laptop.session, { number }));
+  }
+  const two = await call(createBrowser(local.origin), 'delete', { number: CLEO }, {
+    headers: { cookie: `__session=${laptop.session}; __session=made-up` },
+  });
+  assert.deepEqual(answered(two), [409, { error: 'again' }]);
+  assert.deepEqual(await everything(), held);
+
+  // Nor does another browser go on with one that stopped after its sessions were gone.
+  await anew();
+  const cleo = await member('Cleo', CLEO);
+  const { list } = local.store;
+  local.store.list = async () => STOP();
+  const failed = await call(cleo.browser, 'delete', { number: CLEO }).finally(() => { local.store.list = list; });
+  assert.deepEqual(answered(failed), TROUBLE);
+  const stopped = await everything();
+  await refused(await send('made-up'));
+  assert.deepEqual(await everything(), stopped);
+  assert.deepEqual(answered(await call(cleo.browser, 'delete', { number: CLEO })), DONE);
+  await assertGone(CLEO);
+});
+
+test('a delete that fails at any call is 500 with the cookies left alone, and the same call again '
+  + 'finishes it', async () => {
+  let stops = 0;
+  for (const side of ['before', 'after']) {
+    for (let n = 1; ; n += 1) {
+      const at = `${side} call ${n}`;
+      await anew();
+      const cleo = await member('Cleo', CLEO);
+      const send = () => call(cleo.browser, 'delete', { number: CLEO });
+      const spy = atCall(local.store, { at: n, side, tick, act: STOP });
+      const failed = await send().finally(spy.undo);
+      if (n > spy.calls()) break;
+      stops += 1;
+      assert.deepEqual([answered(failed), failed.cookies], [TROUBLE, []], at);
+      assert.equal(cleo.browser.cookie('__session'), cleo.session, at);
+      const done = await send();
+      assert.deepEqual([answered(done), done.cookies], [DONE, cleared('delete')], at);
+      await assertGone(CLEO);
+    }
+  }
+  assert.equal(stops, 2 * 13);
+});
+
+test('two deletes at once both say done', async () => {
+  let runs = 0;
+  // The second runs at every call of the first.
+  for (const side of ['before', 'after']) {
+    for (let n = 1; ; n += 1) {
+      const at = `${side} call ${n}`;
+      await anew();
+      const cleo = await member('Cleo', CLEO);
+      const send = () => holding(cleo.session, 'delete', { number: CLEO });
+      let second;
+      const spy = atCall(local.store, { at: n, side, tick, act: async () => { second = await send(); } });
+      const first = await send().finally(spy.undo);
+      if (n > spy.calls()) break;
+      runs += 1;
+      assert.deepEqual([answered(first), answered(second)], [DONE, DONE], at);
+      await assertGone(CLEO);
+    }
+  }
+  assert.equal(runs, 2 * 13);
+});
+
+test('settings and signing out at every call of a deletion bring nothing back', async () => {
+  let runs = 0;
+  const others = [...CHANGES.map((body) => ['settings', body]), ['signout', {}], ['signout', { everywhere: true }]];
+  for (const [name, body] of others) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `${name} ${JSON.stringify(body)} ${side} call ${n} of a deletion`;
+        await anew();
+        const cleo = await member('Cleo', CLEO, RECORDING);
+        const phone = createBrowser(local.origin);
+        await signIn(phone, { person: 'Cleo' });
+        let answer;
+        const spy = atCall(local.store, {
+          at: n, side, tick, act: async () => { answer = await call(phone, name, body); },
+        });
+        assert.equal(await deletions.ask(CLEO, cleo.asks).finally(spy.undo), true, at);
+        if (n > spy.calls()) break;
+        runs += 1;
+        assert.ok([200, 401].includes(answer.status), `${at}: ${answer.status}`);
+        await assertGone(CLEO);
+        assert.deepEqual((await rows('deletions')).filter((row) => !row.done), [], at);
+      }
+    }
+  }
+  assert.equal(runs, 6 * 2 * 11);
+});
+
+test('a settings call from before a deletion changes nothing of an account made again while it ran', async () => {
+  let runs = 0;
+  for (const body of CHANGES) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `${JSON.stringify(body)}, deleted and made again ${side} call ${n}`;
+        await anew();
+        const first = await member('Cleo', CLEO, RECORDING);
+        let stored;
+        const spy = atCall(local.store, {
+          at: n, side, tick,
+          act: async () => {
+            assert.equal(await deletions.ask(CLEO, first.asks), true, at);
+            clock += MINUTE;
+            await member('Cleo', CLEO, RECORDING);
+            stored = await everything();
+          },
+        });
+        const answer = await holding(first.session, 'settings', body).finally(spy.undo);
+        if (n > spy.calls()) break;
+        runs += 1;
+        assert.ok([200, 401].includes(answer.status), `${at}: ${answer.status}`);
+        assert.deepEqual(await everything(), stored, at);
+      }
+    }
+  }
+  assert.ok(runs > 4 * 2 * 5, `${runs} runs`);
+});
+
+test('the five calls answer the account pages only', async () => {
+  const ada = await member('Ada', ADA);
+  const held = await everything();
+  const calls = { me: {}, settings: { forget: true }, download: { number: ADA }, delete: { number: ADA }, signout: {} };
+  for (const [name, body] of Object.entries(calls)) {
+    for (const origin of [local.origin.replace('accounts', 'games'), 'https://example.com', null]) {
+      const answer = await ada.browser.request(`/api/${name}`, {
+        method: 'POST', body: JSON.stringify(body), headers: { ...(origin && { origin }) },
+      });
+      assert.deepEqual([answered(answer), answer.cookies], [[403, { error: 'forbidden' }], []], `${name} ${origin}`);
+    }
+  }
+  assert.deepEqual(await everything(), held);
+  for (const [name, body] of Object.entries(calls)) {
+    assert.equal((await call(ada.browser, name, body)).status, 200, name);
+  }
+});
+
+test('a renewal at every call of a deletion brings no session back', async () => {
+  // A whole `me` that renews at every call of a deletion, and a whole deletion at every call of such a `me`.
+  const runs = [0, 0];
+  for (const [which, inside] of ['me', 'deletion'].entries()) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `a ${inside} ${side} call ${n}`;
+        await anew();
+        const cleo = await member('Cleo', CLEO);
+        const phone = createBrowser(local.origin);
+        await signIn(phone, { person: 'Cleo', keep: true });
+        clock += DAY;
+        const me = () => call(phone, 'me');
+        const remove = () => deletions.ask(CLEO, cleo.asks);
+        const [outer, act] = inside === 'me' ? [remove, me] : [me, remove];
+        const spy = atCall(local.store, { at: n, side, tick, act });
+        await outer().finally(spy.undo);
+        if (n > spy.calls()) break;
+        runs[which] += 1;
+        await assertGone(CLEO);
+        assert.equal(await opens(phone.cookie('__session') ?? cleo.session), 401, at);
+      }
+    }
+  }
+  assert.deepEqual(runs, [2 * 11, 2 * 5]);
+});
+
+test('settings, signout, delete and download write one line each with the result alone, and me writes '
+  + 'none', async () => {
+  const ada = await member('Ada', ADA);
+  const ben = await member('Ben', BEN);
+  local.lines.length = 0;
+  await call(ada.browser, 'me');
+  await call(ada.browser, 'settings', { country: 'DE' });
+  await call(ada.browser, 'settings', {});
+  await call(ada.browser, 'download', { number: ADA });
+  await call(ada.browser, 'download', { number: BEN });
+  await call(createBrowser(local.origin), 'signout', { everywhere: true });
+  await call(ada.browser, 'signout', {});
+  await call(ben.browser, 'delete', { number: ADA });
+  await call(ben.browser, 'delete', { number: BEN });
+  const line = (event, result) => ({ severity: 'INFO', event, result });
+  assert.deepEqual(local.lines.map((each) => JSON.parse(each)), [
+    line('settings', 'ok'), line('settings', 'bad-request'),
+    line('download', 'ok'), line('download', 'other-account'),
+    line('signout', 'signed-out'), line('signout', 'done'),
+    line('delete', 'other-account'), line('delete', 'done'),
+  ]);
+});

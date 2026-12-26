@@ -7,9 +7,9 @@
 import { TERMS_VERSION } from '../../copies.mjs';
 import { allCountries, mayHaveAccount, recordStart } from '../../countries.mjs';
 import { chapterOk, titleOf } from '../../titles.mjs';
-import { hintCookie, sessionCookie } from '../cookies.mjs';
+import { signedInCookies } from '../cookies.mjs';
 import { Refusal } from '../http.mjs';
-import { letterOf } from '../people.mjs';
+import { logged } from '../log.mjs';
 import { createAttempts, hashOf, isValue } from './attempts.mjs';
 import { SignInError } from './token.mjs';
 
@@ -147,8 +147,7 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
 
   // Done, with the new value for the session, which every sign-in gives, and the mark that goes with it.
   function welcome(attempt, { person, token }, keep) {
-    const hint = { letter: letterOf(person), record: person.record, n: person.n, keep };
-    return { ...done(attempt, person), cookies: [sessionCookie(token, { keep }), hintCookie(copy, hint)] };
+    return { ...done(attempt, person), cookies: signedInCookies(copy, person, token, { keep }) };
   }
 
   async function finish({ body, person, session, headers }, about) {
@@ -190,25 +189,11 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
     return welcome(attempt, signedIn, keep);
   }
 
-  // One line for each call, with nothing of the person or the title in it.
-  const logged = (event, run) => async (call) => {
-    const about = {};
-    try {
-      const answer = await run(call, about);
-      const { body } = answer;
-      log.line(event, { ...about, result: body.done ? 'done' : body.new ? 'new' : 'ok' });
-      return answer;
-    } catch (error) {
-      if (error instanceof Refusal) log.line(event, { ...about, result: error.code });
-      throw error;
-    }
-  };
-
   return {
     routes: [
-      { method: 'POST', path: '/api/start', who: 'page', limit: 'signin', run: logged('start', start) },
+      { method: 'POST', path: '/api/start', who: 'page', limit: 'signin', run: logged(log, 'start', start) },
       { method: 'GET', path: '/auth/google', who: 'provider', run: comeBack },
-      { method: 'POST', path: '/api/finish', who: 'page', run: logged('finish', finish) },
+      { method: 'POST', path: '/api/finish', who: 'page', run: logged(log, 'finish', finish) },
     ],
     afterFinish,
   };

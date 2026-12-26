@@ -3,6 +3,7 @@
  * dev.mjs on this computer, so that the tests run what the cloud runs.
  */
 
+import { createAccount } from './account/routes.mjs';
 import { createApp } from './app.mjs';
 import { createDeletions } from './deletions.mjs';
 import { createPeople } from './people.mjs';
@@ -26,14 +27,15 @@ export function createProviders({ copy, keys, endpoints = {}, now = Date.now, ti
 export function createService({ copy, store, providers, limits, log, now = Date.now }) {
   const sessions = createSessions({ store, now });
   const deletions = createDeletions({ store, now, log });
-  const { routes } = createFlow({
-    copy, store, providers, sessions, deletions, log, now,
+  const parts = {
+    copy, store, sessions, deletions, log, now,
     people: createPeople({ store, now }),
     switches: createSwitches({ store, now }),
-  });
+  };
+  const { routes } = createFlow({ ...parts, providers });
   const app = createApp({
     copy, limits, log,
-    routes: [...routes, ...createTry({ copy, routes, log })],
+    routes: [...routes, ...createAccount(parts).routes, ...createTry({ copy, routes, log })],
     readPerson: readPerson({ copy, sessions, store }),
   });
   return { app, resume: deletions.resume };

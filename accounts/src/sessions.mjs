@@ -6,9 +6,7 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto';
-import {
-  KEPT_SECONDS, SESSION_COOKIE, clearHint, clearSession, clearStraySessions, readCookies,
-} from './cookies.mjs';
+import { KEPT_SECONDS, SESSION_COOKIE, clearAll, clearStraySessions, readCookies } from './cookies.mjs';
 import { Refusal } from './http.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -115,7 +113,7 @@ export function readPerson({ copy, sessions, store }) {
     const person = session && await store.get('people', session.person);
     // A session that is older than its account was for one that has been deleted.
     if (!person || session.at < person.createdAt) {
-      const cookies = again ? [clearSession(), clearHint(copy), ...clearStraySessions(copy, path)] : [];
+      const cookies = again ? clearAll(copy, path) : [];
       throw new Refusal(401, 'signed-out', { cookies });
     }
     return { person: { ...person, number: session.person }, session };

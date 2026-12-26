@@ -8,11 +8,12 @@ import { createDeletions } from '../src/deletions.mjs';
 import { createLog } from '../src/log.mjs';
 import { accountNumber } from '../src/people.mjs';
 import { idOf } from '../src/sessions.mjs';
-import { SUBS, atCall, createBrowser, freePort, goAndReturn, leave, newKept, signIn } from './helpers.mjs';
+import {
+  STOP, SUBS, atCall, createBrowser, freePort, goAndReturn, leave, lookInto, newKept, signIn,
+} from './helpers.mjs';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-const COLLECTIONS = ['activity', 'attempts', 'deletions', 'identities', 'people', 'sessions'];
 const ADA = accountNumber('google', SUBS.Ada);
 const BEN = accountNumber('google', SUBS.Ben);
 const CLEO = accountNumber('address', 'cleo@gmail.com'); // Google runs her mailbox, so she goes by it
@@ -25,7 +26,6 @@ const tick = () => { clock += 3; };
 let local;
 let logged;
 let deletions;
-let recorded = 0;
 const log = createLog((line) => logged.push(JSON.parse(line)));
 /** The deletions of the local copy, with `changes` to what they are made of. */
 const deletionsWith = (changes) => createDeletions({ store: local.store, now, log, ...changes });
@@ -33,43 +33,17 @@ const deletionsWith = (changes) => createDeletions({ store: local.store, now, lo
 before(async () => { local = await startLocal({ port: await freePort(), now }); });
 after(() => local?.close());
 
-async function rows(name) {
-  const found = [];
-  await local.store.each(name, (row) => found.push(row));
-  return found;
-}
-const everything = () => Promise.all(COLLECTIONS.map(rows));
-const rowsFor = async (name, number) => local.store.list(name, 'person', number);
+const { rows, rowsFor, record, everything, empty, assertGone, member } = lookInto(() => local, now);
 
 async function anew() {
   // Past the hour the limits count, and the half minute the switches are kept.
   clock += 61 * MINUTE;
   local.fakes.google.spoil = null;
-  for (const name of COLLECTIONS) {
-    for (const { id } of await rows(name)) await local.store.remove(name, id);
-  }
+  await empty();
   logged = [];
   deletions = deletionsWith();
 }
 beforeEach(anew);
-
-const record = (number, at = clock) => {
-  recorded += 1;
-  return local.store.set('activity', `row-${recorded}`, { person: number, title: 'dayhike', at: new Date(at) });
-};
-
-/**
- * Somebody who has an account, is signed in and has something recorded. `asks` is what a delete call from
- * that browser hands to `ask`.
- */
-async function member(person, number, how = {}) {
-  const browser = createBrowser(local.origin);
-  await signIn(browser, { person, ...how });
-  await record(number);
-  const session = browser.cookie('__session');
-  const { createdAt } = await local.store.get('people', number);
-  return { browser, session, asks: { by: idOf(session), createdAt } };
-}
 
 // A second ID at Google whose address is Cleo's.
 async function secondId(claims = {}) {
@@ -83,12 +57,6 @@ async function opens(value) {
   return (await createBrowser(local.origin).call('/api/start', body, { headers })).status;
 }
 
-async function assertGone(number) {
-  assert.equal(await local.store.get('people', number), null);
-  for (const name of ['identities', 'sessions', 'activity']) assert.deepEqual(await rowsFor(name, number), [], name);
-}
-
-const STOP = () => { throw new TypeError('the database did not answer'); };
 const stopsAfterSessions = (number, asks) => assert.rejects(
   deletionsWith({ steps: [{ name: 'stop', run: STOP }] }).ask(number, asks), TypeError,
 );

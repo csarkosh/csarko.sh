@@ -1,0 +1,149 @@
+/**
+ * routes.mjs: what somebody does with their account: see it, change two settings, sign out, take with them
+ * what is kept about them, and delete it. A change of the settings is stored in one step, which also asks
+ * for what has to be removed of the record. The removal follows, so that one that fails is done later.
+ */
+
+import { allCountries, mayHaveAccount } from '../../countries.mjs';
+import { SESSION_COOKIE, clearAll, markOf, readCookies, signedInCookies } from '../cookies.mjs';
+import { Refusal } from '../http.mjs';
+import { logged } from '../log.mjs';
+import { isAccountNumber } from '../people.mjs';
+import { idOf } from '../sessions.mjs';
+
+const COUNTRIES = new Set(allCountries());
+
+// The fields `settings` takes one of, each with the values it knows.
+const SETTINGS = new Map([
+  ['country', (value) => COUNTRIES.has(value)],
+  ['record', (value) => typeof value === 'boolean'],
+  ['forget', (value) => value === true],
+]);
+
+const oldestFirst = (a, b) => a.at - b.at;
+
+export function createAccount({ copy, store, sessions, people, deletions, switches, log, now = Date.now }) {
+  // The route's own "signed out". As `readPerson` does, it clears the cookies only when asked again.
+  const signedOut = ({ body, path }) => new Refusal(401, 'signed-out', {
+    cookies: body.again === true ? clearAll(copy, path) : [],
+  });
+
+  // The values of the session cookie. Where a route has a session, there is exactly one.
+  const sessionValues = ({ headers }) => readCookies(headers.cookie, SESSION_COOKIE);
+
+  async function answerFor(person, session) {
+    const { number, email, country, record, createdAt: since } = person;
+    // The address opens nothing yet, so it is not told as a way in.
+    const ways = (await people.waysOf(number)).filter((kind) => kind !== 'address');
+    return {
+      person: { number, email, country, record, since, ways },
+      purchases: [],
+      fresh: sessions.isFresh(session),
+      signedInAt: session.at,
+    };
+  }
+
+  async function me(call) {
+    const { person, session } = call;
+    const [token] = sessionValues(call);
+    const renewed = await sessions.renew(session, token);
+    const cookies = renewed ? signedInCookies(copy, person, token, session) : [];
+    return { body: await answerFor(person, session), cookies };
+  }
+
+  async function settings(call) {
+    const { body, person, session } = call;
+    const [name, ...more] = Object.keys(body).filter((key) => key !== 'again');
+    if (more.length || !SETTINGS.get(name)?.(body[name])) throw new Refusal(400, 'bad-request');
+    const { country, record, forget } = body;
+    const rules = country === undefined ? null : await switches.read();
+    const { number } = person;
+
+    const { changed, askedAt } = await store.run(async (t) => {
+      const held = await people.read(number, t);
+      // Gone, being deleted, or made again since this browser's session was read.
+      if (!held || +held.createdAt !== +person.createdAt) throw signedOut(call);
+      const changes = {};
+      // The country it is already is never refused, also where it is closed now.
+      if (country !== undefined && country !== held.country) {
+        if (!mayHaveAccount(country, rules)) throw new Refusal(403, 'closed');
+        changes.country = country;
+      }
+      // Only in the US may the record be on without a yes, so leaving it switches the record off.
+      const leaves = held.record && held.country === 'US' && changes.country !== undefined;
+      const on = leaves ? false : record ?? held.record;
+      if (on !== held.record) Object.assign(changes, { record: on, recordAt: new Date(now()) });
+      const after = Object.keys(changes).length ? people.change(t, held, changes) : held;
+      const removes = leaves || record === false || forget === true;
+      return { changed: after, askedAt: removes ? deletions.askRecord(t, number, { off: !after.record }) : null };
+    });
+    if (askedAt) await deletions.removeRecord(number, askedAt);
+    return { body: await answerFor(changed, session), cookies: [markOf(copy, changed, session)] };
+  }
+
+  async function signout(call) {
+    const { body, person, path } = call;
+    const everywhere = body.everywhere === true;
+    // Without a session there is nothing to end here, and nothing says whose the other sessions are.
+    if (!person && everywhere) throw signedOut(call);
+    if (person) await (everywhere ? sessions.endAll(person.number) : sessions.end(sessionValues(call)[0]));
+    return { body: { done: true }, cookies: clearAll(copy, path) };
+  }
+
+  // Delete and download are for the account the browser is signed in to, and only just after signing in.
+  function confirm({ body, person, session }) {
+    if (body.number !== person.number) throw new Refusal(409, 'other-account');
+    if (!sessions.isFresh(session)) throw new Refusal(403, 'not-fresh');
+  }
+
+  // Who `deletions.ask` is told this browser is, or null when there is nothing to ask with.
+  function asking(call) {
+    const { body, person, session } = call;
+    if (person) {
+      confirm(call);
+      return { by: session.id, createdAt: person.createdAt };
+    }
+    // It may be the browser that asked before, whose session went first: its cookie still says which it was.
+    const [value, ...more] = sessionValues(call);
+    return value && !more.length && isAccountNumber(body.number) ? { by: idOf(value) } : null;
+  }
+
+  async function remove(call) {
+    const asks = asking(call);
+    if (!asks || !await deletions.ask(call.body.number, asks)) throw signedOut(call);
+    return { body: { done: true }, cookies: clearAll(copy, call.path) };
+  }
+
+  async function download(call) {
+    confirm(call);
+    const { number, email, country, terms, termsAt, record, recordAt, createdAt: since } = call.person;
+    const [ways, signIns, activity] = await Promise.all(['identities', 'sessions', 'activity']
+      .map(async (name) => (await store.list(name, 'person', number)).sort(oldestFirst)));
+    // Field by field, except for the activity: the rows of ways in and of sessions are named by hashes,
+    // and a session's may hold one.
+    return {
+      body: {
+        account: {
+          number, email, country, terms, termsAt, record, recordAt, since,
+          ways: ways.map(({ kind, at }) => ({ kind, since: at })),
+        },
+        signIns: signIns.map(({ at, how, keep, renewedAt, endsAt }) => ({ at, how, keep, renewedAt, endsAt })),
+        activity: activity.map(({ id, person, ...row }) => row),
+        orders: [],
+      },
+    };
+  }
+
+  const route = (name, run, { signedIn = false } = {}) => (
+    { method: 'POST', path: `/api/${name}`, who: 'page', signedIn, run }
+  );
+  return {
+    routes: [
+      route('me', me, { signedIn: true }),
+      route('settings', logged(log, 'settings', settings), { signedIn: true }),
+      route('signout', logged(log, 'signout', signout)),
+      route('delete', logged(log, 'delete', remove)),
+      route('download', logged(log, 'download', download), { signedIn: true }),
+    ],
+  };
+}

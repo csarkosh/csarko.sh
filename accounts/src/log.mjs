@@ -3,6 +3,8 @@
  * and never an error's message.
  */
 
+import { Refusal } from './http.mjs';
+
 export function createLog(write) {
   const out = (record) => write(JSON.stringify(record));
   return {
@@ -11,3 +13,18 @@ export function createLog(write) {
     alert: (kind, fields = {}) => out({ ...fields, severity: 'ERROR', alert: kind }),
   };
 }
+
+// One line for each call of a route: its result, and whatever `run` noted in `about`. A crash is logged
+// by the shell.
+export const logged = (log, event, run) => async (call) => {
+  const about = {};
+  try {
+    const answer = await run(call, about);
+    const { body } = answer;
+    log.line(event, { ...about, result: body.done ? 'done' : body.new ? 'new' : 'ok' });
+    return answer;
+  } catch (error) {
+    if (error instanceof Refusal) log.line(event, { ...about, result: error.code });
+    throw error;
+  }
+};

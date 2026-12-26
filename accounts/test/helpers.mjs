@@ -1,15 +1,17 @@
 /**
  * helpers.mjs: a small browser for the tests of signing in, and the steps of a sign-in taken with it.
  * It keeps cookies and sends them as a real one would, follows a redirect only when it is told to,
- * and presses a button on a stand-in's page by reading the form. And a way to do something at any one
- * call to the database.
+ * and presses a button on a stand-in's page by reading the form. A way to do something at any one call to
+ * the database, and to look at what a local copy has stored.
  */
 
+import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import net from 'node:net';
 import { TERMS_VERSION } from '../copies.mjs';
+import { idOf } from '../src/sessions.mjs';
 
 export const SUBS = {
   Ada: '100000000000000000001',
@@ -249,4 +251,59 @@ export async function signIn(browser, { form, ...how } = {}) {
   if (done.body.new) done = await browser.call('/api/finish', { ...went.what, form: { ...FORM, ...form } });
   if (!done.body.done) throw new Error(`finish answered ${done.status} ${done.text}`);
   return { ...went, done };
+}
+
+/** A call to the database that fails, as `act` of `atCall` or in the place of a method of the store. */
+export const STOP = () => { throw new TypeError('the database did not answer'); };
+
+/** What accounts, sign-ins and deletions are stored in. */
+export const COLLECTIONS = ['activity', 'attempts', 'deletions', 'identities', 'people', 'sessions'];
+
+/** What is stored in the local copy that `running` gives, and somebody with an account. `now` is its clock. */
+export function lookInto(running, now) {
+  let recorded = 0;
+
+  async function rows(name) {
+    const found = [];
+    await running().store.each(name, (row) => found.push(row));
+    return found;
+  }
+  const rowsFor = async (name, number) => running().store.list(name, 'person', number);
+  const record = (number, at = now()) => {
+    recorded += 1;
+    return running().store.set('activity', `row-${recorded}`, { person: number, title: 'dayhike', at: new Date(at) });
+  };
+
+  return {
+    rows,
+    rowsFor,
+    record,
+    everything: () => Promise.all(COLLECTIONS.map(rows)),
+
+    async empty() {
+      for (const name of COLLECTIONS) {
+        for (const { id } of await rows(name)) await running().store.remove(name, id);
+      }
+    },
+
+    async assertGone(number) {
+      assert.equal(await running().store.get('people', number), null);
+      for (const name of ['identities', 'sessions', 'activity']) {
+        assert.deepEqual(await rowsFor(name, number), [], name);
+      }
+    },
+
+    /**
+     * Somebody who has an account, is signed in and has something recorded. `asks` is what a delete call from
+     * that browser hands to `ask`.
+     */
+    async member(person, number, how = {}) {
+      const browser = createBrowser(running().origin);
+      await signIn(browser, { person, ...how });
+      await record(number);
+      const session = browser.cookie('__session');
+      const { createdAt } = await running().store.get('people', number);
+      return { browser, session, asks: { by: idOf(session), createdAt } };
+    },
+  };
 }

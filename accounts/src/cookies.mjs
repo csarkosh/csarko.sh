@@ -3,6 +3,8 @@
  * reads it. The hint cookie is readable by every site of the domain and opens nothing.
  */
 
+import { letterOf } from './people.mjs';
+
 export const SESSION_COOKIE = '__session';
 export const KEPT_SECONDS = 180 * 24 * 60 * 60; // "Keep me signed in"
 
@@ -46,6 +48,15 @@ export function clearHint(copy) {
   return cookie(copy.hintCookie, '', { domain: copy.cookieDomain, maxAge: 0 });
 }
 
+// The hint cookie, here called the mark, of somebody who is signed in.
+export function markOf(copy, person, { keep }) {
+  return hintCookie(copy, { letter: letterOf(person), record: person.record, n: person.n, keep });
+}
+
+export function signedInCookies(copy, person, token, { keep }) {
+  return [sessionCookie(token, { keep }), markOf(copy, person, { keep })];
+}
+
 // Another site of the domain can set a session cookie only for the whole domain, and at any path the
 // request matches: "/", each folder with and without its slash, and the path itself. A browser keeps
 // one set as "Partitioned" apart from an ordinary one of the same name, domain and path, so each is
@@ -60,4 +71,9 @@ export function clearStraySessions(copy, path) {
     const line = cookie(SESSION_COOKIE, '', { domain: copy.cookieDomain, path: each, maxAge: 0, httpOnly: true });
     return [line, `${line}; Partitioned`];
   });
+}
+
+// What a browser that is signed out is sent: the session, the mark and the strays, cleared.
+export function clearAll(copy, path) {
+  return [clearSession(), clearHint(copy), ...clearStraySessions(copy, path)];
 }

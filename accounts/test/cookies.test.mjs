@@ -1,7 +1,10 @@
 // The two cookies: how they are read, set and cleared, to the letter.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearHint, clearSession, clearStraySessions, hintCookie, readCookies, sessionCookie } from '../src/cookies.mjs';
+import {
+  clearAll, clearHint, clearSession, clearStraySessions, hintCookie, markOf, readCookies, sessionCookie,
+  signedInCookies,
+} from '../src/cookies.mjs';
 import { copyOf } from '../copies.mjs';
 
 const live = copyOf('live');
@@ -38,6 +41,24 @@ test('stray session cookies are cleared for the whole domain at every folder of 
   assert.deepEqual(clearStraySessions(live, '/'), both('/'));
   assert.deepEqual(clearStraySessions(live, '/api/me/'), both('/', '/api', '/api/', '/api/me', '/api/me/'));
   assert.match(clearStraySessions(copyOf('local'), '/')[0], /; Domain=csarko\.localhost; /);
+});
+
+test('the mark of somebody signed in is made from the account, and goes out with the session cookie', () => {
+  const person = { email: 'ada@example.com', record: true, n: 7 };
+  const mark = 'cs_account=A.1.7; Domain=csarko.sh; Path=/; Secure; SameSite=Lax';
+  assert.equal(markOf(live, person, { keep: false }), mark);
+  assert.deepEqual(signedInCookies(live, person, 'tok', { keep: false }), [
+    '__session=tok; Path=/; Secure; HttpOnly; SameSite=Lax', mark,
+  ]);
+  assert.deepEqual(signedInCookies(live, { ...person, record: false }, 'tok', { keep: true }), [
+    '__session=tok; Path=/; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax',
+    'cs_account=A.0.7; Domain=csarko.sh; Path=/; Max-Age=15552000; Secure; SameSite=Lax',
+  ]);
+});
+
+test('clearing all takes the session, the mark and the strays of the path', () => {
+  const strays = clearStraySessions(live, '/api/me');
+  assert.deepEqual(clearAll(live, '/api/me'), [clearSession(), clearHint(live), ...strays]);
 });
 
 test('every value sent under a name is read, and no other', () => {
