@@ -18,11 +18,7 @@ button, .button {
   text-decoration: none;
 }
 button:disabled { opacity: .5; }
-label { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; }
-input[type="checkbox"] { flex: none; width: 1.375rem; height: 1.375rem; margin: 0; }
-input[type="text"] { box-sizing: border-box; width: 4rem; min-height: 2.75rem; font: inherit; text-align: center; }
 #say { padding: .75rem 1rem; border: 1px solid; border-radius: .5rem; font-weight: 600; }
-#own { font: 600 1.25rem/1.4 ui-monospace, monospace; user-select: all; -webkit-user-select: all; }
 .results { white-space: pre-line; overflow-wrap: anywhere; }
 .small { font-size: .875rem; }
 [hidden] { display: none !important; }
@@ -34,36 +30,9 @@ input[type="text"] { box-sizing: border-box; width: 4rem; min-height: 2.75rem; f
 <h1>Sign-in tries</h1>
 <p id="say" role="status">One moment.</p>
 
-<section id="number" hidden>
-<p>This copy is for testing, and only accounts on its list get in. Your account number is</p>
-<p id="own"></p>
-<button id="copy-number">Copy the number</button>
-<p>Once the number is on the list, give it half a minute and press Try again. No need to go to Google once more.</p>
-</section>
-<button id="retry" hidden>Try again</button>
-
-<form id="form" hidden>
-<p>A new account for <span id="email"></span></p>
-<label><input id="country" type="text" maxlength="2" autocapitalize="characters" autocomplete="off">
-Country, two letters</label>
-<label><input id="agreed" type="checkbox"> I am 18 or older and I agree to the Terms (a draft on this copy)</label>
-<label id="record-row"><input id="record" type="checkbox"> Keep a record of what I play and watch</label>
-<button>Make my account</button>
-</form>
-
-<section id="back" hidden>
-<button id="to-game" hidden>Back to the game</button>
-<a class="button" href="/try">Back to the tries</a>
-</section>
-
-<section id="signin" hidden>
-<h2 id="signin-title">1. Sign in</h2>
-<label><input id="keep" type="checkbox" checked> Keep me signed in</label>
-<label><input id="late" type="checkbox"> Answer 8 seconds late (for number 6)</label>
-<button id="google">Continue with Google</button>
-</section>
-
 <div id="tries" hidden>
+<h2>1. Sign in</h2>
+<a class="button" href="/signin" target="_blank" rel="noopener">Sign in</a>
 <p>Do it once more in a private window. Google's screen should say csarko.sh and show nothing personal.</p>
 
 <h2>2. Cookies</h2>
@@ -78,7 +47,8 @@ Country, two letters</label>
 
 <div id="closing" hidden>
 <h2>4. Closing the tab</h2>
-<p>The next page stands in for a paused game. Press Keep playing there, sign in, and press Back to the game.</p>
+<p>The next page stands in for a paused game. Press Keep playing there, press Continue with
+Google even if it says you are signed in, and press Back to Noise Floor.</p>
 <a id="stand-in" class="button">Open the paused game</a>
 </div>
 
@@ -94,8 +64,10 @@ where you left it? Five times.</p>
 
 <h2>6. Leaving while it signs in</h2>
 <p>Sign in again, and go to another app as soon as you have chosen your account at Google. Come back after a minute.
-Five times. To be sure that it is still signing in, tick "Answer 8 seconds late" once or twice.</p>
-<p id="leave-results" class="results"></p>
+Five times.</p>
+<button id="leave-in">I was signed in</button>
+<button id="leave-again">I had to sign in once more</button>
+<p id="leave-results" class="results" role="status"></p>
 
 <h2>7. Eight days later</h2>
 <p>For this, "Keep me signed in" must be ticked at your last sign-in here. Eight days after it, open this page in

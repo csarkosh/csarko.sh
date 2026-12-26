@@ -35,7 +35,7 @@ export function createService({ copy, store, providers, limits, log, now = Date.
   const { routes } = createFlow({ ...parts, providers });
   const app = createApp({
     copy, limits, log,
-    routes: [...routes, ...createAccount(parts).routes, ...createTry({ copy, routes, log })],
+    routes: [...routes, ...createAccount(parts).routes, ...createTry({ copy, log })],
     readPerson: readPerson({ copy, sessions, store }),
   });
   return { app, resume: deletions.resume };

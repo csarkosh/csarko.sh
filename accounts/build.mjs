@@ -29,12 +29,7 @@ const ICONS = ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-i
 // What the service and the pages both go by. A browser gets them as modules beside the pages' own.
 const LISTS = ['copies', 'titles', 'countries'];
 // The page for the first tries on phones. It goes away when they are done.
-const TRY_FILES = [
-  ['try/index.html', 'try/index.html'],
-  ['try/try.js', 'try/try.js'],
-  ['copies.mjs', 'try/copies.js'],
-  ['countries.mjs', 'try/countries.js'],
-];
+const TRY_FILES = ['try/index.html', 'try/try.js'];
 
 /** The code without the comments that have lines to themselves, which nobody's browser needs. */
 export const withoutComments = (code) => code
@@ -107,7 +102,7 @@ export async function build(copy, base = from('./')) {
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);
   for (const file of site.fontFiles) await copyTo(`../public/assets/${file}`, `assets/${file}`);
   for (const file of ICONS) await copyTo(`../public/${file}`, file);
-  if (copy.name !== 'live') for (const [source, file] of TRY_FILES) await copyTo(source, file);
+  if (copy.name !== 'live') for (const file of TRY_FILES) await copyTo(file, file);
 }
 
 // The real path, or a run through a symbolic link would quietly build nothing.

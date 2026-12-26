@@ -134,14 +134,14 @@ const BUILT = [
   'refunds/index.html', 'signin/index.html', 'terms/index.html',
 ];
 // The page for the first tries on phones, which live does not have.
-const TRY = ['try/copies.js', 'try/countries.js', 'try/index.html', 'try/try.js'];
+const TRY = ['try/index.html', 'try/try.js'];
 // The address Hosting serves each of them on, in the order deploy.sh asks for them.
 const ADDRESSES = [
   '404', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
   'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/call.js', 'client/copies.js',
   'client/countries.js', 'client/finish.js', 'client/home.js', 'client/page.js', 'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'privacy', 'refunds', 'signin', 'terms',
-  'try/copies.js', 'try/countries.js', 'try', 'try/try.js',
+  'try', 'try/try.js',
 ];
 const unhashed = (name) => name.replace(/\.[0-9a-f]{8}\./, '.#.');
 
@@ -407,12 +407,7 @@ test('the pages: one folder a copy, emptied and written, the try page on all but
   const text = (copy, name) => readFileSync(path.join(folder(copy), name), 'utf8');
   const checkTry = (copy) => {
     assert.deepEqual(built(copy), [...BUILT, ...TRY].sort(), copy);
-    for (const [from, to] of [
-      ['try/index.html', 'try/index.html'], ['try/try.js', 'try/try.js'], ['copies.mjs', 'try/copies.js'],
-      ['countries.mjs', 'try/countries.js'],
-    ]) {
-      assert.equal(text(copy, to), read(from), to);
-    }
+    for (const file of TRY) assert.equal(text(copy, file), read(file), file);
   };
   mkdirSync(folder('test'), { recursive: true });
   writeFileSync(path.join(folder('test'), 'old.html'), 'from before');

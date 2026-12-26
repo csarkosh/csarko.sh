@@ -1,16 +1,13 @@
 // The service's part of the page for the first tries on phones. It goes away together with that page.
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyOf } from '../copies.mjs';
 import { startLocal } from '../dev.mjs';
-import { createLog } from '../src/log.mjs';
 import { accountNumber } from '../src/people.mjs';
-import { createTry } from '../src/try.mjs';
 import { SUBS, createBrowser, freePort, signIn } from './helpers.mjs';
 
 const ADA = accountNumber('google', SUBS.Ada);
 const DAY = 24 * 60 * 60 * 1000;
-const PATHS = ['/api/try', '/api/try/note', '/api/try/finish'];
+const PATHS = ['/api/try', '/api/try/note'];
 // Kept as phones send them.
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) ';
@@ -71,7 +68,7 @@ test('a second session cookie: "again" once, then the person', async () => {
   assert.deepEqual([next.status, next.body.sessions, next.body.signedIn?.number], [200, 1, ADA]);
 });
 
-test('the test copy has the three calls, the live copy has none of them', async (t) => {
+test('the test copy has the two calls, the live copy has none of them', async (t) => {
   for (const path of PATHS) assert.notEqual((await browser().call(path, {})).status, 404, path);
   const live = await startLocal({ port: await freePort(), copy: { name: 'live' } });
   t.after(() => live.close());
@@ -118,46 +115,4 @@ test('a note with anything but short plain words is refused and leaves no line',
   assert.deepEqual(notes(), []);
   const longest = await browser().call('/api/try/note', { row: 'a'.repeat(24), result: 'worked' });
   assert.equal(longest.status, 200);
-});
-
-test('a sign-in finished late is stored at once and answered after 8 seconds; anything else is answered '
-  + 'at once', async () => {
-  const seen = [];
-  let given;
-  let go;
-  const finish = {
-    method: 'POST',
-    path: '/api/finish',
-    who: 'page',
-    run: async (call) => {
-      seen.push(['stored', call]);
-      if (!given) throw new Error('late');
-      return given;
-    },
-  };
-  const wait = (ms) => new Promise((resolve) => {
-    seen.push(['wait', ms]);
-    go = resolve;
-  });
-  const routes = createTry({ copy: copyOf('test'), routes: [finish], log: createLog(() => {}), wait });
-  const late = routes.find((each) => each.path === '/api/try/finish');
-  assert.deepEqual([late.method, late.who, late.limit], ['POST', 'page', undefined]);
-
-  given = { body: { done: true, next: '/' }, cookies: ['session', 'mark'] };
-  const call = { body: {} };
-  let answer = null;
-  const running = late.run(call).then((told) => { answer = told; });
-  await new Promise(setImmediate);
-  assert.deepEqual(seen, [['stored', call], ['wait', 8000]]);
-  assert.equal(answer, null);
-  go();
-  await running;
-  assert.equal(answer, given); // the same answer, its cookies with it
-
-  seen.length = 0;
-  given = { body: { new: true } };
-  assert.equal(await late.run(call), given);
-  given = null;
-  await assert.rejects(late.run(call), /late/);
-  assert.deepEqual(seen.map(([what]) => what), ['stored', 'stored']);
 });
