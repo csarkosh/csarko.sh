@@ -17,7 +17,7 @@ const NOT_KEPT = 2 * DAY;
 const RENEW_AFTER = DAY;
 const FRESH_FOR = 10 * 60 * 1000; // how long a sign-in counts as just done
 
-const idOf = (token) => createHash('sha256').update(token).digest('hex');
+export const idOf = (token) => createHash('sha256').update(token).digest('hex');
 
 export function createSessions({ store, now = Date.now, random = randomBytes }) {
   const ended = (doc) => doc.endsAt.getTime() <= now();
@@ -38,8 +38,11 @@ export function createSessions({ store, now = Date.now, random = randomBytes }) 
   }
 
   return {
-    /** `how` the person signed in. `from` is the id of the session that the new one replaces. */
-    async start(person, { how, keep, from = null }) {
+    /**
+     * `how` the person signed in. `from` is the id of the session that the new one replaces. `to` is the
+     * store, or a transaction.
+     */
+    async start(person, { how, keep, from = null }, to = store) {
       const token = random(32).toString('base64url');
       const at = now();
       const doc = {
@@ -52,7 +55,7 @@ export function createSessions({ store, now = Date.now, random = randomBytes }) 
         ...(from && { before: from }),
       };
       const id = idOf(token);
-      await store.set('sessions', id, doc);
+      await to.set('sessions', id, doc);
       return { token, session: { id, ...doc } };
     },
 
@@ -110,7 +113,8 @@ export function readPerson({ copy, sessions, store }) {
 
     const session = tokens.length === 1 ? await sessions.read(tokens[0]) : null;
     const person = session && await store.get('people', session.person);
-    if (!person) {
+    // A session that is older than its account was for one that has been deleted.
+    if (!person || session.at < person.createdAt) {
       const cookies = again ? [clearSession(), clearHint(copy), ...clearStraySessions(copy, path)] : [];
       throw new Refusal(401, 'signed-out', { cookies });
     }

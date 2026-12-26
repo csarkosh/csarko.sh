@@ -140,7 +140,7 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
       client: { id: 'local-google', secret: 'local-secret', redirectUri: `${copy.origin}/auth/google` },
     }),
   };
-  const app = createService({
+  const { app, resume } = createService({
     copy,
     store,
     providers: createProviders({
@@ -195,7 +195,7 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
     await close();
     throw error;
   }
-  return { origin: copy.origin, store, fakes, lines, close };
+  return { origin: copy.origin, store, fakes, lines, resume, close };
 }
 
 // The real path, or a run through a symbolic link would quietly start nothing.

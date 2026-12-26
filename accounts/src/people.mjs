@@ -2,13 +2,15 @@
  * people.mjs: the accounts and the ways into them. An account goes by its address where Google runs
  * that mailbox, and by Google's ID everywhere else. Its number is made from the one it goes by when
  * it is made, and stays. Each way in is a row named by a hash, so no ID is kept once the sign-in is
- * finished.
+ * finished. A way in that is older than the account it leads to was made for one that has been
+ * deleted, and opens nothing.
  *
  * `who` is what a finished sign-in gives: { provider, sub, email, key }, with `key` null unless the
  * address is proven.
  */
 
 import { createHash } from 'node:crypto';
+import { beingDeleted } from './deletions.mjs';
 
 const DIGITS = '0123456789abcdefghjkmnpqrstvwxyz'; // base 32 without i, l, o and u
 const KINDS = ['google', 'address'];
@@ -25,6 +27,11 @@ export function accountNumber(kind, value) {
   }
   return digits.match(/.{4}/g).join('-');
 }
+
+const NUMBER = new RegExp(`^[${DIGITS}]{4}(-[${DIGITS}]{4}){3}$`);
+
+// A string of the shape `accountNumber` gives: nothing else goes into the name of a row.
+export const isAccountNumber = (text) => typeof text === 'string' && NUMBER.test(text);
 
 // Counts the changes of an account. It never falls behind the clock, so that an account that is
 // deleted and made again does not count from the start.
@@ -43,53 +50,77 @@ export function createPeople({ store, now = Date.now }) {
   const numberOf = ({ sub, key }) => (key ? accountNumber('address', key) : accountNumber('google', sub));
 
   // Google's ID first and the address second, so that an address that changes at Google leaves the
-  // account as it is. A row of a deleted account leads to nobody. `from` is the store, or the
-  // transaction to read in.
+  // account as it is. A row of a deleted account leads to nobody. A row or an account without its time
+  // is not older than the other. `from` is the store, or the transaction to read in.
   async function find({ sub, key }, from = store) {
     for (const [kind, value] of [['google', sub], ['address', key]]) {
       const way = value && await from.get('identities', identityOf(kind, value));
       const person = way && await from.get('people', way.person);
-      if (person) return { ...person, number: way.person };
+      if (person && !(way.at < person.createdAt)) return { ...person, number: way.person };
     }
     return null;
   }
 
-  const addWay = (t, kind, value, number) => {
-    t.set('identities', identityOf(kind, value), { person: number, kind, at: new Date(now()) });
+  // The account, or null when there is none or it is being deleted. `from` is as for `find`.
+  async function read(number, from = store) {
+    if (await beingDeleted(number, from)) return null;
+    const person = await from.get('people', number);
+    return person && { ...person, number };
+  }
+
+  const addWay = (t, kind, value, number, at) => {
+    t.set('identities', identityOf(kind, value), { person: number, kind, at: new Date(at) });
   };
 
-  // Inside a transaction that has written nothing yet. Adds the ID to the account that `who` was
-  // found to have. Null, with nothing written, when that is no longer the account `number`.
+  // Writes a person as `read` or `find` gave it, with `changes` and the counter moved on, and gives the
+  // changed one. It reads nothing, so other writes of the transaction may come before it.
+  function change(t, { number, ...person }, changes) {
+    const changed = { ...person, ...changes, n: nextCounter(person.n, now()) };
+    t.set('people', number, changed);
+    return { ...changed, number };
+  }
+
+  /**
+   * Signs `who` in to the account they were found to have: all that signing in changes on it, so that
+   * each document is written once. Inside a transaction that has written nothing yet. Null, with
+   * nothing written, when that is no longer the account `number`, or it is being deleted.
+   */
   async function join(number, who, t) {
     const person = await find(who, t);
-    if (person?.number !== number) return null;
-    // A row that is right already is not written again: a deletion goes by its time.
+    if (person?.number !== number || await beingDeleted(number, t)) return null;
+    // A row that is right already is not written again, and keeps its time.
     const way = await t.get('identities', identityOf('google', who.sub));
-    if (way?.person !== number) addWay(t, 'google', who.sub, number);
-    return person;
+    if (way?.person !== number || way.at < person.createdAt) addWay(t, 'google', who.sub, number, now());
+    // An address can change at Google. Only an account that goes by the ID follows it: any other keeps
+    // the address it was made with.
+    const byId = number === accountNumber('google', who.sub);
+    return change(t, person, byId ? { email: who.email } : {});
   }
 
   return {
     numberOf,
     find: (who) => find(who),
+    read,
     join,
+    change,
 
     /**
      * Inside a transaction that has written nothing yet. When somebody is there already, the account
-     * stays as it is and the ID joins it.
+     * stays as it is and they are signed in to it. Null, with nothing written, while it is being deleted.
      */
     async create(who, { country, terms, record }, t) {
       const known = await find(who, t);
       if (known) return join(known.number, who, t);
       const number = numberOf(who);
+      if (await beingDeleted(number, t)) return null;
       const at = now();
       const person = {
         email: who.email, country, terms, termsAt: new Date(at), record, recordAt: new Date(at),
         n: nextCounter(0, at), createdAt: new Date(at),
       };
       t.set('people', number, person);
-      addWay(t, 'google', who.sub, number);
-      if (who.key) addWay(t, 'address', who.key, number);
+      addWay(t, 'google', who.sub, number, at);
+      if (who.key) addWay(t, 'address', who.key, number, at);
       return { ...person, number };
     },
 
@@ -97,17 +128,6 @@ export function createPeople({ store, now = Date.now }) {
     async waysOf(number) {
       const ways = await store.list('identities', 'person', number);
       return KINDS.filter((kind) => ways.some((way) => way.kind === kind));
-    },
-
-    /** Changes an account and moves its counter on. Null when there is no such account. */
-    touch(number, changes) {
-      return store.run(async (t) => {
-        const person = await t.get('people', number);
-        if (!person) return null;
-        const changed = { ...person, ...changes, n: nextCounter(person.n, now()) };
-        t.set('people', number, changed);
-        return { ...changed, number };
-      });
     },
   };
 }

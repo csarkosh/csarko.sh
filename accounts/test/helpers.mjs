@@ -1,7 +1,8 @@
 /**
  * helpers.mjs: a small browser for the tests of signing in, and the steps of a sign-in taken with it.
  * It keeps cookies and sends them as a real one would, follows a redirect only when it is told to,
- * and presses a button on a stand-in's page by reading the form.
+ * and presses a button on a stand-in's page by reading the form. And a way to do something at any one
+ * call to the database.
  */
 
 import { createHash, randomBytes } from 'node:crypto';
@@ -43,6 +44,60 @@ function formOf(page, label) {
     return { action: unescaped(action), fields: new URLSearchParams(fields) };
   }
   throw new Error(`the page has no button ${label}`);
+}
+
+const STORE_CALLS = ['get', 'set', 'remove', 'list', 'each', 'bump', 'removeWhere'];
+
+/**
+ * Counts the calls to a store and does `act` at call number `at`: `before` it reaches the database, or
+ * `after` it has landed and before its caller hears of it. An `act` that throws makes that call fail:
+ * before, it never lands; after, it has landed all the same. What `act` itself asks of the store is not
+ * counted, so it can be a whole other request. Every method of the store is a call. Inside `run` each
+ * `get` is one, and so is the commit, when the function has returned and its writes land. `tick` is
+ * done at every call. The store is changed in place; `undo` puts it back.
+ */
+export function atCall(store, { at, side = 'before', act, tick = () => {} }) {
+  const real = Object.fromEntries([...STORE_CALLS, 'run'].map((name) => [name, store[name]]));
+  let calls = 0;
+  let acting = false;
+
+  const count = () => {
+    tick();
+    calls += 1;
+    return calls;
+  };
+  async function actAt(number, here) {
+    if (number !== at || side !== here) return;
+    acting = true;
+    try {
+      await act();
+    } finally {
+      acting = false;
+    }
+  }
+  async function counted(reach) {
+    if (acting) return reach();
+    const number = count();
+    await actAt(number, 'before');
+    const result = await reach();
+    await actAt(number, 'after');
+    return result;
+  }
+
+  for (const name of STORE_CALLS) store[name] = (...args) => counted(() => real[name](...args));
+  store.run = async (fn) => {
+    if (acting) return real.run(fn);
+    let commit;
+    const result = await real.run(async (t) => {
+      const value = await fn({ ...t, get: (...args) => counted(() => t.get(...args)) });
+      commit = count();
+      await actAt(commit, 'before');
+      return value;
+    });
+    await actAt(commit, 'after');
+    return result;
+  };
+  return { calls: () => calls, undo: () => Object.assign(store, real) };
 }
 
 /** A port that nothing listens on, asked of the system, so that no two tests share one. */

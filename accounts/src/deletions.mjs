@@ -1,0 +1,147 @@
+/**
+ * deletions.mjs: accounts being deleted. A number is made from an address or from Google's ID, so it
+ * comes back with the person, and whatever outlived a deletion would belong to the new account. So
+ * while a deletion is open nothing is stored for its number: every transaction that stores something
+ * for a number asks first.
+ *
+ * A run can stop at any call and be run again, several at once too, and no clock is compared. Rows that
+ * are found, after which the deletion is seen to be still open, belong to the account that goes: each
+ * step finds, asks, and only then removes, by name. A session's name never comes back, so removing it
+ * late does no harm. The names of the ways in and of the person do, so those go in one transaction,
+ * which also ends the deletion.
+ *
+ * deletions/<number>          { askedAt, by, done, endsAt }     `by` is the id of the session that asked
+ * deletions/<number>.record   { askedAt, off, done, endsAt }    the activity record: switched off or only emptied
+ *
+ * A row is open while `done` is false, and its `endsAt` null. The database removes a row some time after
+ * its `endsAt`.
+ */
+
+const DONE_KEPT = 30 * 24 * 60 * 60 * 1000;
+
+const isOpen = (row) => Boolean(row) && !row.done;
+
+/** Whether this account is being deleted. `from` is the store, or a transaction. */
+export async function beingDeleted(number, from) {
+  return isOpen(await from.get('deletions', number));
+}
+
+/** `steps` remove what other parts keep of an account: [{ name, run(number, still) }]. */
+export function createDeletions({ store, now = Date.now, log, steps = [] }) {
+  // Gives the row while the deletion `name` that was asked for at `askedAt` is open, and null after that.
+  const openSince = (name, askedAt) => async (from = store) => {
+    const row = await from.get('deletions', name);
+    return isOpen(row) && +row.askedAt === +askedAt ? row : null;
+  };
+  const end = (t, name, row) => t.set('deletions', name, { ...row, done: true, endsAt: new Date(now() + DONE_KEPT) });
+
+  const rowsOf = (collection) => ({
+    name: collection,
+    run: (number, still) => store.removeWhere(collection, 'person', number, { still }),
+  });
+
+  async function removePerson(number, still) {
+    const ways = await store.list('identities', 'person', number);
+    await store.run(async (t) => {
+      const row = await still(t);
+      if (!row) return;
+      const record = await t.get('deletions', `${number}.record`);
+      for (const { id } of ways) t.remove('identities', id);
+      t.remove('people', number);
+      end(t, number, row);
+      // An unfinished removal of the record ends here too: its name comes back with an account made again.
+      if (isOpen(record)) end(t, `${number}.record`, record);
+    });
+  }
+
+  const all = [rowsOf('sessions'), ...steps, rowsOf('activity'), { name: 'person', run: removePerson }];
+
+  // A failure is told by the name of its step, and goes on to the caller.
+  async function told(step, work) {
+    try {
+      await work();
+    } catch (error) {
+      log.alert('deletion', { step, name: error?.name });
+      throw error;
+    }
+  }
+
+  async function run(number, askedAt) {
+    for (const step of all) await told(step.name, () => step.run(number, openSince(number, askedAt)));
+  }
+
+  // What was recorded goes, where `before` is given only what is older than that. It goes while any removal
+  // is open, this one or a later one: two calls at once both say that the rows are gone, so each removes
+  // them. Only the one asked for last notes it done.
+  const removeRecorded = (number, askedAt, before) => told('record', async () => {
+    const name = `${number}.record`;
+    await store.removeWhere('activity', 'person', number, { before, still: () => beingDeleted(name, store) });
+    const still = openSince(name, askedAt);
+    await store.run(async (t) => {
+      const row = await still(t);
+      if (row) end(t, name, row);
+    });
+  });
+
+  return {
+    /**
+     * Deletes the account that was made at `createdAt`, for the session `by`. True: it is gone now.
+     * False: this session has nothing to delete here.
+     */
+    async ask(number, { by, createdAt }) {
+      const row = await store.run(async (t) => {
+        const person = await t.get('people', number);
+        const found = await t.get('deletions', number);
+        if (person && +person.createdAt === +createdAt) {
+          const opened = { askedAt: isOpen(found) ? found.askedAt : new Date(now()), by, done: false, endsAt: null };
+          t.set('deletions', number, opened);
+          return opened;
+        }
+        // This browser asked before: its answer was lost, or the deletion stopped after its session went.
+        return found && found.by === by ? found : null;
+      });
+      if (!row) return false;
+      if (isOpen(row)) await run(number, row.askedAt);
+      return true;
+    },
+
+    /** Finishes the open deletion of this account, where there is one. */
+    async finish(number) {
+      const row = await store.get('deletions', number);
+      if (isOpen(row)) await run(number, row.askedAt);
+    },
+
+    /**
+     * Among the writes of the caller's transaction: asks for what was recorded of an account to be
+     * removed, and gives `askedAt` for `removeRecord`.
+     */
+    askRecord(t, number, { off }) {
+      const askedAt = new Date(now());
+      t.set('deletions', `${number}.record`, { askedAt, off, done: false, endsAt: null });
+      return askedAt;
+    },
+
+    removeRecord: (number, askedAt) => removeRecorded(number, askedAt),
+
+    /** Finishes everything that is open. Never rejects. */
+    async resume() {
+      let open;
+      try {
+        open = await store.list('deletions', 'done', false);
+      } catch (error) {
+        log.line('crash', { severity: 'ERROR', route: 'resume', name: error?.name });
+        return;
+      }
+      for (const { id, askedAt } of open) {
+        const [number, record] = id.split('.');
+        try {
+          // Only what was there when it was asked for: the record may be on again since.
+          if (record) await removeRecorded(number, askedAt, new Date(+askedAt + 1));
+          else await run(number, askedAt);
+        } catch {
+          // It has been told; the others still get their turn.
+        }
+      }
+    },
+  };
+}

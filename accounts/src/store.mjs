@@ -2,6 +2,7 @@
  * store.mjs: where the documents are kept, in Firestore or in memory, both in the same shape.
  * A document is a plain object, and a field called `at` or ending in `At` holds a Date or null.
  * `kind` says which store it is, 'memory' or 'firestore'.
+ * `removeWhere` asks `still`, where it is given, between finding the rows and removing them.
  */
 
 import { isDeepStrictEqual } from 'node:util';
@@ -109,8 +110,9 @@ export function createMemoryStore() {
       }
       write(name, id, doc);
     },
-    async removeWhere(name, field, value, { before } = {}) {
+    async removeWhere(name, field, value, { before, still } = {}) {
       const gone = matching(name, field, value).filter(([, doc]) => isOlder(doc, before));
+      if (still && !await still()) return 0;
       for (const [id] of gone) write(name, id);
       return gone.length;
     },
@@ -220,9 +222,10 @@ export function createFirestoreStore({ projectId, databaseId, timeout = 5000 }) 
       const adds = Object.entries(by).map(([field, amount]) => [field, FieldValue.increment(amount)]);
       await inTime(ref(name, id).set(Object.fromEntries(adds), { merge: true }));
     },
-    async removeWhere(name, field, value, { before } = {}) {
+    async removeWhere(name, field, value, { before, still } = {}) {
       const found = await matching(name, field, value);
       const gone = found.filter((snapshot) => isOlder(fromFirestore(snapshot.data()), before));
+      if (still && !await still()) return 0;
       for (let start = 0; start < gone.length; start += PAGE) {
         const batch = db.batch();
         for (const snapshot of gone.slice(start, start + PAGE)) batch.delete(snapshot.ref);

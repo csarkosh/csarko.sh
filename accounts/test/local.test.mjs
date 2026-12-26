@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import http from 'node:http';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -119,9 +120,31 @@ test('server.mjs runs the same service, and a local one listens on 127.0.0.1 onl
   }
 });
 
-test('server.mjs as a copy in the cloud keeps its data in Firestore', async () => {
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.mjs', import.meta.url))], {
-    env: { COPY: 'test', PORT: '0', GOOGLE_CLOUD_PROJECT: 'a-project', FIRESTORE_DATABASE: 'a-database' },
+test('server.mjs as a copy in the cloud keeps its data in Firestore, and asks it for the open deletions', async (t) => {
+  // A stand-in for the database, which has no rows.
+  let asked;
+  const query = new Promise((resolve) => { asked = resolve; });
+  const database = http.createServer((req, res) => {
+    let body = '';
+    req.setEncoding('utf8').on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      asked({ url: req.url, body });
+      const nothing = [{ readTime: '2027-01-01T00:00:00Z' }];
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(nothing));
+    });
+  });
+  await once(database.listen(0, '127.0.0.1'), 'listening');
+  t.after(() => {
+    database.closeAllConnections();
+    database.close();
+  });
+  const login = new URL('./fakes/login.mjs', import.meta.url).href;
+  const server = fileURLToPath(new URL('../src/server.mjs', import.meta.url));
+  const child = spawn(process.execPath, ['--import', login, server], {
+    env: {
+      COPY: 'test', PORT: '0', GOOGLE_CLOUD_PROJECT: 'a-project', FIRESTORE_DATABASE: 'a-database',
+      FIRESTORE_EMULATOR_HOST: `127.0.0.1:${database.address().port}`,
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
     timeout: 10_000,
   });
@@ -130,6 +153,12 @@ test('server.mjs as a copy in the cloud keeps its data in Firestore', async () =
     const { event, copy, store } = JSON.parse(first);
     assert.deepEqual([event, copy, store], ['listening', 'test', 'firestore']);
     const closed = once(child, 'exit');
+    const { url, body } = await Promise.race([query, closed.then(() => assert.fail('it ended without asking'))]);
+    assert.equal(url.split('?')[0], '/v1/projects/a-project/databases/a-database/documents:runQuery');
+    const { from, where } = JSON.parse(body).structuredQuery;
+    assert.deepEqual(from.map((each) => each.collectionId), ['deletions']);
+    // The client writes the comparison as its number: 5 is "equal".
+    assert.deepEqual(where.fieldFilter, { field: { fieldPath: 'done' }, op: 5, value: { booleanValue: false } });
     child.kill('SIGTERM');
     assert.deepEqual(await closed, [0, null]);
   } finally {

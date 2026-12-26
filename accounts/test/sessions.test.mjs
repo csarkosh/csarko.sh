@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { createApp } from '../src/app.mjs';
 import { clearHint, clearSession, clearStraySessions } from '../src/cookies.mjs';
 import { createLog } from '../src/log.mjs';
-import { createSessions, readPerson } from '../src/sessions.mjs';
+import { createSessions, idOf, readPerson } from '../src/sessions.mjs';
 import { createMemoryStore } from '../src/store.mjs';
 import { copyOf } from '../copies.mjs';
 
@@ -232,6 +232,20 @@ test('endAll ends only that person\'s sessions', async () => {
   assert.equal(await sessions.read(ben.token), null);
 });
 
+test('a session is started in a transaction when one is given, and nothing is stored when that fails', async () => {
+  const startIn = (t) => sessions.start(ANNA, { how: 'google', keep: true }, t);
+  await assert.rejects(store.run(async (t) => {
+    await startIn(t);
+    assert.deepEqual(await rows(), [], 'not written before the end');
+    throw new Error('stop');
+  }), /stop/);
+  assert.deepEqual(await rows(), []);
+  const { token, session } = await store.run(startIn);
+  assert.deepEqual(await idsOf(), [session.id]);
+  assert.equal(session.id, idOf(token));
+  assert.equal(await person(token), ANNA);
+});
+
 // Through the shell of the service, as a browser would see it.
 let server;
 before(async () => {
@@ -323,6 +337,19 @@ test('a call with an ended value is 401 {"error":"signed-out"} and clears nothin
 
   const gone = await sessions.start(BEN, { how: 'google', keep: true });
   await signedOut(`__session=${gone.token}`, 'whose person is gone');
+});
+
+// The number comes back with the address, the account does not.
+test('a session that is older than its account is an ended one', async () => {
+  const { token } = await sessions.start(ANNA, { how: 'google', keep: true });
+  await store.set('people', ANNA, { createdAt: new Date(START + 1) });
+  for (const [body, cookies] of [[{}, []], [{ again: true }, clearing]]) {
+    assert.deepEqual(await me(`__session=${token}`, body), { status: 401, body: { error: 'signed-out' }, cookies });
+  }
+  for (const createdAt of [new Date(START), new Date(START - 1)]) {
+    await store.set('people', ANNA, { createdAt });
+    assert.equal((await me(`__session=${token}`)).status, 200, createdAt.toISOString());
+  }
 });
 
 test('a value that a new one has replaced is ended once the new one has been used', async () => {

@@ -15,7 +15,7 @@ const { copy } = config;
 const local = copy.name === 'local';
 const log = createLog((line) => process.stdout.write(`${line}\n`));
 const store = local ? createMemoryStore() : createFirestoreStore({ projectId: config.project, databaseId: config.database });
-const app = createService({
+const { app, resume } = createService({
   copy,
   store,
   providers: createProviders({ copy, keys: config.keys }),
@@ -28,5 +28,7 @@ const server = createServer(app);
 server.listen({ port: config.port, ...(local && { host: '127.0.0.1' }) }, () => {
   const { port, address } = server.address();
   log.line('listening', { port, address, copy: copy.name, store: store.kind });
+  // Not waited for: a deletion that stopped half way does not make the start any slower.
+  resume();
 });
 process.on('SIGTERM', () => server.close());

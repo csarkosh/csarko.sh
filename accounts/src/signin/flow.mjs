@@ -1,7 +1,7 @@
 /**
  * flow.mjs: a whole sign-in: the start, the way back from Google, and the finish. A session goes only
  * to the browser that holds both the value it kept and the value the way back was given. Whatever
- * does not check out changes nothing.
+ * does not check out changes nothing. The finish stores everything in one transaction.
  */
 
 import { TERMS_VERSION } from '../../copies.mjs';
@@ -9,7 +9,7 @@ import { allCountries, mayHaveAccount, recordStart } from '../../countries.mjs';
 import { chapterOk, titleOf } from '../../titles.mjs';
 import { hintCookie, sessionCookie } from '../cookies.mjs';
 import { Refusal } from '../http.mjs';
-import { accountNumber, letterOf } from '../people.mjs';
+import { letterOf } from '../people.mjs';
 import { createAttempts, hashOf, isValue } from './attempts.mjs';
 import { SignInError } from './token.mjs';
 
@@ -44,7 +44,7 @@ function newPerson(form, headers, switches) {
   return { country, terms, record: start === 'on' ? record !== false : start === 'ask' && record === true };
 }
 
-export function createFlow({ copy, store, providers, sessions, people, switches, log, now = Date.now }) {
+export function createFlow({ copy, store, providers, sessions, people, deletions, switches, log, now = Date.now }) {
   const attempts = createAttempts({ store, now });
 
   // Goal to (attempt, person) => the address the page goes on to.
@@ -64,15 +64,19 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     return done(attempt, person);
   }
 
-  // Marks the attempt used, once, in one transaction with whatever `write` does, and gives the
-  // person `write` gave. Null when another call was first.
-  function spend(id, write) {
+  // The finish, in one transaction, so that no deletion comes between its steps and each document is
+  // written once: the attempt, the account that `settle` gives, the session and the used attempt. Null
+  // when another call used the attempt first.
+  function spend(id, settle, { keep, from }) {
     return store.run(async (t) => {
       const attempt = await attempts.read(id, t);
       if (!attempt || attempt.usedAt) return null;
-      const person = await write(t);
+      const person = await settle(t);
+      // The account is being deleted, or is gone. Thrown in here, so that nothing is stored.
+      if (!person) throw late();
+      const { token } = await sessions.start(person.number, { how: 'google', keep, from }, t);
       attempts.use(t, id, attempt, person.number);
-      return person;
+      return { person, token };
     });
   }
 
@@ -127,6 +131,9 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
       if (!attempts.mayTry(state, attempt)) return toSignIn('late');
 
       const who = await providers.google.finish({ code, verifier: attempt.verifier, nonce: attempt.nonce });
+      // An account that is being deleted goes first, so that this sign-in does not meet what is left of it.
+      const known = await people.find(who);
+      if (known) await deletions.finish(known.number);
       const v = await attempts.answer(state, 'google', who);
       if (!v) return toSignIn('late');
       log.line('return', { ...about, result: 'ok' });
@@ -138,9 +145,8 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     }
   };
 
-  // Done, with a new value for the session, which every sign-in gives, and the mark that goes with it.
-  async function welcome(attempt, person, { keep, from }) {
-    const { token } = await sessions.start(person.number, { how: 'google', keep, from });
+  // Done, with the new value for the session, which every sign-in gives, and the mark that goes with it.
+  function welcome(attempt, { person, token }, keep) {
     const hint = { letter: letterOf(person), record: person.record, n: person.n, keep };
     return { ...done(attempt, person), cookies: [sessionCookie(token, { keep }), hintCookie(copy, hint)] };
   }
@@ -159,32 +165,25 @@ export function createFlow({ copy, store, providers, sessions, people, switches,
     const rules = await switches.read();
     if (copy.listedOnly && !rules.people.includes(number)) throw new Refusal(403, 'not-listed', { extra: { number } });
 
+    // Which account this is for, asked in the transaction, and how its session is kept.
+    let settle;
+    let keep = attempt.keep;
     if (NEEDS_SESSION.has(attempt.goal)) {
       if (!person) throw new Refusal(401, 'signed-out');
       if (number !== attempt.whose || person.number !== attempt.whose) throw new Refusal(409, 'other-account');
-      if (!await spend(id, async () => person)) return again(await attempts.read(id), person);
       // Nothing on the account changes. The session is kept as the one it replaces was.
-      return welcome(attempt, person, { keep: session.keep, from: session.id });
+      settle = (t) => people.read(number, t);
+      keep = session.keep;
+    } else if (known) {
+      settle = (t) => people.join(number, who, t);
+    } else {
+      if (form === undefined || form === null) return { body: { new: true, provider: who.provider, email: who.email } };
+      const fields = newPerson(form, headers, rules);
+      settle = (t) => people.create(who, fields, t);
     }
-
-    if (!known && (form === undefined || form === null)) {
-      return { body: { new: true, provider: who.provider, email: who.email } };
-    }
-    const fields = known ? null : newPerson(form, headers, rules);
-    const spent = await spend(id, async (t) => {
-      const found = known ? await people.join(known.number, who, t) : await people.create(who, fields, t);
-      // The account was deleted meanwhile. Thrown in here, so that nothing is stored.
-      if (!found) throw late();
-      return found;
-    });
-    if (!spent) return again(await attempts.read(id), person);
-
-    // An address can change at Google. Only an account that goes by the ID follows it: any other
-    // keeps the address it was made with.
-    const byId = spent.number === accountNumber('google', who.sub);
-    const signedIn = await people.touch(spent.number, byId ? { email: who.email } : {});
-    if (!signedIn) throw late(); // the account was deleted meanwhile
-    return welcome(attempt, signedIn, { keep: attempt.keep, from: session?.id ?? null });
+    const signedIn = await spend(id, settle, { keep, from: session?.id ?? null });
+    if (!signedIn) return again(await attempts.read(id), person);
+    return welcome(attempt, signedIn, keep);
   }
 
   // One line for each call, with nothing of the person or the title in it.

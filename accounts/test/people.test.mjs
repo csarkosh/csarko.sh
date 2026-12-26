@@ -2,7 +2,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { accountNumber, createPeople, letterOf, nextCounter } from '../src/people.mjs';
+import { accountNumber, createPeople, isAccountNumber, letterOf, nextCounter } from '../src/people.mjs';
 import { createMemoryStore } from '../src/store.mjs';
 
 const ADA_ID = '100000000000000000001';
@@ -30,6 +30,14 @@ const rows = async (name) => {
   return found;
 };
 const everything = () => Promise.all(['people', 'identities'].map(rows));
+const read = (number) => store.run((t) => people.read(number, t));
+const change = (number, changes) => store.run(async (t) => {
+  const person = await people.read(number, t);
+  return person && people.change(t, person, changes);
+});
+const deletionOf = (number, done) => store.set('deletions', number, {
+  askedAt: new Date(clock), by: 'x', done, endsAt: null,
+});
 
 beforeEach(() => {
   clock = Date.UTC(2027, 0, 1);
@@ -116,7 +124,7 @@ test('a second ID at Google with the same proven address joins the account: both
   const found = await people.find(second);
   assert.equal(found.number, CLEO_NUMBER);
   const joined = await join(found.number, second);
-  assert.deepEqual(joined, found, 'the account is as it was');
+  assert.deepEqual(joined, { ...found, n: clock / 1000 }, 'the account is as it was, with the counter moved on');
   assert.deepEqual(await store.get('identities', rowId('google', OTHER_ID)), { person: CLEO_NUMBER, kind: 'google', at: new Date(clock) });
   // Each ID by itself.
   for (const sub of [CLEO_ID, OTHER_ID]) assert.equal((await people.find({ ...CLEO, sub, key: null })).number, CLEO_NUMBER);
@@ -179,51 +187,136 @@ test('join to an account that is gone, or to another, gives null and writes noth
   assert.deepEqual(await everything(), stored);
 });
 
-// A deletion goes by the age of a row, so that a way in that is older than it is removed.
-test('join leaves a row that is right already untouched, its time included', async () => {
-  await create(CLEO);
-  const stored = await everything();
+test('join leaves a row that is right already untouched, its time included, and moves the counter on', async () => {
+  const made = await create(CLEO);
+  const [[person], identities] = await everything();
   clock += 60_000;
-  assert.equal((await join(CLEO_NUMBER, CLEO)).number, CLEO_NUMBER);
-  assert.deepEqual(await everything(), stored);
+  assert.deepEqual(await join(CLEO_NUMBER, CLEO), { ...made, n: clock / 1000 });
+  assert.deepEqual(await everything(), [[{ ...person, n: clock / 1000 }], identities]);
 });
 
-test('somebody who is there already is left as they are', async () => {
+test('somebody who is there already is left as they are, and signed in', async () => {
   const first = await create(CLEO);
   clock += 60_000;
   const again = { ...CLEO, email: 'cleo+x@gmail.com' };
-  assert.deepEqual(await create(again, { country: 'DE', terms: 'draft', record: false }), first);
+  const made = await create(again, { country: 'DE', terms: 'draft', record: false });
+  assert.deepEqual(made, { ...first, n: clock / 1000 });
   assert.equal((await rows('people')).length, 1);
 });
 
+// The one that came second is signed in to what the first made, which moves the counter on.
+const madeAndJoined = (both) => both.toSorted((a, b) => a.n - b.n);
+
 test('two creations at once make one account', async () => {
-  const [one, two] = await Promise.all([create(ADA), create(ADA, { ...FIELDS, country: 'DE' })]);
-  assert.deepEqual(one, two);
+  const [made, joined] = madeAndJoined(await Promise.all([create(ADA), create(ADA, { ...FIELDS, country: 'DE' })]));
+  assert.deepEqual(joined, { ...made, n: made.n + 1 });
   assert.equal((await rows('people')).length, 1);
   assert.equal((await rows('identities')).length, 1);
 });
 
 test('two creations at once with two IDs and one address make one account that both IDs lead to', async () => {
   const second = { ...CLEO, sub: OTHER_ID };
-  const [one, two] = await Promise.all([create(CLEO), create(second)]);
-  assert.deepEqual(one, two);
+  const [made, joined] = madeAndJoined(await Promise.all([create(CLEO), create(second)]));
+  assert.deepEqual(joined, { ...made, n: made.n + 1 });
   assert.equal((await rows('people')).length, 1);
   for (const sub of [CLEO_ID, OTHER_ID]) assert.equal((await people.find({ ...CLEO, sub, key: null })).number, CLEO_NUMBER);
   assert.deepEqual(await people.waysOf(CLEO_NUMBER), ['google', 'address']);
 });
 
-test('a change always moves the counter on', async () => {
+test('a change always moves the counter on, and writes without reading', async () => {
   const made = await create(ADA);
-  const changed = await people.touch(ADA_NUMBER, { email: null });
+  const changed = await change(ADA_NUMBER, { email: null });
   assert.deepEqual(changed, { ...made, email: null, n: made.n + 1 });
   clock += 60_000;
-  assert.equal((await people.touch(ADA_NUMBER, {})).n, clock / 1000);
-  assert.equal((await store.get('people', ADA_NUMBER)).n, clock / 1000);
+  // A transaction that may not read any more: `change` asks for nothing.
+  const next = await store.run(async (t) => {
+    t.set('other', 'row', {});
+    return people.change(t, changed, {});
+  });
+  assert.deepEqual(next, { ...changed, n: clock / 1000 });
+  const { number, ...stored } = next;
+  assert.deepEqual(await store.get('people', number), stored);
 });
 
-test('a change to nobody writes nothing', async () => {
-  assert.equal(await people.touch(ADA_NUMBER, { email: null }), null);
-  assert.deepEqual(await rows('people'), []);
+test('read gives the account with its number, and null when nobody is there or it is being deleted', async () => {
+  assert.equal(await read(ADA_NUMBER), null);
+  assert.equal(await people.read(ADA_NUMBER), null);
+  const made = await create(ADA);
+  assert.deepEqual(await read(ADA_NUMBER), made);
+  assert.deepEqual(await people.read(ADA_NUMBER), made);
+  await deletionOf(ADA_NUMBER, false);
+  assert.equal(await read(ADA_NUMBER), null);
+  assert.equal(await people.read(ADA_NUMBER), null);
+  await deletionOf(ADA_NUMBER, true);
+  assert.deepEqual(await read(ADA_NUMBER), made, 'a deletion that is done holds nothing back');
+});
+
+test('while an account is being deleted, join and create give null and write nothing', async () => {
+  await create(CLEO);
+  await deletionOf(CLEO_NUMBER, false);
+  await deletionOf(ADA_NUMBER, false); // and of one that nobody is found for
+  const stored = await everything();
+  clock += 60_000;
+  assert.equal(await join(CLEO_NUMBER, CLEO), null);
+  assert.equal(await join(CLEO_NUMBER, { ...CLEO, sub: OTHER_ID }), null);
+  assert.equal(await create(CLEO), null);
+  assert.equal(await create(ADA), null);
+  assert.deepEqual(await everything(), stored);
+});
+
+test('signing in follows a new address at Google only where the account goes by the ID', async () => {
+  await create(ADA);
+  await create(CLEO);
+  assert.equal((await join(ADA_NUMBER, { ...ADA, email: 'ada@example.net' })).email, 'ada@example.net');
+  assert.equal((await store.get('people', ADA_NUMBER)).email, 'ada@example.net');
+  assert.equal((await join(CLEO_NUMBER, { ...CLEO, email: 'clea@gmail.com' })).email, CLEO.email);
+  assert.equal((await store.get('people', CLEO_NUMBER)).email, CLEO.email);
+});
+
+test('the person and the ways in get one and the same time', async () => {
+  const ticking = createPeople({ store, now: () => (clock += 1) });
+  await store.run((t) => ticking.create(CLEO, FIELDS, t));
+  const [[person], identities] = await everything();
+  const times = [person.createdAt, person.termsAt, person.recordAt, ...identities.map((row) => row.at)];
+  assert.equal(new Set(times.map(Number)).size, 1);
+});
+
+test('a way in that is older than its account opens nothing, and join writes it anew', async () => {
+  await create(CLEO);
+  const stale = { person: CLEO_NUMBER, kind: 'google', at: new Date(clock - 1) };
+  await store.set('identities', rowId('google', OTHER_ID), stale);
+  const second = { ...CLEO, sub: OTHER_ID };
+  assert.equal(await people.find({ ...second, key: null }), null);
+  // The address still leads there, and signing in with it makes the ID's row the account's own.
+  assert.equal((await people.find(second)).number, CLEO_NUMBER);
+  clock += 60_000;
+  await join(CLEO_NUMBER, second);
+  assert.deepEqual(await store.get('identities', rowId('google', OTHER_ID)), { ...stale, at: new Date(clock) });
+  assert.equal((await people.find({ ...second, key: null })).number, CLEO_NUMBER);
+});
+
+test('a way in or an account without its time is not older', async () => {
+  const way = rowId('google', ADA_ID);
+  for (const [at, createdAt] of [[undefined, new Date(clock)], [new Date(clock), undefined], [undefined, undefined]]) {
+    await store.set('people', ADA_NUMBER, { email: null, n: 1, ...(createdAt && { createdAt }) });
+    await store.set('identities', way, { person: ADA_NUMBER, kind: 'google', ...(at && { at }) });
+    const stored = await store.get('identities', way);
+    assert.equal((await people.find(ADA)).number, ADA_NUMBER);
+    assert.equal((await join(ADA_NUMBER, ADA)).number, ADA_NUMBER);
+    assert.deepEqual(await store.get('identities', way), stored);
+  }
+});
+
+test('an account number has the shape that accountNumber gives, and nothing else has', () => {
+  for (let i = 0; i < 500; i += 1) assert.ok(isAccountNumber(accountNumber('google', String(i))), String(i));
+  assert.ok(isAccountNumber(ADA_NUMBER));
+  for (const text of [
+    '', ADA_NUMBER.toUpperCase(), ADA_NUMBER.replaceAll('-', ''), `${ADA_NUMBER}-abcd`, `${ADA_NUMBER}.record`,
+    `${ADA_NUMBER}\n`, `a/${ADA_NUMBER}`, 'xrpk-wgnb-nd9m-vywi', 'xrpk-wgnb-nd9m-vywl', 'xrpk-wgnb-nd9m-vywo',
+    'xrpk-wgnb-nd9m-vywu', 'xrpk-wgnb-nd9m', null, undefined, 5, [ADA_NUMBER],
+  ]) {
+    assert.equal(isAccountNumber(text), false, JSON.stringify(text));
+  }
 });
 
 // The account goes after a transaction has read it and before its writes land.
@@ -253,7 +346,12 @@ test('an account that goes while somebody joins it: null, and no way in is left'
 
 test('an account that goes while it is changed: null, and it does not come back', async () => {
   await create(ADA);
-  const overtaken = createPeople({ store: goesMeanwhile(ADA_NUMBER), now });
-  assert.equal(await overtaken.touch(ADA_NUMBER, { email: null }), null);
+  const meanwhile = goesMeanwhile(ADA_NUMBER);
+  const overtaken = createPeople({ store: meanwhile, now });
+  const changed = await meanwhile.run(async (t) => {
+    const person = await overtaken.read(ADA_NUMBER, t);
+    return person && overtaken.change(t, person, { email: null });
+  });
+  assert.equal(changed, null);
   assert.deepEqual(await everything(), [[], []]);
 });

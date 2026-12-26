@@ -185,6 +185,30 @@ export function storeContract(label, makeStore, { skip } = {}) {
       assert.deepEqual((await all(store, name)).map((row) => row.id), ['other']);
     });
 
+    test('removeWhere with still asks after the rows are found, and removes nothing where it says no', async () => {
+      const name = collection();
+      const ids = async () => (await all(store, name)).map((row) => row.id);
+      await store.set(name, 'a', { person: 'p' });
+      await store.set(name, 'b', { person: 'p' });
+      let asked = 0;
+      // Waited for: a promise of a no is a no.
+      const no = async () => {
+        asked += 1;
+        assert.deepEqual(await ids(), ['a', 'b'], 'nothing has gone yet');
+        return null;
+      };
+      assert.equal(await store.removeWhere(name, 'person', 'p', { still: no }), 0);
+      assert.equal(asked, 1);
+      assert.deepEqual(await ids(), ['a', 'b']);
+      // A row that comes while it is asked is not among those that were found.
+      const yes = async () => {
+        await store.set(name, 'c', { person: 'p' });
+        return true;
+      };
+      assert.equal(await store.removeWhere(name, 'person', 'p', { still: yes }), 2);
+      assert.deepEqual(await ids(), ['c']);
+    });
+
     test('each passes 650 documents once each', async () => {
       const name = collection();
       const ids = Array.from({ length: 650 }, (_, i) => `d${String(i).padStart(3, '0')}`);

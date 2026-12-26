@@ -12,8 +12,8 @@
 
 import { once } from 'node:events';
 import http from 'node:http';
-import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
+import './login.mjs';
 
 // 'reads' has to be answered within it, also on a busy computer.
 const TIMEOUT = 2000;
@@ -21,13 +21,6 @@ const [mode] = process.argv.slice(2);
 
 const strays = [];
 process.on('unhandledRejection', (error) => strays.push(String(error)));
-
-// The login, which the client asks for even here.
-const { GoogleAuth, PassThroughClient } = createRequire(import.meta.url)('google-auth-library');
-const login = new PassThroughClient();
-GoogleAuth.prototype.getClient = async () => login;
-GoogleAuth.prototype.getRequestHeaders = async () => login.getRequestHeaders();
-GoogleAuth.prototype.getUniverseDomain = async () => 'googleapis.com';
 
 const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
 const at = '2027-01-01T00:00:00Z';

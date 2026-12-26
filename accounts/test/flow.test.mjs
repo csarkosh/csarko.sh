@@ -8,10 +8,12 @@ import { runInNewContext } from 'node:vm';
 import { startLocal } from '../dev.mjs';
 import { accountNumber } from '../src/people.mjs';
 import { createAttempts } from '../src/signin/attempts.mjs';
-import { FORM, SUBS, cookiesSet, createBrowser, freePort, goAndReturn, leave, newKept, signIn } from './helpers.mjs';
+import {
+  FORM, SUBS, atCall, cookiesSet, createBrowser, freePort, goAndReturn, leave, newKept, signIn,
+} from './helpers.mjs';
 
 const MINUTE = 60_000;
-const COLLECTIONS = ['attempts', 'identities', 'people', 'sessions', 'switches'];
+const COLLECTIONS = ['attempts', 'identities', 'people', 'sessions', 'switches', 'deletions', 'activity'];
 const ADA = accountNumber('google', SUBS.Ada);
 const BEN = accountNumber('google', SUBS.Ben);
 const CLEO = accountNumber('address', 'cleo@gmail.com'); // Google runs her mailbox, so she goes by it
@@ -684,7 +686,7 @@ test('an account that is deleted while its person signs in is late, with no sess
   assert.deepEqual(answered(answer), late);
   assert.deepEqual(answer.cookies, []);
   // The attempt has not been used, and nothing else is written either.
-  assert.deepEqual(await everything(), [attempts, identities, [], sessions, []]);
+  assert.deepEqual(await everything(), [attempts, identities, [], sessions, [], [], []]);
 });
 
 test('an account that create finds, and that is deleted before it is taken, is late, with no session', async () => {
@@ -706,22 +708,66 @@ test('an account that create finds, and that is deleted before it is taken, is l
   assert.deepEqual(await everything(), stored);
 });
 
-test('an account that is deleted just after the attempt is used is late, with no session', async () => {
-  await signIn(browser());
-  const sessions = await rows('sessions');
-  const ada = browser();
-  const { what } = await goAndReturn(ada);
-  const run = local.store.run;
-  local.store.run = async (fn) => {
-    const result = await run(fn);
-    if (result?.number === ADA) await local.store.remove('people', ADA);
-    return result;
-  };
-  const answer = await ada.call('/api/finish', what).finally(() => { local.store.run = run; });
-  assert.deepEqual(answered(answer), late);
-  assert.deepEqual(answer.cookies, []);
-  assert.deepEqual(await rows('people'), []);
-  assert.deepEqual(await rows('sessions'), sessions);
+// Every write while `call` runs: a list for each transaction, and what is written outside of one.
+async function writesOf(call) {
+  const { run, set, remove } = local.store;
+  const transactions = [];
+  const outside = [];
+  local.store.run = (fn) => run((t) => {
+    const writes = [];
+    transactions.push(writes);
+    return fn({
+      ...t,
+      set: (name, id, doc) => { writes.push(`${name}/${id}`); t.set(name, id, doc); },
+      remove: (name, id) => { writes.push(`${name}/${id}`); t.remove(name, id); },
+    });
+  });
+  local.store.set = (name, id, doc) => { outside.push(name); return set(name, id, doc); };
+  local.store.remove = (name, id) => { outside.push(name); return remove(name, id); };
+  const answer = await call().finally(() => Object.assign(local.store, { run, set, remove }));
+  return { answer, outside, transactions: transactions.filter((writes) => writes.length > 0) };
+}
+
+// So that no deletion comes between its steps, and a finish that fails can be asked for again.
+test('a finish stores everything in one transaction, each document once, and nothing when it fails', async () => {
+  for (const [what, documents, calls] of [
+    ['a new person', ['attempts', 'identities', 'people', 'sessions'], 7],
+    ['a known one', ['attempts', 'people', 'sessions'], 12],
+    ['to delete', ['attempts', 'sessions'], 10],
+  ]) {
+    const goal = what === 'to delete' ? 'delete' : 'profile';
+    // Ada's way back from Google, ready to be finished.
+    const ready = async () => {
+      await wipe(local);
+      clock += MINUTE; // past what the switches are kept, so that every finish asks the same
+      const ada = browser();
+      if (what !== 'a new person') await signIn(ada);
+      clock += MINUTE;
+      const { what: sent } = await goAndReturn(ada, { goal });
+      return () => ada.call('/api/finish', { ...sent, form: FORM });
+    };
+
+    let n = 1;
+    for (; ; n += 1) {
+      const finish = await ready();
+      const stored = await everything();
+      const fails = atCall(local.store, { at: n, act: () => { throw new TypeError('no database'); } });
+      const answer = await finish().finally(fails.undo);
+      if (n > fails.calls()) break;
+      assert.deepEqual(answered(answer), [500, { error: 'trouble' }], `${what} ${n}`);
+      assert.deepEqual(answer.cookies, []);
+      assert.deepEqual(await everything(), stored, `${what} ${n}`);
+    }
+    assert.equal(n - 1, calls, `the calls of a finish, ${what}`);
+
+    const finish = await ready();
+    const { answer, outside, transactions } = await writesOf(finish);
+    assert.equal(answer.body.done, true, what);
+    assert.deepEqual(outside, [], what);
+    assert.equal(transactions.length, 1, what);
+    assert.deepEqual(transactions[0].map((each) => each.split('/')[0]).sort(), documents, what);
+    assert.equal(new Set(transactions[0]).size, transactions[0].length, what);
+  }
 });
 
 test('a form that does not pass stores nothing', async () => {
