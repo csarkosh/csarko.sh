@@ -46,6 +46,14 @@ export function storeContract(label, makeStore, { skip } = {}) {
       assert.equal(await store.get(name, 'a'), null);
     });
 
+    test('list finds a field that is false, and no row without that field', async () => {
+      const name = collection();
+      await store.set(name, 'over', { done: true });
+      await store.set(name, 'open', { done: false });
+      await store.set(name, 'other', { size: 0 });
+      assert.deepEqual(await store.list(name, 'done', false), [{ id: 'open', done: false }]);
+    });
+
     test('what a caller gives and gets is a copy', async () => {
       const name = collection();
       const given = { inner: { words: ['one'] }, at: new Date(1000) };
@@ -280,6 +288,27 @@ export function storeContract(label, makeStore, { skip } = {}) {
         assert.deepEqual(await store.get(name, id), { n: 2 }, id);
         assert.ok(runs >= 3, `${id}: ran ${runs} times`);
       }
+    });
+
+    test('of two runs that each write a row unless the other has written its own, only one does', async () => {
+      const name = collection();
+      let readers = 0;
+      let release;
+      const bothHaveRead = new Promise((resolve) => { release = resolve; });
+      // As a sign-in and a deletion do. Neither writes what the other writes: only the reads can keep them apart.
+      const unless = (theirs, mine) => store.run(async (t) => {
+        const found = await t.get(name, theirs);
+        readers += 1;
+        if (readers === 2) release();
+        await bothHaveRead;
+        if (found) return false;
+        t.set(name, mine, { n: 1 });
+        return true;
+      });
+      const wrote = await Promise.all([unless('deletion', 'person'), unless('person', 'deletion')]);
+      assert.deepEqual(wrote.toSorted(), [false, true]);
+      assert.deepEqual((await all(store, name)).map((row) => row.id), [wrote[0] ? 'person' : 'deletion']);
+      assert.equal(readers, 3, 'the other one ran again');
     });
   });
 }
