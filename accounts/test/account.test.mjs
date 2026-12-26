@@ -63,8 +63,9 @@ const DONE = [200, { done: true }];
 const SIGNED_OUT = [401, { error: 'signed-out' }];
 const TROUBLE = [500, { error: 'trouble' }];
 const cleared = (name) => clearAll(copyOf('local'), `/api/${name}`);
-// Ada's mark, in a browser that was not asked to keep her signed in.
-const mark = (on, n) => `cs_account_local=A.${on}.${n}; Domain=csarko.localhost; Path=/; Secure; SameSite=Lax`;
+// The mark: Ada's, in a browser that was not asked to keep her signed in, where nothing else is said.
+const mark = (on, n, { letter = 'A', keep = false } = {}) => (`cs_account_local=${letter}.${on}.${n}; `
+  + `Domain=csarko.localhost; Path=/; ${keep ? 'Max-Age=15552000; ' : ''}Secure; SameSite=Lax`);
 const person = (number) => local.store.get('people', number);
 const recordRow = (number) => local.store.get('deletions', `${number}.record`);
 const iso = (at) => new Date(at).toISOString();
@@ -78,15 +79,16 @@ test('me renews once in 24 hours, only from the account pages, and then sends th
   const { n } = await person(ADA);
   const both = [
     `__session=${session}; Path=/; Max-Age=15552000; Secure; HttpOnly; SameSite=Lax`,
-    `cs_account_local=A.0.${n}; Domain=csarko.localhost; Path=/; Max-Age=15552000; Secure; SameSite=Lax`,
+    mark(0, n, { keep: true }),
   ];
+  const markAlone = both.slice(1);
   const me = async () => {
     const answer = await call(browser, 'me');
     assert.equal(answer.status, 200);
     return answer.cookies;
   };
   clock += DAY - 1;
-  assert.deepEqual(await me(), []);
+  assert.deepEqual(await me(), markAlone);
   assert.deepEqual(await row(), signedIn);
 
   clock += 1;
@@ -97,7 +99,7 @@ test('me renews once in 24 hours, only from the account pages, and then sends th
   assert.deepEqual(await row(), signedIn);
   assert.deepEqual(await me(), both);
   assert.deepEqual(await row(), { ...signedIn, endsAt: new Date(clock + 180 * DAY), renewedAt: new Date(clock) });
-  assert.deepEqual(await me(), []);
+  assert.deepEqual(await me(), markAlone);
   clock += DAY;
   assert.deepEqual(await me(), both);
 
@@ -105,7 +107,7 @@ test('me renews once in 24 hours, only from the account pages, and then sends th
   const short = await local.store.get('sessions', ben.asks.by);
   clock += DAY;
   const later = await call(ben.browser, 'me');
-  assert.deepEqual([later.status, later.cookies], [200, []]);
+  assert.deepEqual([later.status, later.cookies], [200, [mark(0, (await person(BEN)).n, { letter: 'B' })]]);
   assert.deepEqual(await local.store.get('sessions', ben.asks.by), short);
 });
 
@@ -324,10 +326,24 @@ test('me says who it is, since when, and when this browser signed in', async () 
     signedInAt: iso(at),
   });
   const onPhone = await call(phone, 'me');
-  assert.deepEqual([onPhone.status, onPhone.body, onPhone.cookies], [200, expected(clock, true), []]);
+  const marked = [mark(0, (await person(CLEO)).n, { letter: 'C' })];
+  assert.deepEqual([onPhone.status, onPhone.body, onPhone.cookies], [200, expected(clock, true), marked]);
   assert.deepEqual((await call(laptop.browser, 'me')).body, expected(made, false));
   assert.deepEqual(answered(await call(createBrowser(local.origin), 'me')), SIGNED_OUT);
   assert.deepEqual(local.lines, []);
+});
+
+test('me brings the mark of this browser up to date', async () => {
+  const laptop = await member('Ada', ADA);
+  const phone = createBrowser(local.origin);
+  await signIn(phone, { person: 'Ada' });
+  clock += MINUTE;
+  assert.equal((await change(laptop, { record: true })).status, 200);
+  assert.match(phone.cookie('cs_account_local'), /^A\.0\./);
+  const { n } = await person(ADA);
+  const answer = await call(phone, 'me');
+  assert.deepEqual([answer.body.person.record, answer.cookies], [true, [mark(1, n)]]);
+  assert.equal(phone.cookie('cs_account_local'), `A.1.${n}`);
 });
 
 test('settings takes exactly one of its three fields, and only values it knows', async () => {
@@ -846,6 +862,36 @@ test('a renewal at every call of a deletion brings no session back', async () =>
     }
   }
   assert.deepEqual(runs, [2 * 11, 2 * 5]);
+});
+
+test('a renewal that crosses with signing out or a deletion puts the session back only where it was stored '
+  + 'first', async () => {
+  let runs = 0;
+  const putBack = [];
+  for (const what of ['signout', 'delete']) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `${what} ${side} call ${n}`;
+        await anew();
+        const cleo = await member('Cleo', CLEO);
+        const phone = createBrowser(local.origin);
+        await signIn(phone, { person: 'Cleo', keep: true });
+        clock += DAY;
+        const act = what === 'signout' ? () => call(phone, 'signout') : () => deletions.ask(CLEO, cleo.asks);
+        const spy = atCall(local.store, { at: n, side, tick, act });
+        const answer = await call(phone, 'me').finally(spy.undo);
+        if (n > spy.calls()) break;
+        runs += 1;
+        if (!answer.cookies.some((line) => line.startsWith('__session='))) continue;
+        putBack.push(at);
+        // What is put back opens nothing.
+        assert.equal(await opens(phone.cookie('__session')), 401, at);
+      }
+    }
+  }
+  // The renewal is the last of the five calls that `me` makes to the database.
+  assert.deepEqual(putBack, ['signout after call 5', 'delete after call 5']);
+  assert.equal(runs, 2 * 2 * 5);
 });
 
 test('settings, signout, delete and download write one line each with the result alone, and me writes '

@@ -30,8 +30,8 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
     cookies: body.again === true ? clearAll(copy, path) : [],
   });
 
-  // The values of the session cookie. Where a route has a session, there is exactly one.
-  const sessionValues = ({ headers }) => readCookies(headers.cookie, SESSION_COOKIE);
+  // The value of the session cookie, if there is one. Two are refused before a route runs.
+  const sessionValue = ({ headers }) => readCookies(headers.cookie, SESSION_COOKIE)[0];
 
   // A page can still show the account of before, after somebody else has signed in in the same browser. So
   // whatever acts on the account names the one it shows.
@@ -53,10 +53,13 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
 
   async function me(call) {
     const { person, session } = call;
-    const [token] = sessionValues(call);
+    const body = await answerFor(person, session);
+    // Renewed last, so that nothing is waited for between the renewal and the answer with its cookie. The
+    // mark goes out every time: another browser may have changed what it says.
+    const token = sessionValue(call);
     const renewed = await sessions.renew(session, token);
-    const cookies = renewed ? signedInCookies(copy, person, token, session) : [];
-    return { body: await answerFor(person, session), cookies };
+    const cookies = renewed ? signedInCookies(copy, person, token, session) : [markOf(copy, person, session)];
+    return { body, cookies };
   }
 
   async function settings(call) {
@@ -98,7 +101,7 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
     // Without a session there is nothing to end here, and nothing says whose the other sessions are.
     if (!person && everywhere) throw signedOut(call);
     if (everywhere) sameAccount(call);
-    if (person) await (everywhere ? sessions.endAll(person.number) : sessions.end(sessionValues(call)[0]));
+    if (person) await (everywhere ? sessions.endAll(person.number) : sessions.end(sessionValue(call)));
     return { body: { done: true }, cookies: clearAll(copy, path) };
   }
 
@@ -116,8 +119,8 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
       return { by: session.id, createdAt: person.createdAt };
     }
     // It may be the browser that asked before, whose session went first: its cookie still says which it was.
-    const [value, ...more] = sessionValues(call);
-    return value && !more.length && isAccountNumber(body.number) ? { by: idOf(value) } : null;
+    const value = sessionValue(call);
+    return value && isAccountNumber(body.number) ? { by: idOf(value) } : null;
   }
 
   async function remove(call) {

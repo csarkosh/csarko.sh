@@ -204,7 +204,10 @@ export function createBrowser(origin) {
       location: answer.headers.location ?? null,
       cookies: set,
     };
-    if (set.length) cookiesSet.push({ method, path: url.pathname, status: answer.status, body: result.body });
+    if (set.length) {
+      const names = set.map((line) => line.slice(0, line.indexOf('=')));
+      cookiesSet.push({ method, path: url.pathname, status: answer.status, body: result.body, names });
+    }
     return result;
   }
 

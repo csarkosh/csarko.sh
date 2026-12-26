@@ -9,7 +9,7 @@ import { allCountries, mayHaveAccount, recordStart } from '../../countries.mjs';
 import { chapterOk, titleOf } from '../../titles.mjs';
 import { signedInCookies } from '../cookies.mjs';
 import { Refusal } from '../http.mjs';
-import { logged } from '../log.mjs';
+import { kindOf, logged } from '../log.mjs';
 import { createAttempts, hashOf, isValue } from './attempts.mjs';
 import { SignInError } from './token.mjs';
 
@@ -145,7 +145,7 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
       return leadTo('/finish', new URLSearchParams({ a: state, v }));
     } catch (error) {
       if (error instanceof SignInError) return toSignIn(error.why, { step: error.step, detail: error.detail });
-      log.line('crash', { severity: 'ERROR', route: call.path, name: error?.name });
+      log.line('crash', { severity: 'ERROR', route: call.path, ...kindOf(error) });
       return toSignIn('down');
     }
   };

@@ -562,14 +562,15 @@ test('a store that fails during the return leads to why=down, not to an error', 
     const gone = await leave(ada, { title: 'dayhike' });
     local.lines.length = 0;
     const working = local.store[method];
-    local.store[method] = async () => { throw new TypeError('no database for ada@example.com'); };
+    const refusal = Object.assign(new TypeError('no database for ada@example.com'), { code: 14 });
+    local.store[method] = async () => { throw refusal; };
     try {
       const back = await ada.press(gone.page, 'Ada');
       assert.deepEqual([back.status, back.location], [303, signInPage(`why=down${where}`)], method);
     } finally {
       local.store[method] = working;
     }
-    assert.deepEqual(logged()[0], { event: 'crash', route: '/auth/google', name: 'TypeError' });
+    assert.deepEqual(logged()[0], { event: 'crash', route: '/auth/google', name: 'TypeError', code: 14 });
     assert.equal(logged()[1].result, 'down');
     assert.doesNotMatch(local.lines.join('\n'), /example|database/);
   }
@@ -1118,9 +1119,10 @@ test('nothing logged holds a code, a token, an email, a number, a title or an ad
 });
 
 // Last, so that it sees every answer of this file.
-test('a cookie is set by a finished sign-in and by nothing else', () => {
+test('a cookie is set by a finished sign-in, the mark alone by me, and by nothing else', () => {
   assert.ok(cookiesSet.length > 10);
-  for (const { method, path: where, status, body } of cookiesSet) {
-    assert.deepEqual([method, where, status, body.done], ['POST', '/api/finish', 200, true]);
+  for (const { method, path: where, status, body, names } of cookiesSet) {
+    if (where === '/api/me') assert.deepEqual([method, status, names], ['POST', 200, ['cs_account_local']]);
+    else assert.deepEqual([method, where, status, body.done], ['POST', '/api/finish', 200, true]);
   }
 });

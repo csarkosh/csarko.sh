@@ -509,14 +509,17 @@ test('steps from outside run after the sessions and before the activity, with th
 test('a step that fails is one alert with its name and the error\'s name, '
   + 'and nothing else of it is in the log', async () => {
   const ada = await member('Ada', ADA);
-  const orders = async (number) => { throw new TypeError(`no orders of ${number}, ada@example.com`); };
+  const orders = async (number) => {
+    throw Object.assign(new TypeError(`no orders of ${number}, ada@example.com`), { code: 7 });
+  };
   const failing = deletionsWith({ steps: [{ name: 'orders', run: orders }] });
   const alert = (step) => ({ severity: 'ERROR', alert: 'deletion', step, name: 'TypeError' });
+  const refused = { ...alert('orders'), code: 7 };
   await assert.rejects(failing.ask(ADA, ada.asks), TypeError);
-  assert.deepEqual(logged, [alert('orders')]);
+  assert.deepEqual(logged, [refused]);
   await assert.rejects(failing.finish(ADA), TypeError);
   await failing.resume();
-  assert.deepEqual(logged, [alert('orders'), alert('orders'), alert('orders')]);
+  assert.deepEqual(logged, [refused, refused, refused]);
 
   // The steps of its own, each by its name.
   const activity = (name, ...rest) => (name === 'activity' ? STOP() : local.store.removeWhere(name, ...rest));
@@ -548,8 +551,9 @@ test('resume finishes the others when one fails, and never rejects, also when th
   assert.deepEqual(logged, [{ severity: 'ERROR', alert: 'deletion', step: 'sessions', name: 'TypeError' }]);
 
   logged = [];
-  await deletionsWith({ store: { ...local.store, list: async () => STOP() } }).resume();
-  assert.deepEqual(logged, [{ severity: 'ERROR', event: 'crash', route: 'resume', name: 'TypeError' }]);
+  const list = async () => { throw Object.assign(new Error('refused'), { code: 14 }); };
+  await deletionsWith({ store: { ...local.store, list } }).resume();
+  assert.deepEqual(logged, [{ severity: 'ERROR', event: 'crash', route: 'resume', name: 'Error', code: 14 }]);
 });
 
 test('the record: what was recorded goes, the row says when and whether it is off; resume leaves what was '

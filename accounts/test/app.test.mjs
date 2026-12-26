@@ -335,6 +335,16 @@ test('a crash answers 500 and logs no more than the kind of error', async () => 
   assert.equal(answer.status, 500);
   assert.deepEqual(answer.json, { error: 'trouble' });
   assert.deepEqual(lines, [{ severity: 'ERROR', event: 'crash', route: '/api/echo', name: 'TypeError' }]);
+
+  // The database's refusals all have the name "Error": their code, a number, tells them apart. A code that
+  // is text is left out.
+  lines.length = 0;
+  for (const code of [7, 'who@example.com']) {
+    run = () => { throw Object.assign(new Error('who'), { code }); };
+    await post('/api/echo', PAGE);
+  }
+  const crash = { severity: 'ERROR', event: 'crash', route: '/api/echo', name: 'Error' };
+  assert.deepEqual(lines, [{ ...crash, code: 7 }, crash]);
 });
 
 test('a logged route writes one line a call, with its result and what it noted', async () => {

@@ -14,6 +14,13 @@ export function createLog(write) {
   };
 }
 
+// What a line may hold of an error. Every refusal by the database has the name "Error": what tells them
+// apart is `code`, a number. A `code` that is text is left out.
+export const kindOf = (error) => ({
+  name: error?.name,
+  ...(typeof error?.code === 'number' && { code: error.code }),
+});
+
 // One line for each call of a route: its result, and whatever `run` noted in `about`. A crash is logged
 // by the shell.
 export const logged = (log, event, run) => async (call) => {

@@ -2,9 +2,11 @@
  * deletions.mjs: accounts being deleted. A number is made from an address or from Google's ID, so it
  * comes back with the person, and whatever outlived a deletion would belong to the new account. So
  * while a deletion is open nothing is stored for its number: every transaction that stores something
- * for a number asks first.
+ * for a number asks first. (A session's row that it has read may be written again without asking: that
+ * brings no row back.)
  *
- * A run can stop at any call and be run again, several at once too, and no clock is compared. Rows that
+ * A run can stop at any call and be run again, several at once too, and it compares no clock. (`resume`
+ * removes what is left of a record by its time, as the record may be on again since.) Rows that
  * are found, after which the deletion is seen to be still open, belong to the account that goes: each
  * step finds, asks, and only then removes, by name. A session's name never comes back, so removing it
  * late does no harm. The names of the ways in and of the person do, so those go in one transaction,
@@ -16,6 +18,8 @@
  * A row is open while `done` is false, and its `endsAt` null. The database removes a row some time after
  * its `endsAt`.
  */
+
+import { kindOf } from './log.mjs';
 
 const DONE_KEPT = 30 * 24 * 60 * 60 * 1000;
 
@@ -61,7 +65,7 @@ export function createDeletions({ store, now = Date.now, log, steps = [] }) {
     try {
       await work();
     } catch (error) {
-      log.alert('deletion', { step, name: error?.name });
+      log.alert('deletion', { step, ...kindOf(error) });
       throw error;
     }
   }
@@ -129,7 +133,7 @@ export function createDeletions({ store, now = Date.now, log, steps = [] }) {
       try {
         open = await store.list('deletions', 'done', false);
       } catch (error) {
-        log.line('crash', { severity: 'ERROR', route: 'resume', name: error?.name });
+        log.line('crash', { severity: 'ERROR', route: 'resume', ...kindOf(error) });
         return;
       }
       for (const { id, askedAt } of open) {

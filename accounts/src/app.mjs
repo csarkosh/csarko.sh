@@ -13,6 +13,7 @@
  */
 
 import { Refusal, callerOf, edgeOf, readBody, send } from './http.mjs';
+import { kindOf } from './log.mjs';
 
 const MAX_BODY_BYTES = 10_240;
 
@@ -111,7 +112,7 @@ export function createApp({ copy, routes, limits, readPerson = async () => null,
       send(res, result, headers);
     } catch (error) {
       // Only a matched route can get here, so the path is one of the service's own.
-      log.line('crash', { severity: 'ERROR', route: path, name: error?.name });
+      log.line('crash', { severity: 'ERROR', route: path, ...kindOf(error) });
       send(res, { status: 500, body: { error: 'trouble' } }, headers);
     }
   };
