@@ -1,11 +1,13 @@
 /**
  * routes.mjs: what somebody does with their account: see it, change two settings, sign out, take with them
  * what is kept about them, and delete it. A change of the settings is stored in one step, which also asks
- * for what has to be removed of the record. The removal follows, so that one that fails is done later.
+ * for what has to be removed of the record. The removal follows. One that fails is done by the next call of
+ * `settings` that leaves the record off, or when a copy of the service starts.
  */
 
 import { allCountries, mayHaveAccount } from '../../countries.mjs';
 import { SESSION_COOKIE, clearAll, markOf, readCookies, signedInCookies } from '../cookies.mjs';
+import { beingDeleted } from '../deletions.mjs';
 import { Refusal } from '../http.mjs';
 import { logged } from '../log.mjs';
 import { isAccountNumber } from '../people.mjs';
@@ -79,9 +81,12 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
       const leaves = held.record && held.country === 'US' && changes.country !== undefined;
       const on = leaves ? false : record ?? held.record;
       if (on !== held.record) Object.assign(changes, { record: on, recordAt: new Date(now()) });
+      let removes = leaves || record === false || forget === true;
+      // A removal that failed, or that another call is still at, is not done. This call says that the record
+      // is off, so it asks anew and removes the rows itself. Read before anything is written.
+      if (!removes && !on) removes = await beingDeleted(`${number}.record`, t);
       const after = Object.keys(changes).length ? people.change(t, held, changes) : held;
-      const removes = leaves || record === false || forget === true;
-      return { changed: after, askedAt: removes ? deletions.askRecord(t, number, { off: !after.record }) : null };
+      return { changed: after, askedAt: removes ? deletions.askRecord(t, number, { off: !on }) : null };
     });
     if (askedAt) await deletions.removeRecord(number, askedAt);
     return { body: await answerFor(changed, session), cookies: [markOf(copy, changed, session)] };

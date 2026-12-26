@@ -32,10 +32,13 @@ export function createAttempts({ store, now = Date.now, random = randomBytes }) 
     return attempt && attempt.endsAt.getTime() > now() ? attempt : null;
   }
 
-  // The attempt, when this provider may answer it now. A used one names no provider.
-  async function awaiting(id, provider, from) {
-    const attempt = await read(id, from);
-    return attempt?.provider === provider && !attempt.who ? attempt : null;
+  // Whether this provider may answer the attempt now. A used one names no provider.
+  const awaits = (attempt, provider) => attempt?.provider === provider && !attempt.who;
+
+  // The attempt, when this provider may answer it now.
+  async function awaiting(id, provider) {
+    const attempt = await read(id);
+    return awaits(attempt, provider) ? attempt : null;
   }
 
   return {
@@ -72,11 +75,15 @@ export function createAttempts({ store, now = Date.now, random = randomBytes }) 
     /** Notes who came back. Gives the value for the browser that did, or null when it is too late. */
     async answer(id, provider, who) {
       const v = newValue();
+      const vHash = hashOf(v);
       const answered = await store.run(async (t) => {
-        const attempt = await awaiting(id, provider, t);
-        if (!attempt) return false;
+        const attempt = await read(id, t);
+        // The database runs this again when its commit landed and only the answer was lost. An attempt
+        // that holds this value's hash was answered by this call.
+        if (attempt?.vHash === vHash) return true;
+        if (!awaits(attempt, provider)) return false;
         const { nonce, verifier, ...rest } = attempt;
-        t.set('attempts', id, { ...rest, who, vHash: hashOf(v), endsAt: new Date(now() + TO_FINISH) });
+        t.set('attempts', id, { ...rest, who, vHash, endsAt: new Date(now() + TO_FINISH) });
         return true;
       });
       tries.delete(hashOf(id)); // answered, now or before, or over: `awaiting` lets nobody try it again

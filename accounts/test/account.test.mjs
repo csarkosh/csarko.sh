@@ -9,7 +9,9 @@ import { createDeletions } from '../src/deletions.mjs';
 import { createLog } from '../src/log.mjs';
 import { accountNumber } from '../src/people.mjs';
 import { idOf } from '../src/sessions.mjs';
-import { FORM, STOP, SUBS, atCall, createBrowser, freePort, goAndReturn, lookInto, signIn } from './helpers.mjs';
+import {
+  FORM, STOP, SUBS, atCall, createBrowser, freePort, goAndReturn, lookInto, runsAgain, signIn,
+} from './helpers.mjs';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -22,6 +24,8 @@ const RECORDING = { form: { record: true } }; // signs up in the US with the rec
 const IN_GERMANY = { form: { country: 'DE', place: { region: 'DE', zone: 'Europe/Berlin' }, record: true } };
 // One change of each kind that `settings` takes, for somebody in the US with the record on.
 const CHANGES = [{ record: true }, { record: false }, { forget: true }, { country: 'DE' }];
+// Those of them that remove what was recorded.
+const REMOVALS = CHANGES.slice(1);
 
 let clock = Date.now();
 const now = () => clock;
@@ -351,6 +355,14 @@ test('the country it is already changes nothing, also where it is closed now', a
   const same = await change(ada, { country: 'DE' });
   assert.deepEqual([same.status, same.body.person.country, same.cookies], [200, 'DE', [mark(1, n)]]);
   assert.deepEqual(await everything(), held);
+
+  // Nor where the record is off and nothing of it is left to remove.
+  await change(ada, { record: false });
+  clock += MINUTE;
+  const off = await everything();
+  const again = await change(ada, { country: 'DE' });
+  assert.deepEqual([again.status, again.cookies], [200, [mark(0, (await person(ADA)).n)]]);
+  assert.deepEqual(await everything(), off);
 });
 
 test('the record switched on stores the choice and removes nothing; forgetting while it is off leaves '
@@ -405,7 +417,7 @@ test('a change whose removal fails is 500 and stands, and resume() finishes the 
 test('a settings call that fails at any call has stored the change with the removal that belongs to it, or '
   + 'neither', async () => {
   let stops = 0;
-  for (const body of [{ record: false }, { forget: true }, { country: 'DE' }]) {
+  for (const body of REMOVALS) {
     for (const side of ['before', 'after']) {
       for (let n = 1; ; n += 1) {
         const at = `${JSON.stringify(body)} ${side} call ${n}`;
@@ -429,6 +441,82 @@ test('a settings call that fails at any call has stored the change with the remo
     }
   }
   assert.equal(stops, 3 * 2 * 10);
+});
+
+// Nobody calls `resume` here: the call that says the record is off removes what is left of it.
+test('the same settings call again after one that failed at any call removes what was recorded', async () => {
+  let stops = 0;
+  for (const body of REMOVALS) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `${JSON.stringify(body)} ${side} call ${n}`;
+        await anew();
+        const ada = await member('Ada', ADA, RECORDING);
+        const spy = atCall(local.store, { at: n, side, tick, act: STOP });
+        const failed = await change(ada, body).finally(spy.undo);
+        if (n > spy.calls()) break;
+        stops += 1;
+        assert.deepEqual(answered(failed), TROUBLE, at);
+        clock += MINUTE;
+        assert.equal((await change(ada, body)).status, 200, at);
+        assert.deepEqual(await rowsFor('activity', ADA), [], at);
+        assert.equal((await recordRow(ADA)).done, true, at);
+      }
+    }
+  }
+  assert.equal(stops, 3 * 2 * 10);
+});
+
+test('leaving the US twice at once: each answer of 200 comes when the rows are gone', async () => {
+  let runs = 0;
+  // The second runs at every call of the first.
+  for (const side of ['before', 'after']) {
+    for (let n = 1; ; n += 1) {
+      const at = `${side} call ${n}`;
+      await anew();
+      const ada = await member('Ada', ADA, RECORDING);
+      const send = () => holding(ada.session, 'settings', { country: 'DE', number: ADA });
+      let second;
+      let leftThen;
+      const spy = atCall(local.store, {
+        at: n, side, tick,
+        act: async () => {
+          second = await send();
+          leftThen = await rowsFor('activity', ADA);
+        },
+      });
+      const first = await send().finally(spy.undo);
+      if (n > spy.calls()) break;
+      runs += 1;
+      assert.deepEqual([second.status, leftThen], [200, []], at);
+      assert.deepEqual([first.status, await rowsFor('activity', ADA)], [200, []], at);
+    }
+  }
+  assert.equal(runs, 2 * 10);
+});
+
+test('settings and delete whose every step the database runs again do what they say', async () => {
+  for (const body of CHANGES) {
+    const at = JSON.stringify(body);
+    await anew();
+    const ada = await member('Ada', ADA, RECORDING);
+    clock += MINUTE;
+    const again = runsAgain(local.store);
+    const answer = await change(ada, body).finally(again.undo);
+    const country = body.country ?? 'US';
+    const on = body.country ? false : body.record ?? true;
+    const stored = await person(ADA);
+    assert.deepEqual([stored.country, stored.record], [country, on], at);
+    assert.deepEqual([answer.status, answer.body.person?.country, answer.body.person?.record], [200, country, on], at);
+    assert.equal((await rowsFor('activity', ADA)).length, body.record === true ? 1 : 0, at);
+  }
+
+  await anew();
+  const ada = await member('Ada', ADA, RECORDING);
+  const again = runsAgain(local.store);
+  const gone = await call(ada.browser, 'delete', { number: ADA }).finally(again.undo);
+  assert.deepEqual([answered(gone), gone.cookies], [DONE, cleared('delete')]);
+  await assertGone(ADA);
 });
 
 test('two settings at once both count', async () => {

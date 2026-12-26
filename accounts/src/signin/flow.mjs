@@ -68,15 +68,20 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
   // written once: the attempt, the account that `settle` gives, the session and the used attempt. Null
   // when another call used the attempt first.
   function spend(id, settle, { keep, from }) {
+    // What the last run of the function gave. The database runs it again when its commit landed and only
+    // the answer was lost: the attempt is used then, and the session of that run is stored.
+    let last = null;
     return store.run(async (t) => {
       const attempt = await attempts.read(id, t);
-      if (!attempt || attempt.usedAt) return null;
+      if (!attempt) return null;
+      if (attempt.usedAt) return last && await t.get('sessions', last.session) ? last : null;
       const person = await settle(t);
       // The account is being deleted, or is gone. Thrown in here, so that nothing is stored.
       if (!person) throw late();
-      const { token } = await sessions.start(person.number, { how: 'google', keep, from }, t);
+      const { token, session } = await sessions.start(person.number, { how: 'google', keep, from }, t);
       attempts.use(t, id, attempt, person.number);
-      return { person, token };
+      last = { person, token, session: session.id };
+      return last;
     });
   }
 

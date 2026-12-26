@@ -9,7 +9,7 @@ import { startLocal } from '../dev.mjs';
 import { accountNumber } from '../src/people.mjs';
 import { createAttempts } from '../src/signin/attempts.mjs';
 import {
-  FORM, SUBS, atCall, cookiesSet, createBrowser, freePort, goAndReturn, leave, newKept, signIn,
+  FORM, SUBS, atCall, cookiesSet, createBrowser, freePort, goAndReturn, leave, newKept, runsAgain, signIn,
 } from './helpers.mjs';
 
 const MINUTE = 60_000;
@@ -910,6 +910,36 @@ test('a sign-in finished twice at once by a browser that is signed in: both call
   assert.deepEqual(done.map((answer) => answer.cookies.length).sort(), [0, 2]);
   assert.equal(await opens(ada.cookie('__session')), 200);
   assert.equal(await opens(old), 401);
+});
+
+// Firestore's client does that when a commit landed and only its answer was lost.
+test('a sign-in whose every step the database runs again ends as any other', async (t) => {
+  const { undo } = runsAgain(local.store);
+  t.after(undo);
+  const shared = browser();
+  for (const [what, own, goal] of [
+    ['somebody new', shared, 'profile'],
+    ['somebody known', browser(), 'profile'],
+    ['signed in here', shared, 'profile'],
+    ['to delete', shared, 'delete'],
+    ['to download', shared, 'download'],
+  ]) {
+    clock += MINUTE;
+    const went = await goAndReturn(own, { goal });
+    assert.match(went.back.location, /\/finish\?/, what);
+    const old = own.cookie('__session');
+    const sessions = (await rows('sessions')).length;
+    let done = await own.call('/api/finish', went.what);
+    if (done.body.new) done = await own.call('/api/finish', { ...went.what, form: FORM });
+    const next = goal === 'profile' ? '/' : `/?then=${goal}`;
+    assert.deepEqual(answered(done), [200, { done: true, next }], what);
+    assert.equal(done.cookies.length, 2, what);
+    assert.notEqual(own.cookie('__session'), old, what);
+    assert.equal((await rows('sessions')).length, sessions + 1, what);
+    // The first read of the new value ends the one it replaces.
+    assert.equal((await own.call('/api/me', {})).status, 200, what);
+    assert.equal((await rows('sessions')).length, old ? sessions : sessions + 1, what);
+  }
 });
 
 test('delete and download: another account is refused and nothing changes', async () => {

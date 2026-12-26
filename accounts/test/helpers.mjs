@@ -102,6 +102,20 @@ export function atCall(store, { at, side = 'before', act, tick = () => {} }) {
   return { calls: () => calls, undo: () => Object.assign(store, real) };
 }
 
+/**
+ * Stores what every transaction of a store writes, then runs it once more and gives what that second run
+ * gives, as Firestore's client does where the commit landed and only its answer was lost. The store is
+ * changed in place; `undo` puts it back.
+ */
+export function runsAgain(store) {
+  const { run } = store;
+  store.run = async (fn) => {
+    await run(fn);
+    return run(fn);
+  };
+  return { undo: () => Object.assign(store, { run }) };
+}
+
 /** A port that nothing listens on, asked of the system, so that no two tests share one. */
 export async function freePort() {
   const server = net.createServer();
