@@ -257,7 +257,7 @@ export async function signIn(browser, { form, ...how } = {}) {
 export const STOP = () => { throw new TypeError('the database did not answer'); };
 
 /** What accounts, sign-ins and deletions are stored in. */
-export const COLLECTIONS = ['activity', 'attempts', 'deletions', 'identities', 'people', 'sessions'];
+const COLLECTIONS = ['activity', 'attempts', 'deletions', 'identities', 'people', 'sessions'];
 
 /** What is stored in the local copy that `running` gives, and somebody with an account. `now` is its clock. */
 export function lookInto(running, now) {

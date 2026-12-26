@@ -170,12 +170,8 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
     if (NEEDS_SESSION.has(attempt.goal)) {
       if (!person) throw new Refusal(401, 'signed-out');
       if (number !== attempt.whose || person.number !== attempt.whose) throw new Refusal(409, 'other-account');
-      // Nothing on the account changes. The session is kept as the one it replaces was. An account made again
-      // while this call ran is not the one this browser was signed in to.
-      settle = async (t) => {
-        const held = await people.read(number, t);
-        return held && +held.createdAt === +person.createdAt ? held : null;
-      };
+      // Nothing on the account changes. The session is kept as the one it replaces was.
+      settle = (t) => people.readAgain(person, t);
       keep = session.keep;
     } else if (known) {
       settle = (t) => people.join(number, who, t);

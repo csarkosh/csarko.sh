@@ -61,18 +61,19 @@ export function createPeople({ store, now = Date.now }) {
     return null;
   }
 
-  // The account, or null when there is none or it is being deleted. `from` is as for `find`.
-  async function read(number, from = store) {
+  // The account that was read as `person`, as it is now. Null when it has gone, is being deleted, or was
+  // made again since: the new one has the same number. `from` is as for `find`.
+  async function readAgain({ number, createdAt }, from = store) {
     if (await beingDeleted(number, from)) return null;
-    const person = await from.get('people', number);
-    return person && { ...person, number };
+    const held = await from.get('people', number);
+    return held && +held.createdAt === +createdAt ? { ...held, number } : null;
   }
 
   const addWay = (t, kind, value, number, at) => {
     t.set('identities', identityOf(kind, value), { person: number, kind, at: new Date(at) });
   };
 
-  // Writes a person as `read` or `find` gave it, with `changes` and the counter moved on, and gives the
+  // Writes a person as `readAgain` or `find` gave it, with `changes` and the counter moved on, and gives the
   // changed one. It reads nothing, so other writes of the transaction may come before it.
   function change(t, { number, ...person }, changes) {
     const changed = { ...person, ...changes, n: nextCounter(person.n, now()) };
@@ -100,7 +101,7 @@ export function createPeople({ store, now = Date.now }) {
   return {
     numberOf,
     find: (who) => find(who),
-    read,
+    readAgain,
     join,
     change,
 

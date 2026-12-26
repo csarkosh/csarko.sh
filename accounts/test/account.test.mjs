@@ -19,6 +19,7 @@ const BEN = accountNumber('google', SUBS.Ben);
 const CLEO = accountNumber('address', 'cleo@gmail.com'); // Google runs her mailbox, so she goes by it
 const SECOND_ID = '100000000000000000009'; // another ID at Google, with Cleo's address
 const RECORDING = { form: { record: true } }; // signs up in the US with the record on
+const IN_GERMANY = { form: { country: 'DE', place: { region: 'DE', zone: 'Europe/Berlin' }, record: true } };
 // One change of each kind that `settings` takes, for somebody in the US with the record on.
 const CHANGES = [{ record: true }, { record: false }, { forget: true }, { country: 'DE' }];
 
@@ -315,8 +316,7 @@ test('settings takes exactly one of its three fields, and only values it knows',
 });
 
 test('the country it is already changes nothing, also where it is closed now', async () => {
-  const form = { country: 'DE', place: { region: 'DE', zone: 'Europe/Berlin' }, record: true };
-  const ada = await member('Ada', ADA, { form });
+  const ada = await member('Ada', ADA, IN_GERMANY);
   await local.store.set('switches', 'main', { eu: false });
   clock += MINUTE;
   const held = await everything();
@@ -375,6 +375,59 @@ test('a change whose removal fails is 500 and stands, and resume() finishes the 
   }
 });
 
+test('a settings call that fails at any call has stored the change with the removal that belongs to it, or '
+  + 'neither', async () => {
+  let stops = 0;
+  for (const body of [{ record: false }, { forget: true }, { country: 'DE' }]) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `${JSON.stringify(body)} ${side} call ${n}`;
+        await anew();
+        const ada = await member('Ada', ADA, RECORDING);
+        const held = await person(ADA);
+        const spy = atCall(local.store, { at: n, side, tick, act: STOP });
+        const failed = await call(ada.browser, 'settings', body).finally(spy.undo);
+        if (n > spy.calls()) break;
+        stops += 1;
+        assert.deepEqual([answered(failed), failed.cookies], [TROUBLE, []], at);
+        const stored = await person(ADA);
+        const asked = await recordRow(ADA) !== null;
+        if (asked) assert.deepEqual([stored.country, stored.record], [body.country ?? 'US', body.forget === true], at);
+        else assert.deepEqual(stored, held, at);
+        await local.resume();
+        assert.equal((await rowsFor('activity', ADA)).length, asked ? 0 : 1, at);
+        assert.equal((await call(ada.browser, 'settings', body)).status, 200, at);
+        assert.deepEqual(await rowsFor('activity', ADA), [], at);
+      }
+    }
+  }
+  assert.equal(stops, 3 * 2 * 10);
+});
+
+test('two settings at once both count', async () => {
+  let runs = 0;
+  const [moves, off] = [{ country: 'FR' }, { record: false }];
+  for (const [one, other] of [[moves, off], [off, moves]]) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `${JSON.stringify(other)} ${side} call ${n} of ${JSON.stringify(one)}`;
+        await anew();
+        const ada = await member('Ada', ADA, IN_GERMANY);
+        const send = (body) => holding(ada.session, 'settings', body);
+        let second;
+        const spy = atCall(local.store, { at: n, side, tick, act: async () => { second = await send(other); } });
+        const first = await send(one).finally(spy.undo);
+        if (n > spy.calls()) break;
+        runs += 1;
+        assert.deepEqual([first.status, second.status], [200, 200], at);
+        const { country, record: on } = await person(ADA);
+        assert.deepEqual([country, on, await rowsFor('activity', ADA)], ['FR', false, []], at);
+      }
+    }
+  }
+  assert.equal(runs, 2 * (6 + 10));
+});
+
 test('settings of an account that is being deleted are 401 and change nothing', async () => {
   const ada = await member('Ada', ADA, RECORDING);
   // A deletion that was asked for and has removed nothing yet, so the session still opens.
@@ -393,11 +446,14 @@ test('settings of an account that is being deleted are 401 and change nothing', 
 test('signing out ends this session alone; without one it says done and writes nothing; everywhere without '
   + 'one is 401', async () => {
   const laptop = await member('Ada', ADA);
-  const phone = createBrowser(local.origin);
-  await signIn(phone, { person: 'Ada' });
-  const out = await call(laptop.browser, 'signout', {});
-  assert.deepEqual([answered(out), out.cookies], [DONE, cleared('signout')]);
-  assert.deepEqual([await opens(laptop.session), await opens(phone.cookie('__session'))], [401, 200]);
+  const [tablet, phone] = [createBrowser(local.origin), createBrowser(local.origin)];
+  for (const browser of [tablet, phone]) await signIn(browser, { person: 'Ada' });
+  const values = [laptop.session, tablet.cookie('__session'), phone.cookie('__session')];
+  for (const [browser, body] of [[laptop.browser, {}], [tablet, { everywhere: false }]]) {
+    const out = await call(browser, 'signout', body);
+    assert.deepEqual([answered(out), out.cookies], [DONE, cleared('signout')]);
+  }
+  assert.deepEqual(await Promise.all(values.map(opens)), [401, 401, 200]);
 
   const held = await everything();
   // No session, an ended one, a made-up one.
@@ -595,6 +651,36 @@ test('a settings call from before a deletion changes nothing of an account made 
     }
   }
   assert.ok(runs > 4 * 2 * 5, `${runs} runs`);
+});
+
+test('a download is whole or 401, also when the account is deleted while it runs, or deleted and made '
+  + 'again', async () => {
+  let runs = 0;
+  for (const again of [false, true]) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `deleted${again ? ' and made again' : ''} ${side} call ${n}`;
+        await anew();
+        const cleo = await member('Cleo', CLEO, RECORDING);
+        const download = () => holding(cleo.session, 'download', { number: CLEO });
+        const whole = answered(await download());
+        assert.deepEqual([whole[0], whole[1].activity.length, whole[1].signIns.length], [200, 1, 1]);
+        const spy = atCall(local.store, {
+          at: n, side, tick,
+          act: async () => {
+            assert.equal(await deletions.ask(CLEO, cleo.asks), true, at);
+            clock += MINUTE;
+            if (again) await member('Cleo', CLEO, RECORDING);
+          },
+        });
+        const answer = answered(await download().finally(spy.undo));
+        if (n > spy.calls()) break;
+        runs += 1;
+        assert.deepEqual(answer, answer[0] === 200 ? whole : SIGNED_OUT, at);
+      }
+    }
+  }
+  assert.equal(runs, 2 * 2 * 7);
 });
 
 test('the five calls answer the account pages only', async () => {

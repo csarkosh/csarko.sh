@@ -31,10 +31,10 @@ const rows = async (name) => {
   return found;
 };
 const everything = () => Promise.all(['people', 'identities'].map(rows));
-const read = (number) => store.run((t) => people.read(number, t));
-const change = (number, changes) => store.run(async (t) => {
-  const person = await people.read(number, t);
-  return person && people.change(t, person, changes);
+const readAgain = (person) => store.run((t) => people.readAgain(person, t));
+const change = (person, changes) => store.run(async (t) => {
+  const held = await people.readAgain(person, t);
+  return people.change(t, held, changes);
 });
 const deletionOf = (number, done) => store.set('deletions', number, {
   askedAt: new Date(clock), by: 'x', done, endsAt: null,
@@ -226,7 +226,7 @@ test('two creations at once with two IDs and one address make one account that b
 
 test('a change always moves the counter on, and writes without reading', async () => {
   const made = await create(ADA);
-  const changed = await change(ADA_NUMBER, { email: null });
+  const changed = await change(made, { email: null });
   assert.deepEqual(changed, { ...made, email: null, n: made.n + 1 });
   clock += 60_000;
   // A transaction that may not read any more: `change` asks for nothing.
@@ -239,17 +239,26 @@ test('a change always moves the counter on, and writes without reading', async (
   assert.deepEqual(await store.get('people', number), stored);
 });
 
-test('read gives the account with its number, and null when nobody is there or it is being deleted', async () => {
-  assert.equal(await read(ADA_NUMBER), null);
-  assert.equal(await people.read(ADA_NUMBER), null);
+test('readAgain gives the account as it is now, and null once it is being deleted, has gone or was made '
+  + 'again', async () => {
   const made = await create(ADA);
-  assert.deepEqual(await read(ADA_NUMBER), made);
-  assert.deepEqual(await people.read(ADA_NUMBER), made);
+  const isNow = async (expected, why) => {
+    assert.deepEqual(await readAgain(made), expected, why);
+    assert.deepEqual(await people.readAgain(made), expected, why);
+  };
+  await isNow(made, 'as it was made');
+  const changed = await change(made, { email: null });
+  await isNow(changed, 'changed since');
   await deletionOf(ADA_NUMBER, false);
-  assert.equal(await read(ADA_NUMBER), null);
-  assert.equal(await people.read(ADA_NUMBER), null);
+  await isNow(null, 'being deleted');
   await deletionOf(ADA_NUMBER, true);
-  assert.deepEqual(await read(ADA_NUMBER), made, 'a deletion that is done holds nothing back');
+  await isNow(changed, 'a deletion that is done holds nothing back');
+  await store.removeWhere('identities', 'person', ADA_NUMBER);
+  await store.remove('people', ADA_NUMBER);
+  await isNow(null, 'gone');
+  clock += 1;
+  assert.equal((await create(ADA)).number, made.number);
+  await isNow(null, 'made again');
 });
 
 test('while an account is being deleted, join and create give null and write nothing', async () => {
@@ -374,11 +383,11 @@ test('an account that goes while somebody joins it: null, and no way in is left'
 });
 
 test('an account that goes while it is changed: null, and it does not come back', async () => {
-  await create(ADA);
+  const made = await create(ADA);
   const meanwhile = goesMeanwhile(ADA_NUMBER);
   const overtaken = createPeople({ store: meanwhile, now });
   const changed = await meanwhile.run(async (t) => {
-    const person = await overtaken.read(ADA_NUMBER, t);
+    const person = await overtaken.readAgain(made, t);
     return person && overtaken.change(t, person, { email: null });
   });
   assert.equal(changed, null);

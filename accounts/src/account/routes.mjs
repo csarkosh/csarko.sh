@@ -60,9 +60,8 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
     const { number } = person;
 
     const { changed, askedAt } = await store.run(async (t) => {
-      const held = await people.read(number, t);
-      // Gone, being deleted, or made again since this browser's session was read.
-      if (!held || +held.createdAt !== +person.createdAt) throw signedOut(call);
+      const held = await people.readAgain(person, t);
+      if (!held) throw signedOut(call);
       const changes = {};
       // The country it is already is never refused, also where it is closed now.
       if (country !== undefined && country !== held.country) {
@@ -119,6 +118,8 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
     const { number, email, country, terms, termsAt, record, recordAt, createdAt: since } = call.person;
     const [ways, signIns, activity] = await Promise.all(['identities', 'sessions', 'activity']
       .map(async (name) => (await store.list(name, 'person', number)).sort(oldestFirst)));
+    // While they were read the account may have gone: some rows are missing then, or are a new account's.
+    if (!await people.readAgain(call.person)) throw signedOut(call);
     // Field by field, except for the activity: the rows of ways in and of sessions are named by hashes,
     // and a session's may hold one.
     return {
