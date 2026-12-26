@@ -50,6 +50,8 @@ const calls = {
   // Its own time is no part of the limit.
   each: () => store.each('people', () => sleep(TIMEOUT + 500)),
   removeWhere: () => store.removeWhere('people', 'n', 1),
+  // It asks `still` after the rows are found, and removes none of them on a no.
+  removeNothing: () => store.removeWhere('people', 'n', 1, { still: async () => null }),
   run: () => store.run(async (t) => {
     await t.get('people', 'a');
     t.set('people', 'a', { n: 2 });

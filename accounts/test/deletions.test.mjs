@@ -442,6 +442,67 @@ test('ask leaves an account alone that was made again since its session was read
   assert.deepEqual(await everything(), stored);
 });
 
+test('an ask leaves alone an account that was made again while it ran', async () => {
+  let runs = 0;
+  for (const side of ['before', 'after']) {
+    for (let n = 1; ; n += 1) {
+      const at = `deleted and made again ${side} call ${n} of an ask`;
+      await anew();
+      const cleo = await member('Cleo', CLEO);
+      const phone = createBrowser(local.origin);
+      await signIn(phone, { person: 'Cleo' });
+      const phones = { by: idOf(phone.cookie('__session')), createdAt: cleo.asks.createdAt };
+      let stored;
+      const spy = atCall(local.store, {
+        at: n, side, tick,
+        act: async () => {
+          // After the last call the other ask has deleted the account already, and this one gets false.
+          await deletions.ask(CLEO, cleo.asks);
+          clock += MINUTE;
+          await member('Cleo', CLEO);
+          stored = await everything();
+        },
+      });
+      await deletions.ask(CLEO, phones).finally(spy.undo);
+      if (n > spy.calls()) break;
+      runs += 1;
+      assert.deepEqual(await everything(), stored, at);
+    }
+  }
+  assert.equal(runs, 2 * 11);
+});
+
+test('two that ask at once open one deletion, which keeps the time it was first asked for', async () => {
+  let runs = 0;
+  for (const side of ['before', 'after']) {
+    for (let n = 1; ; n += 1) {
+      const at = `the other ${side} call ${n} of one`;
+      await anew();
+      const cleo = await member('Cleo', CLEO);
+      const phone = createBrowser(local.origin);
+      await signIn(phone, { person: 'Cleo' });
+      const phones = { ...cleo.asks, by: idOf(phone.cookie('__session')) };
+      const row = () => local.store.get('deletions', CLEO);
+      let first;
+      const spy = atCall(local.store, {
+        at: n, side, tick,
+        act: async () => {
+          const opened = await row();
+          clock += MINUTE;
+          await stopsAtOnce(CLEO, phones);
+          first = (opened ?? await row()).askedAt;
+          clock += MINUTE;
+        },
+      });
+      await stopsAtOnce(CLEO, cleo.asks).finally(spy.undo);
+      if (n > spy.calls()) break;
+      runs += 1;
+      assert.deepEqual((await row()).askedAt, first, at);
+    }
+  }
+  assert.equal(runs, 2 * 3);
+});
+
 // A run knows its deletion by `askedAt`: a new one would leave a run under way with nothing to remove.
 test('a second ask while a deletion is open keeps its date, and the run under way still removes all', async () => {
   const laptop = await member('Cleo', CLEO);

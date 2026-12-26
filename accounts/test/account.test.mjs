@@ -383,11 +383,13 @@ test('the country it is already changes nothing, also where it is closed now', a
 
 test('the record switched on stores the choice and removes nothing; forgetting while it is off leaves '
   + 'off: true', async () => {
-  const ada = await member('Ada', ADA);
+  const ada = await member('Ada', ADA, { keep: true });
   const held = await person(ADA);
   clock += MINUTE;
-  assert.equal((await change(ada, { record: true })).body.person.record, true);
+  const switched = await change(ada, { record: true });
   const on = await person(ADA);
+  // The mark of a browser that keeps its person signed in is kept too.
+  assert.deepEqual([switched.body.person.record, switched.cookies], [true, [mark(1, on.n, { keep: true })]]);
   assert.deepEqual(on, { ...held, record: true, recordAt: new Date(clock), n: on.n });
   assert.ok(on.n > held.n);
   assert.equal((await rowsFor('activity', ADA)).length, 1);
@@ -784,7 +786,7 @@ test('a settings call from before a deletion changes nothing of an account made 
       }
     }
   }
-  assert.ok(runs > 4 * 2 * 5, `${runs} runs`);
+  assert.equal(runs, 72);
 });
 
 test('a download is whole or 401, also when the account is deleted while it runs, or deleted and made '

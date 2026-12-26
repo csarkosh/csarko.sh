@@ -20,7 +20,7 @@ const TIMED_OUT = 'StoreTimeout: the database did not answer within 2 seconds';
 for (const [mode, what, answered] of [
   ['silent', 'never answers', []],
   ['unavailable', 'answers 503', []],
-  ['reads', 'answers a query and then no more', ['list', 'each']],
+  ['reads', 'answers a query and then no more', ['list', 'each', 'removeNothing']],
 ]) {
   test(`every call to a Firestore that ${what} ends in time`, async () => {
     const program = fileURLToPath(new URL('./fakes/firestore.mjs', import.meta.url));
@@ -30,7 +30,7 @@ for (const [mode, what, answered] of [
       assert.equal(end, answered.includes(name) ? 'done' : TIMED_OUT, name);
       assert.ok(after < 6000, `${name} took ${after} ms`);
     }
-    assert.equal(Object.keys(ends).length, 8);
+    assert.equal(Object.keys(ends).length, 9);
     assert.deepEqual(strays, []);
     assert.equal(stderr, '');
   });
