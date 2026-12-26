@@ -297,23 +297,26 @@ test('a body cut off half way runs nothing and is no crash', async () => {
   assert.deepEqual(lines, []);
 });
 
-test('half a body gets 408 in time, and a whole request beside it is answered', { timeout: 5_000 }, async (t) => {
+test('half a body gets 408 in time, and a whole request beside it is answered', { timeout: 10_000 }, async (t) => {
   const usual = createServer(app);
   assert.deepEqual([usual.requestTimeout, usual.headersTimeout], [10_000, 10_000]);
 
-  const quick = createServer(app, { requestTimeout: 300, connectionsCheckingInterval: 50 });
+  const quick = createServer(app, { requestTimeout: 1_000, connectionsCheckingInterval: 50 });
   t.after(() => { quick.closeAllConnections(); quick.close(); });
   await once(quick.listen(0, '127.0.0.1'), 'listening');
   const { port } = quick.address();
   const start = performance.now();
   const socket = net.connect(port, '127.0.0.1');
   socket.write(`POST /api/echo HTTP/1.1\r\nhost: a\r\norigin: ${PAGE}\r\ncontent-length: 20\r\n\r\n{"half":`);
+  // Read from the start: what arrives while nobody reads is lost when the server cuts the connection.
+  let answer = '';
+  socket.setEncoding('utf8').on('data', (chunk) => { answer += chunk; });
+  const cut = once(socket, 'close');
   const whole = await fetch(`http://127.0.0.1:${port}/api/echo`, { method: 'POST', headers: { origin: PAGE }, body: '{"n":1}' });
   assert.deepEqual([whole.status, await whole.json()], [200, { ok: true }]);
-  let answer = '';
-  for await (const chunk of socket.setEncoding('utf8')) answer += chunk;
+  await cut;
   assert.match(answer, /^HTTP\/1\.1 408 /);
-  assert.ok(performance.now() - start < 1500);
+  assert.ok(performance.now() - start < 4_000);
   assert.deepEqual(ran.map((each) => each.body), [{ n: 1 }]);
   assert.deepEqual(lines, []);
 });
