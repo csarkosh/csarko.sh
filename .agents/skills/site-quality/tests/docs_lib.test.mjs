@@ -1,7 +1,7 @@
 // Tests for docs_lib.mjs. Run: node --test .agents/skills/site-quality/tests/docs_lib.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectsPage, readingMinutes, renderMarkdown, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks } from '../scripts/docs_lib.mjs';
+import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectsPage, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks } from '../scripts/docs_lib.mjs';
 
 const FILE = 'docs/published/2026-09-14-example.md';
 const DESC = 'A description that is long enough to pass the seventy character minimum for search.';
@@ -773,6 +773,62 @@ test('standaloneShell wears none of the site\'s chrome: its own bar, its own foo
   const tagged = standaloneShell({ title: 'x', ogTitle: 'x', description: 'd', canonical: 'https://donate.csarko.sh/x', graph: [], theme: themeBlocks(INDEX), name: 'x', main: '<main id="top"></main>', analytics: '  <script defer src="/assets/visits.0123abcd.js" data-visits="/v"></script>\n' });
   assert.ok(tagged.endsWith('  </footer>\n  <script defer src="/assets/visits.0123abcd.js" data-visits="/v"></script>\n</body>\n</html>\n'), 'the visits scripts, when given, go last in the body');
   assert.ok(!html.includes('<script defer'), 'and not otherwise');
+});
+
+// What the pages of another host may ask of the shell. The pages that wear it already ask for none of it.
+const SHELL = {
+  title: 'x', ogTitle: 'x', description: 'd', canonical: 'https://donate.csarko.sh/x', graph: [], theme: themeBlocks(INDEX), name: 'x',
+  links: [['Download', '#setup']], main: '<main id="top"></main>',
+};
+
+test('standaloneShell: an option that is not used changes no byte', () => {
+  assert.equal(
+    standaloneShell({ ...SHELL, nameHref: null, barEnd: '', extraMeta: '', ogImage: null, footer: null }), standaloneShell(SHELL),
+  );
+});
+
+test('standaloneShell: each option arrives where it should, and nowhere else', () => {
+  const plain = standaloneShell(SHELL);
+  const lines = (html) => html.split('\n').map((line) => line.trim());
+  const added = (options) => {
+    const before = lines(plain);
+    return lines(standaloneShell({ ...SHELL, ...options })).filter((line) => !before.includes(line));
+  };
+  assert.deepEqual(added({ nameHref: 'https://csarko.sh/' }), ['<a class="app-name" href="https://csarko.sh/">x</a>']);
+  assert.deepEqual(added({ extraMeta: '  <meta name="robots" content="noindex" />\n' }), ['<meta name="robots" content="noindex" />']);
+
+  const card = standaloneShell({ ...SHELL, ogImage: { url: 'https://csarko.sh/a.png', width: 10, height: 20, alt: 'A "card"' } });
+  assert.equal(card.split('https://csarko.sh/a.png').length, 3, 'the share card and the Twitter one');
+  assert.ok(card.includes('<meta property="og:image:height" content="20" />') && card.includes('content="A &quot;card&quot;"'));
+
+  const end = standaloneShell({ ...SHELL, barEnd: '<a id="mark" href="/">C</a>' });
+  assert.match(end, /<\/ul>\n\s*<a id="mark" href="\/">C<\/a>\n\s*<\/div>\n\s*<\/header>/, 'last in the bar');
+
+  const foot = standaloneShell({ ...SHELL, footer: '<a href="/terms">Terms</a>' });
+  assert.match(foot, /<footer>\n\s*<div class="wrap">\n\s*<a href="\/terms">Terms<\/a>\n\s*<\/div>\n\s*<\/footer>/);
+  assert.ok(!foot.includes('Made by'), 'in place of the credit');
+});
+
+test('standaloneShell: a page can do without the list, the address of its own and the data', () => {
+  assert.ok(!standaloneShell({ ...SHELL, links: null }).includes('<ul>'));
+  const bare = standaloneShell({ ...SHELL, canonical: null, nameHref: 'https://csarko.sh/', graph: null });
+  for (const gone of ['rel="canonical"', 'og:url', 'ld+json', 'null', 'undefined']) assert.ok(!bare.includes(gone), gone);
+  assert.ok(bare.includes('<meta property="og:title" content="x" />'));
+});
+
+test('siteHead: the colours, and the fonts written into a page that the shell made', () => {
+  const index = INDEX.replace('</style>', `/* generated:fonts */
+    @font-face { font-family: "Inter"; src: url("assets/inter-latin-var.0123abcd.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/jetbrains.89abcdef.woff2") format("woff2"); }
+    /* /generated:fonts */</style>`);
+  const { theme, fontFiles, fill } = siteHead(index);
+  assert.equal(theme, themeBlocks(INDEX));
+  assert.deepEqual(fontFiles, ['inter-latin-var.0123abcd.woff2', 'jetbrains.89abcdef.woff2']);
+  const html = fill(standaloneShell(SHELL));
+  assert.ok(html.includes('<link rel="preload" href="/assets/inter-latin-var.0123abcd.woff2" as="font" type="font/woff2" crossorigin />'));
+  assert.equal(html.split('url("/assets/').length, 3, 'with addresses from the root');
+  assert.throws(() => siteHead(INDEX), /generated:fonts/);
+  assert.throws(() => fill('<p>no such blocks</p>'), /generated/);
 });
 
 test('an app with an alt gets a preview the asset build fills; one without gets a plain card', () => {
