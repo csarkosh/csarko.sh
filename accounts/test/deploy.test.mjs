@@ -128,9 +128,9 @@ const READ_ONLY = ['.agents', 'donate', 'public'];
 // What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
 const BUILT = [
   '404.html', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/copies.js',
-  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/signin.js', 'client/titles.js',
-  'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'privacy/index.html',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/call.js', 'client/copies.js',
+  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/page.js', 'client/signin.js', 'client/start.js',
+  'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'privacy/index.html',
   'refunds/index.html', 'signin/index.html', 'terms/index.html',
 ];
 // The page for the first tries on phones, which live does not have.
@@ -138,9 +138,9 @@ const TRY = ['try/copies.js', 'try/countries.js', 'try/index.html', 'try/try.js'
 // The address Hosting serves each of them on, in the order deploy.sh asks for them.
 const ADDRESSES = [
   '404', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/copies.js',
-  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/signin.js', 'client/titles.js',
-  'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'privacy', 'refunds', 'signin', 'terms',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/call.js', 'client/copies.js',
+  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/page.js', 'client/signin.js', 'client/start.js',
+  'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'privacy', 'refunds', 'signin', 'terms',
   'try/copies.js', 'try/countries.js', 'try', 'try/try.js',
 ];
 const unhashed = (name) => name.replace(/\.[0-9a-f]{8}\./, '.#.');

@@ -175,6 +175,51 @@ test('the keyboard finds an outline at every button, field and switch of /signin
   }
 });
 
+// Whether what a page says of scripts that never come is to be seen, and whether it takes a place in the page.
+const stuck = (tab) => tab.eval(`(() => {
+  const line = document.querySelector('#stuck');
+  return [line.checkVisibility({ visibilityProperty: true }), getComputedStyle(line).display !== 'none'];
+})()`);
+
+test('where a script never comes, a page says after ten seconds what to do, and not before', async () => {
+  const broken = mkdtempSync(path.join(tmpdir(), 'accounts-broken-'));
+  await build(copyOf('local'), pathToFileURL(`${broken}/`));
+  rmSync(path.join(broken, 'public', 'local', 'client', 'call.js'));
+  const without = await startLocal({ port: await freePort(), folder: broken });
+  try {
+    for (const pathname of ['/', '/signin', '/finish']) {
+      const tab = await chrome.open(`${without.origin}${pathname}`);
+      // Its animation is moved to the moment that is asked about, so that nothing waits for it.
+      const after = async (ms) => {
+        await tab.eval(`(() => {
+          const wait = document.getAnimations().find((each) => each.animationName === 'stuck');
+          wait.pause();
+          wait.currentTime = ${ms};
+        })()`);
+        return stuck(tab);
+      };
+      assert.deepEqual(await after(0), [false, true], pathname);
+      assert.deepEqual(await after(9_999), [false, true], pathname);
+      assert.deepEqual(await after(10_000), [true, true], pathname);
+      assert.equal(await tab.text('#stuck'), 'This is taking too long. Load the page again.', pathname);
+      await tab.close();
+    }
+  } finally {
+    await without.close();
+    rmSync(broken, { recursive: true, force: true });
+  }
+});
+
+test('a script that does come takes that away, and without scripts it is never there', async () => {
+  for (const pathname of ['/', '/signin', '/finish']) {
+    for (const scripts of [true, false]) {
+      const tab = await open(pathname, { scripts });
+      assert.deepEqual(await stuck(tab), [false, false], `${pathname}, scripts ${scripts}`);
+      await tab.close();
+    }
+  }
+});
+
 test('without scripts / says what an account is for, and /signin and /finish say that signing in needs '
   + 'them', async () => {
   const home = await open('/', { scripts: false });
