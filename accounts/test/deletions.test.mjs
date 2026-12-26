@@ -296,6 +296,63 @@ test('a finish that runs through the middle of a deletion is late, for profile, 
   assert.equal(asked, 3 * 2 * 9);
 });
 
+// The finds and removes of a run are apart in time, so a finish can be stored between two of them.
+test('a deletion that is half way when a finish is stored removes what the finish stored', async () => {
+  let runs = 0;
+  for (const side of ['before', 'after']) {
+    for (let n = 1; ; n += 1) {
+      const at = `a deletion ${side} call ${n} of a finish, which waits once the sessions are gone`;
+      const { cleo, finish } = await onTheWay('profile');
+      let arrive;
+      let goOn;
+      const arrived = new Promise((resolve) => { arrive = resolve; });
+      const gate = new Promise((resolve) => { goOn = resolve; });
+      const waits = { name: 'wait', run: () => { arrive(); return gate; } };
+      let asked;
+      const spy = atCall(local.store, {
+        at: n, side, tick,
+        act: async () => {
+          asked = deletionsWith({ steps: [waits] }).ask(CLEO, cleo.asks);
+          await Promise.race([arrived, asked]);
+        },
+      });
+      await finish().finally(spy.undo);
+      if (n > spy.calls()) break;
+      runs += 1;
+      goOn();
+      assert.equal(await asked, true, at);
+      await assertGone(CLEO);
+    }
+  }
+  assert.equal(runs, 2 * 9);
+});
+
+test('a finish of delete or download starts no session of an account that was made again while it ran', async () => {
+  let runs = 0;
+  for (const goal of ['delete', 'download']) {
+    for (const side of ['before', 'after']) {
+      for (let n = 1; ; n += 1) {
+        const at = `${goal}, deleted and made again ${side} call ${n} of a finish`;
+        const { cleo, finish } = await onTheWay(goal);
+        let again;
+        const spy = atCall(local.store, {
+          at: n, side, tick,
+          act: async () => {
+            assert.equal(await deletions.ask(CLEO, cleo.asks), true, at);
+            clock += MINUTE;
+            again = await member('Cleo', CLEO);
+          },
+        });
+        await finish().finally(spy.undo);
+        if (n > spy.calls()) break;
+        runs += 1;
+        assert.deepEqual((await rowsFor('sessions', CLEO)).map((row) => row.id), [again.asks.by], at);
+      }
+    }
+  }
+  assert.equal(runs, 2 * 2 * 9);
+});
+
 test('an account made again for the same address: neither a phone that was signed in before nor a second '
   + 'Google ID of before gets in without signing in', async () => {
   const laptop = await member('Cleo', CLEO);
@@ -388,6 +445,18 @@ test('only the session that asked goes on with a deletion: '
   assert.equal(await deletions.ask(CLEO, { by: other }), false);
   assert.equal(await deletions.ask(CLEO, { by: laptop.asks.by }), true);
   assert.deepEqual(await everything(), stored);
+
+  // Another browser of the account asks while a deletion is open: from then on it is the one that asked.
+  await anew();
+  const first = await member('Cleo', CLEO);
+  const second = createBrowser(local.origin);
+  await signIn(second, { person: 'Cleo' });
+  const by = idOf(second.cookie('__session'));
+  await stopsAtOnce(CLEO, first.asks);
+  await stopsAfterSessions(CLEO, { ...first.asks, by });
+  assert.equal(await deletions.ask(CLEO, { by: first.asks.by }), false);
+  assert.equal(await deletions.ask(CLEO, { by }), true);
+  await assertGone(CLEO);
 });
 
 test('ask leaves an account alone that was made again since its session was read', async () => {
@@ -403,6 +472,36 @@ test('ask leaves an account alone that was made again since its session was read
   // The one that asked is told it is done, which it is for the account it asked about.
   assert.equal(await deletions.ask(CLEO, first.asks), true);
   assert.deepEqual(await everything(), stored);
+});
+
+// A run knows its deletion by `askedAt`: a new one would leave a run under way with nothing to remove.
+test('a second ask while a deletion is open keeps its date, and the run under way still removes all', async () => {
+  const laptop = await member('Cleo', CLEO);
+  await stopsAtOnce(CLEO, laptop.asks);
+  const { askedAt } = await local.store.get('deletions', CLEO);
+  clock += MINUTE;
+  await stopsAtOnce(CLEO, laptop.asks);
+  assert.deepEqual((await local.store.get('deletions', CLEO)).askedAt, askedAt);
+
+  let runs = 0;
+  for (const side of ['before', 'after']) {
+    for (let n = 1; ; n += 1) {
+      const at = `a second ask ${side} call ${n} of the first`;
+      await anew();
+      const cleo = await member('Cleo', CLEO);
+      // It stops at once, unless there is nothing left for it to do.
+      const broken = deletionsWith({ store: { ...local.store, removeWhere: STOP } });
+      const spy = atCall(local.store, {
+        at: n, side, tick,
+        act: () => broken.ask(CLEO, cleo.asks).catch((error) => assert.equal(error.name, 'TypeError', at)),
+      });
+      assert.equal(await deletions.ask(CLEO, cleo.asks).finally(spy.undo), true, at);
+      if (n > spy.calls()) break;
+      runs += 1;
+      await assertGone(CLEO);
+    }
+  }
+  assert.equal(runs, 2 * 11);
 });
 
 test('two runs at once both end, and one row says done', async () => {

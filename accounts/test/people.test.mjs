@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { accountNumber, createPeople, isAccountNumber, letterOf, nextCounter } from '../src/people.mjs';
 import { createMemoryStore } from '../src/store.mjs';
+import { atCall } from './helpers.mjs';
 
 const ADA_ID = '100000000000000000001';
 const CLEO_ID = '100000000000000000003';
@@ -262,6 +263,34 @@ test('while an account is being deleted, join and create give null and write not
   assert.equal(await create(CLEO), null);
   assert.equal(await create(ADA), null);
   assert.deepEqual(await everything(), stored);
+});
+
+test('a deletion that opens at any call before a join or a create is stored stops it', async () => {
+  for (const [what, sign, calls] of [
+    ['join', () => join(CLEO_NUMBER, CLEO), 5],
+    ['create', () => create(CLEO), 4],
+  ]) {
+    let n = 1;
+    for (; ; n += 1) {
+      const at = `${what}, before call ${n}`;
+      store = createMemoryStore();
+      people = createPeople({ store, now });
+      if (what === 'join') await create(CLEO);
+      let stored;
+      const spy = atCall(store, {
+        at: n,
+        act: async () => {
+          await deletionOf(CLEO_NUMBER, false);
+          stored = await everything();
+        },
+      });
+      const given = await sign().finally(spy.undo);
+      if (n > spy.calls()) break;
+      assert.equal(given, null, at);
+      assert.deepEqual(await everything(), stored, at);
+    }
+    assert.equal(n - 1, calls, what);
+  }
 });
 
 test('signing in follows a new address at Google only where the account goes by the ID', async () => {
