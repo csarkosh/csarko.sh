@@ -103,7 +103,8 @@ export function createAccount({
       // A removal that failed, or that another call is still at, is not done. This call says that the record
       // is off, so it asks anew and removes the rows itself. Read before anything is written.
       if (!removes && !on) removes = await beingDeleted(`${number}.record`, t);
-      const after = Object.keys(changes).length ? people.change(t, held, changes) : held;
+      // An emptied record counts as a change while it is on: the mark then tells a title's page to begin anew.
+      const after = Object.keys(changes).length || (forget && on) ? people.change(t, held, changes) : held;
       return { changed: after, askedAt: removes ? deletions.askRecord(t, number, { off: !on }) : null };
     });
     if (askedAt) await deletions.removeRecord(number, askedAt);

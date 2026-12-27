@@ -1,6 +1,6 @@
 // What the tests of the account pages' scripts share: a local copy that serves pages built into a folder of its own,
 // one Chrome, somebody signed in the quick way, and what a test waits for. Importing it sets these up for the file,
-// and looks after every tab: no error on a page, and no two calls of it at the same time.
+// and looks after every tab: no error on a page, and no two calls of an account page at the same time.
 import { after, afterEach, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -63,7 +63,8 @@ afterEach(async () => {
   const opened = tabs;
   tabs = [];
   for (const tab of opened) {
-    const calls = [...tab.calls].sort((one, other) => one.from - other.from);
+    // What a title tells of itself waits for no answer, one note no more than the next.
+    const calls = tab.calls.filter((call) => call.path !== '/api/note').sort((one, other) => one.from - other.from);
     const together = calls.filter((call, i) => i > 0 && !(call.from >= (calls[i - 1].to ?? Infinity)));
     // The stand-in for Google has no icon, which is nothing of ours.
     assert.deepEqual(tab.problems.filter((each) => !/google\.csarko\.localhost:\d+\/favicon\.ico/.test(each)), []);

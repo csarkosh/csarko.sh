@@ -20,19 +20,22 @@ before(async () => {
   for (const name of NAMES) await build(copyOf(name), pathToFileURL(`${scratch}/`));
 });
 
-test('the script is one file under 16,000 bytes, without an import, that exports mark and nothing else', () => {
+test('the script is one file under 16,000 bytes, without an import, that exports mark, note and nothing else', () => {
   for (const copy of NAMES) {
     const script = built(copy);
     assert.ok(Buffer.byteLength(script) < 16_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
     assert.doesNotMatch(script, /^\s*import\b/m, copy);
-    assert.deepEqual(script.match(/^export\b.*$/gm), ['export function mark(title, slot) {'], copy);
+    assert.deepEqual(script.match(/^export\b.*$/gm),
+      ['export function mark(title, slot) {', 'export function note(title, chapter) {'], copy);
     assert.doesNotMatch(script, /^\s*(\/\/|\/\*|\*)/m, copy);
   }
 });
 
-test('the script asks no server for anything, stores nothing and writes no HTML', () => {
+test('the script sends only what the record is told, stores nothing and writes no HTML', () => {
   for (const copy of NAMES) {
-    assert.doesNotMatch(built(copy), /\bfetch\b|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage/, copy);
+    assert.equal(built(copy).match(/\bsendBeacon\b/g).length, 1, copy);
+    assert.deepEqual(built(copy).match(/\/api\/[\w-]*/g), ['/api/note'], copy);
+    assert.doesNotMatch(built(copy), /\bfetch\b|XMLHttpRequest|WebSocket|localStorage|sessionStorage/, copy);
     assert.doesNotMatch(built(copy), /indexedDB|\.cookie\s*=(?!=)|innerHTML|insertAdjacentHTML|\bconsole\b/, copy);
   }
 });

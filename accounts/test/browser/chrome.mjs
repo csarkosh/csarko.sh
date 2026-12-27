@@ -454,8 +454,11 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
   return tab;
 }
 
-/** `places` are where Chrome is looked for. */
-export async function launch(places = PLACES) {
+/**
+ * `places` are where Chrome is looked for. With `attach` false nothing is attached to any page, as Chrome builds no
+ * page ahead for one that something is attached to: a test then opens a page with its cookies and reads them back.
+ */
+export async function launch(places = PLACES, { attach = true } = {}) {
   const program = places.find((place) => existsSync(place));
   if (!program) throw new Error(`Google Chrome is not on this computer. Looked for it at:\n${places.join('\n')}`);
   const profile = mkdtempSync(path.join(tmpdir(), 'accounts-chrome-'));
@@ -554,12 +557,41 @@ export async function launch(places = PLACES) {
         heard.delete(params.sessionId);
       }
     });
+
+    let closing = null;
+    const close = () => {
+      closing ??= (async () => {
+        send('Browser.close').catch(() => {});
+        const stopped = await Promise.race([exited.then(() => true), delay(5000, false, { ref: false })]);
+        if (!stopped) child.kill('SIGKILL');
+        await exited;
+        socket.close();
+        forget();
+        kill();
+      })();
+      return closing;
+    };
+
+    if (!attach) {
+      return {
+        pid: child.pid,
+        profile,
+        close,
+        async open(url, cookies) {
+          await send('Storage.setCookies', { cookies });
+          await send('Target.createTarget', { url });
+        },
+        async cookies() {
+          return (await send('Storage.getCookies')).cookies;
+        },
+      };
+    }
+
     // Every tab, one that a page opens too, waits until it is set up.
     await send('Target.setAutoAttach', {
       autoAttach: true, waitForDebuggerOnStart: true, flatten: true, filter: [{ type: 'page' }],
     });
 
-    let closing = null;
     return {
       pid: child.pid,
       profile,
@@ -589,18 +621,7 @@ export async function launch(places = PLACES) {
         return [...tabs.values()].filter((entry) => entry.context === context && entry.tab).map((entry) => entry.tab);
       },
 
-      close() {
-        closing ??= (async () => {
-          send('Browser.close').catch(() => {});
-          const stopped = await Promise.race([exited.then(() => true), delay(5000, false, { ref: false })]);
-          if (!stopped) child.kill('SIGKILL');
-          await exited;
-          socket.close();
-          forget();
-          kill();
-        })();
-        return closing;
-      },
+      close,
     };
   } catch (error) {
     forget();

@@ -1,13 +1,16 @@
 /**
- * account.js: the script that every title loads from the account site, as /v1/account.js. So far it draws the
- * mark: the circle that says whether somebody is signed in here, and leads to the account pages in a new tab. It
- * goes by the cookie alone, so it asks no server, and it stores nothing. The build makes one file of it and
- * pages/client/mark.js, and fills in the copy that it is of.
+ * account.js: the script that every title loads from the account site, as /v1/account.js. So far it has two calls.
+ * `mark` draws the circle that says whether somebody is signed in here, and leads to the account pages in a new tab.
+ * `mark` and `note` tell the activity record what was opened, for how long and how far somebody got, while the
+ * cookie says that their record is on. It all goes by that cookie, so the script asks a server nothing and waits for
+ * none, and it stores nothing. The build makes one file of it and pages/client/mark.js, and fills in the copy that
+ * it is of.
  */
 
 import { draw, drawing, isSomebody, markIn } from '../pages/client/mark.js';
 
 const { origin, hintCookie } = __COPY__;
+const MOST_MINUTES = 24 * 60;
 
 // The times and curves are those of the site's --md-* tokens, which a title does not have. `all: initial` keeps the
 // title's lettering out of the button, so what must come from the title is named: its colour, whether it is shown
@@ -39,7 +42,30 @@ const weakly = (element) => (window.WeakRef ? new WeakRef(element) : { deref: ()
 const placed = new WeakMap(); // the element of each slot
 const letters = new WeakMap(); // what each element shows: a letter, or null for nobody
 
+const titles = new Set(); // what was given to `mark`
+// One stay on the page of one account with its record on, or null: `said` is what the cookie said, `id` names it,
+// `ran` is the time the page was seen, `since` when it was last seen to be there, or null, and `told` has the
+// minutes told of each title that was told as opened.
+let visit = null;
+
 const read = () => markIn(document.cookie, hintCookie);
+
+// In a frame, or in an app built on Electron, where there is no new tab to open, the script does nothing.
+const apart = () => window.top !== window || navigator.userAgent.includes('Electron/');
+
+/** 16 random bytes in base64url. */
+const newId = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
+  .replaceAll('+', '-').replaceAll('/', '_').slice(0, 22);
+
+// A call that outlives the page, with the session's cookie. Nobody reads its answer, and where it cannot be made
+// nothing is told.
+function tell(what) {
+  try {
+    navigator.sendBeacon?.(`${origin}/api/note`, JSON.stringify({ ...what, visit: visit.id }));
+  } catch {
+    // The title goes on as it was.
+  }
+}
 
 /** A constructed style sheet, which a page's own rules on styles do not stop, where the browser has them. */
 function dress(root) {
@@ -54,8 +80,11 @@ function dress(root) {
   }
 }
 
-/** Draws each mark that shows something else than the cookie now says. */
-function look() {
+/**
+ * Goes by the cookie as it is now: draws each mark that shows something else, ends the visit where the cookie says
+ * something else than it did, and tells what is new of the visit. `event` is what made it look, if an event did.
+ */
+function look(event) {
   const found = read();
   const letter = isSomebody(found) ? found.letter : null;
   for (const ref of marks) {
@@ -70,6 +99,38 @@ function look() {
       button.setAttribute('aria-label', name);
       button.title = name;
     }
+  }
+
+  // A page that the browser only builds ahead, before anybody goes there, is not opened yet.
+  if (document.prerendering) return;
+
+  // Looked at first, so that nothing of one account, or from before it was changed, is told for another.
+  const said = JSON.stringify(found);
+  if (visit?.said !== said) {
+    visit = null;
+    try {
+      if (isSomebody(found) && found.record) visit = { said, id: newId(), ran: 0, since: null, told: new Map() };
+    } catch {
+      // Without a name for the visit nothing is told. The title goes on as it was.
+    }
+  }
+  if (!visit) return;
+  const at = performance.now();
+  if (visit.since !== null) visit.ran += at - visit.since;
+  // A page that is being left may still count as seen.
+  const seen = event?.type !== 'pagehide' && document.visibilityState === 'visible';
+  visit.since = seen ? at : null;
+  for (const title of titles) {
+    if (visit.told.has(title)) continue;
+    visit.told.set(title, 0);
+    tell({ title, kind: 'open' });
+  }
+  if (seen) return;
+  const minutes = Math.min(Math.round(visit.ran / 60_000), MOST_MINUTES);
+  for (const [title, before] of visit.told) {
+    if (minutes <= before) continue;
+    visit.told.set(title, minutes);
+    tell({ title, kind: 'minutes', minutes });
   }
 }
 
@@ -103,17 +164,37 @@ function markFor(title) {
   return element;
 }
 
-/** Puts the mark into `slot`, an empty box of 44 by 44 px on the title's screen. */
+/** Puts the mark into `slot`, an empty box of 44 by 44 px on the title's screen, and notes the title as opened. */
 export function mark(title, slot) {
-  // Not in a frame, nor in an app built on Electron, where there is no new tab to open.
-  if (window.top !== window || navigator.userAgent.includes('Electron/')) return;
-  if (placed.get(slot)?.parentNode === slot) return;
-  const element = markFor(title);
-  placed.set(slot, element);
-  marks.add(weakly(element));
-  slot.append(element);
+  if (apart()) return;
+  titles.add(title);
+  if (placed.get(slot)?.parentNode !== slot) {
+    const element = markFor(title);
+    placed.set(slot, element);
+    marks.add(weakly(element));
+    slot.append(element);
+  }
   look();
 }
 
-addEventListener('focus', look);
-document.addEventListener('visibilitychange', look);
+/** Says that a chapter of a title was reached. The chapter "finished" is the end of the title. */
+export function note(title, chapter) {
+  if (apart()) return;
+  // A title may note a chapter as it loads, so what comes while its page is only built ahead is told at the visit.
+  if (document.prerendering) {
+    document.addEventListener('prerenderingchange', () => note(title, chapter), { once: true });
+    return;
+  }
+  look();
+  if (visit) tell(chapter === 'finished' ? { title, kind: 'finished' } : { title, kind: 'chapter', chapter });
+}
+
+if (!apart()) {
+  addEventListener('focus', look);
+  addEventListener('pagehide', look);
+  document.addEventListener('visibilitychange', look);
+  // Somebody has gone to a page that was built ahead. `visibilitychange` comes while it still counts as that.
+  document.addEventListener('prerenderingchange', look);
+  // A visit of somebody whose record is on begins now.
+  look();
+}

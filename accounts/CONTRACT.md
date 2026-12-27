@@ -1,7 +1,7 @@
 # Accounts and sales: what a game or film has to do
 
 One account serves games.csarko.sh and films.csarko.sh. This is what a title does to use it.
-The real script, `script/account.js`, so far only draws the mark, and the rest is still to come. Build and test with the
+The real script, `script/account.js`, is not online yet, and so far has only `mark` and `note`. Build and test with the
 stand-in, `script/standin.js`, whose mark is a plain circle that cannot be pressed.
 
 Every title loads one small script. This is the whole agreement, and it can be handed to the people or
@@ -79,6 +79,9 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 7. With the stand-in script, `localStorage["cs.fake"]` set to `owned`, `not-owned`, `signed-out` or `down`
    gives that answer, so a title can be built and tested before any of this exists.
 8. A test build loads the test copy's script and uses save names of its own.
+9. A title whose pages send a `Content-Security-Policy` lets in the accounts' address for scripts (`script-src`) and for
+   requests (`connect-src`). Its `Referrer-Policy` is not `no-referrer` or `same-origin`: some browsers would then not
+   say where a note comes from, and it would not be stored.
 
 Story text for the paid chapters may stay readable in the public code. The worlds, sound and video are what is
 locked.

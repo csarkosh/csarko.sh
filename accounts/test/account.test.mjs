@@ -192,12 +192,15 @@ test('record off or forget removes the rows and leaves deletions/<number>.record
   await removes({ record: false }, true);
   assert.deepEqual(await person(ADA), switched);
 
-  // Forgetting leaves the switch on.
+  // Forgetting leaves the switch on. The account's counter moves on, so that a title sees in the mark that what was
+  // recorded is gone.
   await change(ada, { record: true });
   const on = await person(ADA);
   const forgot = await removes({ forget: true }, false);
-  assert.deepEqual(await person(ADA), on);
-  assert.deepEqual([forgot.body.person.record, forgot.cookies], [true, [mark(1, on.n)]]);
+  const emptied = await person(ADA);
+  assert.deepEqual(emptied, { ...on, n: emptied.n });
+  assert.ok(emptied.n > on.n);
+  assert.deepEqual([forgot.body.person.record, forgot.cookies], [true, [mark(1, emptied.n)]]);
   assert.equal((await rowsFor('activity', BEN)).length, 1);
 });
 

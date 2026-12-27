@@ -1,15 +1,18 @@
 // The mark in a real browser: what the script for titles draws on a title, and the circle in the bar of the account
-// pages. The title is the test's own bare page in test/site/, on the games host.
+// pages. And what that script tells the activity record. The title is the test's own bare page in test/site/, on the
+// games host.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync } from 'node:fs';
+import { cpSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../../build.mjs';
 import { copyOf } from '../../copies.mjs';
 import {
-  at, folder, give, member, onPath, open, origin, paths, says, settled, shown, tabsOf, until, visible,
+  at, folder, give, later, member, onPath, open, origin, paths, says, settled, shown, stored, tabsOf, until, visible,
 } from './account.mjs';
+import { PLACES, launch } from './chrome.mjs';
 
 const LIMIT = { timeout: 120_000 };
 const NAME = copyOf('local').hintCookie;
@@ -475,6 +478,457 @@ test('drawing the mark asks for nothing but the script, and stores nothing', LIM
       [0, 0, `${NAME}=D.0.6`]);
   }
 });
+
+// ---- the activity record -----------------------------------------------------
+
+const RECORD = { form: { record: true } }; // signs up in the US with the record on
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) '
+  + 'Version/18.6 Mobile/15E148 Safari/604.1';
+
+// Runs before the page's own scripts, in its frames too: keeps what a page sends off as it goes, and lets a test
+// say that the page is not seen.
+const WATCHED = `window.beacons = [];
+const send = navigator.sendBeacon.bind(navigator);
+navigator.sendBeacon = (address, text) => {
+  window.beacons.push([address, JSON.parse(text)]);
+  return send(address, text);
+};
+window.unseen = false;
+Object.defineProperty(Document.prototype, 'visibilityState', {
+  configurable: true, get: () => (window.unseen ? 'hidden' : 'visible'),
+});`;
+
+/** The test's title in a tab of `as`, or of nobody, with `value` in the cookie of the mark where one is given. */
+async function playing({ as, value, first = '', ...options } = {}) {
+  await ready();
+  const tab = await open('/terms', { as, first: `${WATCHED}\n${first}`, ...options });
+  if (value !== undefined) await setMark(tab, value);
+  await tab.go(title);
+  await tab.wait('window.account !== undefined');
+  return tab;
+}
+
+const sent = (tab) => tab.eval('window.beacons.map(([, body]) => body)');
+const kinds = async (tab) => (await sent(tab)).map((body) => body.kind);
+const noted = (tab) => tab.calls.filter((call) => call.path === '/api/note');
+/** Until `count` notes have been answered, with no other sent. */
+async function answered(tab, count) {
+  await until(() => noted(tab).length >= count && noted(tab).every((call) => call.to !== null), `${count} notes`);
+  assert.equal((await sent(tab)).length, count);
+}
+const pass = (tab, minutes) => tab.eval(`window.ahead += ${minutes * 60_000}`);
+/** As if the page were put away, or looked at again. */
+const see = (tab, seen = true) => tab.eval(
+  `window.unseen = ${!seen}; document.dispatchEvent(new Event('visibilitychange'))`,
+);
+const rowsOf = async (who, kind = 'open') => (await stored.rows('activity'))
+  .filter((row) => row.person === who.number && row.kind === kind);
+const minutesOf = async (who) => (await rowsOf(who)).map((row) => row.minutes);
+/** Puts a second slot on the page and gives it to `mark` for this title. */
+const anotherSlot = (tab, name) => tab.eval(`window.account.mark('${name}',
+  document.body.appendChild(document.createElement('div')))`);
+
+test('somebody with the record on has an open row for the title, and on it the minutes that the page was seen',
+  LIMIT, async () => {
+    const ada = await member('Ada', RECORD);
+    const tab = await playing({ as: ada, userAgent: IPHONE });
+    await answered(tab, 1);
+    const [row] = await rowsOf(ada);
+    assert.deepEqual(
+      [row.title, row.minutes, row.device, row.system, row.browser], ['dayhike', 0, 'phone', 'iOS', 'Safari'],
+    );
+    const [[address, told]] = await tab.eval('window.beacons');
+    assert.equal(address, `${origin()}/api/note`);
+    assert.match(told.visit, /^[A-Za-z0-9_-]{22}$/);
+    assert.deepEqual(told, { title: 'dayhike', kind: 'open', visit: told.visit });
+
+    await pass(tab, 5);
+    await see(tab, false);
+    await answered(tab, 2);
+    assert.deepEqual((await sent(tab))[1], { title: 'dayhike', kind: 'minutes', minutes: 5, visit: told.visit });
+    assert.deepEqual(await rowsOf(ada), [{ ...row, minutes: 5 }]);
+    // While it is put away no time counts.
+    await pass(tab, 30);
+    await see(tab);
+    await pass(tab, 2);
+    await see(tab, false);
+    await answered(tab, 3);
+    assert.deepEqual(await rowsOf(ada), [{ ...row, minutes: 7 }]);
+    // Nothing new to tell.
+    await see(tab, false);
+    await see(tab);
+    await see(tab, false);
+    assert.equal((await sent(tab)).length, 3);
+  });
+
+test('minutes are whole and rounded to the nearest, a day at the most, and a page that was never seen has none',
+  LIMIT, async () => {
+    const ada = await member('Ada', RECORD);
+    const tab = await playing({ as: ada, first: 'window.unseen = true;' });
+    await answered(tab, 1);
+    await pass(tab, 10);
+    await see(tab);
+    await pass(tab, 0.4);
+    await see(tab, false);
+    assert.deepEqual(await kinds(tab), ['open']);
+    await see(tab);
+    await pass(tab, 0.2);
+    await see(tab, false);
+    await answered(tab, 2);
+    assert.deepEqual(await minutesOf(ada), [1]);
+    await see(tab);
+    await pass(tab, 3000);
+    await see(tab, false);
+    await answered(tab, 3);
+    assert.deepEqual(await minutesOf(ada), [1440]);
+  });
+
+test('a page that is left tells its minutes, and they reach the record after it has gone', LIMIT, async () => {
+  const ada = await member('Ada', RECORD);
+  const tab = await playing({ as: ada });
+  await answered(tab, 1);
+  await pass(tab, 3);
+  await tab.go(`${origin()}/terms`);
+  await until(async () => (await minutesOf(ada))[0] === 3, 'the minutes of the page that was left');
+});
+
+test('pagehide tells the minutes of a page that still counts as seen, and stops the time', LIMIT, async () => {
+  const ada = await member('Ada', RECORD);
+  const tab = await playing({ as: ada });
+  await answered(tab, 1);
+  await pass(tab, 3);
+  await tab.eval("window.dispatchEvent(new Event('pagehide'))");
+  await answered(tab, 2);
+  assert.deepEqual(await minutesOf(ada), [3]);
+  // Kept by the browser for a way back, it may stay long before anybody sees it again.
+  await pass(tab, 40);
+  await see(tab);
+  await pass(tab, 1);
+  await see(tab, false);
+  await answered(tab, 3);
+  assert.deepEqual(await minutesOf(ada), [4]);
+});
+
+test('note stores a row for a chapter and one for the end, and none for a chapter that there is not', LIMIT,
+  async () => {
+    const ada = await member('Ada', RECORD);
+    const tab = await playing({ as: ada });
+    await answered(tab, 1);
+    for (const [i, chapter] of ["'one'", "'finished'", "'three'", 'undefined'].entries()) {
+      assert.equal(await at(tab, `window.account.note('sample', ${chapter}) === undefined`), true);
+      await answered(tab, i + 2);
+    }
+    // What cannot be written down is not sent, and does not come back to the title.
+    assert.equal(await at(tab, "window.account.note('sample', 1n) === undefined"), true);
+    assert.equal((await sent(tab)).length, 5);
+    assert.deepEqual(noted(tab).map((call) => call.status), [204, 204, 204, 400, 400]);
+    assert.deepEqual(
+      (await stored.rows('activity')).filter((row) => row.title === 'sample')
+        .map((row) => `${row.kind} ${row.chapter}`).sort(),
+      ['chapter one', 'finished null'],
+    );
+  });
+
+test('with the record off, with nobody signed in, while a browser pays for the first time and in Electron no note '
+  + 'is sent', LIMIT, async () => {
+  for (const [what, how] of [
+    ['the record is off', { value: 'C.0.5' }], ['nobody', {}], ['paying', { value: '_.1.5' }],
+    ['Electron', { value: 'C.1.5', userAgent: `${IPHONE} Electron/31.0.0` }],
+  ]) {
+    const tab = await playing(how);
+    await anotherSlot(tab, 'dayhike');
+    await tab.eval("window.account.note('sample', 'one'); window.account.note('sample', 'finished')");
+    await pass(tab, 60);
+    await see(tab, false);
+    await back(tab);
+    assert.deepEqual([await sent(tab), noted(tab)], [[], []], what);
+  }
+});
+
+test('in a frame no note is sent', LIMIT, async () => {
+  const tab = await playing({ value: 'C.0.5' });
+  await tab.eval(`const frame = document.createElement('iframe');
+    frame.src = location.href;
+    document.body.append(frame);`);
+  await tab.wait('frames[0].account !== undefined');
+  await setMark(tab, 'C.1.5');
+  assert.deepEqual(await at(tab, `{
+    const inside = frames[0];
+    inside.account.mark('dayhike', inside.document.body.appendChild(inside.document.createElement('div')));
+    inside.account.note('sample', 'one');
+    inside.dispatchEvent(new inside.Event('focus'));
+    inside.ahead += 3600000;
+    inside.unseen = true;
+    inside.document.dispatchEvent(new inside.Event('visibilitychange'));
+    return inside.beacons;
+  }`), []);
+  assert.deepEqual(noted(tab), []);
+});
+
+// A front page whose rule has Chrome build the title ahead, and which goes there once the test has put a file "go"
+// beside it.
+const FRONT = `<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,">
+<script type="speculationrules">
+{"prerender":[{"source":"list","urls":["/test/built.html"],"eagerness":"immediate"}]}
+</script>
+<script>
+  const rest = () => new Promise((done) => { setTimeout(done, 100); });
+  (async () => {
+    while (!(await fetch('go', { cache: 'no-store' })).ok) await rest();
+    location.href = '/test/built.html';
+  })();
+</script>`;
+
+// The title, with a clock that it moves on itself: half an hour passes while it is only built, and 2 minutes after
+// somebody has come. It says in a cookie that it has been built, as nothing can ask it.
+const aheadTitle = (accounts) => `<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="data:,">
+<div id="slot"></div>
+<script type="module">
+  let ahead = 0;
+  const passed = performance.now.bind(performance);
+  performance.now = () => passed() + ahead;
+  const account = await import('${accounts}/v1/account.js');
+  account.mark('dayhike', document.querySelector('#slot'));
+  account.note('sample', 'one');
+  if (document.prerendering) {
+    document.addEventListener('prerenderingchange', () => {
+      ahead += 2 * 60_000;
+      dispatchEvent(new Event('pagehide'));
+    });
+    ahead += 30 * 60_000;
+    document.cookie = 'built=1; Path=/';
+  }
+</script>`;
+
+test('a title that Chrome only builds ahead leaves no row, also when it calls note; once visited it has one open '
+  + 'row from then, whose minutes count from then, and the chapter that it noted', LIMIT, async (t) => {
+  const ada = await member('Ada', RECORD);
+  await ready();
+  const site = path.join(folder, 'test', 'site');
+  writeFileSync(path.join(site, 'ahead.html'), FRONT);
+  writeFileSync(path.join(site, 'built.html'), aheadTitle(origin()));
+  const chrome = await launch(PLACES, { attach: false });
+  t.after(() => chrome.close());
+  const secure = { path: '/', secure: true, sameSite: 'Lax' };
+  await chrome.open(title.replace(/test\/$/, 'test/ahead.html'), [
+    { ...secure, name: '__session', value: ada.cookie('__session'), url: origin(), httpOnly: true },
+    { ...secure, name: NAME, value: ada.cookie(NAME), domain: '.csarko.localhost' },
+  ]);
+  await until(async () => (await chrome.cookies()).some((each) => each.name === 'built'), 'the title is built ahead');
+  // What it sent while it was built would be there by now.
+  await delay(1_000);
+  const rows = async () => (await stored.rows('activity')).filter((row) => row.kind !== 'signin');
+  assert.deepEqual(await rows(), []);
+
+  // The service's clock moves on by the half hour too, so the row can be told from one of the time it was built.
+  const [{ at: signedIn }] = await stored.rows('activity');
+  later(30 * 60_000);
+  writeFileSync(path.join(site, 'go'), '');
+  const opened = async () => (await rows()).find((row) => row.kind === 'open');
+  await until(async () => (await opened())?.minutes === 2, 'the visit and its 2 minutes');
+  await until(async () => (await rows()).length === 2, 'the chapter, told at the visit');
+  const all = (await rows()).sort((a, b) => a.title.localeCompare(b.title));
+  assert.deepEqual(all.map((row) => [row.title, row.kind, row.chapter ?? row.minutes]),
+    [['dayhike', 'open', 2], ['sample', 'chapter', 'one']]);
+  for (const { at: then } of all) {
+    assert.ok(then - signedIn >= 30 * 60_000, `${then.toISOString()} is before the visit`);
+  }
+});
+
+test('a cookie that says the record is on while it is off at the service: the note is sent, nothing is stored, '
+  + 'and the page hears nothing of it', LIMIT, async () => {
+  const ben = await member('Ben');
+  const tab = await playing({ as: ben });
+  await setMark(tab, ben.cookie(NAME).replace('.0.', '.1.'));
+  await back(tab);
+  await answered(tab, 1);
+  await pass(tab, 3);
+  await see(tab, false);
+  await answered(tab, 2);
+  assert.deepEqual(noted(tab).map((call) => call.status), [409, 409]);
+  assert.deepEqual(await stored.rows('activity'), []);
+});
+
+test('a sign-in in another tab: the visit begins when the script sees it, and nothing from before is counted',
+  LIMIT, async () => {
+    const ada = await member('Ada', RECORD);
+    for (const [by, notice, told] of [
+      ['focus', (tab) => back(tab), ['open']],
+      ['visibilitychange', (tab) => see(tab), ['open']],
+      ['mark', (tab) => tab.eval("window.account.mark('dayhike', document.querySelector('#slot'))"), ['open']],
+      ['note', (tab) => tab.eval("window.account.note('sample', 'one')"), ['open', 'chapter']],
+    ]) {
+      await stored.empty();
+      const again = await member('Ada', RECORD);
+      const tab = await playing();
+      await pass(tab, 10);
+      await give(tab, again);
+      await notice(tab);
+      await answered(tab, told.length);
+      assert.deepEqual(await kinds(tab), told, by);
+      await pass(tab, 2);
+      await see(tab, false);
+      await answered(tab, told.length + 1);
+      assert.deepEqual(await minutesOf(ada), [2], by);
+    }
+  });
+
+test('somebody else signs in in another tab: they have a visit of their own with none of the time before, and '
+  + 'the row of the first one keeps what it had', LIMIT, async () => {
+  const ada = await member('Ada', RECORD);
+  const cleo = await member('Cleo', RECORD);
+  const tab = await playing({ as: ada });
+  await answered(tab, 1);
+  await pass(tab, 3);
+  await see(tab, false);
+  await answered(tab, 2);
+  await see(tab);
+  await pass(tab, 5);
+  // This page is not told of it until it is put away.
+  await give(tab, cleo);
+  await see(tab, false);
+  await answered(tab, 3);
+  assert.deepEqual(await kinds(tab), ['open', 'minutes', 'open']);
+  await see(tab);
+  await pass(tab, 2);
+  await see(tab, false);
+  await answered(tab, 4);
+  assert.deepEqual([await minutesOf(ada), await minutesOf(cleo)], [[3], [2]]);
+  const [first, , second] = await sent(tab);
+  assert.notEqual(first.visit, second.visit);
+});
+
+test('the record is emptied on the account page in another tab: back on the title there is a new row, which '
+  + 'counts from then on', LIMIT, async () => {
+  const ada = await member('Ada', RECORD);
+  const tab = await playing({ as: ada });
+  await answered(tab, 1);
+  await pass(tab, 3);
+  await see(tab, false);
+  await answered(tab, 2);
+  await see(tab);
+  await pass(tab, 4);
+
+  const account = await open('/', { beside: tab });
+  await shown(account, 'account');
+  await account.click('#forget');
+  await says(account, 'record-says', 'forgotten');
+  assert.deepEqual(await rowsOf(ada), []);
+
+  await back(tab);
+  await answered(tab, 3);
+  assert.deepEqual(await minutesOf(ada), [0]);
+  await pass(tab, 2);
+  await see(tab, false);
+  await answered(tab, 4);
+  assert.deepEqual(await minutesOf(ada), [2]);
+});
+
+test('the record is switched off, or they sign out, in another tab during a visit: nothing more is sent', LIMIT,
+  async () => {
+    const switchOff = async (account) => {
+      await account.click('#record');
+      await says(account, 'record-says', 'off');
+    };
+    const signOut = async (account) => {
+      await account.click('#out');
+      await shown(account, 'out');
+    };
+    for (const [what, how] of [['switched off', switchOff], ['signed out', signOut]]) {
+      await stored.empty();
+      const ada = await member('Ada', RECORD);
+      const tab = await playing({ as: ada });
+      await answered(tab, 1);
+      await pass(tab, 3);
+      await see(tab, false);
+      await answered(tab, 2);
+      await see(tab);
+      await pass(tab, 4);
+      const account = await open('/', { beside: tab });
+      await shown(account, 'account');
+      await how(account);
+      // This page has not looked since: the note is the first to.
+      await tab.eval("window.account.note('sample', 'one')");
+      await see(tab, false);
+      await tab.eval("window.dispatchEvent(new Event('pagehide'))");
+      assert.equal((await sent(tab)).length, 2, what);
+    }
+  });
+
+test('the visit begins when the script has loaded, also where mark is called later', LIMIT, async () => {
+  const ada = await member('Ada', RECORD);
+  const tab = await playing({ as: ada });
+  await answered(tab, 1);
+  // The script once more, as a page has it that has not called mark yet.
+  await tab.eval(`import('${origin()}/v1/account.js?late').then((late) => { window.late = late; })`);
+  await pass(tab, 3);
+  await tab.eval("window.late.mark('noisefloor', document.body.appendChild(document.createElement('div')))");
+  await answered(tab, 2);
+  await see(tab, false);
+  await answered(tab, 4);
+  assert.deepEqual(
+    (await rowsOf(ada)).map((row) => `${row.title} ${row.minutes}`).sort(), ['dayhike 3', 'noisefloor 3'],
+  );
+});
+
+test('a title is told as opened once however many slots it has, and each title of the visit is told its minutes',
+  LIMIT, async () => {
+    const ada = await member('Ada', RECORD);
+    const tab = await playing({ as: ada });
+    await answered(tab, 1);
+    await anotherSlot(tab, 'dayhike');
+    await tab.eval("window.account.mark('dayhike', document.querySelector('#slot'))");
+    assert.equal((await sent(tab)).length, 1);
+    await anotherSlot(tab, 'noisefloor');
+    await answered(tab, 2);
+    await pass(tab, 3);
+    await see(tab, false);
+    await answered(tab, 4);
+    assert.deepEqual(
+      (await rowsOf(ada)).map((row) => `${row.title} ${row.minutes}`).sort(), ['dayhike 3', 'noisefloor 3'],
+    );
+  });
+
+test('a title that is marked while the page is put away is told the minutes of the visit at once', LIMIT, async () => {
+  const ada = await member('Ada', RECORD);
+  const tab = await playing({ as: ada });
+  await answered(tab, 1);
+  await pass(tab, 3);
+  await see(tab, false);
+  await answered(tab, 2);
+  await anotherSlot(tab, 'noisefloor');
+  await answered(tab, 4);
+  assert.deepEqual(
+    (await rowsOf(ada)).map((row) => `${row.title} ${row.minutes}`).sort(), ['dayhike 3', 'noisefloor 3'],
+  );
+});
+
+test('where no name can be made for a visit, the mark is drawn, nothing is thrown and nothing is told', LIMIT,
+  async () => {
+    const ada = await member('Ada', RECORD);
+    const tab = await playing({ as: ada, first: "crypto.getRandomValues = () => { throw new Error('no crypto'); };" });
+    assert.deepEqual(await drawn(tab), circle('A'));
+    assert.equal(await at(tab, "window.account.note('sample', 'one') === undefined"), true);
+    await pass(tab, 3);
+    await see(tab, false);
+    assert.deepEqual([await sent(tab), noted(tab)], [[], []]);
+  });
+
+test('where the browser cannot send a note, or does not, the mark is drawn and nothing is thrown', LIMIT,
+  async () => {
+    const ada = await member('Ada', RECORD);
+    for (const [what, how] of [
+      ['there is no sendBeacon', 'undefined'], ['it gives false', '() => false'],
+      ['it throws', "() => { throw new TypeError('refused'); }"],
+    ]) {
+      const tab = await playing({ as: ada, first: `navigator.sendBeacon = ${how};` });
+      assert.deepEqual(await drawn(tab), circle('A'), what);
+      assert.equal(await at(tab, "window.account.note('sample', 'one') === undefined"), true, what);
+      await pass(tab, 3);
+      await see(tab, false);
+      assert.deepEqual([noted(tab), await rowsOf(ada)], [[], []], what);
+    }
+  });
 
 // ---- the account pages -------------------------------------------------------
 
