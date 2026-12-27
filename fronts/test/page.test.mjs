@@ -189,18 +189,26 @@ test('both pages link Terms, Privacy, Refunds and Support at the copy\'s account
   }
 });
 
-test('each page has its heading and lead, and a bar with csarko.sh, the other page and the mark\'s place', () => {
+test('each page has its heading and lead, and a bar with the logo, both pages, its own marked, and the mark\'s place', () => {
   const words = {
-    games: ['Games', 'Horror games that run in your browser. Nothing to install.', 'Films'],
-    films: ['Films', 'Short horror films.', 'Games'],
+    games: ['Games', 'Horror games that run in your browser. Nothing to install.'],
+    films: ['Films', 'Short horror films.'],
   };
-  for (const [which, [heading, lead, other]] of Object.entries(words)) {
+  const { games, films } = copyOf('live');
+  for (const [which, [heading, lead]] of Object.entries(words)) {
     const html = page(which);
     assert.ok(html.includes(`<h1>${heading}</h1>`), which);
     assert.ok(html.includes(`<p class="lead">${lead}</p>`), which);
     const bar = /<header class="app-bar">[\s\S]*?<\/header>/.exec(html)[0];
-    assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((match) => [match[2], match[1]]),
-      [['csarko.sh', 'https://csarko.sh/'], [other, `${copyOf('live')[PAGES[which].other]}/`]], which);
+    // The logo's words are its alt. Both pages carry the same links in the same order, so a link stays where it is.
+    assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"([^>]*)>(?:<img [^>]*alt="([^"]*)"[^>]*>|([^<]*))<\/a>/g)]
+      .map(([, href, more, alt, text]) => [alt ?? text, href, more.trim()]), [
+      ['csarko.sh', 'https://csarko.sh/', ''],
+      ['Games', `${games}/`, which === 'games' ? 'aria-current="page"' : ''],
+      ['Films', `${films}/`, which === 'films' ? 'aria-current="page"' : ''],
+    ], which);
+    assert.match(bar, /<img src="\/favicon\.svg" alt="csarko\.sh" width="32" height="32" \/>/, which);
+    assert.ok(existsSync(path.join(site(which), 'favicon.svg')), which);
     assert.ok(bar.includes(`<span class="mark" id="mark" data-title="${which}"></span>`), which);
   }
 });

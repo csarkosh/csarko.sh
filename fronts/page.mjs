@@ -10,10 +10,10 @@ import { isOnSale, priceText, titleOf } from '../accounts/titles.mjs';
 
 const SITE = 'https://csarko.sh/';
 
-// `kind` is the projects a page lists, `other` the page its bar leads to.
+// In the order of the bar, which is the same on both. `kind` is the projects a page lists.
 export const PAGES = {
-  games: { name: 'Games', lead: 'Horror games that run in your browser. Nothing to install.', kind: 'game', other: 'films' },
-  films: { name: 'Films', lead: 'Short horror films.', kind: 'film', other: 'games' },
+  games: { name: 'Games', lead: 'Horror games that run in your browser. Nothing to install.', kind: 'game' },
+  films: { name: 'Films', lead: 'Short horror films.', kind: 'film' },
 };
 
 /** What a card says its title costs; `title` is null for a project that names none. */
@@ -22,20 +22,26 @@ export function priceLine(title, copy) {
   return `Free to start, ${priceText(title, true)} for all of it`;
 }
 
-// What these pages have besides the rules of every page and of the cards. The bar and the legal links look
-// as on the account pages.
+// What these pages have besides the rules of every page and of the cards. The legal links look as on the
+// account pages, and the page you are on is lit in the bar like a checked chip on /projects.
 const CSS = `
     .app-bar { border-bottom: 1px solid var(--border); }
-    .app-bar .wrap { display: flex; align-items: center; gap: 20px; height: 60px; }
-    .app-name { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--mono); font-weight: 500;
-      font-size: 15px; letter-spacing: -0.01em; }
-    .app-bar ul { display: flex; margin: 0 0 0 auto; padding: 0; list-style: none; }
+    .app-bar .wrap { display: flex; align-items: center; gap: 12px; height: 60px; }
+    .app-name { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; }
+    /* The logo is dark in both themes, so it needs an edge on the dark one. */
+    .app-name img { border-radius: 7px; box-shadow: 0 0 0 1px var(--border-strong);
+      transition: box-shadow var(--md-duration-short3) var(--md-easing-standard); }
+    .app-name:hover img { box-shadow: 0 0 0 1px var(--accent-border); }
+    .app-bar ul { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
     .app-bar ul a, .legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted);
       transition: color var(--md-duration-short3) var(--md-easing-standard); }
-    .app-bar ul a { font-size: 14px; }
-    .app-bar ul a:hover, .legal a:hover { color: var(--text); }
+    .app-bar ul a { position: relative; isolation: isolate; padding: 0 14px; font-size: 14px; font-weight: 500; }
+    .app-bar ul a:hover, .legal a:hover, .app-bar [aria-current] { color: var(--text); }
+    /* Smaller than the link, which is as tall as a finger needs. */
+    .app-bar [aria-current]::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border-radius: 999px;
+      background: var(--accent-soft); border: 1px solid var(--accent-border); }
     /* The mark's box is there from the first paint, so the bar does not move when account.js draws in it. */
-    .mark { flex: none; width: 44px; height: 44px; margin-right: -8px; color: var(--text); }
+    .mark { flex: none; width: 44px; height: 44px; margin: 0 -8px 0 auto; color: var(--text); }
     footer { padding-block: 8px 20px; }
     .legal { display: flex; flex-wrap: wrap; gap: 0 20px; }
     .price { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--text); }
@@ -72,7 +78,7 @@ ${link ? `          <div class="card-links">${link}</div>\n` : ''}        </div>
  * slug, `theme` the site's colour blocks and `analytics` the visits scripts.
  */
 export function frontPage(which, { projects, copy, theme, pictures, analytics = '' }) {
-  const { name, lead, kind, other } = PAGES[which];
+  const { name, lead, kind } = PAGES[which];
   const url = `${copy[which]}/`;
   const listed = projects.filter((project) => project.kind === kind);
   // The games page's files stand under /home/, since the games have the root of their host.
@@ -100,7 +106,8 @@ export function frontPage(which, { projects, copy, theme, pictures, analytics = 
     theme,
     name: 'csarko.sh',
     nameHref: SITE,
-    links: [[PAGES[other].name, `${copy[other]}/`, false]],
+    logo: '/favicon.svg',
+    links: Object.entries(PAGES).map(([page, { name }]) => [name, `${copy[page]}/`, false, '', page === which]),
     barEnd: `<span class="mark" id="mark" data-title="${which}"></span>`,
     footer: `<nav class="legal" aria-label="Legal and support">
         <a href="${copy.origin}/terms">Terms</a> <a href="${copy.origin}/privacy">Privacy</a> <a href="${copy.origin}/refunds">Refunds</a>

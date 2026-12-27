@@ -1818,21 +1818,22 @@ ${FOOTER}`;
  *
  * What another host may ask for besides, each without any effect unless it is used:
  *   nameHref   where the name in the bar leads, if not to the page's own address
- *   links      null for a bar without the list
+ *   logo       a square picture's address: drawn at 32 px in the place of the name, which it then says
+ *   links      null for a bar without the list; true as a link's fifth value marks the page itself
  *   barEnd     HTML that stands last in the bar
  *   footer     HTML in place of the two lines of the footer
  *   extraMeta, ogImage   as head() takes them
  *   canonical, graph     null for a page without an address of its own, or without data
  */
-export function standaloneShell({ title, ogTitle, description, canonical, ogType = 'website', ogImage = null, extraMeta = '', extraCss = '', graph, theme, name, nameHref = null, links = [], barEnd = '', licence = '', main, footer = null, bodyClass = '', analytics = '', compact = false }) {
-  const bar = links?.map(([label, href, external, icon = '']) =>
-    `        <li><a href="${escapeHtml(href)}"${external ? ' class="external" target="_blank" rel="noopener"' : ''}>${icon}${escapeHtml(label)}</a></li>`).join('\n');
+export function standaloneShell({ title, ogTitle, description, canonical, ogType = 'website', ogImage = null, extraMeta = '', extraCss = '', graph, theme, name, nameHref = null, logo = null, links = [], barEnd = '', licence = '', main, footer = null, bodyClass = '', analytics = '', compact = false }) {
+  const bar = links?.map(([label, href, external, icon = '', current = false]) =>
+    `        <li><a href="${escapeHtml(href)}"${external ? ' class="external" target="_blank" rel="noopener"' : ''}${current ? ' aria-current="page"' : ''}>${icon}${escapeHtml(label)}</a></li>`).join('\n');
   return `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta, extraCss: `${extraCss}\n    ${ICON_CSS}`, graph, theme, compact })}
 <body${bodyClass ? ` class="${bodyClass}"` : ''}>
   <a class="skip-link" href="#top">Skip to content</a>
   <header class="app-bar">
     <div class="wrap">
-      <a class="app-name" href="${escapeHtml(nameHref ?? canonical)}">${escapeHtml(name)}</a>
+      <a class="app-name" href="${escapeHtml(nameHref ?? canonical)}">${logo === null ? escapeHtml(name) : `<img src="${escapeHtml(logo)}" alt="${escapeHtml(name)}" width="32" height="32" />`}</a>
 ${links === null ? '' : `      <ul>
 ${bar}
       </ul>\n`}${barEnd === '' ? '' : `      ${barEnd}\n`}    </div>

@@ -73,7 +73,7 @@ const SEEN = `(() => {
     return seen ? [x, y, width, height].map(Math.round).join(' ') : 'not seen';
   };
   // A game with nowhere to play it yet has no link.
-  const link = (a) => a && { words: a.innerText.trim(), href: a.href, box: box(a) };
+  const link = (a) => a && { words: a.innerText.trim() || a.querySelector('img')?.alt, href: a.href, box: box(a) };
   return {
     cards: [...document.querySelectorAll('main li.card')].map((li) => ({
       id: li.id, box: box(li), price: li.querySelector('.price').innerText, priceBox: box(li.querySelector('.price')),
@@ -108,7 +108,7 @@ test('with scripts off every card, price line and link is there', async () => {
         const coming = cards.find((card) => card.id === MADE_UP);
         assert.deepEqual([coming.link, coming.picture], [null, 'none']);
       }
-      assert.deepEqual(bar.map((a) => a.words), ['csarko.sh', which === 'games' ? 'Films' : 'Games']);
+      assert.deepEqual(bar.map((a) => a.words), ['csarko.sh', 'Games', 'Films']);
       assert.deepEqual(foot.map((a) => a.words), ['Terms', 'Privacy', 'Refunds', 'Support']);
       assert.ok([...bar, ...foot].every((a) => a.box !== 'not seen'), `${which} at ${width}`);
       await tab.wait(LOADED);
@@ -141,6 +141,31 @@ test('with accounts answering 503 the page is the same, nothing moves, and the c
     const own = tab.problems.filter((problem) => !/^(Failed to load resource|Access to script)/.test(problem) && !beacon(problem));
     assert.deepEqual(own, [], which);
     await tab.close();
+  }
+});
+
+test('the bar has the logo, Games and Films on its left, and only the page you are on is lit', async () => {
+  const look = `(() => [...document.querySelectorAll('.app-bar a')].map((a) => {
+    const lit = getComputedStyle(a, '::before');
+    const { left, right, height } = a.getBoundingClientRect();
+    return { left, right, height, colour: getComputedStyle(a).color, lit: lit.content !== 'none' && lit.borderTopWidth === '1px' ? lit.backgroundColor : null };
+  }))()`;
+  for (const which of Object.keys(PAGES)) {
+    for (const width of [320, 1280]) {
+      for (const dark of [true, false]) {
+        const at = `${which} at ${width}, ${dark ? 'dark' : 'light'}`;
+        const tab = await chrome.open(locals.up.url(which), { width, dark, scripts: false });
+        const [logo, games, films] = await tab.eval(look);
+        const [current, other] = which === 'games' ? [games, films] : [films, games];
+        assert.ok(logo.right <= games.left && games.right <= films.left, at);
+        assert.ok(films.right - logo.left < 220, `${at}: together at the left`);
+        assert.ok([logo, games, films].every((a) => a.height >= 44), `${at}: each can be tapped`);
+        assert.ok(current.lit && !/, 0\)$/.test(current.lit), at);
+        assert.deepEqual([logo.lit, other.lit], [null, null], at);
+        assert.notEqual(current.colour, other.colour, at);
+        await tab.close();
+      }
+    }
   }
 });
 
