@@ -62,3 +62,22 @@ test("the donate site: its own entry, a CSP that reaches only the prices bucket,
   assert.ok(csp.includes("form-action 'none'"));
   assert.ok(!csp.includes("stripe"), "Stripe is a navigation, not a request from the page");
 });
+
+test("the films site: its own entry, a CSP that reaches only the accounts host, the beacon rewrite and no redirect", () => {
+  const films = fb.hosting.find((h) => h.site === "csarko-sh-films");
+  assert.ok(films, "firebase.json has an entry for csarko-sh-films");
+  assert.equal(films.public, "fronts/public/films");
+  assert.equal(films.cleanUrls, true);
+  assert.equal(films.trailingSlash, false);
+  assert.deepEqual(films.rewrites, [{ source: "/v", run: { serviceId: "csarko-visits", region: "us-west1" } }]);
+  assert.equal(films.redirects, undefined);
+  const csp = films.headers.find((h) => h.source === "**").headers.find((h) => h.key === "Content-Security-Policy").value;
+  // Each with its semicolon, so that no further origin can stand after the two.
+  for (const directive of [
+    "script-src 'self' https://accounts.csarko.sh;",
+    "connect-src 'self' https://accounts.csarko.sh;",
+    "form-action 'none';",
+    "base-uri 'none';",
+    "frame-ancestors 'none';",
+  ]) assert.ok(csp.includes(directive), directive);
+});

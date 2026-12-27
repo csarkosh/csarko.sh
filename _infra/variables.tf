@@ -76,6 +76,18 @@ variable "donate_hosting_site_id" {
   default     = "csarko-sh-donate"
 }
 
+variable "films_domain_name" {
+  description = "Hostname of the films site, the front page of the films."
+  type        = string
+  default     = "films.csarko.sh"
+}
+
+variable "films_hosting_site_id" {
+  description = "Firebase Hosting site id of the films site. Globally unique across all of Firebase."
+  type        = string
+  default     = "csarko-sh-films"
+}
+
 variable "games_domain_name" {
   description = "Hostname of the games site (Day Hike at games.csarko.sh/dayhike). Its hosting and DNS belong to ~/Projects/game-dayhike/_infra; named here only so the visits collector takes its beacons, which the game posts to https://csarko.sh/v."
   type        = string
