@@ -1,7 +1,7 @@
 ---
 description: What a cookieless counter can know, what more a page says without fingerprinting, where the journey hides, and a 3 KB client with a Rust collector.
 published: 2026-10-15
-updated: 2026-10-15
+updated: 2026-12-27
 categories: Tooling, Distributed systems
 series: Analytics without cookies
 project: lib-visits
@@ -93,6 +93,8 @@ One more consequence of the day-sized ceiling: returning visitors across days ca
 ## 7. What is left open
 
 Whether to honour Global Privacy Control or the deprecated Do Not Track signal by not counting at all: the counting is anonymous, GoatCounter does not, and a site with a developer audience would lose a visible share of its numbers; the library leaves it off and will revisit if a host asks. Whether Safari's and Firefox's referrer trimming ever shortens a same-site referrer to its origin, which would cut the journey's edges; the author has not measured it and the first weeks of data will say. And how much of a site's traffic the crawler list misses: GoatCounter does "some additional filtering on the backend" [4] beyond the client's four codes, and a short User-Agent substring list is a floor, not a solution.
+
+**Added on Dec. 27, 2026.** Two things have changed on csarko.sh since this was written. Since Nov. 1, 2026, it recognises a returning browser across days, by a hash of its address and browser; that is an option of the collector, and it is off unless a site turns it on. And since Dec. 27, 2026, it has optional accounts for its games and films. The counter still sets no cookie. Signing in at accounts.csarko.sh sets two, and one of them can be read on every csarko.sh site, so that a game can show that you are signed in. That one opens nothing.
 
 ## 8. Sources
 

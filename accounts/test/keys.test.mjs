@@ -139,6 +139,9 @@ test('a value that does not fit is refused without being repeated, and nothing i
     ['test', ['not-an-id.example.com'], /Google client ID.*ends in \.apps\.googleusercontent\.com/],
     ['test', ['', 'pasted-wrong-thing'], /Google client secret.*starts with GOCSPX-/],
     ['live', ['', 'GOCSPX-two GOCSPX-pasted'], /Google client secret.*starts with GOCSPX-/],
+    // Nothing shows while a value is pasted, so it is easily pasted twice.
+    ['live', ['123-made-up.apps.googleusercontent.com'.repeat(2)], /Google client ID.*is there only once/],
+    ['live', ['', 'GOCSPX-made-up'.repeat(2)], /Google client secret.*is there only once/],
   ];
   for (const [copy, typed, message] of cases) {
     const shell = shellFor(t);
