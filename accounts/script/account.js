@@ -230,7 +230,7 @@ function place({ button, layer, box }) {
 async function signOut() {
   if (leaving) return;
   leaving = true;
-  shown.out.ariaDisabled = 'true';
+  shown.out.ariaDisabled = true;
   // So that a second failure is a change too, and is read out.
   if (shown.line.textContent === FAILED) shown.line.textContent = '';
   const call = (again) => fetch(`${origin}/api/out`, {
@@ -312,12 +312,12 @@ function menuOf(root, button, title) {
     close();
     look();
     const somebody = isSomebody(read());
-    // The circle's name, which `look` has just brought up to the cookie, is what the first line says.
-    go.ariaLabel = `${button.title}, opens in a new tab`;
-    go.replaceChildren(button.title, away);
-    line.textContent = somebody ? "You're signed in." : "You're not signed in.";
-    out.ariaDisabled = leaving ? 'true' : null;
-    box.replaceChildren(line, go, ...(somebody ? [out] : []));
+    const name = somebody ? 'View profile' : 'Sign in';
+    go.ariaLabel = `${name}, opens in a new tab`;
+    go.replaceChildren(name, away);
+    line.textContent = `You're ${somebody ? '' : 'not '}signed in.`;
+    out.ariaDisabled = leaving || null;
+    box.replaceChildren(line, go, somebody ? out : '');
     let before = document.activeElement;
     while (before?.shadowRoot?.activeElement) before = before.shadowRoot.activeElement;
     box.inert = false;
@@ -327,7 +327,7 @@ function menuOf(root, button, title) {
     } catch {
       // A fixed box over the page does.
     }
-    button.ariaExpanded = 'true';
+    button.ariaExpanded = true;
     const menu = { root, button, layer, box, line, out, before };
     place(menu);
     shown = menu;

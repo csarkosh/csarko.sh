@@ -40,8 +40,8 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 | `a.note(title, chapter)` | Says a chapter was reached, or `"finished"` at the end. Does nothing unless the person's record is on |
 
 - A press on the mark opens its menu at the mark and does nothing else. With nobody signed in it says "You're not
-  signed in." and has **Sign in**; with somebody it says "You're signed in." and has **Your account** and **Sign out**.
-  Sign in and Your account open the account pages in a new tab. Sign out ends the session of this browser alone, and
+  signed in." and has **Sign in**; with somebody it says "You're signed in." and has **View profile** and **Sign out**.
+  Sign in and View profile open the account pages in a new tab. Sign out ends the session of this browser alone, and
   the mark turns to its outline. The title does nothing for any of it, and is not told. The menu lies over the whole
   page and closes itself, also when its slot is hidden, made inert, moved or taken out, when the page scrolls, when the
   window changes size and when the sign-in changes.

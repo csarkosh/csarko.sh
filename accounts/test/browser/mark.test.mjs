@@ -118,7 +118,7 @@ test('Tab reaches the mark, whose menu Enter and Space open and press; where no 
     await setMark(tab, 'C.0.5');
     await tab.press('Enter');
     await opened(tab);
-    assert.equal((await menu(tab)).focus, 'Your account');
+    assert.equal((await menu(tab)).focus, 'View profile');
     await tab.press('Enter');
     const signin = [`${origin()}/signin?title=dayhike`, '_blank'];
     assert.deepEqual(await at(tab, 'window.asked'), [signin, signin, [`${origin()}/?back=dayhike`, '_blank']]);
@@ -946,12 +946,12 @@ const moveSlot = (tab, x, y) => tab.eval(
 );
 
 test('a press on the circle opens its menu: with nobody signed in that line and "Sign in", with somebody that line, '
-  + '"Your account" and "Sign out"; nothing is asked of any server, no tab opens and nothing looks focused', LIMIT,
+  + '"View profile" and "Sign out"; nothing is asked of any server, no tab opens and nothing looks focused', LIMIT,
   async () => {
     for (const [value, says, lines] of [
       [undefined, "You're not signed in.", [SIGN_IN]],
       ['_.0.5', "You're not signed in.", [SIGN_IN]],
-      ['C.0.5', "You're signed in.", [['Your account', 'Your account, opens in a new tab'], ['Sign out', null]]],
+      ['C.0.5', "You're signed in.", [['View profile', 'View profile, opens in a new tab'], ['Sign out', null]]],
     ]) {
       for (const by of ['click', 'tap']) {
         const tab = await titlePage(value);
@@ -1156,20 +1156,20 @@ test('opened by the keyboard, the first line has the focus with its ring; Tab an
   await keys(tab);
   await tab.press('Enter');
   await opened(tab);
-  assert.equal(await focusOf(tab), 'Your account');
+  assert.equal(await focusOf(tab), 'View profile');
   assert.notEqual(await at(tab, `getComputedStyle(${BUTTON}.getRootNode().activeElement).outlineStyle`), 'none');
   const walk = async (key, expected) => {
     await tab.press(key);
     assert.equal(await focusOf(tab), expected, key);
   };
   await walk('ArrowDown', 'Sign out');
-  await walk('ArrowDown', 'Your account');
+  await walk('ArrowDown', 'View profile');
   await walk('ArrowUp', 'Sign out');
-  await walk('ArrowRight', 'Your account');
+  await walk('ArrowRight', 'View profile');
   await walk('ArrowLeft', 'Sign out');
-  await walk('Tab', 'Your account');
+  await walk('Tab', 'View profile');
   await walk('Tab', 'Sign out');
-  await walk('Shift+Tab', 'Your account');
+  await walk('Shift+Tab', 'View profile');
   await walk('Shift+Tab', 'Sign out');
   await tab.press('A');
   await tab.press('Escape');
@@ -1265,7 +1265,7 @@ test("opened by a pointer, the title's focus stays: Esc, the arrows and Tab are 
     assert.equal(await at(tab, 'document.activeElement.localName'), 'canvas');
     await keys(tab);
     await tab.press(key);
-    assert.equal(await focusOf(tab), key === 'ArrowUp' ? 'Sign out' : 'Your account', key);
+    assert.equal(await focusOf(tab), key === 'ArrowUp' ? 'Sign out' : 'View profile', key);
     await tab.press('Escape');
     await opened(tab, false);
     assert.equal(await at(tab, 'document.activeElement.localName'), 'canvas', key);
