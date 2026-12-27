@@ -10,6 +10,7 @@ import { clearAll } from '../src/cookies.mjs';
 import { createDeletions } from '../src/deletions.mjs';
 import { createLog } from '../src/log.mjs';
 import { accountNumber } from '../src/people.mjs';
+import * as peopleTool from '../tools/people.mjs';
 import {
   FORM, SUBS, atCall, createBrowser, freePort, goAndReturn, lookInto, runsAgain, signIn,
 } from './helpers.mjs';
@@ -611,4 +612,8 @@ test('an account made again sees none of the rows of the one before it', async (
   await restore(old);
   const answer = await second.browser.call('/api/download', { number: ADA });
   assert.deepEqual(answer.body.activity.map((row) => row.title), ['noisefloor']);
+  const lines = [];
+  await peopleTool.run({ store: local.store, args: [ADA], print: (line) => lines.push(line) });
+  assert.equal(lines.length, 4);
+  assert.match(lines[3], /^[0-9-]{10} [0-9:]{5}  open  noisefloor /);
 });

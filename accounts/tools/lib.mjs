@@ -1,9 +1,9 @@
 /**
  * lib.mjs: what makes a tool of the owner's into a command. It reads the copy's name, finds that
- * copy's data, runs the tool, prints what it says and sets the exit code.
+ * copy's data, runs the tool, prints what it says and ends with the exit code.
  *
- * A tool is a module with { name, usage, fits(copy, args), run({ store, copy, args, print }) },
- * where `run` resolves to the exit code.
+ * A tool is a module with { name, usage, fits(copy, args), run({ store, copy, args, print }), changes },
+ * where `run` resolves to the exit code and `changes` is true for a tool that stores something.
  */
 
 import { once } from 'node:events';
@@ -65,6 +65,10 @@ export async function runTool(tool, argv, { print = console.log, open = openStor
     print(NO_LOGIN.test(message)
       ? 'Sign in first with gcloud auth application-default login, then run this again.'
       : `That did not work: ${message}`);
+    // A write that was given up on may still land.
+    if (tool.changes && error?.name === 'StoreTimeout') {
+      print('The change may still arrive: run the same again to be sure.');
+    }
     return 1;
   }
 }
@@ -78,6 +82,9 @@ export async function command(url, tool) {
     process.on('unhandledRejection', (error) => {
       if (!NO_LOGIN.test(error?.message)) throw error;
     });
-    process.exitCode = await runTool(tool, process.argv.slice(2));
+    const code = await runTool(tool, process.argv.slice(2));
+    // The database's library can hold the program open, so it is ended here. An empty write is done only
+    // after all that was written before it, so nothing on its way into a pipe is cut.
+    process.stdout.write('', () => process.exit(code));
   }
 }

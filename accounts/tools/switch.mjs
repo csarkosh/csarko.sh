@@ -10,6 +10,7 @@ import { SWITCHES } from '../countries.mjs';
 import { command } from './lib.mjs';
 
 export const name = 'switch';
+export const changes = true;
 export const usage = 'usage: node accounts/tools/switch.mjs <local|test|live> <sales|eu|uk|recording> <on|off>, or test allow <account number>';
 
 const VALUES = { on: true, off: false };
@@ -54,4 +55,4 @@ export async function run({ store, copy, args, print }) {
   return 0;
 }
 
-await command(import.meta.url, { name, usage, fits, run });
+await command(import.meta.url, { name, usage, fits, run, changes });

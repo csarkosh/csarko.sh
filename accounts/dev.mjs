@@ -18,6 +18,7 @@ import { createLimits } from './src/limits.mjs';
 import { createLog } from './src/log.mjs';
 import { createProviders, createService } from './src/service.mjs';
 import { createMemoryStore } from './src/store.mjs';
+import { run as runPeople } from './tools/people.mjs';
 import { run as runSwitch } from './tools/switch.mjs';
 import { PEOPLE, createFakeGoogle } from './test/fakes/google.mjs';
 
@@ -39,7 +40,7 @@ const TYPES = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
 };
-const TOOLS = { switch: runSwitch };
+const TOOLS = { switch: runSwitch, people: runPeople };
 const MAX_TOOL_BYTES = 10_240;
 
 // What Hosting sends with a file of the live site, by the rules of firebase.json: every rule that

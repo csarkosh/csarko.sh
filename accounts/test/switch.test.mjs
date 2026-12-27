@@ -167,7 +167,7 @@ test('the local copy runs a tool only for a request that says it is one', async 
     assert.equal(answer.status, 404, `${method} ${JSON.stringify(headers)}`);
     assert.equal(answer.headers['access-control-allow-origin'], undefined);
   }
-  for (const wrong of ['', 'no json', 'null', '{"tool":"toString","args":[]}', '{"tool":"people","args":[]}',
+  for (const wrong of ['', 'no json', 'null', '{"tool":"toString","args":[]}', '{"tool":"keys","args":[]}',
     '{"tool":"switch"}', '{"tool":"switch","args":"uk off"}', '{"tool":"switch","args":[["uk"],"off"]}']) {
     const answer = await post(wrong);
     assert.equal(answer.status, 400, wrong);
