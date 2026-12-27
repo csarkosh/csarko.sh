@@ -2,15 +2,17 @@
  * routes.mjs: what somebody does with their account: see it, change two settings, sign out, take with them
  * what is kept about them, and delete it. A change of the settings is stored in one step, which also asks
  * for what has to be removed of the record. The removal follows. One that fails is done by the next call of
- * `settings` that leaves the record off, or when a copy of the service starts.
+ * `settings` that leaves the record off, or when a copy of the service starts. It also takes what the
+ * titles tell for the activity record.
  */
 
 import { allCountries, mayHaveAccount } from '../../countries.mjs';
+import { chapterOk, titleOf } from '../../titles.mjs';
 import { SESSION_COOKIE, clearAll, markOf, readCookies, signedInCookies } from '../cookies.mjs';
 import { beingDeleted } from '../deletions.mjs';
 import { Refusal } from '../http.mjs';
 import { logged } from '../log.mjs';
-import { isAccountNumber } from '../people.mjs';
+import { isAccountNumber, waysTold } from '../people.mjs';
 import { idOf, signedOut } from '../sessions.mjs';
 
 const COUNTRIES = new Set(allCountries());
@@ -24,7 +26,24 @@ const SETTINGS = new Map([
 
 const oldestFirst = (a, b) => a.at - b.at;
 
-export function createAccount({ copy, store, sessions, people, deletions, switches, log, now = Date.now }) {
+const KINDS = new Set(['open', 'chapter', 'finished', 'minutes']);
+const VISIT = /^[A-Za-z0-9_-]{22}$/; // 16 random bytes in base64url
+const MOST_MINUTES = 24 * 60;
+
+// What a title tells, checked. A field that is null counts as not given.
+function eventOf({ title, kind, chapter = null, visit, minutes = null }, copy) {
+  const known = titleOf(title, copy);
+  const fits = known && KINDS.has(kind)
+    && (kind === 'chapter' ? chapterOk(known, chapter) : chapter === null)
+    && (kind === 'minutes' ? Number.isInteger(minutes) && minutes >= 1 && minutes <= MOST_MINUTES : minutes === null)
+    && typeof visit === 'string' && VISIT.test(visit);
+  if (!fits) throw new Refusal(400, 'bad-request');
+  return { title, kind, chapter, visit, minutes };
+}
+
+export function createAccount({
+  copy, store, sessions, people, deletions, switches, activity, limits, log, now = Date.now,
+}) {
   const refuseSignedOut = ({ body, path }) => signedOut(copy, path, body.again === true);
 
   // The value of the session cookie, if there is one. Two are refused before a route runs.
@@ -38,8 +57,7 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
 
   async function answerFor(person, session) {
     const { number, email, country, record, createdAt: since } = person;
-    // The address opens nothing yet, so it is not told as a way in.
-    const ways = (await people.waysOf(number)).filter((kind) => kind !== 'address');
+    const ways = waysTold(await people.waysOf(number));
     return {
       person: { number, email, country, record, since, ways },
       purchases: [],
@@ -130,9 +148,13 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
 
   async function download(call) {
     confirm(call);
+    // Counted before anything is read: it reads every row of the record.
+    if (!limits.allow('download', call.person.number)) throw new Refusal(429, 'slow-down');
     const { number, email, country, terms, termsAt, record, recordAt, createdAt: since } = call.person;
-    const [ways, signIns, activity] = await Promise.all(['identities', 'sessions', 'activity']
-      .map(async (name) => (await store.list(name, 'person', number)).sort(oldestFirst)));
+    const rowsOf = async (name) => (await store.list(name, 'person', number)).sort(oldestFirst);
+    const [ways, signIns, recorded] = await Promise.all([
+      rowsOf('identities'), rowsOf('sessions'), activity.list(call.person),
+    ]);
     // While they were read the account may have gone: some rows are missing then, or are a new account's.
     if (!await people.readAgain(call.person)) throw refuseSignedOut(call);
     // Field by field, except for the activity: the rows of ways in and of sessions are named by hashes,
@@ -144,10 +166,20 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
           ways: ways.map(({ kind, at }) => ({ kind, since: at })),
         },
         signIns: signIns.map(({ at, how, keep, renewedAt, endsAt }) => ({ at, how, keep, renewedAt, endsAt })),
-        activity: activity.map(({ id, person, ...row }) => row),
+        activity: recorded.map(({ id, person, ...row }) => row),
         orders: [],
       },
     };
+  }
+
+  // It sets no cookie and writes no log line: it comes often, while somebody plays or watches.
+  async function note(call) {
+    const event = eventOf(call.body, copy.name);
+    if (!limits.allow('note', call.person.number)) throw new Refusal(429, 'slow-down');
+    const result = await activity.note(call.person, event, call.headers['user-agent']);
+    if (result === 'gone') throw refuseSignedOut(call);
+    if (result === 'off') throw new Refusal(409, 'record-off');
+    return { status: 204 };
   }
 
   const route = (name, run, { signedIn = false } = {}) => (
@@ -160,6 +192,8 @@ export function createAccount({ copy, store, sessions, people, deletions, switch
       route('signout', logged(log, 'signout', signout)),
       route('delete', logged(log, 'delete', remove)),
       route('download', logged(log, 'download', download), { signedIn: true }),
+      // Called by games. and films., not by the account pages.
+      { method: 'POST', path: '/api/note', who: 'title', signedIn: true, run: note },
     ],
   };
 }

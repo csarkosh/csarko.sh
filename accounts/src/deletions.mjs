@@ -6,7 +6,7 @@
  * brings no row back.)
  *
  * A run can stop at any call and be run again, several at once too, and it compares no clock. (`resume`
- * removes what is left of a record by its time, as the record may be on again since.) Rows that
+ * goes by time where a record is on again, so that what came since stays.) Rows that
  * are found, after which the deletion is seen to be still open, belong to the account that goes: each
  * step finds, asks, and only then removes, by name. A session's name never comes back, so removing it
  * late does no harm. The names of the ways in and of the person do, so those go in one transaction,
@@ -30,8 +30,11 @@ export async function beingDeleted(number, from) {
   return isOpen(await from.get('deletions', number));
 }
 
-/** `steps` remove what other parts keep of an account: [{ name, run(number, still) }]. */
-export function createDeletions({ store, now = Date.now, log, steps = [] }) {
+/**
+ * `steps` remove what other parts keep of an account: [{ name, run(number, still) }]. `activity` removes
+ * what was recorded of it.
+ */
+export function createDeletions({ store, activity, now = Date.now, log, steps = [] }) {
   // Gives the row while the deletion `name` that was asked for at `askedAt` is open, and null after that.
   const openSince = (name, askedAt) => async (from = store) => {
     const row = await from.get('deletions', name);
@@ -58,7 +61,8 @@ export function createDeletions({ store, now = Date.now, log, steps = [] }) {
     });
   }
 
-  const all = [rowsOf('sessions'), ...steps, rowsOf('activity'), { name: 'person', run: removePerson }];
+  const recorded = { name: 'activity', run: (number, still) => activity.forget(number, { still }) };
+  const all = [rowsOf('sessions'), ...steps, recorded, { name: 'person', run: removePerson }];
 
   // A failure is told by the name of its step, and goes on to the caller.
   async function told(step, work) {
@@ -74,12 +78,16 @@ export function createDeletions({ store, now = Date.now, log, steps = [] }) {
     for (const step of all) await told(step.name, () => step.run(number, openSince(number, askedAt)));
   }
 
-  // What was recorded goes, where `before` is given only what is older than that. It goes while any removal
-  // is open, this one or a later one: two calls at once both say that the rows are gone, so each removes
-  // them. Only the one asked for last notes it done.
-  const removeRecorded = (number, askedAt, before) => told('record', async () => {
+  // What was recorded goes. It goes while any removal is open, this one or a later one: two calls at once both
+  // say that the rows are gone, so each removes them. Only the one asked for last notes it done. `later` says
+  // that this is not the call that asked for it.
+  const removeRecorded = (number, askedAt, { later = false } = {}) => told('record', async () => {
     const name = `${number}.record`;
-    await store.removeWhere('activity', 'person', number, { before, still: () => beingDeleted(name, store) });
+    // A later run leaves what came after the removal was asked for, where the record is on again. Where it is
+    // off, nothing newer is there by right: a note can land between that time and the storing of the switch-off.
+    const onAgain = later && (await store.get('people', number))?.record;
+    const before = onAgain ? new Date(+askedAt + 1) : undefined;
+    await activity.forget(number, { before, still: () => beingDeleted(name, store) });
     const still = openSince(name, askedAt);
     await store.run(async (t) => {
       const row = await still(t);
@@ -139,8 +147,7 @@ export function createDeletions({ store, now = Date.now, log, steps = [] }) {
       for (const { id, askedAt } of open) {
         const [number, record] = id.split('.');
         try {
-          // Only what was there when it was asked for: the record may be on again since.
-          if (record) await removeRecorded(number, askedAt, new Date(+askedAt + 1));
+          if (record) await removeRecorded(number, askedAt, { later: true });
           else await run(number, askedAt);
         } catch {
           // It has been told; the others still get their turn.

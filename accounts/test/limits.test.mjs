@@ -1,4 +1,5 @@
-// How often a sign-in may start: per caller, and in total for a sender who goes around Hosting.
+// How often a sign-in may start: per caller, and in total for a sender who goes around Hosting. And how often an
+// account may tell the activity record something, or download.
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLimits } from '../src/limits.mjs';
@@ -170,6 +171,69 @@ test('the alert for all of them goes out at most once an hour, and the one for a
   at = first + 2 * HOUR + 2 * MINUTE;
   start('d');
   assert.equal(alerts.length, 3, 'the starts are over an hour old');
+});
+
+const note = (number) => limits.allow('note', number);
+const notes = (count, number) => Array.from({ length: count }, () => note(number)).filter(Boolean).length;
+
+test('one account may tell the record something 120 times in any hour', () => {
+  const first = at;
+  assert.equal(notes(60, 'ada'), 60);
+  at = first + 30 * MINUTE;
+  assert.equal(notes(60, 'ada'), 60);
+  assert.equal(note('ada'), false, 'the 121st');
+  assert.equal(note('cleo'), true, 'another account has its own');
+  at = first + HOUR - 1;
+  assert.equal(note('ada'), false);
+  // The first 60 are an hour old, and the refused ones were not counted.
+  at = first + HOUR;
+  assert.equal(notes(61, 'ada'), 60);
+  assert.deepEqual(alerts, []);
+});
+
+test('what accounts tell counts nowhere among the starts, and a start nowhere among them', () => {
+  assert.equal(notes(120, 'a'), 120);
+  assert.equal(limits.tracked, 0);
+  assert.equal(starts(11, 'a'), 10);
+  assert.equal(limits.tracked, 1);
+  assert.equal(note('a'), false);
+});
+
+const download = (number) => limits.allow('download', number);
+const downloads = (count, number) => Array.from({ length: count }, () => download(number)).filter(Boolean).length;
+
+test('one account may download 10 times in any hour, counted apart from what it tells the record', () => {
+  const first = at;
+  assert.equal(notes(120, 'ada'), 120);
+  assert.equal(downloads(5, 'ada'), 5);
+  at = first + 30 * MINUTE;
+  assert.equal(downloads(5, 'ada'), 5);
+  assert.equal(download('ada'), false, 'the 11th');
+  assert.equal(download('cleo'), true, 'another account has its own');
+  at = first + HOUR - 1;
+  assert.equal(download('ada'), false);
+  // The first 5 are an hour old, and the refused ones were not counted.
+  at = first + HOUR;
+  assert.equal(downloads(6, 'ada'), 5);
+  assert.equal(notes(120, 'cleo'), 120);
+  assert.equal(limits.tracked, 0);
+  assert.deepEqual(alerts, []);
+});
+
+test('100,000 accounts are held, and the longest quiet one is forgotten', () => {
+  assert.equal(notes(120, 'first'), 120);
+  for (let i = 0; i < 99_999; i++) assert.equal(note(`account-${i}`), true);
+  assert.equal(note('first'), false, 'still held');
+  assert.equal(note('one-more'), true);
+  assert.equal(note('first'), true, 'forgotten');
+});
+
+test('an account that has told nothing for an hour is no longer held', (t) => {
+  note('ada');
+  at += HOUR;
+  const dropped = t.mock.method(Map.prototype, 'delete');
+  start('a');
+  assert.deepEqual(dropped.mock.calls.map((call) => call.arguments[0]).filter((key) => key === 'ada'), ['ada']);
 });
 
 test('any other kind of limit is a mistake', () => {

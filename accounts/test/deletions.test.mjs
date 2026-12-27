@@ -4,6 +4,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { startLocal } from '../dev.mjs';
+import { createActivity } from '../src/activity.mjs';
 import { createDeletions } from '../src/deletions.mjs';
 import { createLog } from '../src/log.mjs';
 import { accountNumber } from '../src/people.mjs';
@@ -28,7 +29,11 @@ let logged;
 let deletions;
 const log = createLog((line) => logged.push(JSON.parse(line)));
 /** The deletions of the local copy, with `changes` to what they are made of. */
-const deletionsWith = (changes) => createDeletions({ store: local.store, now, log, ...changes });
+// The record is removed through the same store, also where `changes` give another one.
+const deletionsWith = (changes) => {
+  const parts = { store: local.store, now, log, ...changes };
+  return createDeletions({ activity: createActivity(parts), ...parts });
+};
 
 before(async () => { local = await startLocal({ port: await freePort(), now }); });
 after(() => local?.close());
@@ -618,8 +623,8 @@ test('resume finishes the others when one fails, and never rejects, also when th
   assert.deepEqual(logged, [{ severity: 'ERROR', event: 'crash', route: 'resume', name: 'Error', code: 14 }]);
 });
 
-test('the record: what was recorded goes, the row says when and whether it is off; resume leaves what was '
-  + 'recorded after it was asked for', async () => {
+test('the record: what was recorded goes, the row says when and whether it is off; where it is on again, resume '
+  + 'leaves what was recorded after it was asked for', async () => {
   const ada = await member('Ada', ADA);
   await member('Ben', BEN);
   const account = () => Promise.all(['people', 'identities', 'sessions'].map(rows));
@@ -640,7 +645,9 @@ test('the record: what was recorded goes, the row says when and whether it is of
   assert.deepEqual(await account(), stored);
   assert.equal(await local.store.get('deletions', ADA), null);
 
-  // One that did not happen is done by resume, with what was there when it was asked for.
+  // One that did not happen is done by resume. Where the record is on again, with what was there when it was asked
+  // for.
+  await local.store.set('people', ADA, { ...await local.store.get('people', ADA), record: true });
   await record(ADA, clock - 1);
   askedAt = await askFor(false);
   await record(ADA, +askedAt);
@@ -660,6 +667,13 @@ test('the record: what was recorded goes, the row says when and whether it is of
 
   const broken = deletionsWith({ store: { ...local.store, removeWhere: STOP } });
   await assert.rejects(broken.removeRecord(ADA, newer), TypeError);
+  assert.deepEqual(logged, [{ severity: 'ERROR', alert: 'deletion', step: 'record', name: 'TypeError' }]);
+  assert.equal((await row()).done, false);
+
+  // resume reads the account for it, and a failure of that is told in the same way.
+  logged = [];
+  const noPeople = (name, id) => (name === 'people' ? STOP() : local.store.get(name, id));
+  await deletionsWith({ store: { ...local.store, get: noPeople } }).resume();
   assert.deepEqual(logged, [{ severity: 'ERROR', alert: 'deletion', step: 'record', name: 'TypeError' }]);
   assert.equal((await row()).done, false);
 

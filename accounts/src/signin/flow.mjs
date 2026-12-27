@@ -1,7 +1,8 @@
 /**
  * flow.mjs: a whole sign-in: the start, the way back from Google, and the finish. A session goes only
  * to the browser that holds both the value it kept and the value the way back was given. Whatever
- * does not check out changes nothing. The finish stores everything in one transaction.
+ * does not check out changes nothing. The finish stores everything in one transaction, the line of the
+ * activity record included.
  */
 
 import { TERMS_VERSION } from '../../copies.mjs';
@@ -45,7 +46,9 @@ function newPerson(form, headers, switches) {
   return { country, terms, record: start === 'on' ? record !== false : start === 'ask' && record === true };
 }
 
-export function createFlow({ copy, store, providers, sessions, people, deletions, switches, log, now = Date.now }) {
+export function createFlow({
+  copy, store, providers, sessions, people, deletions, switches, activity, log, now = Date.now,
+}) {
   const attempts = createAttempts({ store, now });
 
   // Goal to (attempt, person) => the address the page goes on to.
@@ -66,9 +69,9 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
   }
 
   // The finish, in one transaction, so that no deletion comes between its steps and each document is
-  // written once: the attempt, the account that `settle` gives, the session and the used attempt. Null
-  // when another call used the attempt first.
-  function spend(id, settle, { keep, from }) {
+  // written once: the attempt, the account that `settle` gives, the session, the used attempt and the line
+  // of the record. Null when another call used the attempt first.
+  function spend(id, settle, { keep, from, agent, rules }) {
     // What the last run of the function gave. The database runs it again when its commit landed and only
     // the answer was lost: the attempt is used then, and the session of that run is stored.
     let last = null;
@@ -81,6 +84,7 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
       if (!person) throw late();
       const { token, session } = await sessions.start(person.number, { how: 'google', keep, from }, t);
       attempts.use(t, id, attempt, person.number);
+      activity.signedIn(t, person, { id, title: attempt.title, agent, rules });
       last = { person, token, session: session.id };
       return last;
     });
@@ -188,7 +192,9 @@ export function createFlow({ copy, store, providers, sessions, people, deletions
       const fields = newPerson(form, headers, rules);
       settle = (t) => people.create(who, fields, t);
     }
-    const signedIn = await spend(id, settle, { keep, from: session?.id ?? null });
+    const signedIn = await spend(id, settle, {
+      keep, from: session?.id ?? null, agent: headers['user-agent'], rules,
+    });
     if (!signedIn) return again(await attempts.read(id), person);
     return welcome(attempt, signedIn, keep);
   }

@@ -7,6 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { inspect } from 'node:util';
+import { REMOVED, removals } from './removals.mjs';
 
 export function storeContract(label, makeStore, { skip } = {}) {
   describe(label, { skip, timeout: 120_000 }, () => {
@@ -215,6 +216,10 @@ export function storeContract(label, makeStore, { skip } = {}) {
       };
       assert.equal(await store.removeWhere(name, 'person', 'p', { still: yes }), 2);
       assert.deepEqual(await ids(), ['c']);
+    });
+
+    test('removeWhere goes a page at a time, and asks still before the rows of each page go', async () => {
+      assert.deepEqual(await removals(store, collection), REMOVED);
     });
 
     test('each passes 650 documents once each', async () => {

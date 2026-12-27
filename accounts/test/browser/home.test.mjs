@@ -514,6 +514,21 @@ test('a fresh sign-in downloads at once, as JSON that can be read', LIMIT, async
   assert.equal(written, JSON.stringify(data, null, 2));
 });
 
+test('past the downloads of an hour the page says that something went wrong, and the button works again', LIMIT,
+  async () => {
+    const tab = await account();
+    for (let i = 0; i < 10; i += 1) {
+      assert.equal((await tab.who.call('/api/download', { number: tab.who.number })).status, 200);
+    }
+    for (const press of [1, 2]) {
+      await tab.click('#download');
+      await until(() => tab.calls.filter((call) => call.path === '/api/download' && call.to !== null).length === press);
+      await says(tab, 'ending-says', 'trouble');
+      await idle(tab, '#download');
+    }
+    assert.deepEqual(tab.calls.map((call) => call.status), [200, 429, 429]);
+  });
+
 test('a sign-in that is no longer fresh opens the panel for another one, one panel at a time', LIMIT, async () => {
   const tab = await account();
   stale();

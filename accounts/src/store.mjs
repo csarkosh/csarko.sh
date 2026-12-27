@@ -2,7 +2,8 @@
  * store.mjs: where the documents are kept, in Firestore or in memory, both in the same shape.
  * A document is a plain object, and a field called `at` or ending in `At` holds a Date or null.
  * `kind` says which store it is, 'memory' or 'firestore'.
- * `removeWhere` asks `still`, where it is given, between finding the rows and removing them.
+ * `removeWhere` goes a page of rows at a time and asks `still`, where it is given, between finding the rows of a
+ * page and removing them. What it removed before a no stays removed, and counts in what it gives back.
  */
 
 import { isDeepStrictEqual } from 'node:util';
@@ -111,10 +112,17 @@ export function createMemoryStore() {
       write(name, id, doc);
     },
     async removeWhere(name, field, value, { before, still } = {}) {
-      const gone = matching(name, field, value).filter(([, doc]) => isOlder(doc, before));
-      if (still && !await still()) return 0;
-      for (const [id] of gone) write(name, id);
-      return gone.length;
+      let removed = 0;
+      let after = ''; // the last ID that was read: no ID is empty
+      for (;;) {
+        const page = matching(name, field, value).filter(([id]) => id > after).slice(0, PAGE);
+        const gone = page.filter(([, doc]) => isOlder(doc, before));
+        if (still && !await still()) return removed;
+        for (const [id] of gone) write(name, id);
+        removed += gone.length;
+        if (page.length < PAGE) return removed;
+        [after] = page.at(-1);
+      }
     },
     async run(fn) {
       for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
@@ -222,16 +230,24 @@ export function createFirestoreStore({ projectId, databaseId, timeout = 5000 }) 
       const adds = Object.entries(by).map(([field, amount]) => [field, FieldValue.increment(amount)]);
       await inTime(ref(name, id).set(Object.fromEntries(adds), { merge: true }));
     },
+    // Each page is a call of its own: it has its own time, one that is cut off keeps what it has done, and the
+    // rows of an account never all stand in memory.
     async removeWhere(name, field, value, { before, still } = {}) {
-      const found = await matching(name, field, value);
-      const gone = found.filter((snapshot) => isOlder(fromFirestore(snapshot.data()), before));
-      if (still && !await still()) return 0;
-      for (let start = 0; start < gone.length; start += PAGE) {
-        const batch = db.batch();
-        for (const snapshot of gone.slice(start, start + PAGE)) batch.delete(snapshot.ref);
-        await inTime(batch.commit());
+      let page = db.collection(name).where(field, '==', value).orderBy(FieldPath.documentId()).limit(PAGE);
+      let removed = 0;
+      for (;;) {
+        const { docs } = await inTime(page.get());
+        const gone = docs.filter((snapshot) => isOlder(fromFirestore(snapshot.data()), before));
+        if (still && !await still()) return removed;
+        if (gone.length) {
+          const batch = db.batch();
+          for (const snapshot of gone) batch.delete(snapshot.ref);
+          await inTime(batch.commit());
+          removed += gone.length;
+        }
+        if (docs.length < PAGE) return removed;
+        page = page.startAfter(docs.at(-1).id);
       }
-      return gone.length;
     },
     run(fn) {
       return inTime(db.runTransaction(async (transaction) => fn({

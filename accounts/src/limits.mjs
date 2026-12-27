@@ -1,6 +1,7 @@
 /**
- * limits.mjs: how often a sign-in may start. The times of the starts are kept and counted, so the
- * numbers hold however the calls are spaced. Each running copy of the service counts its own.
+ * limits.mjs: how often a sign-in may start, and how often an account may tell the activity record
+ * something or download. The times of what was allowed are kept and counted, so the numbers hold however
+ * the calls are spaced. Each running copy of the service counts its own.
  */
 
 const MINUTE = 60_000;
@@ -12,8 +13,11 @@ const EDGE_AN_HOUR = 600;
 // All together. Past it somebody is told, but nothing is refused: that would be a cheap way to switch
 // signing in off for everybody.
 const ALERT_AN_HOUR = 20_000;
-// So many callers are held, and as many right-most addresses, or a flood from countless networks would fill
-// the memory.
+// What one account may do. A person who plays or watches comes nowhere near what it may tell the record,
+// and a download reads every row of that.
+const ACCOUNT_AN_HOUR = { note: 120, download: 10 };
+// So many callers are held, as many right-most addresses and as many accounts, or a flood from countless
+// networks would fill the memory.
 const MOST_HELD = 100_000;
 
 export function createLimits({ now = Date.now, log }) {
@@ -22,6 +26,8 @@ export function createLimits({ now = Date.now, log }) {
   // start is not written down.
   const callers = new Map();
   const edges = new Map();
+  // For each thing an account does, its number to the times of it, apart from the starts.
+  const accounts = { note: new Map(), download: new Map() };
   let alertedAt = -Infinity;
   let totalAlertedAt = -Infinity;
   let sweptAt = -Infinity;
@@ -38,7 +44,7 @@ export function createLimits({ now = Date.now, log }) {
   function sweep(at) {
     if (at - sweptAt < MINUTE) return;
     sweptAt = at;
-    for (const map of [callers, edges]) {
+    for (const map of [callers, edges, ...Object.values(accounts)]) {
       for (const [key, times] of map) {
         if (at - times.at(-1) >= HOUR) map.delete(key);
       }
@@ -51,13 +57,25 @@ export function createLimits({ now = Date.now, log }) {
     }
   }
 
+  function allowAccount(kind, number, at) {
+    const times = lastHour(accounts[kind], number, at);
+    if (times.length >= ACCOUNT_AN_HOUR[kind]) return false;
+    hold(accounts[kind], number, [...times, at]);
+    return true;
+  }
+
   return {
-    /** Counts a start and says whether it may go on. `edge` is null for a call through Hosting. */
+    /**
+     * Counts a start, or what an account does, and says whether it may go on. For 'signin' the key is
+     * { caller, edge }, with `edge` null for a call through Hosting, and for 'note' and 'download' the
+     * account's number.
+     */
     allow(kind, key) {
-      if (kind !== 'signin') throw new RangeError(`no such limit: ${kind}`);
-      const { caller, edge } = key;
+      if (kind !== 'signin' && !Object.hasOwn(accounts, kind)) throw new RangeError(`no such limit: ${kind}`);
       const at = now();
       sweep(at);
+      if (kind !== 'signin') return allowAccount(kind, key, at);
+      const { caller, edge } = key;
       const byEdge = edge === null ? [] : lastHour(edges, edge, at);
       if (byEdge.length >= EDGE_AN_HOUR) {
         if (at - alertedAt >= HOUR) {

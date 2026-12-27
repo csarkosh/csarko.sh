@@ -4,6 +4,7 @@
  */
 
 import { createAccount } from './account/routes.mjs';
+import { createActivity } from './activity.mjs';
 import { createApp } from './app.mjs';
 import { createDeletions } from './deletions.mjs';
 import { createPeople } from './people.mjs';
@@ -26,16 +27,15 @@ export function createProviders({ copy, keys, endpoints = {}, now = Date.now, ti
 /** `app` answers the calls. `resume` finishes the deletions that are still open, as a copy does when it starts. */
 export function createService({ copy, store, providers, limits, log, now = Date.now }) {
   const sessions = createSessions({ store, now });
-  const deletions = createDeletions({ store, now, log });
-  const parts = {
-    copy, store, sessions, deletions, log, now,
-    people: createPeople({ store, now }),
-    switches: createSwitches({ store, now }),
-  };
+  const people = createPeople({ store, now });
+  const switches = createSwitches({ store, now });
+  const activity = createActivity({ store, people, switches, now });
+  const deletions = createDeletions({ store, activity, now, log });
+  const parts = { copy, store, sessions, people, switches, activity, deletions, log, now };
   const { routes } = createFlow({ ...parts, providers });
   const app = createApp({
     copy, limits, log,
-    routes: [...routes, ...createAccount(parts).routes, ...createTry({ copy, log })],
+    routes: [...routes, ...createAccount({ ...parts, limits }).routes, ...createTry({ copy, log })],
     readPerson: readPerson({ copy, sessions, store }),
   });
   return { app, resume: deletions.resume };

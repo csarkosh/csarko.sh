@@ -15,6 +15,10 @@ import { beingDeleted } from './deletions.mjs';
 const DIGITS = '0123456789abcdefghjkmnpqrstvwxyz'; // base 32 without i, l, o and u
 const KINDS = ['google', 'address'];
 
+// The ways in that somebody is told of, out of the kinds of their rows: each once, in the order of KINDS.
+// The address opens nothing yet, so it is not told as a way in.
+export const waysTold = (kinds) => KINDS.filter((kind) => kind !== 'address' && kinds.includes(kind));
+
 const sha256 = (text) => createHash('sha256').update(text).digest();
 
 // The first 80 bits of the hash, as 16 digits of 5 bits.
