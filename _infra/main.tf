@@ -120,7 +120,7 @@ module "gcp_hosting_admin" {
 
 # The apps site, https://apps.csarko.sh: a third Hosting site in the project. It carries
 # each released app's page (apps/build.mjs builds them from the app's README and latest
-# release), and firebase.json redirects its "/" to https://csarko.sh/apps. Deploys on its own
+# release), and firebase.json redirects its "/" to https://csarko.sh/projects. Deploys on its own
 # (apps/deploy.sh).
 module "gcp_hosting_apps" {
   source = "./modules/gcp-hosting"
