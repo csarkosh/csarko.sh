@@ -73,12 +73,14 @@ function frontScript(copy) {
 }
 
 // The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to this
-// host's own page. Its analytics tags go, and any other link of it is made absolute.
+// host's own page. Its sentence about csarko.sh's home page goes, its analytics tags go, and any other link
+// of it is made absolute.
 function notFoundPage(name) {
   const html = readFileSync(new URL('404.html', SITE_PUBLIC), 'utf8');
   const button = /<a class="home" href="\/">[^<]*<\/a>/;
   if (!button.test(html)) throw new Error('public/404.html has no button that leads home');
   const out = html
+    .replace(/<p>The link may be old[^<]*<\/p>/, '<p>The link may be old.</p>')
     .replace(/(<!-- generated:analytics -->)[\s\S]*?(\s*<!-- \/generated:analytics -->)/, '$1$2')
     .replace(/href="\/(?!assets\/|favicon|apple-touch)/g, 'href="https://csarko.sh/')
     .replace(/<a class="home" href="[^"]*">[^<]*<\/a>/, `<a class="home" href="/">${name}</a>`);

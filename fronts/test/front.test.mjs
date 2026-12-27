@@ -1,9 +1,10 @@
 // The front pages in a real browser, built into a folder of the test's own and served by the local copy of
-// the account site, whose games. and films. hosts serve them.
+// the account site, whose games. and films. hosts serve them. They list docs/ as it is and one made-up game
+// more, not out yet and with no preview, as a new one may be: its card has no link and no picture.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,6 +18,9 @@ import { build } from '../build.mjs';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'fronts-browser-'));
 const PAGES = { games: '/home', films: '/' };
+const DOCS = new URL('../../docs/', import.meta.url);
+const docs = pathToFileURL(`${folder}/docs/`);
+const MADE_UP = 'a-coming-game';
 const locals = {}; // `up` has the accounts site, `down` one that answers 503
 const down = [];
 const asked = [];
@@ -29,12 +33,15 @@ async function start(name, origin) {
   const copy = { ...copyOf('local'), origin: origin ?? at('accounts'), games: at('games'), films: at('films') };
   const into = (part) => pathToFileURL(`${folder}/${name}/${part}/`);
   await buildAccounts(copy, into('accounts'));
-  for (const which of Object.keys(PAGES)) await build(which, copy, into('fronts'));
+  for (const which of Object.keys(PAGES)) await build(which, copy, into('fronts'), docs);
   const local = await startLocal({ port, folder: path.join(folder, name, 'accounts'), copy });
   return { ...local, url: (which) => `${at(which)}${PAGES[which]}` };
 }
 
 before(async () => {
+  for (const kind of Object.keys(PAGES)) cpSync(new URL(`${kind}/`, DOCS), new URL(`${kind}/`, docs), { recursive: true });
+  writeFileSync(new URL(`games/${MADE_UP}.md`, docs),
+    '---\ndescription: A made-up game, with a description long enough to pass the seventy characters.\nstatus: in-development\ntags: TypeScript\n---\n# A game\n\nText.\n');
   const port = await freePort();
   for (const host of ['127.0.0.1', '::1']) {
     const server = createServer((req, res) => {
@@ -65,7 +72,8 @@ const SEEN = `(() => {
     const seen = element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && width > 0 && height > 0;
     return seen ? [x, y, width, height].map(Math.round).join(' ') : 'not seen';
   };
-  const link = (a) => ({ words: a.innerText.trim(), href: a.href, box: box(a) });
+  // A game with nowhere to play it yet has no link.
+  const link = (a) => a && { words: a.innerText.trim(), href: a.href, box: box(a) };
   return {
     cards: [...document.querySelectorAll('main li.card')].map((li) => ({
       id: li.id, box: box(li), price: li.querySelector('.price').innerText, priceBox: box(li.querySelector('.price')),
@@ -88,10 +96,17 @@ test('with scripts off every card, price line and link is there', async () => {
       assert.ok(cards.length >= 2, which);
       for (const card of cards) {
         assert.ok(card.price.startsWith('Free'), `${card.id}: ${card.price}`);
-        assert.ok(card.link.href.startsWith('https://'), card.id);
-        for (const box of [card.box, card.priceBox, card.link.box, card.picture]) {
+        if (card.link) assert.ok(card.link.href.startsWith('https://'), card.id);
+        for (const box of [card.box, card.priceBox, card.link?.box, card.picture]) {
           assert.notEqual(box, 'not seen', `${which} at ${width}: ${card.id}`);
         }
+      }
+      // These two are out, each with its link and its picture.
+      const own = cards.find((card) => card.id === (which === 'games' ? 'day-hike' : 'the-last-trail'));
+      assert.ok(own.link && own.picture !== 'none', which);
+      if (which === 'games') {
+        const coming = cards.find((card) => card.id === MADE_UP);
+        assert.deepEqual([coming.link, coming.picture], [null, 'none']);
       }
       assert.deepEqual(bar.map((a) => a.words), ['csarko.sh', which === 'games' ? 'Films' : 'Games']);
       assert.deepEqual(foot.map((a) => a.words), ['Terms', 'Privacy', 'Refunds', 'Support']);

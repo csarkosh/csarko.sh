@@ -57,7 +57,7 @@ function card(project, copy, picture) {
   const link = cardLink(project);
   return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}">
 ${media ? `${media}\n` : ''}        <div class="project-body">
-          <h2 class="project-title">${project.titleHtml}</h2>
+${project.status === 'in-development' ? `          <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}          <h2 class="project-title">${project.titleHtml}</h2>
 ${film ? `          <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}          <div class="project-desc prose">
             <p>${escapeHtml(project.description)}</p>
           </div>
@@ -84,6 +84,7 @@ export function frontPage(which, { projects, copy, theme, pictures, analytics = 
     canonical: url,
     extraMeta: `  <script type="module" src="${script}"></script>\n`,
     extraCss: PROJECTS_CSS + CSS,
+    compact: true,
     graph: [{
       '@type': 'CollectionPage',
       '@id': `${url}#page`,

@@ -53,24 +53,66 @@ test('games. lists the games of docs/games and films. the films of docs/films, i
   }
 });
 
+// A card has a link only if its file says where to play or watch, and a picture only if it has an `alt`
+// (a game may have neither yet).
+function assertCard(html, which, project) {
+  const { marker, under } = PAGES[which];
+  const card = cardOf(html, project.slug);
+  const title = project.account === undefined ? null : titleOf(project.account, 'live');
+  assert.ok(card.includes(`<h2 class="project-title">${project.titleHtml}</h2>`), project.slug);
+  assert.ok(card.includes(`<p>${escapeHtml(project.description)}</p>`), project.slug);
+  assert.ok(card.includes(`<p class="price">${escapeHtml(priceLine(title, copyOf('live')))}</p>`), project.slug);
+  assert.equal(card.includes(FILM_NOTICE), which === 'films', project.slug);
+  const address = project.play ?? project.watch;
+  if (address) {
+    assert.ok(card.includes(cardLink(project)), project.slug);
+    assert.ok(card.includes(`href="${escapeHtml(address)}"`), project.slug);
+    assert.match(card, which === 'games' ? />Play in your browser <svg/ : />Watch on YouTube <svg/);
+  } else {
+    assert.ok(!card.includes('<a '), `${project.slug} has no link`);
+  }
+  if (project.alt) {
+    // The picture is the one of /projects, with its files where this page has them.
+    const projectsHtml = readFileSync(path.join(ROOT, 'public/projects/index.html'), 'utf8');
+    const finished = between(projectsHtml, marker, project.slug).replaceAll('/assets/', `/${under}assets/`);
+    assert.ok(finished.startsWith('<picture'), project.slug);
+    assert.equal(between(card, marker, project.slug), finished, project.slug);
+  } else {
+    assert.ok(!card.includes('<picture'), `${project.slug} has no picture`);
+  }
+}
+
 test('a card has its picture, title, description, price line and link', () => {
-  const projectsHtml = readFileSync(path.join(ROOT, 'public/projects/index.html'), 'utf8');
-  for (const [which, { marker, under }] of Object.entries(PAGES)) {
-    for (const project of projectsOf(which)) {
-      const card = cardOf(page(which), project.slug);
-      const title = project.account === undefined ? null : titleOf(project.account, 'live');
-      assert.ok(card.includes(`<h2 class="project-title">${project.titleHtml}</h2>`), project.slug);
-      assert.ok(card.includes(`<p>${escapeHtml(project.description)}</p>`), project.slug);
-      assert.ok(card.includes(`<p class="price">${escapeHtml(priceLine(title, copyOf('live')))}</p>`), project.slug);
-      assert.ok(card.includes(cardLink(project)), project.slug);
-      assert.ok(card.includes(`href="${escapeHtml(project.play ?? project.watch)}"`), project.slug);
-      assert.match(card, which === 'games' ? />Play in your browser <svg/ : />Watch on YouTube <svg/);
-      assert.equal(card.includes(FILM_NOTICE), which === 'films', project.slug);
-      // The picture is the one of /projects, with its files where this page has them.
-      const finished = between(projectsHtml, marker, project.slug).replaceAll('/assets/', `/${under}assets/`);
-      assert.ok(finished.startsWith('<picture'), project.slug);
-      assert.equal(between(card, marker, project.slug), finished, project.slug);
-    }
+  for (const which of Object.keys(PAGES)) {
+    for (const project of projectsOf(which)) assertCard(page(which), which, project);
+  }
+});
+
+test('a game may have no link or no picture yet, and one still in development says so', async () => {
+  const docs = path.join(out, 'new-games');
+  mkdirSync(path.join(docs, 'games'), { recursive: true });
+  const made = (slug, status, more = '') => {
+    const text = `---\ndescription: A made-up game, with a description long enough to pass the seventy characters.\nstatus: ${status}\ntags: TypeScript\n${more}---\n# A game\n\nText.\n`;
+    writeFileSync(path.join(docs, 'games', `${slug}.md`), text);
+    return loadGame(`${slug}.md`, text);
+  };
+  const coming = made('a-coming-game', 'in-development');
+  const bare = made('a-bare-game', 'playable', 'play: https://games.csarko.sh/bare/\n');
+  await build('games', copyOf('live'), folder('new'), pathToFileURL(`${docs}/`));
+  const html = page('games', 'new');
+  for (const project of [coming, bare]) assertCard(html, 'games', project);
+  assert.ok(cardOf(html, coming.slug).includes('<p class="project-kicker">In development</p>'), 'it is not out yet');
+  assert.ok(!cardOf(html, bare.slug).includes('project-kicker'), 'a playable game needs no such line');
+});
+
+// A card adds about 3 KB and a page has the HTML budget of any page, so these are compacted, as /projects is.
+test('the styles and structured data of a page are compacted', () => {
+  for (const which of Object.keys(PAGES)) {
+    const styles = /\/\* \/generated:fonts \*\/([\s\S]*?)<\/style>/.exec(page(which))[1].trim();
+    assert.ok(!styles.includes('/*'), `${which}: no comments`);
+    assert.ok(!/^[ \t]/m.test(styles), `${which}: no indents`);
+    const data = /<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/.exec(page(which))[1];
+    assert.equal(data, JSON.stringify(JSON.parse(data)).replace(/</g, '\\u003c'), which);
   }
 });
 
@@ -167,6 +209,8 @@ test('films. answers a missing address with a page that leads home; games. has n
   const missing = readFileSync(path.join(site('films'), '404.html'), 'utf8');
   assert.ok(missing.includes('<meta name="robots" content="noindex" />'));
   assert.ok(missing.includes('<a class="home" href="/">Films</a>'));
+  // The site's own sentence speaks of csarko.sh and its home page, and this button leads elsewhere.
+  assert.ok(missing.includes('<p>The link may be old.</p>'));
   assert.ok(!/<script\b/.test(missing), 'no script');
   assert.ok(!existsSync(path.join(site('games'), '404.html')), 'its stray.html takes that place');
 });
