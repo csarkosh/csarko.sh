@@ -105,14 +105,14 @@ STOPPED="run this again when you have the keys: nothing was changed"
 question "Google client ID" "$has_google_id"
 read -rs google_id || die "$STOPPED"
 echo
-[[ -z $google_id || ( $google_id == ?*.apps.googleusercontent.com && $google_id != *[[:space:]]* ) ]] \
-  || die "type the Google client ID again: it ends in .apps.googleusercontent.com and has no spaces. Nothing was changed."
+[[ -z $google_id || ( $google_id == ?*.apps.googleusercontent.com && $google_id != *.apps.googleusercontent.com?* && $google_id != *[[:space:]]* ) ]] \
+  || die "type the Google client ID again: it ends in .apps.googleusercontent.com, is there only once and has no spaces. Nothing was changed."
 
 question "Google client secret" "$has_google_secret"
 read -rs google_secret || die "$STOPPED"
 echo
-[[ -z $google_secret || ( $google_secret == GOCSPX-?* && $google_secret != *[[:space:]]* ) ]] \
-  || die "type the Google client secret again: it starts with GOCSPX- and has no spaces. Nothing was changed."
+[[ -z $google_secret || ( $google_secret == GOCSPX-?* && $google_secret != ?*GOCSPX-* && $google_secret != *[[:space:]]* ) ]] \
+  || die "type the Google client secret again: it starts with GOCSPX-, is there only once and has no spaces. Nothing was changed."
 
 if [[ -z $google_id$google_secret ]]; then
   echo "Nothing was typed, so nothing was changed."
