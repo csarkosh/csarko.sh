@@ -812,7 +812,7 @@ const INDEX_LEAD = 'Deep research I have done with Claude while building my proj
 // read sideways, in one line, so it wants the shorter word.
 const DOCS_NAV = 'Research';
 // Games, apps and films share one page, /projects (Cyrus, 2026-10-26; they were /games, /apps and
-// /film until then, and firebase.json 301s those here). Their sources stay apart, in docs/games/,
+// /film until then; firebase.json 301s /apps here). Their sources stay apart, in docs/games/,
 // docs/apps/ and docs/films/, since each kind has its own fields. PROJECTS_TITLE names the page in
 // the nav, the breadcrumb and the share card; PROJECTS_HEADING is the <title> and the h1.
 export const PROJECTS_DIR = 'projects';
@@ -824,8 +824,8 @@ const PROJECTS_LEAD = 'What I have built with AI, the work I am proudest of firs
 // before the poster, and the card is a link one tap away.
 export const FILM_NOTICE = 'Contains horror imagery that some viewers may find disturbing.';
 // The chips above /projects (Cyrus, 2026-10-29), in his order: [value, label, kind]. The value is
-// the link's word too (/projects?filter=film,games, read by filters.js) and the old pages' redirect
-// target (/film -> /projects?filter=film), so it is a stable identifier, like an event name.
+// the link's word too (/projects?filter=film,games, read by filters.js) and the old /apps page's redirect
+// target (/apps -> /projects?filter=apps), so it is a stable identifier, like an event name.
 export const PROJECT_KINDS = [['apps', 'Apps', 'app'], ['film', 'Film', 'film'], ['games', 'Games', 'game']];
 const kindValue = (kind) => PROJECT_KINDS.find(([, , k]) => k === kind)[0];
 // A film's kicker, with its runtime after it, so the card says what it is before you read the title.

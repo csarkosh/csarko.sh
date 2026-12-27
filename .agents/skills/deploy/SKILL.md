@@ -47,8 +47,8 @@ refuse a stale `public/`.
 5. **Checks the live site** (`check.py --live`): security headers match
    `firebase.json`, hashed assets are cached immutably, the custom 404 is served,
    robots/sitemap/og-image/favicons, `/projects`, `/research` and every doc (200, same
-   CSP, clean-URL redirects), the 301s from the old `/docs` URLs and from `/games`, `/apps` and
-   `/film` to `/projects`, every
+   CSP, clean-URL redirects), the 301s from the old `/docs` URLs, from `/apps` to `/projects` and from
+   `/games` and `/film` to their front pages (which must answer 200 themselves), every
    sitemap URL, http→https, the www redirect,
    and the size of any third-party JavaScript.
 

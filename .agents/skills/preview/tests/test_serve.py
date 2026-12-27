@@ -43,10 +43,12 @@ class Route(unittest.TestCase):
         self.assertEqual(self.route("/docs/a?utm=x"), (301, "/research/a?utm=x"))
         self.assertEqual(self.route("/docsx"), (404, self.public / "404.html"))
 
-    def test_old_project_pages_land_on_their_filter_as_on_firebase(self):
-        self.assertEqual(self.route("/film"), (301, "/projects?filter=film"))
+    def test_old_project_pages_redirect_as_on_firebase(self):
+        self.assertEqual(self.route("/film"), (301, "https://films.csarko.sh/"))
+        # The request's query goes along to the other host.
+        self.assertEqual(self.route("/film?ref=x"), (301, "https://films.csarko.sh/?ref=x"))
         # A destination with its own query keeps the request's after it, joined with "&".
-        self.assertEqual(self.route("/film?ref=x"), (301, "/projects?filter=film&ref=x"))
+        self.assertEqual(self.route("/apps?ref=x"), (301, "/projects?filter=apps&ref=x"))
         # "**" catches everything under /apps; the regex rule before it keeps the pictures.
         self.assertEqual(self.route("/apps/ide-arkos"), (301, "/projects?filter=apps"))
         self.assertEqual(self.route("/apps/x/y"), (301, "/projects?filter=apps"))

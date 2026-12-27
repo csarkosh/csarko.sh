@@ -28,9 +28,14 @@ test("the apps site rewrites /v to the visits collector beside Arkos's report ro
   assert.ok(csp.includes("script-src 'self';") && csp.includes("connect-src 'self';"), "the beacon is same-origin: nothing new in the CSP");
 });
 
-test("the old project pages land on /projects with their own kind's chip checked", () => {
-  for (const kind of ["apps", "film", "games"]) {
-    assert.ok(site.redirects.some((r) => r.source === `/${kind}` && r.destination === `/projects?filter=${kind}` && r.type === 301), kind);
+test("the old project pages land on /projects, or on their kind's own front page", () => {
+  // Games and films each have a front page of their own since 2026-12-27; apps stay on /projects.
+  for (const [source, destination] of [
+    ["/apps", "/projects?filter=apps"],
+    ["/games", "https://games.csarko.sh/"],
+    ["/film", "https://films.csarko.sh/"],
+  ]) {
+    assert.deepEqual(site.redirects.find((r) => r.source === source), { source, destination, type: 301 });
   }
 });
 

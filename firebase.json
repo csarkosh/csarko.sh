@@ -38,7 +38,7 @@
         },
         {
           "source": "/film",
-          "destination": "/projects?filter=film",
+          "destination": "https://films.csarko.sh/",
           "type": 301
         },
         {
@@ -48,7 +48,7 @@
         },
         {
           "source": "/games",
-          "destination": "/projects?filter=games",
+          "destination": "https://games.csarko.sh/",
           "type": 301
         },
         {

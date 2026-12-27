@@ -77,9 +77,11 @@ BUILD_DOCS = SKILL / "scripts/build_docs.mjs"
 DOCS_DIR = "research"
 # /projects, built from docs/games/, docs/apps/ and docs/films/ with each card's stable picture in
 # public/projects/ (docs_lib.mjs, build_assets.py). It replaced /games, /apps and /film on
-# 2026-10-26, and firebase.json 301s those here; --live checks that it still does.
+# 2026-10-26. firebase.json 301s /apps here, and since 2026-12-27 /games and /film to the front pages
+# below; --live checks that it still does.
 PROJECTS_DIR = "projects"
 LEGACY_PROJECT_DIRS = ("games", "apps", "film")
+FRONT_PAGES = (("games", "https://games.csarko.sh/"), ("film", "https://films.csarko.sh/"))
 LEGACY_DOCS_DIR = "docs"
 
 REQUIRED_HEADERS = {
@@ -1539,13 +1541,18 @@ def live_checks(base):
         check(s in (301, 308) and h.get("location", "").endswith(clean), f"{clean}.html -> {s} {h.get('location', '')}")
     # /games, /apps and /film became /projects; old links and search results still use them.
     if any(rel.startswith(f"{PROJECTS_DIR}/") for rel in built):
-        for d in LEGACY_PROJECT_DIRS:
-            s, h, _ = fetch(f"{base}/{d}")
-            # Each lands with its own kind's chip checked (Cyrus, 2026-10-29).
-            check(s == 301 and h.get("location", "").endswith(f"/{PROJECTS_DIR}?filter={d}"), f"/{d} -> {s} {h.get('location', '')}")
-        # Any page under /apps lands on the Apps filter too, not on a /projects/<name> that does not exist.
-        s, h, _ = fetch(f"{base}/apps/some-app")
-        check(s == 301 and h.get("location", "").endswith(f"/{PROJECTS_DIR}?filter=apps"), f"/apps/some-app -> {s} {h.get('location', '')}")
+        # /apps, and any page under it, lands with the Apps chip checked (Cyrus, 2026-10-29), not on a
+        # /projects/<name> that does not exist.
+        for path in ("/apps", "/apps/some-app"):
+            s, h, _ = fetch(base + path)
+            check(s == 301 and h.get("location", "").endswith(f"/{PROJECTS_DIR}?filter=apps"), f"{path} -> {s} {h.get('location', '')}")
+    # Games and films have front pages of their own. A front page that redirects could send the
+    # visitor back here, and round again, so it has to answer for itself.
+    for d, front in FRONT_PAGES:
+        s, h, _ = fetch(f"{base}/{d}")
+        check(s == 301 and h.get("location") == front, f"/{d} -> {s} {h.get('location', '')}")
+        s, h, _ = fetch(front)
+        check(s == 200 and "location" not in h, f"{front} -> {s} {h.get('location', '')}")
     # The old site's /contact page (still in Google's results, 2026-11-12) is the home page's Contact section.
     s, h, _ = fetch(f"{base}/contact")
     check(s == 301 and h.get("location", "").endswith("/#contact"), f"/contact -> {s} {h.get('location', '')}")
