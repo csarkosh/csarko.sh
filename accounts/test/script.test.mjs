@@ -77,6 +77,8 @@ test('the build keeps strings and patterns as written while it shortens, and sto
     assert.ok(make(`function d() { return ${kept}; }`).includes(kept), `after return: ${kept}`);
   }
   assert.match(make('const e = f - -g;\nconst h = i + +j;'), /f ?- -g;[^]*i ?\+ \+j;/);
+  // A lone parameter loses its brackets, but not where `async` would then run into it.
+  assert.match(make('const k = (l) => l;\nconst m = async (n) => n;'), /k=l=>l;[^]*m=async\(n\)=>n;/);
   for (const comment of ['// why', "// the title's", '/* why */']) {
     assert.throws(() => make(`const k = 1; ${comment}`), /comment after code/, comment);
   }

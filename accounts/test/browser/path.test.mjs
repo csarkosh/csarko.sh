@@ -47,6 +47,10 @@ async function onChapters(options) {
 
 /** Presses the mark and the first line of its menu, and gives the tab that opens. */
 async function pressMark(tab, by = 'click') {
+  // A tab that was put away while its menu was leaving draws the end of that once it is looked at again, and takes no
+  // press for the title until then.
+  await tab.front();
+  await opened(tab, false);
   const before = await tabsOf(tab);
   await tab[by]('#slot');
   await opened(tab);

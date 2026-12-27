@@ -270,7 +270,7 @@ export function menuAt(selector) {
   const box = root.querySelector('[role="group"]');
   const lines = [...box.querySelectorAll('button')];
   return {
-    open: box.checkVisibility({ visibilityProperty: true }) && !box.parentNode.inert,
+    open: box.checkVisibility({ visibilityProperty: true }) && !box.inert,
     expanded: button.getAttribute('aria-expanded'),
     says: box.querySelector('p')?.textContent ?? '',
     lines: lines.map((each) => [each.textContent, each.getAttribute('aria-label')]),
@@ -280,10 +280,11 @@ export function menuAt(selector) {
 export const menu = (tab, selector = '#slot') => tab.eval(`(${menuAt})('${selector}')`);
 /** A line of the menu of the mark in a slot, by its place, for a click or a tap. */
 export const line = (place = 1, selector = '#slot') => `${selector} >>> [role="group"] button:nth-of-type(${place})`;
-/** Until that menu is open and has stopped moving, or is not open. */
+/** Until that menu is open and has stopped moving, or is gone from the screen. */
 export const opened = (tab, is = true, selector = '#slot') => waitFor(tab, is ? `(${menuAt})('${selector}').open
   && !document.querySelector('${selector}').firstElementChild.shadowRoot.querySelector('[role="group"]')
-    .getAnimations().length` : `!(${menuAt})('${selector}').open`);
+    .getAnimations().length` : `!(${menuAt})('${selector}').open && !document.querySelector('${selector}')
+    .firstElementChild?.shadowRoot.querySelector('[role="group"]').checkVisibility()`);
 
 /** Until the mark in a slot is this, with the drawing before it gone. */
 export async function becomes(tab, expected, selector = '#slot', ms = 1_000) {

@@ -1,8 +1,10 @@
 # Accounts and sales: what a game or film has to do
 
 One account serves games.csarko.sh and films.csarko.sh. This is what a title does to use it.
-The real script, `script/account.js`, is not online yet, and so far has only `mark` and `note`. Build and test with the
-stand-in, `script/standin.js`, whose mark is a plain circle that cannot be pressed.
+The real script, `script/account.js`, is served by each copy of the account site as `/v1/account.js`, and so far has
+only `mark` and `note`. For the rest, build and test with the stand-in, `script/standin.js`. The stand-in's mark is a
+plain circle that cannot be pressed, so try the mark and its menu with the test copy's script: with nobody signed in
+that works on any page, while being signed in and signing out take a page on games.csarko.sh or films.csarko.sh.
 
 Every title loads one small script. This is the whole agreement, and it can be handed to the people or
 sessions building each title, together with a stand-in script that only fakes the answers.
@@ -48,11 +50,14 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
   on, and a listener in the capture phase on `window` or `document` hears every press. A press with a pointer leaves
   the title's focus where it was; opened by the keyboard, the menu takes it and gives it back.
 - While the menu is open, a press anywhere else only closes it, and the title does not hear that press or any other on
-  the menu's layer. What is typed on the menu, and Tab, the arrows and Esc wherever the keyboard is, are the menu's:
-  the title does not hear their `keydown`, `keypress` or `keyup`. A listener in the capture phase on `window` or
-  `document` still hears every one, so a title that acts on such a listener leaves out the events whose
-  `composedPath()` goes through the slot, and Esc while the menu is open. Other keys typed on the title's own element
-  still reach it.
+  the menu's layer. That holds while the menu fades away, for 150 ms however it was closed, so a quick double press
+  beside it does not reach the title; under reduced motion there is no fade, and its second press does. What is typed
+  on the menu, and Tab, the arrows and Esc wherever the keyboard is, are the menu's: the title does not hear their
+  `keydown`, `keypress` or `keyup`. A listener in the capture phase on `window` or `document` still hears every one, so
+  a title that acts on such a listener leaves out the events whose `composedPath()` goes through the slot, and Esc
+  while the menu is open. Other keys typed on the title's own element still reach it.
+- A title may make the slot larger or smaller with CSS `zoom`, on the slot or around it: the menu takes the same size
+  and stays at the circle. A `transform` on the slot changes the size of the circle and not of the menu.
 - The mark takes the text colour of its slot. On the slot, `--acct-ink` gives it a colour of its own, and
   `--acct-ground` a disc behind it, for a busy picture. The menu is dark. A title with a light screen may give it
   other colours on the slot: `--acct-menu-ground`, `--acct-menu-edge`, `--acct-menu-ink`, `--acct-menu-muted` for its

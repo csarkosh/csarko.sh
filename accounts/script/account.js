@@ -23,16 +23,15 @@ const PRESSES = 'click auxclick dblclick contextmenu pointerdown pointermove poi
 // a title's own rules for elements would otherwise change it. The menu's colours are those of the games unless the
 // slot has others. Its layer covers the whole window, so that a press beside the box only closes it, and where a
 // browser has no top layer the z-index holds it up.
-const STYLE = `
-:host { display: block !important; width: 44px !important; height: 44px !important; margin: 0 !important;
+const STYLE = `:host { display: block !important; width: 44px !important; height: 44px !important; margin: 0 !important;
   padding: 0 !important; border: 0 !important; }
 .c, .layer { all: initial; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .c { box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px;
   color: var(--acct-ink, inherit); visibility: inherit; pointer-events: inherit; font-family: system-ui, sans-serif;
   cursor: pointer; touch-action: manipulation; }
 .c svg { grid-area: 1/1; border-radius: 50%; transition: transform 150ms cubic-bezier(.2, 0, 0, 1); }
-.c svg, .box { animation: appear 200ms cubic-bezier(.05, .7, .1, 1); }
-.c .gone, [inert] .box { animation: leave 150ms cubic-bezier(.3, 0, .8, .15) forwards; }
+.c svg, .box { animation: in 200ms cubic-bezier(.05, .7, .1, 1); }
+.c .gone, [inert] { animation: out 150ms cubic-bezier(.3, 0, .8, .15) forwards; }
 .ground { fill: var(--acct-ground, none); }
 .c:hover svg { transform: scale(1.08); }
 .c:focus-visible svg { outline: 2px solid; outline-offset: 3px; }
@@ -47,12 +46,12 @@ p { margin: 0; padding: 10px 12px 8px; color: var(--acct-menu-muted, #ffffffb8);
 .box button { all: unset; display: flex; align-items: center; justify-content: space-between; height: 44px;
   padding: 0 12px; border-radius: 9px; cursor: pointer; }
 .box:not(:hover) p + button, .box button:hover { background: var(--acct-menu-lit, #ffffff1a); }
-.box button:focus-visible { outline: 2px solid; outline-offset: -2px; }
+.box :focus-visible { outline: 2px solid; outline-offset: -2px; }
 .box [aria-disabled] { opacity: .5; }
 .box svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round;
   stroke-linejoin: round; opacity: .6; }
-@keyframes appear { from { opacity: 0; scale: var(--_s, 1); } }
-@keyframes leave { to { opacity: 0; scale: var(--_s, 1); } }
+@keyframes in { from { opacity: 0; scale: var(--_s, 1); } }
+@keyframes out { to { opacity: 0; scale: var(--_s, 1); } }
 @media (prefers-reduced-motion) { * { animation-duration: 0s !important; transition: none !important; } }
 `;
 
@@ -129,15 +128,12 @@ function look(event) {
   const letter = isSomebody(found) ? found.letter : null;
   for (const ref of marks) {
     const element = ref.deref();
-    if (!element) {
-      marks.delete(ref);
-    } else if (letters.get(element) !== letter) {
+    if (!element) marks.delete(ref);
+    else if (letters.get(element) !== letter) {
       letters.set(element, letter);
       const button = element.shadowRoot.querySelector('button');
       draw(button, drawing(letter));
-      const name = letter === null ? 'Sign in' : 'Your account';
-      button.setAttribute('aria-label', name);
-      button.title = name;
+      button.ariaLabel = button.title = letter === null ? 'Sign in' : 'Your account';
     }
   }
 
@@ -195,8 +191,8 @@ function close() {
   shown = null;
   button.ariaExpanded = 'false';
   if (root.activeElement) before?.focus({ preventScroll: true });
-  // It cannot be pressed while it leaves.
-  layer.inert = true;
+  // It cannot be pressed while it leaves. Its layer takes presses until it has gone, so that the title gets none.
+  box.inert = true;
   moved(box).then(() => {
     if (shown?.layer === layer) return;
     layer.hidden = true;
@@ -210,41 +206,46 @@ function close() {
 
 // 6 px under the circle with their right edges together. Where that would leave the window, the left edges go
 // together, or the menu goes above, or beside the circle, and it is never nearer an edge than 8 px.
-function place(button, layer, box) {
+// It is all measured on the screen, where the layer is the window. Under a title's `zoom` the box's sizes and its style
+// are in another unit, `k` of the screen's.
+function place({ button, layer, box }) {
   const circle = button.getBoundingClientRect();
   const all = layer.getBoundingClientRect();
-  const { offsetWidth: width, offsetHeight: height } = box;
-  const wide = document.documentElement.clientWidth;
+  const k = all.width / layer.offsetWidth, width = box.offsetWidth * k, height = box.offsetHeight * k;
   const fit = (from, size, end) => Math.max(8, Math.min(from, end - 8 - size));
-  let x = fit(circle.right - width < 8 ? circle.x : circle.right - width, width, wide);
+  let x = fit(circle.right - width < 8 ? circle.x : circle.right - width, width, all.width);
   let y = circle.bottom + 6;
-  if (y + height > innerHeight - 8) y = circle.y - 6 - height;
+  if (y + height > all.height - 8) y = circle.y - 6 - height;
   if (y < 8) {
-    y = fit(circle.y, height, innerHeight);
-    x = circle.x - 6 - width < 8 ? fit(circle.right + 6, width, wide) : circle.x - 6 - width;
+    y = fit(circle.y, height, all.height);
+    x = circle.x - 6 - width < 8 ? fit(circle.right + 6, width, all.width) : circle.x - 6 - width;
   }
   // It grows from the corner that is at the circle.
-  box.style.cssText = `left:${x - all.x}px;top:${y - all.y}px;`
+  box.style.cssText = `left:${(x - all.x) / k}px;top:${(y - all.y) / k}px;`
     + `transform-origin:${x < circle.x ? 'right' : 'left'} ${y < circle.y ? 'bottom' : 'top'}`;
 }
 
-// Ends this browser's session at the service. Every circle on the page then goes by the cookie.
+// Ends this browser's session at the service. Every circle on the page then goes by the cookie. Where another site has
+// put a second session cookie in the way, the service clears it and answers 409, and one more call does it.
 async function signOut() {
   if (leaving) return;
   leaving = true;
   shown.out.ariaDisabled = 'true';
   // So that a second failure is a change too, and is read out.
   if (shown.line.textContent === FAILED) shown.line.textContent = '';
-  const done = await fetch(`${origin}/api/out`, {
+  const call = (again) => fetch(`${origin}/api/out`, {
     method: 'POST', credentials: 'include', body: '{}', signal: AbortSignal.timeout?.(10_000),
-  }).then((answer) => answer.ok, () => false);
+  }).then((answer) => (again && answer.status === 409 ? call() : answer.ok), () => false);
+  const done = await call(1);
   leaving = false;
   if (done) {
-    close();
+    // The circle has its new name before it is given the focus.
     look();
+    close();
   } else if (shown?.out.isConnected) {
     shown.out.ariaDisabled = null;
     shown.line.textContent = FAILED;
+    place(shown);
   }
 }
 
@@ -263,11 +264,11 @@ function keys(event) {
   if (!own && !taken.has(key)) return;
   event.stopPropagation();
   if (type === 'keyup') taken.delete(key);
-  if (type !== 'keydown' || !shown) return;
-  if (key === 'Escape') {
+  if (type !== 'keydown') return;
+  if (shown && key === 'Escape') {
     cancel(event);
     close();
-  } else if (steps) {
+  } else if (shown && steps) {
     cancel(event);
     const lines = [...shown.box.querySelectorAll('button')];
     const at = lines.indexOf(shown.root.activeElement);
@@ -275,7 +276,7 @@ function keys(event) {
     const next = at < 0 ? -back : (at + (back ? -1 : 1)) % lines.length;
     lines.at(next).focus({ focusVisible: true });
   } else if (event.repeat) {
-    // A key that is still held after it opened the menu presses nothing in it.
+    // A key that is still held after it opened or closed the menu presses nothing, in it or on its mark.
     cancel(event);
   }
 }
@@ -319,16 +320,16 @@ function menuOf(root, button, title) {
     box.replaceChildren(line, go, ...(somebody ? [out] : []));
     let before = document.activeElement;
     while (before?.shadowRoot?.activeElement) before = before.shadowRoot.activeElement;
-    layer.inert = false;
+    box.inert = false;
     layer.hidden = false;
     try {
       layer.showPopover();
     } catch {
       // A fixed box over the page does.
     }
-    place(button, layer, box);
     button.ariaExpanded = 'true';
     const menu = { root, button, layer, box, line, out, before };
+    place(menu);
     shown = menu;
     if (byKey) go.focus();
     // Looked at in every frame: a title hides, moves or drops a slot with no event, and a cookie changes with none.
@@ -338,7 +339,10 @@ function menuOf(root, button, title) {
       let still = ground(button) === found;
       for (let node = button; still && node; node = node.parentNode || node.host) still = !node.inert;
       if (still) requestAnimationFrame(watch);
-      else close();
+      else {
+        look();
+        close();
+      }
     };
     requestAnimationFrame(watch);
   };

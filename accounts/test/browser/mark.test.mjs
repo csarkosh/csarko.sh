@@ -975,12 +975,34 @@ test('a press on the circle opens its menu: with nobody signed in that line and 
     }
   });
 
+/** The open menu is where it belongs for its circle and its window. `tall` is how high it is. */
+async function placed(tab, where, tall) {
+  const { circle: c, box, lines, window: [w, h], scroll } = await tab.eval(`(${places})()`);
+  assert.equal(box.width, 228, where);
+  assert.ok(lines.every((each) => each.height === 44), where);
+  assert.ok(box.x >= 8 && box.y >= 8 && box.right <= w - 8 && box.bottom <= h - 8,
+    `${where}: ${JSON.stringify(box)}`);
+  assert.deepEqual(scroll, [w, h], `${where}: the page is made no larger`);
+  // Where there is room under the circle it stands there, else above where there is room. It covers the
+  // circle only where no side has room for it, as of a circle in the middle of the smallest window.
+  const apart = box.right <= c.x || box.x >= c.right || box.bottom <= c.y || box.y >= c.bottom;
+  const room = c.bottom + 6 + tall <= h - 8 || c.y - 6 - tall >= 8 || c.x - 6 - 228 >= 8
+    || c.right + 6 + 228 <= w - 8;
+  assert.ok(apart || !room, `${where}: it covers the circle: ${JSON.stringify(box)}`);
+  if (c.bottom + 6 + tall <= h - 8) assert.equal(box.y, c.bottom + 6, where);
+  else if (c.y - 6 - tall >= 8) assert.equal(box.bottom, c.y - 6, where);
+  const below = box.y === c.bottom + 6 || box.bottom === c.y - 6;
+  if (below && c.right - 228 >= 8 && c.right <= w - 8) assert.equal(box.right, c.right, where);
+  else if (below && c.right - 228 < 8 && c.x >= 8 && c.x + 228 <= w - 8) assert.equal(box.x, c.x, where);
+}
+
 test('the menu is 228 px wide with lines of 44 px, 6 px under the circle with their right edges together; it is '
   + 'turned or put above where the window has no room, and keeps 8 px from the edges of any window from 320 by 265 px',
-  LIMIT, async () => {
+  { timeout: 240_000 }, async () => {
     for (const [width, height] of [[1280, 800], [390, 844], [320, 568], [751, 265], [320, 265]]) {
       for (const value of [undefined, 'C.0.5']) {
         const tab = await titlePage(value, { width, height });
+        tab.answer('/api/out', 'cut');
         const xs = [0, 8, Math.round(width / 2) - 22, width - 52, width - 44];
         const ys = [0, 8, Math.round(height / 2) - 22, height - 52, height - 44];
         for (const x of xs) {
@@ -989,24 +1011,14 @@ test('the menu is 228 px wide with lines of 44 px, 6 px under the circle with th
             await moveSlot(tab, x, y);
             await tab.eval(`${BUTTON}.click()`);
             await opened(tab);
-            const { circle: c, box, lines, window: [w, h], scroll } = await tab.eval(`(${places})()`);
-            assert.equal(box.width, 228, where);
-            assert.ok(lines.every((each) => each.height === 44), where);
-            assert.ok(box.x >= 8 && box.y >= 8 && box.right <= w - 8 && box.bottom <= h - 8,
-              `${where}: ${JSON.stringify(box)}`);
-            assert.deepEqual(scroll, [w, h], `${where}: the page is made no larger`);
-            // Where there is room under the circle it stands there, else above where there is room. It covers the
-            // circle only where no side has room for it, as of a circle in the middle of the smallest window.
-            const tall = value ? 138 : 94;
-            const apart = box.right <= c.x || box.x >= c.right || box.bottom <= c.y || box.y >= c.bottom;
-            const room = c.bottom + 6 + tall <= h - 8 || c.y - 6 - tall >= 8 || c.x - 6 - 228 >= 8
-              || c.right + 6 + 228 <= w - 8;
-            assert.ok(apart || !room, `${where}: it covers the circle: ${JSON.stringify(box)}`);
-            if (c.bottom + 6 + tall <= h - 8) assert.equal(box.y, c.bottom + 6, where);
-            else if (c.y - 6 - tall >= 8) assert.equal(box.bottom, c.y - 6, where);
-            const below = box.y === c.bottom + 6 || box.bottom === c.y - 6;
-            if (below && c.right - 228 >= 8 && c.right <= w - 8) assert.equal(box.right, c.right, where);
-            else if (below && c.right - 228 < 8 && c.x >= 8 && c.x + 228 <= w - 8) assert.equal(box.x, c.x, where);
+            await placed(tab, where, value ? 138 : 94);
+            // A sign-out that fails takes a second line to say so, and the menu is placed again for it.
+            if (value) {
+              const calls = outCalls(tab).length;
+              await tab.eval(`${BUTTON}.getRootNode().querySelectorAll('[role="group"] button')[1].click()`);
+              await until(async () => (await menu(tab)).says === FAILED && outCalls(tab)[calls]?.to, where);
+              await placed(tab, `${where}, after a failure`, 156);
+            }
             await tab.eval(`${BUTTON}.click()`);
             await opened(tab, false);
           }
@@ -1015,6 +1027,41 @@ test('the menu is 228 px wide with lines of 44 px, 6 px under the circle with th
       }
     }
   });
+
+test('where a title makes its slot larger or smaller with zoom, the menu is as much larger or smaller, at the circle '
+  + 'and in the window; a slot that is only drawn larger leaves the menu its size', LIMIT, async () => {
+  for (const [width, height, on, rule, by] of [
+    [2560, 1440, '#slot', 'zoom: 1.33', 1.33], [3840, 2160, '#slot', 'zoom: 2', 2],
+    [1280, 800, '#slot', 'zoom: .75', 0.75], [1920, 1080, 'body', 'zoom: 1.5', 1.5], [1280, 800, '#slot', 'transform: scale(1.5); margin: 24px', 1],
+  ]) {
+    const tab = await titlePage(undefined, { width, height });
+    await noTab(tab);
+    await tab.eval(`document.head.insertAdjacentHTML('beforeend', '<style>${on} { ${rule}; }</style>')`);
+    // At the top right, as a title has it, then at the bottom left, where it turns and stands above.
+    for (const [side, at_] of [['top right', ''], ['bottom left', 'left: 8px; right: auto; top: auto; bottom: 8px']]) {
+      const where = `${rule} on ${on}, ${side}`;
+      await tab.eval(`document.querySelector('#slot').style.cssText = '${at_}'`);
+      await tab.click('#slot');
+      await opened(tab);
+      const { circle: c, box, lines, window: [w, h] } = await tab.eval(`(${places})()`);
+      const near = (one, other, what) => assert.ok(Math.abs(one - other) <= 2,
+        `${where}: ${what}: ${JSON.stringify({ circle: c, box })}`);
+      near(box.width, 228 * by, 'its width');
+      near(lines[0].height, 44 * by, 'its line');
+      assert.ok(box.x >= 0 && box.y >= 0 && box.right <= w && box.bottom <= h, `${where}: ${JSON.stringify(box)}`);
+      if (side === 'top right') {
+        near(box.y, c.bottom + 6, 'under the circle');
+        near(box.right, c.right, 'right edges together');
+      } else {
+        near(box.bottom, c.y - 6, 'above the circle');
+        near(box.x, c.x, 'left edges together');
+      }
+      await tab.click(line());
+      await opened(tab, false);
+    }
+    assert.equal(await at(tab, 'window.asked.length'), 2);
+  }
+});
 
 // Runs before the page's own scripts: what a title hears of a press, in bubbling, on its window and on a canvas
 // over the whole page, as of a game that starts on any press.
@@ -1059,18 +1106,33 @@ test('a press outside only closes the menu and the title does not hear it; the p
     }
   });
 
+test('the second press of a double press beside the menu is not the title\'s either', LIMIT, async () => {
+  const tab = await titlePage(undefined, { first: PRESSES });
+  await tab.click('#slot');
+  await opened(tab);
+  await got(tab);
+  await tab.click(FAR, undefined, { twice: true });
+  await opened(tab, false);
+  assert.deepEqual(await got(tab), []);
+  await tab.click(FAR);
+  assert.ok((await got(tab)).includes('click'));
+});
+
 test('a menu that is leaving cannot be pressed', LIMIT, async () => {
   const tab = await titlePage('C.0.5', { first: PRESSES });
   await tab.click('#slot');
   await opened(tab);
-  // Asked in the same turn as the close, while it still moves.
+  // Asked in the same turn as the close, while it still moves. Where its line was, the press is now for what holds the
+  // menu, which keeps it from the title under it.
   assert.deepEqual(await at(tab, `{
     const button = ${BUTTON};
-    const box = button.getRootNode().querySelector('[role="group"]');
+    const root = button.getRootNode();
+    const box = root.querySelector('[role="group"]');
     const { x, y } = box.querySelector('button').getBoundingClientRect();
     button.click();
-    return [box.getAnimations().length > 0, document.elementFromPoint(x + 20, y + 20).localName];
-  }`), [true, 'canvas']);
+    const under = root.elementFromPoint(x + 20, y + 20);
+    return [box.getAnimations().length > 0, box.inert, under === box.parentNode];
+  }`), [true, true, true]);
   await opened(tab, false);
 });
 
@@ -1161,6 +1223,35 @@ test('a choice by the keyboard opens the tab, closes the menu and gives the focu
   assert.deepEqual(await keys(tab), []);
 });
 
+test('Enter that is still held when a choice has closed the menu does not press the circle again', LIMIT, async () => {
+  const ada = await member('Ada');
+  for (const [as, name] of [[null, 'Sign in'], [ada, 'Sign out']]) {
+    const tab = await titlePage(undefined, { first: KEYS });
+    await noTab(tab);
+    if (as) {
+      await give(tab, as);
+      await back(tab);
+      await becomes(tab, circle('A'));
+    }
+    await reach(tab);
+    await tab.press('Enter');
+    await opened(tab);
+    if (as) await tab.press('ArrowDown');
+    assert.equal(await focusOf(tab), name);
+    await keys(tab);
+    await tab.press('Enter', async (repeat) => {
+      await opened(tab, false);
+      await repeat();
+      await repeat();
+    });
+    await isShut(tab, name);
+    assert.deepEqual(await keys(tab), [], name);
+    // The next press of it is a press.
+    await tab.press('Enter');
+    await opened(tab);
+  }
+});
+
 test("opened by a pointer, the title's focus stays: Esc, the arrows and Tab are the menu's and not the title's, and "
   + 'the focus goes back to the title', LIMIT, async () => {
   for (const key of ['ArrowDown', 'Tab', 'ArrowUp']) {
@@ -1239,6 +1330,39 @@ test('where the cookie comes to say somebody else or nobody, an open menu closes
     }
   });
 
+/** Notes what the circle is called each time it is given the focus from here on. */
+const nameAtFocus = (tab) => tab.eval(`window.named = [];
+  ${BUTTON}.addEventListener('focus', () => window.named.push(${BUTTON}.getAttribute('aria-label')))`);
+
+test('where the cookie changes under a menu that has the keyboard, the circle has its new name as the focus comes back',
+  LIMIT, async () => {
+    const tab = await titlePage('C.0.5');
+    await reach(tab);
+    await tab.press('Enter');
+    await opened(tab);
+    await nameAtFocus(tab);
+    await tab.eval(`document.cookie = '${NAME}=; Domain=csarko.localhost; Max-Age=0; Path=/'`);
+    await opened(tab, false);
+    assert.deepEqual(await at(tab, 'window.named'), ['Sign in']);
+  });
+
+test('where another site has put a session cookie of its own in the way, one press of "Sign out" still signs out',
+  LIMIT, async () => {
+    const ada = await member('Ada');
+    const tab = await titlePage(undefined);
+    await give(tab, ada);
+    await tab.setCookies([{ name: '__session', value: 'stray', domain: '.csarko.localhost', path: '/', secure: true }]);
+    await back(tab);
+    await becomes(tab, circle('A'));
+    await tab.click('#slot');
+    await opened(tab);
+    await tab.click(line(2));
+    await becomes(tab, outline);
+    await opened(tab, false);
+    assert.deepEqual(outCalls(tab).map((call) => call.status), [409, 200]);
+    assert.deepEqual(await stored.rows('sessions'), []);
+  });
+
 const outCalls = (tab) => tab.calls.filter((call) => call.path === '/api/out');
 const anotherMark = (tab) => tab.eval(`window.account.mark('dayhike',
   document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pause' })))`);
@@ -1256,6 +1380,7 @@ test('"Sign out" ends the session of this browser alone, closes the menu and lea
     await pass(tab, 5);
     if (by === 'keys') {
       await at(tab, `${BUTTON}.focus()`);
+      await nameAtFocus(tab);
       await tab.press('Enter');
       await opened(tab);
       await tab.press('ArrowDown');
@@ -1273,7 +1398,11 @@ test('"Sign out" ends the session of this browser alone, closes the menu and lea
     assert.equal(await session(tab), undefined);
     assert.equal(await at(tab, 'document.cookie'), '');
     assert.equal((await stored.rows('sessions')).length, 1, 'the other browser is signed in still');
-    if (by === 'keys') assert.equal(await at(tab, `${BUTTON}.getRootNode().activeElement === ${BUTTON}`), true);
+    if (by === 'keys') {
+      assert.equal(await at(tab, `${BUTTON}.getRootNode().activeElement === ${BUTTON}`), true);
+      // What a screen reader is given as the focus comes back.
+      assert.deepEqual(await at(tab, 'window.named'), ['Sign in']);
+    }
     await see(tab, false);
     await back(tab);
     await tab.eval("window.account.note('sample', 'one')");
@@ -1284,7 +1413,7 @@ test('"Sign out" ends the session of this browser alone, closes the menu and lea
 test('while a sign-out is under way its line cannot be pressed again; one that fails says so, and the person is '
   + 'signed in still and can try again', LIMIT, async () => {
   const ada = await member('Ada');
-  const tab = await titlePage(undefined, { first: SHORT(10_000, 400) });
+  const tab = await titlePage(undefined, { first: SHORT(10_000, 2_000) });
   await give(tab, ada);
   await back(tab);
   const held = onHold('cut');
@@ -1464,7 +1593,7 @@ test("no stacking, clipping or transform of the title's cuts the menu, which lie
 
 test('a browser without popovers gets the menu as a fixed box with a high z-index', LIMIT, async () => {
   const tab = await titlePage(undefined, { first: 'delete HTMLElement.prototype.showPopover; '
-    + 'delete HTMLElement.prototype.hidePopover;' });
+    + `delete HTMLElement.prototype.hidePopover;${PRESSES}` });
   await noTab(tab);
   await isShut(tab, 'not before it is pressed');
   await tab.click('#slot');
@@ -1477,6 +1606,15 @@ test('a browser without popovers gets the menu as a fixed box with a high z-inde
   await tab.click(line());
   assert.equal(await at(tab, 'window.asked.length'), 1);
   await opened(tab, false);
+
+  // A press beside it closes it there too, and the title hears nothing of it.
+  await tab.click('#slot');
+  await opened(tab);
+  await got(tab);
+  await tab.click(FAR);
+  await opened(tab, false);
+  await isShut(tab, 'a press outside');
+  assert.deepEqual(await got(tab), []);
 });
 
 // ---- the account pages -------------------------------------------------------

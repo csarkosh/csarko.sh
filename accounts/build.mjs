@@ -56,8 +56,9 @@ const MARK_IMPORT = /^import \{[^}]*\} from '\.\.\/pages\/client\/mark\.js';\n/m
 // Where that script holds what it needs to know of its copy.
 const COPY_PLACE = '__COPY__';
 
-// The script for titles has few bytes to spare, so it also loses the indentation, the spaces beside most signs and
-// the ends of lines where a statement cannot end. Its styles lose the spaces beside braces and after colons and commas.
+// The script for titles has few bytes to spare, so it also loses the indentation, the spaces beside most signs, the
+// ends of lines where a statement cannot end and the brackets round a lone parameter. Its styles lose the spaces beside
+// braces and after colons and commas.
 const tight = (css) => css.replace(/\s+/g, ' ').replace(/ ?([{};]) ?/g, '$1').replace(/([:,]) /g, '$1')
   .replace(/;\}/g, '}').replace(/ ([!+]) ?/g, '$1');
 // A string, a template or a regular expression, which are left as they are. A `/` opens an expression only where a
@@ -77,7 +78,9 @@ function squeeze(between) {
     .replace(/\n(?=[})\].?:]|&&|\|\||\+ )/g, '')
     .replace(/ *([+-]) (?![+-])/g, '$1')
     .replace(/;\}/g, '}')
-    .replace(/,(?=[})\]])/g, '');
+    .replace(/,(?=[})\]])/g, '')
+    // Not after a name, as of `async (a) =>`, which would become one word.
+    .replace(/(?<![\w$])\((\w+)\)=>/g, '$1=>');
 }
 
 // The lines that export stay whole, for whoever reads what the file gives.
