@@ -4,11 +4,10 @@ import assert from 'node:assert/strict';
 import { TERMS_VERSION, copyOf } from '../../copies.mjs';
 import {
   SHORT, TRIP, at, bodies, choose, focused, later, member, nth, onPath, open, origin, address, paths, refused, says,
-  onHold, seenView, setCountry, settled, shown, stored, until, visible,
+  onHold, seenView, setCountry, settled, shown, stored, ticked, until, visible,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
-const ticked = (tab, selector) => at(tab, `document.querySelector('${selector}').checked`);
 const trip = (tab) => at(tab, `JSON.parse(sessionStorage.getItem('${TRIP}'))`);
 const form = (tab) => bodies(tab, '/api/finish').filter((body) => body.form).map((body) => body.form);
 const signInLinks = (tab) => at(tab, `[...document.querySelectorAll('a[data-sign-in]')]

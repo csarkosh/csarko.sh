@@ -1,15 +1,16 @@
 // What the tests of the account pages' scripts share: a local copy that serves pages built into a folder of its own,
-// one Chrome, somebody signed in the quick way, and what a test waits for. Importing it sets these up for the file,
-// and looks after every tab: no error on a page, and no two calls of an account page at the same time.
+// one Chrome, somebody signed in the quick way, the test's title and its mark, and what a test waits for. Importing it
+// sets these up for the file, and looks after every tab: no error on a page, and no two calls of an account page at
+// the same time.
 import { after, afterEach, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from '../../build.mjs';
 import { copyOf } from '../../copies.mjs';
 import { startLocal } from '../../dev.mjs';
@@ -39,6 +40,25 @@ export const running = () => local;
 export const stored = lookInto(running, now);
 export const origin = () => local.origin;
 
+export let title; // the address of the test's title, once `ready` has been asked
+let built;
+
+/**
+ * The script for titles opens tabs on its copy's origin, which here has a port of its own: once the local copy is
+ * there, the pages are built again for it. Asked for by each test, as a hook would not wait for that copy.
+ */
+export const ready = () => {
+  built ??= (async () => {
+    const { port } = new URL(origin());
+    const host = (name) => `http://${name}.csarko.localhost:${port}`;
+    const copy = { ...copyOf('local'), origin: origin(), games: host('games'), films: host('films') };
+    await build(copy, pathToFileURL(`${folder}/`));
+    cpSync(fileURLToPath(new URL('../site', import.meta.url)), path.join(folder, 'test', 'site'), { recursive: true });
+    title = `${copy.games}/test/`;
+  })();
+  return built;
+};
+
 before(async () => {
   await build(copyOf('local'), pathToFileURL(`${folder}/`));
   local = await startLocal({ port: await freePort(), folder, now });
@@ -65,10 +85,19 @@ afterEach(async () => {
   for (const tab of opened) {
     // What a title tells of itself waits for no answer, one note no more than the next.
     const calls = tab.calls.filter((call) => call.path !== '/api/note').sort((one, other) => one.from - other.from);
-    const together = calls.filter((call, i) => i > 0 && !(call.from >= (calls[i - 1].to ?? Infinity)));
+    // Each against the one before it of the same document. A page that is left cannot hold the calls of the next one
+    // back: a kept account page that is come back to asks who is signed in, and then loads itself again.
+    const last = new Map();
+    const together = calls.filter((call) => {
+      const before = last.get(call.document);
+      last.set(call.document, call);
+      return before && !(call.from >= (before.to ?? Infinity));
+    });
     // The stand-in for Google has no icon, which is nothing of ours.
     assert.deepEqual(tab.problems.filter((each) => !/google\.csarko\.localhost:\d+\/favicon\.ico/.test(each)), []);
-    assert.deepEqual(together.map((call) => call.path), [], 'two calls at the same time');
+    const among = () => calls.map(({ path: called, from, to, page }) => `${called} ${from} to ${to}, on ${page}`);
+    assert.deepEqual(together.map((call) => call.path), [], together.length
+      ? `two calls at the same time, among:\n${among().join('\n')}` : '');
     await tab.close();
   }
 });
@@ -101,18 +130,23 @@ export async function member(person = 'Ada', { form, ...how } = {}) {
   return Object.assign(browser, { number: body.person.number, signedInAt: body.signedInAt });
 }
 
+/** A tab that a page has opened is looked after like every other. */
+export const watch = (tab) => {
+  tabs.push(tab);
+  return tab;
+};
+
 /**
- * A tab of its own on a page of the local copy. `as` is who is signed in there, `answers` what its calls are
- * answered with, by their paths. A wait of a second is short here, before a call is tried again and while "Delete my
- * account" is off, unless `patience` asks for the real one.
+ * A tab of its own on a page of the local copy, or at a whole address. `as` is who is signed in there, `answers`
+ * what its calls are answered with, by their paths. A wait of a second is short here, before a call is tried again
+ * and while "Delete my account" is off, unless `patience` asks for the real one.
  */
 export async function open(pathname, { as, answers = {}, first = '', patience = false, ...options } = {}) {
   const waits = patience ? first : `${SHORT(1_000)}\n${first}`;
-  const tab = await chrome.open('about:blank', { ...options, first: `${CLOCK}\n${waits}` });
-  tabs.push(tab);
+  const tab = watch(await chrome.open('about:blank', { ...options, first: `${CLOCK}\n${waits}` }));
   if (as) await give(tab, as);
   for (const [call, how] of Object.entries(answers)) tab.answer(call, how);
-  await tab.go(`${local.origin}${pathname}`);
+  await tab.go(new URL(pathname, local.origin).href);
   return tab;
 }
 
@@ -134,7 +168,8 @@ export async function until(holds, what = String(holds)) {
   assert.ok(await holds(), what);
 }
 
-const VIEW = 'main [data-view]:not([hidden])';
+/** The state of a page that is shown. */
+export const VIEW = 'main [data-view]:not([hidden])';
 /** Until what has begun to move on the page has ended. */
 export const settled = (tab) => tab.wait(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(
   () => done(document.getAnimations().length === 0))))`);
@@ -164,18 +199,20 @@ export const at = (tab, expression) => tab.eval(`(() => ${expression})()`);
 export const focused = (tab) => tab.eval('document.activeElement.id || document.activeElement.localName');
 export const paths = (tab) => tab.calls.map((call) => call.path.slice('/api/'.length));
 export const bodies = (tab, call) => tab.calls.filter((each) => each.path === call).map((each) => each.body);
+export const noted = (tab) => tab.calls.filter((call) => call.path === '/api/note');
+export const ticked = (tab, selector) => at(tab, `document.querySelector('${selector}').checked`);
 export const address = (tab) => tab.eval('location.pathname + location.search + location.hash');
 export const onPath = (tab, expected) => tab.wait(
   `location.pathname + location.search + location.hash === ${JSON.stringify(expected)}
     && document.readyState === 'complete'`,
 );
 
-/** On the stand-in for Google, presses the button of this person. */
-export async function choose(tab, person = 'Ada') {
+/** On the stand-in for Google, presses the button of this person, `by` a click or a tap. */
+export async function choose(tab, person = 'Ada', by = 'click') {
   await tab.wait("location.hostname === 'google.csarko.localhost' && document.readyState === 'complete'");
   const theirs = `[...document.querySelectorAll('button')].find((each) => each.textContent === '${person}')`;
   await tab.eval(`${theirs}.id = 'them'`);
-  await tab.click('#them');
+  await tab[by]('#them');
 }
 
 /** Presses "Delete my account" as one who has looked first: it is off for a second after every change around it. */
@@ -205,4 +242,24 @@ export async function looked(tab) {
 export async function lookAgain(tab, { seconds = 3, by = 'focus' } = {}) {
   await tab.eval(`window.ahead += ${seconds * 1000}; ${by === 'focus'
     ? "window.dispatchEvent(new Event('focus'))" : "document.dispatchEvent(new Event('visibilitychange'))"}`);
+}
+
+// Runs in the page: what the mark in a slot shows.
+export function drawnAt(selector) {
+  const button = document.querySelector(selector).firstElementChild.shadowRoot.querySelector('button');
+  const drawings = [...button.querySelectorAll('svg')];
+  const newest = drawings.at(-1);
+  const letter = newest.querySelector('text')?.textContent;
+  return {
+    shows: letter ?? (newest.querySelector('mask') ? 'person' : 'outline'),
+    name: button.getAttribute('aria-label'), title: button.title, drawings: drawings.length,
+  };
+}
+export const drawn = (tab, selector = '#slot') => tab.eval(`(${drawnAt})('${selector}')`);
+export const outline = { shows: 'outline', name: 'Sign in', title: 'Sign in', drawings: 1 };
+export const circle = (shows) => ({ shows, name: 'Your account', title: 'Your account', drawings: 1 });
+
+/** Until the mark in a slot is this, with the drawing before it gone. */
+export async function becomes(tab, expected, selector = '#slot', ms = 1_000) {
+  await tab.wait(`JSON.stringify((${drawnAt})('${selector}')) === ${JSON.stringify(JSON.stringify(expected))}`, ms);
 }

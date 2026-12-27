@@ -145,6 +145,8 @@ async function arrive() {
     trip = carried();
     // Google's answer is kept for a page that the phone has thrown away, not for later.
     if (trip?.a && Date.now() - trip.answeredAt > 10 * 60_000) {
+      // The way back to /signin keeps the title and chapter of this sign-in.
+      linkSignIn(trip);
       endTrip();
       trip = null;
     }

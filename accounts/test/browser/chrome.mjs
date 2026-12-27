@@ -44,6 +44,7 @@ const DEFAULTS = {
 
 const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
+  'Shift+Tab': { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 },
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
@@ -179,6 +180,9 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
   const answers = new Map();
   const byRequest = new Map();
   let loads = 0;
+  let moves = 0; // how often the tab has come to show another page
+  const documents = new Map(); // the one that sent each request, by the request
+  let shows = null; // the address of that page
   let closed = false;
 
   // A call has its end once. Chrome tells of the answer to one whose page has gone only in the head as it
@@ -199,7 +203,9 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       } catch {
         // Not JSON: kept as it was sent.
       }
-      call = { path: url.pathname, body, from: Date.now(), to: null, status: 0 };
+      call = { path: url.pathname, body, from: Date.now(), to: null, status: 0, page: shows };
+      // Which document sent it, which Chrome may tell only after this.
+      Object.defineProperty(call, 'document', { get: () => documents.get(networkId) });
       calls.push(call);
       byRequest.set(networkId ?? requestId, call);
     }
@@ -252,6 +258,11 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
     'Page.lifecycleEvent': ({ frameId, name }) => {
       if (name === 'load' && frameId === targetId) loads += 1;
     },
+    'Page.frameNavigated': ({ frame }) => {
+      if (frame.id !== targetId) return;
+      moves += 1;
+      shows = frame.url;
+    },
     'Runtime.exceptionThrown': ({ exceptionDetails }) => {
       problems.push(exceptionDetails.exception?.description ?? exceptionDetails.text);
     },
@@ -265,6 +276,9 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       if (entry.level === 'error' && !(entry.source === 'network' && entry.url && isApi(entry.url))) {
         problems.push([entry.text, entry.url].filter(Boolean).join(' '));
       }
+    },
+    'Network.requestWillBeSent': ({ requestId, loaderId }) => {
+      documents.set(requestId, loaderId);
     },
     // The answer is there with its head: a body that the page does not read may never count as loaded.
     'Network.responseReceived': ({ requestId, response }) => heardOf(requestId, response.status),
@@ -332,6 +346,11 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
   }
   const inPage = (fn, ...args) => evaluate(`(${fn})(${args.map((arg) => JSON.stringify(arg)).join()})`);
   const front = () => tell('Page.bringToFront');
+  async function loadedSince(before, what) {
+    for (const end = Date.now() + PATIENCE; loads === before; await delay(10)) {
+      if (Date.now() > end) throw new Error(`${what} did not finish loading in ${PATIENCE} ms`);
+    }
+  }
 
   const tab = {
     problems,
@@ -349,16 +368,44 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       if (errorText) throw new Error(`${url} did not load: ${errorText}`);
       // Without one the page stayed, and only its address changed.
       if (!loaderId) return;
-      for (const end = Date.now() + PATIENCE; loads === before; await delay(10)) {
-        if (Date.now() > end) throw new Error(`${url} did not finish loading in ${PATIENCE} ms`);
+      await loadedSince(before, url);
+    },
+
+    /** Brings the tab to the front, as a person does who looks at it. */
+    front,
+
+    /** Time passes for the pages of this tab: their clock of the day is `ms` further on, also after a reload. */
+    async later(ms) {
+      const source = `{ const day = Date.now.bind(Date); Date.now = () => day() + ${Number(ms)}; }`;
+      await tell('Page.addScriptToEvaluateOnNewDocument', { source });
+      await evaluate(source);
+    },
+
+    async reload() {
+      const before = loads;
+      await tell('Page.reload');
+      await loadedSince(before, 'the page');
+    },
+
+    /** Presses Back, and waits until the page before is there, loaded or as it was kept. False where there is none. */
+    async back() {
+      await front();
+      const { currentIndex, entries } = await tell('Page.getNavigationHistory');
+      if (currentIndex === 0) return false;
+      const before = moves;
+      await tell('Page.navigateToHistoryEntry', { entryId: entries[currentIndex - 1].id });
+      for (const end = Date.now() + PATIENCE; moves === before; await delay(10)) {
+        if (Date.now() > end) throw new Error(`Back led nowhere in ${PATIENCE} ms`);
       }
+      await tab.wait("document.readyState === 'complete'");
+      return true;
     },
 
     /**
      * Presses there with the mouse. `during` runs while its button is down. `button` is which one, and `upOn`
-     * where the pointer is dragged before it is let go.
+     * where the pointer is dragged before it is let go. With `twice` it presses again at once: a double click.
      */
-    async click(selector, during, { button = 'left', upOn } = {}) {
+    async click(selector, during, { button = 'left', upOn, twice = false } = {}) {
       await front();
       const place = async (of) => {
         const { why, x, y } = await inPage(aim, of);
@@ -366,7 +413,7 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
         return { x, y };
       };
       let where = await place(selector);
-      const mouse = (type) => tell('Input.dispatchMouseEvent', { type, ...where, button, clickCount: 1 });
+      const mouse = (type, clickCount = 1) => tell('Input.dispatchMouseEvent', { type, ...where, button, clickCount });
       await mouse('mouseMoved');
       await mouse('mousePressed');
       await during?.();
@@ -374,7 +421,9 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
         where = await place(upOn);
         await mouse('mouseMoved');
       }
-      await mouse('mouseReleased');
+      const up = mouse('mouseReleased');
+      // All sent before the first of them is answered, so that nothing is waited for between the two presses.
+      await Promise.all(twice ? [up, mouse('mousePressed', 2), mouse('mouseReleased', 2)] : [up]);
     },
 
     /** Touches there with a finger, for `ms` where it is held. */
@@ -393,6 +442,18 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       await key('keyDown');
       await during?.(() => key('keyDown', { autoRepeat: true }));
       await key('keyUp', { text: undefined });
+    },
+
+    /** Types small letters, one key each. */
+    async type(text) {
+      if (!/^[a-z]+$/.test(text)) throw new RangeError(`no keys for: ${text}`);
+      await front();
+      for (const letter of text) {
+        const capital = letter.toUpperCase();
+        const key = { key: letter, code: `Key${capital}`, windowsVirtualKeyCode: capital.charCodeAt(0) };
+        await tell('Input.dispatchKeyEvent', { type: 'keyDown', ...key, text: letter });
+        await tell('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+      }
     },
 
     async wait(expression, ms = PATIENCE) {
@@ -447,6 +508,8 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
 
     async close() {
       closed = true;
+      // A page can have closed its tab itself.
+      if (!heard.has(sessionId)) return;
       await send('Target.closeTarget', { targetId });
       while (heard.has(sessionId)) await delay(10);
     },

@@ -14,6 +14,7 @@ docs/films/        one Markdown file per short film, with its poster beside the 
 docs/superpowers/  internal design specs and plans, never published
 docs/substack/     the log of Substack posts made from the docs
 admin/             the private dashboard: admin/public is the site admin.csarko.sh, admin/api its Cloud Run service
+accounts/          one account for games.csarko.sh and films.csarko.sh: its service, pages and tests
 _infra/            Terraform for hosting (Firebase, GCP), the admin site and API, and DNS (Route53, AWS)
 .agents/skills/    preview, deploy, site-quality, publish-doc and substack-post skills for AI agents (and humans)
 firebase.json      what gets published (two Hosting sites), and how it's cached

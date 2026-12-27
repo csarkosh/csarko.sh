@@ -3,38 +3,18 @@
 // games host.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { build } from '../../build.mjs';
 import { copyOf } from '../../copies.mjs';
 import {
-  at, folder, give, later, member, onPath, open, origin, paths, says, settled, shown, stored, tabsOf, until, visible,
+  at, becomes, circle, drawn, drawnAt, folder, give, later, member, noted, onPath, open, origin, outline, paths, ready,
+  says, settled, shown, stored, tabsOf, title, until, visible,
 } from './account.mjs';
 import { PLACES, launch } from './chrome.mjs';
 
 const LIMIT = { timeout: 120_000 };
 const NAME = copyOf('local').hintCookie;
-
-let title; // the address of the test's title
-let built;
-
-/**
- * The script for titles opens tabs on its copy's origin, which here has a port of its own: once the local copy is
- * there, the pages are built again for it. Asked for by each test, as a hook would not wait for that copy.
- */
-const ready = () => {
-  built ??= (async () => {
-    const { port } = new URL(origin());
-    const host = (name) => `http://${name}.csarko.localhost:${port}`;
-    const copy = { ...copyOf('local'), origin: origin(), games: host('games'), films: host('films') };
-    await build(copy, pathToFileURL(`${folder}/`));
-    cpSync(fileURLToPath(new URL('../site', import.meta.url)), path.join(folder, 'test', 'site'), { recursive: true });
-    title = `${copy.games}/test/`;
-  })();
-  return built;
-};
 
 const cookie = (value, name = NAME) => ({ name, value, domain: '.csarko.localhost', path: '/' });
 const setMark = (tab, value, name) => tab.setCookies([cookie(value, name)]);
@@ -48,26 +28,6 @@ async function titlePage(value, { name, ...options } = {}) {
   await tab.go(title);
   await tab.wait('window.account !== undefined');
   return tab;
-}
-
-// Runs in the page: what the mark in a slot shows.
-function drawnAt(selector) {
-  const button = document.querySelector(selector).firstElementChild.shadowRoot.querySelector('button');
-  const drawings = [...button.querySelectorAll('svg')];
-  const newest = drawings.at(-1);
-  const letter = newest.querySelector('text')?.textContent;
-  return {
-    shows: letter ?? (newest.querySelector('mask') ? 'person' : 'outline'),
-    name: button.getAttribute('aria-label'), title: button.title, drawings: drawings.length,
-  };
-}
-const drawn = (tab, selector = '#slot') => tab.eval(`(${drawnAt})('${selector}')`);
-const outline = { shows: 'outline', name: 'Sign in', title: 'Sign in', drawings: 1 };
-const circle = (shows) => ({ shows, name: 'Your account', title: 'Your account', drawings: 1 });
-
-/** Until the mark in a slot is this, with the drawing before it gone. */
-async function becomes(tab, expected, selector = '#slot', ms = 1_000) {
-  await tab.wait(`JSON.stringify((${drawnAt})('${selector}')) === ${JSON.stringify(JSON.stringify(expected))}`, ms);
 }
 
 /** As if the person came back to the title. */
@@ -510,7 +470,6 @@ async function playing({ as, value, first = '', ...options } = {}) {
 
 const sent = (tab) => tab.eval('window.beacons.map(([, body]) => body)');
 const kinds = async (tab) => (await sent(tab)).map((body) => body.kind);
-const noted = (tab) => tab.calls.filter((call) => call.path === '/api/note');
 /** Until `count` notes have been answered, with no other sent. */
 async function answered(tab, count) {
   await until(() => noted(tab).length >= count && noted(tab).every((call) => call.to !== null), `${count} notes`);

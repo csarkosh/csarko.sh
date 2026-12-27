@@ -49,7 +49,11 @@ at('elsewhere').hidden = !inApp;
 at('address').value = `${location.origin}${withTitle('/signin', 'title', { title, chapter })}`;
 at('here').hidden = !isSignedIn();
 at('here').querySelector('a').href = withTitle('/', 'back', { title, chapter });
-say('why', signedIn ? null : why);
+// Somebody is signed in, and no sign-in of theirs is under way: the reason is an old one, come back to with Back.
+// Firefox can give the page the trip of that time again, which began while nobody was signed in.
+// Not "late": whether that sign-in was done all the same has been asked above, and a mark alone can be out of date.
+const old = why !== 'late' && (tabTrip?.before ?? null) === null && isSignedIn();
+say('why', signedIn || old ? null : why);
 say('start-says', cookies ? null : 'cookies');
 
 onPress(at('copy'), async () => {

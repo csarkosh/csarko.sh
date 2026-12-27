@@ -293,6 +293,14 @@ test('the calls of a page are listed, and each can be answered in another way', 
   assert.deepEqual(listed, [[1, 401], [2, 401], [3, 418], [4, 401], [5, 0]]);
   assert.ok(tab.calls[3].to - released >= 300);
   assert.deepEqual(tab.problems, []);
+
+  // Each call says which document sent it, so that the calls of two are not taken for calls of one.
+  const sent = [...new Set(tab.calls.slice(0, 5).map((each) => each.document))];
+  assert.equal(await tab.eval(call('/api/me', { n: 6 })), 401);
+  await until(() => tab.calls[5]?.document !== undefined);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0]);
+  assert.notEqual(tab.calls[5].document, sent[0]);
 });
 
 test('a call under way when the page changes still gets its end, whatever answers it', async () => {

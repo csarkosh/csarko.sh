@@ -163,6 +163,21 @@ test('signin says why somebody came back and takes title and goal from the trip 
   assert.deepEqual([bodies(tab, '/api/start')[2].title, bodies(tab, '/api/start')[2].chapter], ['dayhike', null]);
 });
 
+test('to somebody signed in, the reason of a sign-in that began while nobody was is an old one and is not said', LIMIT,
+  async () => {
+    const ada = await member();
+    const tab = await open('/signin', { as: ada });
+    await ready(tab);
+    // Firefox can give a page that it has kept the trip of that time, though the tab has ended it since.
+    await keep(tab, { ...HELD, goal: 'profile', number: undefined, before: null });
+    await go(tab, '/signin?why=cancelled');
+    await says(tab, 'why');
+    // One begun by her, such as the one before a deletion, has come back just now.
+    await keep(tab, { ...HELD, number: ada.number, before: ada.signedInAt });
+    await go(tab, '/signin?why=cancelled');
+    await says(tab, 'why', 'cancelled');
+  });
+
 test('the button leaves for Google with a trip that holds what the service was not told', LIMIT, async () => {
   const tab = await open('/signin?title=noisefloor&chapter=party', { answers: { '/api/start': stays() } });
   await ready(tab);
