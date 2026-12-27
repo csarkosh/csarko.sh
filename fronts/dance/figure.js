@@ -55,7 +55,7 @@ function drawHead(ctx, { head, face, crown, g }, view) {
     ctx.beginPath();
     for (let i = -6; i <= 6; i += 1) {
       const turn = i * Math.PI / 12;
-      ctx.lineTo(...at(0.3 - 0.12 * Math.cos(turn), 0.35 + 1.55 * Math.cos(turn), 0.98 * Math.sin(turn)));
+      ctx.lineTo(...at(0.42 - 0.04 * Math.cos(turn), 0.55 + 0.95 * Math.cos(turn), 0.9 * Math.sin(turn)));
     }
     ctx.closePath();
     ctx.lineWidth = 0.022 * g * view.size;
@@ -90,9 +90,9 @@ function drawHead(ctx, { head, face, crown, g }, view) {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.lineWidth = 0.03 * g * view.size;
     ctx.beginPath();
-    ctx.moveTo(...at(0.12, 0.6, 0.9));
-    ctx.lineTo(...at(0.02, 1.7, 0));
-    ctx.lineTo(...at(0.12, 0.6, -0.9));
+    ctx.moveTo(...at(0.24, 0.6, 0.85));
+    ctx.lineTo(...at(0.2, 1.45, 0));
+    ctx.lineTo(...at(0.24, 0.6, -0.85));
     ctx.stroke();
     ctx.globalCompositeOperation = 'source-over';
     peak();

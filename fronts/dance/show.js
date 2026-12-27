@@ -4,12 +4,13 @@ import { ACROSS, drawBody, drawShadow, drawTrail } from './figure.js';
 import { BACK, BOX, DANCES, OUT, bodyAt, homeward, shuffled } from './moves.js';
 
 const BEAT = 60 / 110;
-const CLOSING = 0.45; // seconds the logo takes to settle once he is in
+const CLOSING = 0.3; // seconds the logo takes to settle once he is in
 const STILL = 2; // seconds of a pose where the visitor wants no motion
 const TRAIL = 0.01;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const next = { out: shuffled(OUT), dance: shuffled(DANCES), back: shuffled(BACK) };
 let show = null;
+calm.addEventListener('change', () => { if (calm.matches) show?.end(); });
 
 // Where he dances, in the page's own pixels: on the baseline of the heading as if he were one more letter, or
 // on top of the word where a narrow window has no room beside it.
@@ -51,7 +52,7 @@ function stage(button, ctx) {
 
 // How flat the logo is, from 0: it ducks before he leaps out, and gives when he is back in.
 function flat(act, t) {
-  if (act.closes) return 0.34 * Math.exp(-9 * t) * Math.sin(26 * t);
+  if (act.closes) return 0.34 * Math.exp(-12 * t) * Math.sin(26 * t);
   if (!act.opens) return 0;
   return t < 0.22 ? 0.26 * Math.sin(Math.PI * t / 0.22) : -0.22 * Math.exp(-9 * (t - 0.22)) * Math.sin(24 * (t - 0.22));
 }
@@ -64,9 +65,14 @@ function begin(button, choose) {
   const look = getComputedStyle(canvas);
   const picture = button.firstElementChild;
   const act = (part, more) => ({ part, length: part.length, at: (t, way) => bodyAt(part, t, way), ...more });
-  const program = () => (calm.matches
-    ? [((dance) => ({ length: STILL, still: true, at: (t, way) => bodyAt(dance, dance.hold, way) }))(choose.dance())]
-    : [act(choose.out(), { opens: true }), act(choose.dance()), act(choose.back(), { inward: true }), { length: CLOSING, closes: true }]);
+  let unseen = null; // the dance he was sent home before
+  const program = () => {
+    const dance = unseen ?? choose.dance();
+    unseen = null;
+    return calm.matches
+      ? [{ length: STILL, still: true, at: (t, way) => bodyAt(dance, dance.hold, way) }]
+      : [act(choose.out(), { opens: true }), act(dance), act(choose.back(), { inward: true }), { length: CLOSING, closes: true }];
+  };
   let acts = program();
   let t = 0;
   let again = false;
@@ -107,7 +113,9 @@ function begin(button, choose) {
       // What of him is still in the logo is not to be seen.
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
-      ctx.roundRect(logo.x - logo.half, logo.y - logo.half, 2 * logo.half, 2 * logo.half, 7);
+      const box = [logo.x - logo.half, logo.y - logo.half, 2 * logo.half, 2 * logo.half];
+      if (ctx.roundRect) ctx.roundRect(...box, 7);
+      else ctx.rect(...box);
       ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -149,6 +157,7 @@ function begin(button, choose) {
       }
       again = true;
       if (acts[0].inward || acts[0].closes) return;
+      if (acts[0].opens) unseen = acts[1].part;
       acts = [{ ...homeward(acts[0].part, t, way), inward: true }, acts.at(-1)];
       t = 0;
     },

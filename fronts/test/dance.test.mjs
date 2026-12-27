@@ -21,11 +21,17 @@ const joints = ({ pelvis, mid, neck, head, arms, legs }) => ({
 });
 const where = (part, t, what) => `${part.name} at ${t.toFixed(3)} s: ${what}`;
 
-test('twelve dances with names of their own, each 2.5 to 4 s, and three ways out and back', () => {
+test('twelve dances with names of their own, each 2.5 to 3.5 s, and three ways out and back', () => {
   assert.equal(DANCES.length, 12);
   assert.equal(new Set(DANCES.map(({ name }) => name)).size, 12);
-  for (const { name, length } of DANCES) assert.ok(length >= 2.5 && length <= 4, `${name}: ${length} s`);
+  for (const { name, length } of DANCES) assert.ok(length >= 2.5 && length <= 3.5, `${name}: ${length} s`);
   for (const ways of [OUT, BACK]) assert.equal(new Set(ways.map(({ name }) => name)).size, 3);
+});
+
+test('whatever is drawn, he is back in after six seconds', () => {
+  const longest = (list) => Math.max(...list.map(({ length }) => length));
+  // The logo takes another 0.3 s to settle (CLOSING in show.js); logo.test.mjs plays the whole of it.
+  assert.ok(longest(OUT) + longest(DANCES) + longest(BACK) + 0.3 <= 6);
 });
 
 test('bones keep their length', () => {
@@ -109,6 +115,60 @@ test('a planted hand or foot stays where it is', () => {
         kept[i] ??= limb[2];
         assert.ok(apart(kept[i], limb[2]) < 0.012, where(part, t, `${['left hand', 'right hand', 'left foot', 'right foot'][i]} slides ${apart(kept[i], limb[2]).toFixed(3)}`));
       });
+    }
+  }
+});
+
+// How far the lowest of him is over the floor.
+const over = (body) => Math.min(body.head[1] - HEAD, ...Object.values(joints(body)).map(([, y]) => y - GROUND));
+
+test('he is on the floor but where he jumps, and comes down no faster than a fall', () => {
+  // The spring from his back to his feet, and the backflip.
+  const jumps = { moonwalk: [[1.6, 1.9], [2.1, 2.55]] };
+  for (const part of DANCES) {
+    let last = null;
+    for (const { t, body } of walk(part)) {
+      const jumping = (jumps[part.name] ?? []).some(([from, to]) => t > from && t < to);
+      assert.ok(jumping || over(body) < 0.07, where(part, t, `he floats at ${over(body).toFixed(2)}`));
+      const { pelvis, mid, neck } = body;
+      const high = (pelvis[1] + mid[1] + neck[1]) / 3;
+      if (last !== null) assert.ok((last - high) / STEP < 4, where(part, t, `he drops by ${((last - high) / STEP).toFixed(1)} heights a second`));
+      last = high;
+    }
+  }
+  // Out of the logo he lands once, and rolls or stands from there.
+  for (const part of OUT) {
+    let landed = false;
+    for (const { t, body } of walk(part)) {
+      landed ||= over(body) < 0.01;
+      assert.ok(!landed || over(body) < 0.07, where(part, t, `he floats at ${over(body).toFixed(2)}`));
+    }
+    assert.ok(landed, part.name);
+  }
+});
+
+test('the hands press in the worm and do not skate', () => {
+  const worm = DANCES.find(({ name }) => name === 'the worm');
+  const seen = walk(worm).filter(({ t }) => t > 0.55 && t < 1.8);
+  for (const side of [0, 1]) {
+    let slid = 0;
+    seen.slice(1).forEach(({ body }, i) => {
+      const [before, now] = [seen[i].body, body].map(({ arms }) => arms[side][2]);
+      if (Math.max(before[1], now[1]) < GROUND + 0.004) slid += apart(before, now);
+    });
+    assert.ok(slid < 0.06, `${['left', 'right'][side]} hand slides ${slid.toFixed(2)} in all`);
+  }
+});
+
+test('the leg of the coffee grinder goes through neither arm nor the other leg', () => {
+  const along = ([a, b]) => Array.from({ length: 21 }, (_, i) => a.map((v, axis) => v + (b[axis] - v) * i / 20));
+  const between = (one, two) => Math.min(...along(one).flatMap((p) => along(two).map((q) => apart(p, q))));
+  const grinder = DANCES.find(({ name }) => name === 'coffee grinder');
+  for (const { t, body: { arms, legs } } of walk(grinder).filter(({ t: at }) => at > 0.4 && at < 2)) {
+    const [standing, sweeping] = legs.map((leg) => leg.slice(1, 3));
+    for (const [name, limb] of [['shins', standing], ['left arm', arms[0].slice(1)], ['right arm', arms[1].slice(1)]]) {
+      const far = between(sweeping, limb);
+      assert.ok(far > 0.03, where(grinder, t, `${name}: ${far.toFixed(3)} apart`));
     }
   }
 });

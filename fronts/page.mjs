@@ -44,6 +44,8 @@ const CSS = `
     .app-name img { display: block; border-radius: 7px; box-shadow: 0 0 0 0 var(--accent-soft);
       transition: box-shadow var(--md-duration-short3) var(--md-easing-standard); }
     .app-name:hover img { box-shadow: 0 0 0 4px var(--accent-soft); }
+    .app-name:active img { box-shadow: 0 0 0 3px var(--accent); }
+    @media print { canvas { display: none; } }
     .app-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
     .app-bar ul { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
     .app-bar ul a, .legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted);
