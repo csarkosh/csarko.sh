@@ -81,7 +81,11 @@ DOCS_DIR = "research"
 # below; --live checks that it still does.
 PROJECTS_DIR = "projects"
 LEGACY_PROJECT_DIRS = ("games", "apps", "film")
-FRONT_PAGES = (("games", "https://games.csarko.sh/"), ("film", "https://films.csarko.sh/"))
+# Where each leads, and its front page's own address. /games names the page's second address and not the
+# root: a Day Hike release from before 2026-12-27 would put its 301 from the root to /games back, and the two
+# would send a visitor round in a circle.
+FRONT_PAGES = (("games", "https://games.csarko.sh/home/", "https://games.csarko.sh/"),
+               ("film", "https://films.csarko.sh/", "https://films.csarko.sh/"))
 LEGACY_DOCS_DIR = "docs"
 
 REQUIRED_HEADERS = {
@@ -1546,13 +1550,13 @@ def live_checks(base):
         for path in ("/apps", "/apps/some-app"):
             s, h, _ = fetch(base + path)
             check(s == 301 and h.get("location", "").endswith(f"/{PROJECTS_DIR}?filter=apps"), f"{path} -> {s} {h.get('location', '')}")
-    # Games and films have front pages of their own. A front page that redirects could send the
-    # visitor back here, and round again, so it has to answer for itself.
-    for d, front in FRONT_PAGES:
+    # Games and films have front pages of their own, which answer for themselves and send nobody on.
+    for d, target, front in FRONT_PAGES:
         s, h, _ = fetch(f"{base}/{d}")
-        check(s == 301 and h.get("location") == front, f"/{d} -> {s} {h.get('location', '')}")
-        s, h, _ = fetch(front)
-        check(s == 200 and "location" not in h, f"{front} -> {s} {h.get('location', '')}")
+        check(s == 301 and h.get("location") == target, f"/{d} -> {s} {h.get('location', '')}")
+        for url in dict.fromkeys((target, front)):
+            s, h, _ = fetch(url)
+            check(s == 200 and "location" not in h, f"{url} -> {s} {h.get('location', '')}")
     # The old site's /contact page (still in Google's results, 2026-11-12) is the home page's Contact section.
     s, h, _ = fetch(f"{base}/contact")
     check(s == 301 and h.get("location", "").endswith("/#contact"), f"/contact -> {s} {h.get('location', '')}")

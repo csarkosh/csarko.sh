@@ -82,4 +82,13 @@ npx -y firebase-tools hosting:clone csarko-sh:<version-or-channel> csarko-sh:liv
 
 Or revert the commit and redeploy.
 
+**games.csarko.sh is never put back to a version from before 2026-12-27** while `/games` here leads to
+its front page: such a version has no `/home/`, answers that address with a forward to
+`https://csarko.sh/games`, and the two would send a visitor round in a circle. First put `/games`
+back in `firebase.json` and deploy this site, see `curl -sI https://csarko.sh/games` name
+`/projects`, and only then touch games.csarko.sh.
+
 donate.csarko.sh deploys with `donate/deploy.sh` the way apps.csarko.sh does with `apps/deploy.sh`, after the build has the month's prices.
+
+The front pages of games.csarko.sh and films.csarko.sh deploy with `fronts/deploy.sh games` and
+`fronts/deploy.sh films`, after this one, whenever a game's or a film's card changed.

@@ -32,7 +32,8 @@ test("the old project pages land on /projects, or on their kind's own front page
   // Games and films each have a front page of their own since 2026-12-27; apps stay on /projects.
   for (const [source, destination] of [
     ["/apps", "/projects?filter=apps"],
-    ["/games", "https://games.csarko.sh/"],
+    // The page's second address: from the root an old Day Hike release could send a visitor back here.
+    ["/games", "https://games.csarko.sh/home/"],
     ["/film", "https://films.csarko.sh/"],
   ]) {
     assert.deepEqual(site.redirects.find((r) => r.source === source), { source, destination, type: 301 });

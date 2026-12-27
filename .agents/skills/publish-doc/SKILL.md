@@ -25,7 +25,8 @@ comma-separated), and optional `play`, `repo`, `released` (`YYYY-MM-DD`) and `bl
 H1 is the game's name and the body is its card copy. The same
 `generate-assets.sh` run builds both directories, with the same refusals
 (em-dashes, images, links that aren't `https://`, `#anchor` or root-relative),
-and the games land on `/projects` and games.csarko.sh.
+and the games land on `/projects`. The page of games.csarko.sh is published on its own, with
+`fronts/deploy.sh games`.
 
 **A film is not a doc either.** It goes in `docs/films/<slug>.md`, the slug alone
 with no date prefix, with front matter `description` (70–160 characters), `watch`
@@ -36,8 +37,9 @@ sentence shown on the card above the watch link (horror films get one). The H1 i
 body is its card copy. Its poster is a portrait (9:16) JPEG committed at
 `.agents/skills/site-quality/assets/films/<slug>.jpg`, which the same
 `generate-assets.sh` run turns into the hashed responsive images; without it the
-card falls back to a plain `<img>`. Films land on `/projects` and
-films.csarko.sh; the home page has no film section.
+card falls back to a plain `<img>`. Films land on `/projects`; the page
+of films.csarko.sh is published on its own, with `fronts/deploy.sh films`. The home page has no film
+section.
 
 **A game, an app (`docs/apps/<slug>.md`) or a film that a doc names as its `project:` needs a
 `blurb`** *(2026-11-13)*: the phrase that follows its name where a doc introduces it, 10 to 90

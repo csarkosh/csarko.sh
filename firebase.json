@@ -48,7 +48,7 @@
         },
         {
           "source": "/games",
-          "destination": "https://games.csarko.sh/",
+          "destination": "https://games.csarko.sh/home/",
           "type": 301
         },
         {
