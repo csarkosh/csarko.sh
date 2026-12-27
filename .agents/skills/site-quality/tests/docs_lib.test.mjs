@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectsPage, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks } from '../scripts/docs_lib.mjs';
+import * as docsLib from '../scripts/docs_lib.mjs';
 
 const FILE = 'docs/published/2026-09-14-example.md';
 const DESC = 'A description that is long enough to pass the seventy character minimum for search.';
@@ -1460,4 +1461,32 @@ test('a phone gets a tighter header and a series line without arrows, and wider 
   // The arrows are decoration (aria-hidden); below 440px the series name needs their room.
   assert.ok(css.includes('@media (max-width: 439px) { .series-line a span { display: none; } }'));
   assert.ok(!/\.series-line[^{}]*\{[^}]*flex-wrap/.test(css), 'still one line at every width');
+});
+
+// The front pages of games. and films. (fronts/build.mjs): a title of the account site, and the cards' parts.
+test('a game and a film may name their account title, and may go without', () => {
+  assert.equal(game('day-hike', ['account: dayhike']).account, 'dayhike');
+  assert.equal(film('hallway', ['account: hallway']).account, 'hallway');
+  assert.equal(game('day-hike').account, undefined);
+  assert.equal(film('hallway').account, undefined);
+});
+
+test('an account that is not a title id is refused, naming the file', () => {
+  for (const account of ['account: Day Hike', 'account: day-hike', 'account:']) {
+    rejectsGame('day-hike', [account], /^docs\/games\/day-hike\.md: account is a title id/);
+    rejectsFilm('hallway', [account], /^docs\/films\/hallway\.md: account is a title id/);
+  }
+  assert.throws(() => app('lib-visits', ['account: dayhike']), /unknown front matter key "account"/);
+});
+
+test('a doc\'s link to films. opens in the same tab, as one to games. does', () => {
+  const d = load(longDoc('a', '2026-10-07', '', 'See [a film](https://films.csarko.sh/), not [a lookalike](https://films.csarko.sh.example.com/).'));
+  assert.ok(d.html.includes('<a href="https://films.csarko.sh/">a film</a>'));
+  assert.ok(d.html.includes('<a class="external" href="https://films.csarko.sh.example.com/" target="_blank" rel="noopener">'));
+});
+
+test('what the front pages take from the projects page is exported', () => {
+  for (const name of ['preview', 'filmPoster', 'projectItem']) assert.equal(typeof docsLib[name], 'function', name);
+  assert.match(docsLib.PROJECTS_CSS, /\.project-card /);
+  assert.equal(docsLib.FILM_NOTICE, 'Contains horror imagery that some viewers may find disturbing.');
 });

@@ -92,8 +92,10 @@ export function undatedParagraphs(body) {
 }
 // Games, apps and films share one list, /projects (Cyrus, 2026-10-26). "order" places a project
 // in it, 1 first, across all three kinds; "alt" on a game describes its card's preview, which
-// comes from the same place as an app's (assets/apps/<slug>.png).
-const GAME_FIELDS = { description: true, status: true, tags: true, play: false, repo: false, released: false, order: false, alt: false, blurb: false };
+// comes from the same place as an app's (assets/apps/<slug>.png). "account" on a game or a film is
+// its title's id on the account site (accounts/titles.mjs), which says on the front pages of games.
+// and films. what it costs.
+const GAME_FIELDS = { description: true, status: true, tags: true, play: false, repo: false, released: false, order: false, alt: false, blurb: false, account: false };
 // An app is software to download or use: "page" is its own page (on apps.csarko.sh), "platforms"
 // what it runs on, "license" joins the status in the card's kicker when the app is open source,
 // and "alt" describes its card's preview image (assets/apps/<slug>.png, and <slug>-dark.png for
@@ -108,7 +110,7 @@ const APP_FIELDS = { description: true, status: true, page: true, platforms: tru
 // A film is a video hosted on YouTube: the page carries its poster and links out, so every field
 // here but "order" is needed to build the card and its VideoObject. "alt" describes the poster.
 // There is no warning field: every film card carries the same notice (FILM_NOTICE).
-const FILM_FIELDS = { description: true, watch: true, released: true, runtime: true, alt: true, tags: true, model: true, order: false, focus: false, blurb: false };
+const FILM_FIELDS = { description: true, watch: true, released: true, runtime: true, alt: true, tags: true, model: true, order: false, focus: false, blurb: false, account: false };
 // A film's main AI model, shown as the first tag on its card (Cyrus, 2026-10-29), written the way
 // the tag reads: "Video model: Veo 3.1", or "Image model: ..." for a film animated from stills with
 // no video model. Only the one model may be named in public (film-generation's AGENTS.md, "What the
@@ -253,7 +255,15 @@ export function parseGameFrontMatter(text, file) {
   }
   const tags = meta.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
   if (!tags.length || tags.length > 5) throw new DocError(`${file}: tags must be 1 to 5 comma-separated names`);
+  checkAccount(meta, file);
   return { meta: { ...meta, tags, order: parseOrder(meta, file) }, body };
+}
+
+// Whether there is such a title is for the build that asks the account site's list (fronts/build.mjs).
+function checkAccount(meta, file) {
+  if (meta.account !== undefined && !/^[a-z0-9]+$/.test(meta.account)) {
+    throw new DocError(`${file}: account is a title id of accounts/titles.mjs, lower-case letters and digits ("dayhike")`);
+  }
 }
 
 // A project's place on /projects: a whole number from 1, or undefined to follow the ordered ones.
@@ -378,6 +388,7 @@ export function parseFilmFrontMatter(text, file) {
   const tags = meta.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
   if (!tags.length || tags.length > 5) throw new DocError(`${file}: tags must be 1 to 5 comma-separated names`);
   if (!FILM_MODEL.test(meta.model)) throw new DocError(`${file}: model must read "Video model: <name>" or "Image model: <name>"`);
+  checkAccount(meta, file);
   const [, minutes, seconds] = runtime;
   let focus;
   if (meta.focus !== undefined) {
@@ -478,7 +489,7 @@ const FIGURE_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.(png|svg)$/;
 // The site's own hosts. A link to one opens in the same tab and wears no external mark, so Back
 // returns the reader to their place in the doc (2026-11-13; half the assistant-referred readers
 // are on phones, where a new tab loses Back). Links to other sites still open a new tab.
-const OWN_HOST = /^https:\/\/(?:(?:www|apps|donate|games)\.)?csarko\.sh(?:[/?#]|$)/;
+const OWN_HOST = /^https:\/\/(?:(?:www|apps|donate|games|films)\.)?csarko\.sh(?:[/?#]|$)/;
 const DOC_LINK = new RegExp(`^/${DOCS_DIR}/([a-z0-9]+(?:-[a-z0-9]+)*)(?:#[\\w-]+)?$`);
 
 // The first "# H1" is the title (removed from the body); every "## H2" becomes a section and a
@@ -811,7 +822,7 @@ const PROJECTS_DESCRIPTION = 'Projects by Cyrus Sarkosh, built with Claude Code:
 const PROJECTS_LEAD = 'What I have built with AI, the work I am proudest of first. Nearly all of it was written with Claude Code, and each card says how AI shaped it.';
 // Every film card carries this notice under its title: horror is the genre, so a visitor meets it
 // before the poster, and the card is a link one tap away.
-const FILM_NOTICE = 'Contains horror imagery that some viewers may find disturbing.';
+export const FILM_NOTICE = 'Contains horror imagery that some viewers may find disturbing.';
 // The chips above /projects (Cyrus, 2026-10-29), in his order: [value, label, kind]. The value is
 // the link's word too (/projects?filter=film,games, read by filters.js) and the old pages' redirect
 // target (/film -> /projects?filter=film), so it is a stable identifier, like an event name.
@@ -1082,7 +1093,7 @@ const FILTER_CSS = filterCss('.all-docs', 'cat', 'categories', CATEGORIES.map(ca
 // display:contents there, so its parts can be ordered around the picture, and the markup order
 // stays picture-then-text. A preview with a portrait version (build_assets.py marks its <picture>)
 // shows that beside the text in a 240px frame, and the landscape one under the title on a phone.
-const PROJECTS_CSS = `
+export const PROJECTS_CSS = `
     .project-card { flex-direction: row; align-items: flex-start; gap: 24px; }
     .project-media { flex: none; width: 360px; max-width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); line-height: 0; }
     .project-media img { width: 100%; height: auto; display: block; }
@@ -1661,7 +1672,7 @@ ${pad}</form>`;
 // (light, and dark when assets/apps/<slug>-dark.png exists), the way a film's poster is filled.
 // Until it runs, the plain <img> is the stable copy build_assets.py writes to
 // public/projects/<slug>.jpg.
-const preview = (project, pad) => `${pad}<div class="project-media">
+export const preview = (project, pad) => `${pad}<div class="project-media">
 ${pad}  <!-- generated:app-preview:${project.slug} -->
 ${pad}  <img src="/${PROJECTS_DIR}/${project.slug}.jpg" alt="${escapeHtml(project.alt)}" loading="lazy" decoding="async" />
 ${pad}  <!-- /generated:app-preview:${project.slug} -->
@@ -1673,7 +1684,7 @@ ${pad}</div>`;
 // Markdown gave: build_assets.py reads that attribute back out rather than parsing the front matter.
 // focus (0 to 1) is where the phone's landscape crop centres on the poster's height.
 const focusStyle = (focus) => (focus === undefined ? '' : ` style="--focus: ${Number((focus * 100).toFixed(2))}%"`);
-const filmPoster = (film, pad) => `${pad}<div class="project-media film-poster"${focusStyle(film.focus)}>
+export const filmPoster = (film, pad) => `${pad}<div class="project-media film-poster"${focusStyle(film.focus)}>
 ${pad}  <!-- generated:film-poster:${film.slug} -->
 ${pad}  <img src="${film.poster}" width="1080" height="1920" alt="${escapeHtml(film.alt)}" loading="lazy" decoding="async" />
 ${pad}  <!-- /generated:film-poster:${film.slug} -->
@@ -1728,7 +1739,7 @@ ${pad}</li>`;
 }
 
 // Each project's node in the page's ItemList, typed by its kind.
-function projectItem(project) {
+export function projectItem(project) {
   const common = { name: project.title, description: project.description, author: PERSON_NODE };
   if (project.kind === 'game') {
     return { '@type': 'VideoGame', ...common, url: project.play ?? project.repo ?? `${SITE}/${PROJECTS_DIR}`, gamePlatform: 'Web browser' };

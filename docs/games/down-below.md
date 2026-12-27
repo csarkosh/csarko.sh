@@ -7,6 +7,7 @@ tags: TypeScript, WebGPU, WebRTC, Codex
 order: 2
 alt: Mine rails disappear into mist under a single lamp above the title There’s Something Down Below
 blurb: a psychological horror game for one or two players in the browser
+account: downbelow
 ---
 # There’s Something Down Below
 

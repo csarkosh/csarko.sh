@@ -7,6 +7,7 @@ tags: TypeScript, WebGL2, WebRTC, Codex
 order: 4
 alt: The Sexton’s skull emerges from red-tinted darkness above the title The Red Hunt
 blurb: a psychological horror game about regret, change and finding your way back to family
+account: redhunt
 ---
 # The Red Hunt
 

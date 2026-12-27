@@ -7,6 +7,7 @@ tags: TypeScript, WebGPU, WebRTC, Codex
 order: 1
 alt: A tall figure stands in the fog near glowing red windows above the title The Ascent from Darkness
 blurb: a first-person horror game about loneliness for one or two players
+account: ascentfromdarkness
 ---
 # The Ascent from Darkness
 
