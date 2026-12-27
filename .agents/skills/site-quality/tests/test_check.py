@@ -201,13 +201,18 @@ class FolderPages(Folder):
         root = self.folder({"index.html": "", "try/index.html": ""})
         self.assertEqual(outcome(check.folder_pages, root, "try/index.html"), ([], [], ["index.html"]))
 
+    def test_except_leaves_out_each_one_it_names(self):
+        root = self.folder({"index.html": "", "stray.html": "", "try/index.html": ""})
+        self.assertEqual(outcome(check.folder_pages, root, "try/index.html", "stray.html"), ([], [], ["index.html"]))
+
     def test_what_would_check_nothing_fails(self):
         root = self.folder({"index.html": "", "empty/a.txt": ""})
         for args, words in (((root / "nowhere",), "is not a folder"),
                             ((root / "index.html",), "is not a folder"),
                             ((root / "empty",), "no page"),
                             ((root, "try/index.html"), "--except try/index.html names no page"),
-                            ((root, "index.html"), "no page")):
+                            ((root, "index.html"), "no page"),
+                            ((root, "index.html", "stray.html"), "--except stray.html names no page")):
             failed, _, pages = outcome(check.folder_pages, *args)
             self.assertEqual((len(failed), pages), (1, []), args)
             self.assertIn(words, failed[0])
@@ -217,7 +222,12 @@ class PagesOptions(Folder):
     def test_the_values(self):
         argv = ["--pages", "a", "--except", "b.html", "--lighthouse", "http://127.0.0.1:1"]
         self.assertEqual(outcome(check.pages_options, argv),
-                         ([], [], {"--pages": "a", "--except": "b.html", "--lighthouse": "http://127.0.0.1:1"}))
+                         ([], [], {"--pages": "a", "--except": ["b.html"], "--lighthouse": "http://127.0.0.1:1"}))
+
+    def test_except_more_than_once_and_no_404_which_takes_no_value(self):
+        argv = ["--pages", "a", "--except", "b.html", "--no-404", "--except", "c.html"]
+        self.assertEqual(outcome(check.pages_options, argv),
+                         ([], [], {"--pages": "a", "--except": ["b.html", "c.html"], "--no-404": True}))
 
     def test_an_option_without_its_value_and_one_it_does_not_take(self):
         for argv, words in ((["--pages"], "--pages needs a value"),
@@ -226,7 +236,8 @@ class PagesOptions(Folder):
                             (["--pages", "a", "--lighthouse"], "--lighthouse needs a value"),
                             (["--pages", "--except", "b.html"], "--pages needs a value"),
                             (["--pages", "a", "--live", "x"], "not --live"),
-                            (["--pages", "a", "--except", "b.html", "--except", "c.html"], "--except is given twice")):
+                            (["--pages", "a", "--pages", "b"], "--pages is given twice"),
+                            (["--pages", "a", "--no-404", "b.html"], "not b.html")):
             failed = outcome(check.pages_options, argv)[0]
             self.assertTrue(failed, argv)
             self.assertIn(words, failed[0])
@@ -354,12 +365,50 @@ class AssetRules(Folder):
         (root / used).write_text("changed")
         self.assertIn(f"{root}/assets/ names match content hashes", outcome(check.asset_checks, root)[0][0])
 
+    def test_every_folder_called_assets_is_looked_at(self):
+        good = f"assets/a.{check.hashlib.sha256(b'a').hexdigest()[:8]}.txt"
+        root = self.folder({good: "a", "home/assets/b.00000000.txt": "b",
+                            "home/index.html": f'<a href="/{good}">a</a><a href="/home/assets/b.00000000.txt">b</a>'})
+        failed, warned, _ = outcome(check.asset_checks, root)
+        self.assertEqual(failed, [f"{root}/home/assets/ names match content hashes ['b.00000000.txt']"])
+        self.assertEqual(warned, [])
+
     def test_nothing_is_said_about_a_folder_that_is_not_there(self):
         root = self.folder({"index.html": page()})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             check.asset_checks(root)
         self.assertEqual(out.getvalue(), "")
+
+
+class AccountScript(Folder):
+    """A folder's pages may load the account script of the two accounts addresses, and nothing else of another host."""
+
+    def failed(self, js, public=None, head='<script type="module" src="/front.js"></script>'):
+        root = self.folder({"index.html": page(head=head), "front.js": js})
+        where = public or root
+        return outcome(check.performance_checks, *check.parse(root / "index.html"), "index.html", where)[0]
+
+    def test_a_module_may_import_account_js(self):
+        for host in ("https://accounts.csarko.sh", "https://accounts-test.csarko.sh"):
+            self.assertEqual(self.failed(f"import('{host}/v1/account.js').catch(() => null);\n"), [], host)
+
+    def test_no_other_address_of_another_host(self):
+        for url in ("https://accounts.csarko.sh/v1/other.js", "https://accounts.csarko.sh/v1/account.js?x=1",
+                    "https://accounts.csarko.sh.example.com/v1/account.js", "http://accounts.csarko.sh/v1/account.js",
+                    "https://games.csarko.sh/v1/account.js"):
+            failed = self.failed(f"import('{url}');\n")
+            self.assertEqual(failed, [f"third-party resources beyond the allowlist: ['{url}']"], url)
+
+    def test_it_is_allowed_as_a_script_alone(self):
+        url = "https://accounts.csarko.sh/v1/account.js"
+        failed = self.failed("", head=f'<link rel="preload" href="{url}">')
+        self.assertEqual(failed, [f"third-party resources beyond the allowlist: ['{url}']"])
+
+    def test_the_site_s_own_pages_may_not(self):
+        root = self.folder({"x.html": page(head="<script type=\"module\">import('https://accounts.csarko.sh/v1/account.js')</script>")})
+        failed = outcome(check.performance_checks, *check.parse(root / "x.html"), "research/x.html", check.PUBLIC)[0]
+        self.assertIn("third-party resources beyond the allowlist: ['https://accounts.csarko.sh/v1/account.js']", failed)
 
 
 class LighthouseRuns(Folder):
@@ -694,6 +743,21 @@ class PagesRun(Folder):
         self.assertIn("/projects does not resolve", "\n".join(check.failures))
         self.assertIn(f"{root}/assets/ names match content hashes", "\n".join(check.failures))
 
+    def test_a_folder_that_says_it_has_no_404_page_passes_without_one(self):
+        root = self.folder({"home/index.html": page(), "stray.html": "no"})
+        status, lines = self.run_main("--pages", str(root), "--except", "stray.html", "--no-404")
+        self.assertEqual((status, "404 page" in lines), (0, False), lines)
+        # Without the words a forgotten one still fails.
+        status, lines = self.run_main("--pages", str(root), "--except", "stray.html")
+        self.assertEqual(status, 1, lines)
+        self.assertIn(f"{root}/404.html is missing", "\n".join(check.failures))
+
+    def test_no_404_of_a_folder_that_has_one_fails(self):
+        root = self.folder({"index.html": page(), "404.html": page(head=NOINDEX)})
+        status, lines = self.run_main("--pages", str(root), "--no-404")
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(check.failures, [f"--no-404, but {root}/404.html is there"])
+
     def test_except_404_leaves_out_its_rules(self):
         root = self.folder({"index.html": page(), "404.html": "no"})
         status, lines = self.run_main("--pages", str(root), "--except", "404.html")
@@ -762,7 +826,7 @@ class Options(unittest.TestCase):
             self.assertEqual(said, f"  FAIL  check.py has no option {name}\n", argv)
 
     def test_the_options_it_knows_are_those_of_its_usage(self):
-        self.assertEqual(sorted(check.OPTIONS), sorted(set(re.findall(r"--[a-z-]+", check.__doc__))))
+        self.assertEqual(sorted(check.OPTIONS), sorted(set(re.findall(r"--[a-z0-9-]+", check.__doc__))))
         for argv, begun in ((["--newest-doc"], "newest_doc"), (["--admin"], "admin_checks"),
                             (["--pages", "a", "--except", "b.html", "--lighthouse", "u"], "pages_checks")):
             self.begun.clear()

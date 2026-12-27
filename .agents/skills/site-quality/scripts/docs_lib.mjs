@@ -865,18 +865,18 @@ export function themeBlocks(indexHtml) {
  * hashed names in public/assets/ that the build copies; and `fill(html)`, which writes the fonts and
  * their preload into the two generated blocks that head() leaves empty.
  */
-export function siteHead(indexHtml) {
+export function siteHead(indexHtml, { assets = '/assets/' } = {}) {
   const block = /\/\* generated:fonts \*\/\n([\s\S]*?)\n\s*\/\* \/generated:fonts \*\//.exec(indexHtml);
   if (!block) throw new DocError('public/index.html: generated:fonts block not found');
-  const fonts = block[1].replace(/url\("assets\//g, 'url("/assets/');
-  const fontFiles = [...fonts.matchAll(/url\("\/assets\/([^"]+)"\)/g)].map((match) => match[1]);
+  const fontFiles = [...block[1].matchAll(/url\("assets\/([^"]+)"\)/g)].map((match) => match[1]);
+  const fonts = block[1].replace(/url\("assets\//g, () => `url("${assets}`);
   const inter = fontFiles.find((file) => file.startsWith('inter-'));
   if (!inter) throw new DocError('public/index.html: no Inter among the generated fonts');
   const slots = [
     [/\/\* generated:fonts \*\/\n\s*\/\* \/generated:fonts \*\//,
       `/* generated:fonts */\n${fonts}\n    /* /generated:fonts */`],
     [/<!-- generated:head -->\n\s*<!-- \/generated:head -->/,
-      `<!-- generated:head -->\n  <link rel="preload" href="/assets/${inter}" as="font" type="font/woff2" crossorigin />\n  <!-- /generated:head -->`],
+      `<!-- generated:head -->\n  <link rel="preload" href="${assets}${inter}" as="font" type="font/woff2" crossorigin />\n  <!-- /generated:head -->`],
   ];
   const fill = (html) => slots.reduce((out, [slot, text]) => {
     if (!slot.test(out)) throw new DocError('a page lacks its empty generated blocks');
@@ -925,7 +925,7 @@ ${items.join('\n')}
 const GITHUB_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#github-mark"/></svg>';
 const GITHUB_DEF = '<svg width="0" height="0" aria-hidden="true" hidden><defs><path id="github-mark" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.82 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></defs></svg>';
 // A content warning's mark. Decorative: the warning's own sentence says what it means.
-const WARNING_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>';
+export const WARNING_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>';
 const EXTERNAL_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 
 const DOCS_CSS = `
@@ -1695,7 +1695,7 @@ ${pad}</div>`;
 // in the visits log under the name it had on its old page: play-<slug> (a visitor who went on to
 // play), app-<slug> (to the app's own page, which carries the downloads and the docs) and
 // watch-<slug> (to the film on YouTube).
-function cardLink(project) {
+export function cardLink(project) {
   if (project.kind === 'game') {
     return project.play
       ? `<a class="card-link stretch" href="${escapeHtml(project.play)}" target="_blank" rel="noopener" data-visits-event="play-${project.slug}">Play in your browser ${EXTERNAL_ARROW}</a>`

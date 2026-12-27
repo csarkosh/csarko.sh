@@ -1,0 +1,165 @@
+// The front pages in a real browser, built into a folder of the test's own and served by the local copy of
+// the account site, whose games. and films. hosts serve them.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build as buildAccounts } from '../../accounts/build.mjs';
+import { copyOf } from '../../accounts/copies.mjs';
+import { startLocal } from '../../accounts/dev.mjs';
+import { freePort } from '../../accounts/test/helpers.mjs';
+import { launch } from '../../accounts/test/browser/chrome.mjs';
+import { build } from '../build.mjs';
+
+const folder = mkdtempSync(path.join(tmpdir(), 'fronts-browser-'));
+const PAGES = { games: '/home', films: '/' };
+const locals = {}; // `up` has the accounts site, `down` one that answers 503
+const down = [];
+const asked = [];
+let chrome;
+
+/** Builds both pages for the accounts site at `origin` and serves them on the local games. and films. hosts. */
+async function start(name, origin) {
+  const port = await freePort();
+  const at = (host) => `http://${host}.csarko.localhost:${port}`;
+  const copy = { ...copyOf('local'), origin: origin ?? at('accounts'), games: at('games'), films: at('films') };
+  const into = (part) => pathToFileURL(`${folder}/${name}/${part}/`);
+  await buildAccounts(copy, into('accounts'));
+  for (const which of Object.keys(PAGES)) await build(which, copy, into('fronts'));
+  const local = await startLocal({ port, folder: path.join(folder, name, 'accounts'), copy });
+  return { ...local, url: (which) => `${at(which)}${PAGES[which]}` };
+}
+
+before(async () => {
+  const port = await freePort();
+  for (const host of ['127.0.0.1', '::1']) {
+    const server = createServer((req, res) => {
+      asked.push(req.url);
+      res.writeHead(503).end();
+    });
+    await once(server.listen(port, host), 'listening');
+    down.push(server);
+  }
+  locals.down = await start('down', `http://accounts.csarko.localhost:${port}`);
+  locals.up = await start('up');
+  chrome = await launch();
+});
+after(async () => {
+  await chrome?.close();
+  for (const local of Object.values(locals)) await local.close();
+  for (const server of down) {
+    server.closeAllConnections();
+    server.close();
+  }
+  rmSync(folder, { recursive: true, force: true });
+});
+
+// What a visitor sees: every card with its price and link, the links of the bar and the foot, and where each is.
+const SEEN = `(() => {
+  const box = (element) => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    const seen = element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && width > 0 && height > 0;
+    return seen ? [x, y, width, height].map(Math.round).join(' ') : 'not seen';
+  };
+  const link = (a) => ({ words: a.innerText.trim(), href: a.href, box: box(a) });
+  return {
+    cards: [...document.querySelectorAll('main li.card')].map((li) => ({
+      id: li.id, box: box(li), price: li.querySelector('.price').innerText, priceBox: box(li.querySelector('.price')),
+      link: link(li.querySelector('.card-link')),
+      picture: li.querySelector('img') ? box(li.querySelector('img')) : 'none',
+    })),
+    bar: [...document.querySelectorAll('header a')].map(link),
+    foot: [...document.querySelectorAll('footer a')].map(link),
+  };
+})()`;
+const LOADED = "[...document.images].every((image) => image.complete && image.naturalWidth > 0)";
+// What the browser says of a request that got no page: the beacon has nowhere to go here.
+const beacon = (problem) => /\/v$/.test(problem);
+
+test('with scripts off every card, price line and link is there', async () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const width of [390, 1280]) {
+      const tab = await chrome.open(locals.up.url(which), { width, scripts: false });
+      const { cards, bar, foot } = await tab.eval(SEEN);
+      assert.ok(cards.length >= 2, which);
+      for (const card of cards) {
+        assert.ok(card.price.startsWith('Free'), `${card.id}: ${card.price}`);
+        assert.ok(card.link.href.startsWith('https://'), card.id);
+        for (const box of [card.box, card.priceBox, card.link.box, card.picture]) {
+          assert.notEqual(box, 'not seen', `${which} at ${width}: ${card.id}`);
+        }
+      }
+      assert.deepEqual(bar.map((a) => a.words), ['csarko.sh', which === 'games' ? 'Films' : 'Games']);
+      assert.deepEqual(foot.map((a) => a.words), ['Terms', 'Privacy', 'Refunds', 'Support']);
+      assert.ok([...bar, ...foot].every((a) => a.box !== 'not seen'), `${which} at ${width}`);
+      await tab.wait(LOADED);
+      assert.deepEqual(tab.problems, []);
+      await tab.close();
+    }
+  }
+});
+
+test('with accounts answering 503 the page is the same, nothing moves, and the console holds no uncaught error', async () => {
+  for (const which of Object.keys(PAGES)) {
+    const still = await chrome.open(locals.down.url(which), { width: 390, scripts: false });
+    const before = await still.eval(SEEN);
+    await still.close();
+
+    asked.length = 0;
+    const tab = await chrome.open(locals.down.url(which), { width: 390 });
+    for (const end = Date.now() + 10_000; !asked.includes('/v1/account.js') && Date.now() < end;) await tab.later(50);
+    assert.ok(asked.includes('/v1/account.js'), 'the page asked for account.js');
+    await tab.later(500);
+    assert.deepEqual(await tab.eval(SEEN), before, which);
+    assert.equal(await tab.eval("document.querySelector('#mark').childElementCount"), 0, 'the slot stays empty');
+    assert.equal(await tab.eval(`new Promise((done) => {
+      let moved = 0;
+      new PerformanceObserver((list) => list.getEntries().forEach((shift) => { moved += shift.value; }))
+        .observe({ type: 'layout-shift', buffered: true });
+      setTimeout(() => done(moved), 100);
+    })`), 0, `${which}: nothing moves`);
+    // The browser's own lines about what it could not load are all there is.
+    const own = tab.problems.filter((problem) => !/^(Failed to load resource|Access to script)/.test(problem) && !beacon(problem));
+    assert.deepEqual(own, [], which);
+    await tab.close();
+  }
+});
+
+test('the mark sits in the bar at 320, 390 and 1280 px without a horizontal scroll', async () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const width of [320, 390, 1280]) {
+      const still = await chrome.open(locals.up.url(which), { width, scripts: false });
+      const before = await still.eval(SEEN);
+      await still.close();
+
+      const tab = await chrome.open(locals.up.url(which), { width });
+      await tab.wait("document.querySelector('#mark > *')?.shadowRoot.querySelector('button svg')");
+      const found = await tab.eval(`(() => {
+        const rect = (element) => element.getBoundingClientRect().toJSON();
+        const slot = document.querySelector('#mark');
+        const button = slot.firstElementChild.shadowRoot.querySelector('button');
+        return {
+          slot: rect(slot), button: rect(button), bar: rect(document.querySelector('.app-bar')),
+          name: button.getAttribute('aria-label'),
+          last: rect(document.querySelector('.app-bar ul')).right,
+          scroll: document.documentElement.scrollWidth, width: document.documentElement.clientWidth,
+        };
+      })()`);
+      const at = `${which} at ${width}`;
+      assert.equal(found.name, 'Sign in', at);
+      assert.deepEqual([found.button.width, found.button.height], [44, 44], at);
+      assert.deepEqual([found.button.x, found.button.y], [found.slot.x, found.slot.y], at);
+      assert.ok(found.button.top >= found.bar.top && found.button.bottom <= found.bar.bottom, at);
+      assert.ok(found.button.left >= found.last && found.button.right <= found.width, at);
+      assert.equal(found.scroll, found.width, `${at}: no horizontal scroll`);
+      // Drawing it moves nothing.
+      assert.deepEqual(await tab.eval(SEEN), before, at);
+      assert.deepEqual(tab.problems.filter((problem) => !beacon(problem)), [], at);
+      await tab.close();
+    }
+  }
+});

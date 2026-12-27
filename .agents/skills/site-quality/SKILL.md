@@ -31,7 +31,7 @@ $S/check.py                    # static: SEO, performance budgets, a11y, headers
 $S/check.py --live             # + deployed site: live headers, caching, 404, redirects, third-party JS
 $S/check.py --lighthouse       # + Lighthouse on the home page, /film and the newest doc, once per theme (SEO/A11y/Best Practices 100, Performance ≥ 95)
 $S/check.py --observatory      # + Mozilla HTTP Observatory (must be A+)
-$S/check.py --pages DIR        # only another folder's pages, script errors too; --except FILE, --lighthouse URL
+$S/check.py --pages DIR        # only another folder's pages, script errors too; --except FILE (again for another), --no-404, --lighthouse URL
 $S/generate-assets.sh          # rebuild EVERYTHING generated (see below) — deterministic
 node $S/build_docs.mjs         # just the pages built from Markdown: docs/published/*.md → public/research/, docs/games/*.md → public/games/ and docs/films/*.md → public/film/, plus the sitemap and the home sections (generate-assets.sh runs it)
 ```

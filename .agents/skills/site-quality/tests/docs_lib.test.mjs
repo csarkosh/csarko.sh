@@ -832,6 +832,19 @@ test('siteHead: the colours, and the fonts written into a page that the shell ma
   assert.throws(() => fill('<p>no such blocks</p>'), /generated/);
 });
 
+test('siteHead: the fonts and their preload of a page that keeps its files under a path of its own', () => {
+  const index = INDEX.replace('</style>', `/* generated:fonts */
+    @font-face { font-family: "Inter"; src: url("assets/inter-latin-var.0123abcd.woff2") format("woff2"); }
+    @font-face { font-family: "JetBrains Mono"; src: url("assets/jetbrains.89abcdef.woff2") format("woff2"); }
+    /* /generated:fonts */</style>`);
+  const { fontFiles, fill } = siteHead(index, { assets: '/home/assets/' });
+  assert.deepEqual(fontFiles, ['inter-latin-var.0123abcd.woff2', 'jetbrains.89abcdef.woff2']);
+  const html = fill(standaloneShell(SHELL));
+  assert.ok(html.includes('<link rel="preload" href="/home/assets/inter-latin-var.0123abcd.woff2" as="font" type="font/woff2" crossorigin />'));
+  assert.equal(html.split('url("/home/assets/').length, 3);
+  assert.ok(!html.includes('"/assets/'), 'no address of the root\'s own assets/');
+});
+
 test('an app with an alt gets a preview the asset build fills; one without gets a plain card', () => {
   const html = projectsPage([app('app-macstats', ['alt: The menu bar']), app('tool')], themeBlocks(INDEX));
   assert.ok(html.includes('<li class="card project-card" id="app-macstats" data-kind="apps">'));
@@ -1486,7 +1499,8 @@ test('a doc\'s link to films. opens in the same tab, as one to games. does', () 
 });
 
 test('what the front pages take from the projects page is exported', () => {
-  for (const name of ['preview', 'filmPoster', 'projectItem']) assert.equal(typeof docsLib[name], 'function', name);
+  for (const name of ['preview', 'filmPoster', 'projectItem', 'cardLink']) assert.equal(typeof docsLib[name], 'function', name);
   assert.match(docsLib.PROJECTS_CSS, /\.project-card /);
+  assert.match(docsLib.WARNING_ICON, /^<svg /);
   assert.equal(docsLib.FILM_NOTICE, 'Contains horror imagery that some viewers may find disturbing.');
 });

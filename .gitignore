@@ -43,3 +43,7 @@ accounts/**/*.tfplan
 accounts/**/tfplan
 accounts/**/.env*
 accounts/**/*.pem
+
+# The front pages of games. and films. are built (fronts/build.mjs), and their deploy scans them here.
+fronts/public/
+fronts/.site-tool/

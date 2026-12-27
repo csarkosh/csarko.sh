@@ -1,0 +1,172 @@
+// The front pages of games. and films. as the build writes them. The lists of games and films are read
+// from docs/, so one added there does not break these tests.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cardLink, escapeHtml, FILM_NOTICE, loadFilm, loadGame, sortProjects } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { copyOf } from '../../accounts/copies.mjs';
+import { titleOf } from '../../accounts/titles.mjs';
+import { build } from '../build.mjs';
+import { priceLine } from '../page.mjs';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const out = mkdtempSync(path.join(tmpdir(), 'fronts-pages-'));
+const folder = (copy) => pathToFileURL(`${out}/${copy}/`);
+
+// `under` is the path below the site's root that holds the page's files.
+const PAGES = {
+  games: { docs: 'games', load: loadGame, under: 'home/', marker: 'app-preview', other: 'films' },
+  films: { docs: 'films', load: loadFilm, under: '', marker: 'film-poster', other: 'games' },
+};
+
+before(async () => {
+  for (const copy of ['live', 'test']) {
+    for (const which of Object.keys(PAGES)) await build(which, copyOf(copy), folder(copy));
+  }
+});
+after(() => rmSync(out, { recursive: true, force: true }));
+
+const site = (which, copy = 'live') => path.join(out, copy, 'public', which);
+const file = (which, name, copy) => readFileSync(path.join(site(which, copy), PAGES[which].under, name), 'utf8');
+const page = (which, copy) => file(which, 'index.html', copy);
+
+const projectsOf = (which) => {
+  const { docs, load } = PAGES[which];
+  const dir = path.join(ROOT, 'docs', docs);
+  return sortProjects(readdirSync(dir).filter((name) => name.endsWith('.md'))
+    .map((name) => load(name, readFileSync(path.join(dir, name), 'utf8'))));
+};
+const slugs = (html) => [...html.matchAll(/<li class="card[^"]*" id="([^"]+)"/g)].map((match) => match[1]);
+const cardOf = (html, slug) => new RegExp(`<li class="card[^"]*" id="${slug}"[\\s\\S]*?\\n      </li>`).exec(html)[0];
+const between = (html, marker, slug) => new RegExp(`<!-- generated:${marker}:${slug} -->([\\s\\S]*?)<!-- /generated:${marker}:${slug} -->`).exec(html)[1].trim();
+
+test('games. lists the games of docs/games and films. the films of docs/films, in their order', () => {
+  for (const which of Object.keys(PAGES)) {
+    assert.deepEqual(slugs(page(which)), projectsOf(which).map((project) => project.slug), which);
+  }
+  for (const [own, slug] of [['games', 'day-hike'], ['films', 'the-last-trail']]) {
+    assert.ok(slugs(page(own)).includes(slug), `${slug} is on ${own}.`);
+    assert.ok(!slugs(page(PAGES[own].other)).includes(slug), `${slug} is on no other page`);
+  }
+});
+
+test('a card has its picture, title, description, price line and link', () => {
+  const projectsHtml = readFileSync(path.join(ROOT, 'public/projects/index.html'), 'utf8');
+  for (const [which, { marker, under }] of Object.entries(PAGES)) {
+    for (const project of projectsOf(which)) {
+      const card = cardOf(page(which), project.slug);
+      const title = project.account === undefined ? null : titleOf(project.account, 'live');
+      assert.ok(card.includes(`<h2 class="project-title">${project.titleHtml}</h2>`), project.slug);
+      assert.ok(card.includes(`<p>${escapeHtml(project.description)}</p>`), project.slug);
+      assert.ok(card.includes(`<p class="price">${escapeHtml(priceLine(title, copyOf('live')))}</p>`), project.slug);
+      assert.ok(card.includes(cardLink(project)), project.slug);
+      assert.ok(card.includes(`href="${escapeHtml(project.play ?? project.watch)}"`), project.slug);
+      assert.match(card, which === 'games' ? />Play in your browser <svg/ : />Watch on YouTube <svg/);
+      assert.equal(card.includes(FILM_NOTICE), which === 'films', project.slug);
+      // The picture is the one of /projects, with its files where this page has them.
+      const finished = between(projectsHtml, marker, project.slug).replaceAll('/assets/', `/${under}assets/`);
+      assert.ok(finished.startsWith('<picture'), project.slug);
+      assert.equal(between(card, marker, project.slug), finished, project.slug);
+    }
+  }
+});
+
+test('every file a page names is in its folder, and the games page keeps its own under /home/', () => {
+  for (const [which, { under }] of Object.entries(PAGES)) {
+    const named = [...new Set(page(which).match(/(?<=["\s,(])\/[\w./-]+\.(?:avif|webp|jpg|png|svg|ico|woff2|js)/g))];
+    assert.ok(named.some((url) => url.endsWith('.woff2')) && named.some((url) => url.endsWith('.avif')), which);
+    const missing = named.filter((url) => !existsSync(path.join(site(which), url)));
+    assert.deepEqual(missing, [], which);
+    // The icons stand at the root, where a browser asks for them.
+    const elsewhere = named.filter((url) => !url.startsWith(`/${under}`) && !/^\/(favicon|apple-touch-icon)/.test(url));
+    assert.deepEqual(elsewhere, [], which);
+  }
+  assert.ok(!existsSync(path.join(site('games'), 'assets')), 'nothing of the games page is in /assets/');
+});
+
+test('the price line: free, or the price of all of it when the title has one and is on sale', () => {
+  const live = copyOf('live');
+  assert.equal(priceLine(titleOf('dayhike', 'live'), live), 'Free');
+  assert.equal(priceLine(titleOf('noisefloor', 'live'), live), 'Free'); // not on sale there yet
+  assert.equal(priceLine(titleOf('noisefloor', 'test'), copyOf('test')), 'Free to start, $3.99 for all of it');
+  assert.equal(priceLine(null, live), 'Free'); // a film without an account title
+});
+
+test('an account key that names no title stops the build and names the file', async () => {
+  const docs = path.join(out, 'docs');
+  mkdirSync(path.join(docs, 'games'), { recursive: true });
+  writeFileSync(path.join(docs, 'games/a-game.md'), '---\ndescription: A made-up game, with a description long enough to pass the seventy characters.\nstatus: playable\ntags: TypeScript\naccount: nosuchtitle\n---\n# A game\n\nText.\n');
+  await assert.rejects(build('games', copyOf('live'), folder('bad'), pathToFileURL(`${docs}/`)),
+    /^Error: docs\/games\/a-game\.md: account "nosuchtitle" names no title/);
+  assert.ok(!existsSync(site('games', 'bad')), 'nothing is written');
+});
+
+test('both pages are canonical at their own root, /home/index.html included', () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const copy of ['live', 'test']) {
+      const canonicals = [...page(which, copy).matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((match) => match[1]);
+      assert.deepEqual(canonicals, [`${copyOf(copy)[which]}/`], `${which}, ${copy}`);
+    }
+  }
+});
+
+test('the games page counts visits through https://csarko.sh/v, the films page through /v', () => {
+  for (const [which, beacon] of [['games', 'https://csarko.sh/v'], ['films', '/v']]) {
+    const { under } = PAGES[which];
+    const scripts = [...page(which).matchAll(/<script\b(?![^>]*ld\+json)([^>]*)>/g)].map((match) => match[1].trim()
+      .replace(/\.[0-9a-f]{8}\.js/, '.js'));
+    assert.deepEqual(scripts, [
+      `type="module" src="/${under}front.js"`,
+      `defer src="/${under}assets/visits.js" data-visits="${beacon}"`,
+      `defer src="/${under}assets/vitals.js"`,
+    ], which);
+  }
+});
+
+test('front.js names one address outside the site, the copy\'s account.js', () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const copy of ['live', 'test']) {
+      const code = file(which, 'front.js', copy);
+      assert.deepEqual(code.match(/(?:https?:)?\/\/[\w-]+\.[^\s'"`)]+/g), [`${copyOf(copy).origin}/v1/account.js`], `${which}, ${copy}`);
+    }
+  }
+});
+
+test('both pages link Terms, Privacy, Refunds and Support at the copy\'s accounts address', () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const copy of ['live', 'test']) {
+      const footer = /<footer>[\s\S]*<\/footer>/.exec(page(which, copy))[0];
+      const links = [...footer.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((match) => [match[2], match[1]]);
+      const { origin } = copyOf(copy);
+      assert.deepEqual(links, [['Terms', `${origin}/terms`], ['Privacy', `${origin}/privacy`],
+        ['Refunds', `${origin}/refunds`], ['Support', `${origin}/terms#support`]], `${which}, ${copy}`);
+    }
+  }
+});
+
+test('each page has its heading and lead, and a bar with csarko.sh, the other page and the mark\'s place', () => {
+  const words = {
+    games: ['Games', 'Horror games that run in your browser. Nothing to install.', 'Films'],
+    films: ['Films', 'Short horror films.', 'Games'],
+  };
+  for (const [which, [heading, lead, other]] of Object.entries(words)) {
+    const html = page(which);
+    assert.ok(html.includes(`<h1>${heading}</h1>`), which);
+    assert.ok(html.includes(`<p class="lead">${lead}</p>`), which);
+    const bar = /<header class="app-bar">[\s\S]*?<\/header>/.exec(html)[0];
+    assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map((match) => [match[2], match[1]]),
+      [['csarko.sh', 'https://csarko.sh/'], [other, `${copyOf('live')[PAGES[which].other]}/`]], which);
+    assert.ok(bar.includes(`<span class="mark" id="mark" data-title="${which}"></span>`), which);
+  }
+});
+
+test('films. answers a missing address with a page that leads home; games. has no 404.html', () => {
+  const missing = readFileSync(path.join(site('films'), '404.html'), 'utf8');
+  assert.ok(missing.includes('<meta name="robots" content="noindex" />'));
+  assert.ok(missing.includes('<a class="home" href="/">Films</a>'));
+  assert.ok(!/<script\b/.test(missing), 'no script');
+  assert.ok(!existsSync(path.join(site('games'), '404.html')), 'its stray.html takes that place');
+});

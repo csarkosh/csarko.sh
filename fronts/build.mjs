@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+/**
+ * build.mjs: writes the front page of games. or films. into fronts/public/<games|films>, which git ignores.
+ *
+ *   node fronts/build.mjs <games|films> [--copy local|test|live]     the copy of accounts it uses; live
+ *
+ * The cards come from docs/games and docs/films, what a title costs from accounts/titles.mjs, and the
+ * pictures, fonts, colours, icons and visit scripts from the site's own public/ folder, as it is committed
+ * (generate-assets.sh). The games have the root of their host, so their page and all its files but the icons
+ * stand under /home/.
+ */
+
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { loadFilm, loadGame, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { copyOf } from '../accounts/copies.mjs';
+import { titleOf } from '../accounts/titles.mjs';
+import { frontPage, PAGES } from './page.mjs';
+
+const from = (file) => new URL(file, import.meta.url);
+const SITE_PUBLIC = from('../public/');
+const ICONS = ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png'];
+// Where front.js holds the address of the copy's account.js.
+const ACCOUNT_PLACE = '__ACCOUNT_JS__';
+
+// What differs between the two builds: `under` is the page's path below the root, `beacon` where visits go
+// (the games' host is another project's Hosting, with no rewrite of its own) and `marker` what /projects
+// calls the pictures of the kind.
+const BUILDS = {
+  games: { load: loadGame, under: 'home/', beacon: 'https://csarko.sh/v', marker: 'app-preview' },
+  films: { load: loadFilm, under: '', beacon: '/v', marker: 'film-poster' },
+};
+
+/** The projects of `which`, in their order, from the folder of its kind in `docs`. */
+function loadProjects(which, copy, docs) {
+  const dir = new URL(`${which}/`, docs);
+  return sortProjects(readdirSync(dir).filter((name) => name.endsWith('.md')).map((name) => {
+    const project = BUILDS[which].load(name, readFileSync(new URL(name, dir), 'utf8'));
+    if (project.account !== undefined && !titleOf(project.account, copy.name)) {
+      throw new Error(`docs/${which}/${name}: account "${project.account}" names no title of the ${copy.name} copy in accounts/titles.mjs`);
+    }
+    return project;
+  }));
+}
+
+/**
+ * Each project's finished <picture> as /projects has it, its files named under `assets`, and the names of
+ * those files. A film without a source picture has no finished one, and stops the build.
+ */
+function pictures(which, projects, assets) {
+  const { marker } = BUILDS[which];
+  const html = readFileSync(new URL('projects/index.html', SITE_PUBLIC), 'utf8');
+  const found = new Map();
+  const files = new Set();
+  for (const { slug, kind, alt } of projects) {
+    // A game without an alt has no preview.
+    if (kind === 'game' && !alt) continue;
+    const block = new RegExp(`<!-- generated:${marker}:${slug} -->\\s*(<picture[\\s\\S]*?</picture>)\\s*<!-- /generated:${marker}:${slug} -->`).exec(html);
+    if (!block) throw new Error(`public/projects/index.html has no finished picture of ${slug} (run generate-assets.sh)`);
+    found.set(slug, block[1].replace(/(?<=["\s])\/assets\/([\w.-]+)/g, (_, name) => {
+      files.add(name);
+      return `${assets}${name}`;
+    }));
+  }
+  return { found, files };
+}
+
+/** front.js as the copy's page loads it. */
+function frontScript(copy) {
+  const parts = readFileSync(from('front.js'), 'utf8').split(ACCOUNT_PLACE);
+  if (parts.length !== 2) throw new Error(`front.js needs its marked place, ${ACCOUNT_PLACE}, exactly once`);
+  return parts.join(`${copy.origin}/v1/account.js`);
+}
+
+// The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to this
+// host's own page. Its analytics tags go, and any other link of it is made absolute.
+function notFoundPage(name) {
+  const html = readFileSync(new URL('404.html', SITE_PUBLIC), 'utf8');
+  const button = /<a class="home" href="\/">[^<]*<\/a>/;
+  if (!button.test(html)) throw new Error('public/404.html has no button that leads home');
+  const out = html
+    .replace(/(<!-- generated:analytics -->)[\s\S]*?(\s*<!-- \/generated:analytics -->)/, '$1$2')
+    .replace(/href="\/(?!assets\/|favicon|apple-touch)/g, 'href="https://csarko.sh/')
+    .replace(/<a class="home" href="[^"]*">[^<]*<\/a>/, `<a class="home" href="/">${name}</a>`);
+  if (/<script\b(?![^>]*application\/ld\+json)/.test(out)) throw new Error('404.html: a script survived the copy');
+  return out;
+}
+
+/**
+ * Empties public/<which> and writes its page and files. `copy` is the copy of accounts it uses, `base` the
+ * folder that holds public/, and `docs` the one that holds games/ and films/, both file: addresses.
+ */
+export async function build(which, copy, base = from('./'), docs = from('../docs/')) {
+  const { under, beacon } = BUILDS[which];
+  const assets = `/${under}assets/`;
+  const projects = loadProjects(which, copy, docs);
+  const site = siteHead(readFileSync(new URL('index.html', SITE_PUBLIC), 'utf8'), { assets });
+  const { found, files } = pictures(which, projects, assets);
+  const siteAssets = readdirSync(new URL('assets/', SITE_PUBLIC));
+  // lib-visits, the same hashed files csarko.sh serves (check.py holds them to the vendored bytes).
+  const visits = siteAssets.find((name) => /^visits\.[0-9a-f]{8}\.js$/.test(name));
+  const vitals = siteAssets.find((name) => /^vitals\.[0-9a-f]{8}\.js$/.test(name));
+  if (!visits || !vitals) throw new Error('public/assets has no hashed visits.js and vitals.js (run generate-assets.sh)');
+  const analytics = `  <script defer src="${assets}${visits}" data-visits="${beacon}"></script>\n  <script defer src="${assets}${vitals}"></script>\n`;
+  const html = site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, analytics }));
+  const script = frontScript(copy);
+  const notFound = which === 'films' ? notFoundPage(PAGES[which].name) : null;
+
+  const folder = new URL(`public/${which}/`, base);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(new URL(`${under}assets/`, folder), { recursive: true });
+  writeFileSync(new URL(`${under}index.html`, folder), html);
+  writeFileSync(new URL(`${under}front.js`, folder), script);
+  // The 404 page names the site's fonts where the films page has them.
+  if (notFound) writeFileSync(new URL('404.html', folder), notFound);
+  for (const name of new Set([...site.fontFiles, ...files, visits, vitals])) {
+    copyFileSync(new URL(`assets/${name}`, SITE_PUBLIC), new URL(`${under}assets/${name}`, folder));
+  }
+  for (const icon of ICONS) copyFileSync(new URL(icon, SITE_PUBLIC), new URL(icon, folder));
+}
+
+// The real path, or a run through a symbolic link would quietly build nothing.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  const [which, ...options] = process.argv.slice(2);
+  // A --copy without its name must not quietly build the live one.
+  const name = options.length === 0 ? 'live' : options.length === 2 && options[0] === '--copy' ? options[1] : null;
+  if (!Object.hasOwn(BUILDS, which) || !name) {
+    console.error('usage: node fronts/build.mjs <games|films> [--copy local|test|live]');
+    process.exit(2);
+  }
+  await build(which, copyOf(name));
+  console.log(`fronts/public/${which}: built for the ${name} copy of accounts`);
+}

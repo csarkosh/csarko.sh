@@ -10,10 +10,10 @@ Usage:
   check.py --lighthouse [URL]     + Lighthouse, dark and light themes: SEO, Accessibility, Best Practices 100; Performance >= 95
   check.py --observatory [HOST]   + Mozilla HTTP Observatory: grade must be A+
   check.py --admin                instead of the site, the checks of the admin pages
-  check.py --pages DIR [--except FILE] [--lighthouse URL]
+  check.py --pages DIR [--except FILE]... [--no-404] [--lighthouse URL]
                                   instead of the site, the checks any folder of pages takes: performance,
                                   accessibility, theme, internal links, 404, assets, layout, motion, and no
-                                  script that ends in an error
+                                  script that ends in an error; --no-404 says the folder has no 404.html
 
 Exit status is non-zero if any check FAILs. WARNs are printed but don't fail.
 The rules each check protects are explained in .agents/skills/site-quality/SKILL.md.
@@ -53,6 +53,9 @@ CONFIG = json.loads((SKILL / "site.json").read_text())
 _analytics = CONFIG.get("analytics") or {}
 ANALYTICS = {"endpoint": _analytics.get("endpoint", "/v")} if _analytics.get("provider") == "visits" else None
 THIRD_PARTY = {"script-src": [], "connect-src": [], "img-src": []}
+# The account script of the two accounts addresses (accounts/CONTRACT.md): a folder of pages may load
+# it as a script, and nothing else of another host. csarko.sh's own pages may not.
+ACCOUNT_SCRIPTS = ("https://accounts.csarko.sh/v1/account.js", "https://accounts-test.csarko.sh/v1/account.js")
 
 # Performance budgets (bytes).
 BUDGET_HTML = 50_000
@@ -559,7 +562,8 @@ def performance_checks(page, html, name, public=PUBLIC):
     missing = [u for _, u in refs if (p := local_path(u, public, address)) is not None and not p.exists()]
     check(not missing, f"every referenced file exists {missing or ''}")
     allowed = {o for origins in THIRD_PARTY.values() for o in origins}
-    third_party = sorted({u for _, u in refs if local_path(u, public, address) is None})
+    third_party = sorted({u for kind, u in refs if local_path(u, public, address) is None
+                          and not (public != PUBLIC and kind == "script" and u in ACCOUNT_SCRIPTS)})
     stray = [u for u in third_party if origin(u) not in allowed]
     check(not stray, f"third-party resources beyond the allowlist: {stray or 'none'}")
 
@@ -621,20 +625,23 @@ def performance_checks(page, html, name, public=PUBLIC):
 
 
 def asset_checks(public=PUBLIC):
-    """Hashed assets: immutable caching is only safe if every name matches its content."""
-    if not (public / "assets").is_dir():
+    """Hashed assets: immutable caching is only safe if every name matches its content. Every folder
+    called assets is looked at: a page may keep its files under a path of its own."""
+    folders = sorted(d for d in public.rglob("assets") if d.is_dir())
+    if not folders:
         return
-    files = sorted(f for f in (public / "assets").rglob("*") if f.is_file())
-    bad = [f.name for f in files
-           if not (m := re.fullmatch(r"(.+)\.([0-9a-f]{8})\.([a-z0-9]+)", f.name))
-           or hashlib.sha256(f.read_bytes()).hexdigest()[:8] != m.group(2)]
-    check(not bad, f"{shown(public)}assets/ names match content hashes {bad or ''}")
     referenced = set()
     for other in public.rglob("*.html"):
         text = other.read_text(encoding="utf-8")
         referenced |= set(re.findall(r"assets/(?:[A-Za-z0-9._-]+/)*([A-Za-z0-9._-]+)", text))
-    unused = sorted(f.name for f in files if f.name not in referenced)
-    (warn if unused else ok)(f"unreferenced files in {shown(public)}assets/: {unused or 'none'}")
+    for folder in folders:
+        files = sorted(f for f in folder.rglob("*") if f.is_file())
+        bad = [f.name for f in files
+               if not (m := re.fullmatch(r"(.+)\.([0-9a-f]{8})\.([a-z0-9]+)", f.name))
+               or hashlib.sha256(f.read_bytes()).hexdigest()[:8] != m.group(2)]
+        check(not bad, f"{shown(folder)} names match content hashes {bad or ''}")
+        unused = sorted(f.name for f in files if f.name not in referenced)
+        (warn if unused else ok)(f"unreferenced files in {shown(folder)}: {unused or 'none'}")
 
 
 # ----------------------------------------------------------------- accessibility
@@ -2200,20 +2207,26 @@ def admin_checks():
 
 # ---- --pages: the checks any folder of pages takes, on a folder of its own
 
-PAGES_OPTIONS = ("--pages", "--except", "--lighthouse")
+PAGES_OPTIONS = ("--pages", "--except", "--no-404", "--lighthouse")
 
 
 def pages_options(argv):
-    """The value of each option of a --pages call. Anything else in it is a failure, so that a
-    check somebody asked for is not left out without a word."""
+    """The value of each option of a --pages call: --except's is a list, since it may be given more
+    than once, and --no-404 takes none. Anything else in the call is a failure, so that a check
+    somebody asked for is not left out without a word."""
     values, rest = {}, iter(argv)
     for flag in rest:
         if flag not in PAGES_OPTIONS:
-            fail(f"--pages takes --except and --lighthouse, not {flag}")
+            fail(f"--pages takes --except, --no-404 and --lighthouse, not {flag}")
+            continue
+        if flag == "--no-404":
+            values[flag] = True
             continue
         value = next(rest, "")
         if not value or value.startswith("--"):
             fail(f"{flag} needs a value")
+        elif flag == "--except":
+            values.setdefault(flag, []).append(value)
         elif flag in values:
             fail(f"{flag} is given twice")
         else:
@@ -2221,17 +2234,19 @@ def pages_options(argv):
     return values
 
 
-def folder_pages(public, excluded=None):
-    """Every *.html below `public` by its path from there, without `excluded`. Finding nothing to
+def folder_pages(public, *excluded):
+    """Every *.html below `public` by its path from there, without those `excluded`. Finding nothing to
     check is a failure."""
     if not public.is_dir():
         fail(f"{public} is not a folder")
         return []
     pages = sorted(p.relative_to(public).as_posix() for p in public.rglob("*.html") if p.is_file())
-    if excluded and excluded not in pages:
-        fail(f"--except {excluded} names no page of {shown(public)}")
+    absent = [rel for rel in excluded if rel not in pages]
+    for rel in absent:
+        fail(f"--except {rel} names no page of {shown(public)}")
+    if absent:
         return []
-    pages = [rel for rel in pages if rel != excluded]
+    pages = [rel for rel in pages if rel not in excluded]
     if not pages:
         fail(f"no page to check in {shown(public)}")
     return pages
@@ -2303,11 +2318,11 @@ def pages_checks(argv):
     options = pages_options(argv)
     if failures:
         return
-    public, excluded = Path(options["--pages"]).resolve(), options.get("--except")
+    public, excluded = Path(options["--pages"]).resolve(), options.get("--except", [])
     if public == PUBLIC:
         fail("public/ is the site itself: run check.py without --pages")
         return
-    names = folder_pages(public, excluded)
+    names = folder_pages(public, *excluded)
     if not names:
         return
     pages = {rel: parse(public / rel) for rel in names}
@@ -2315,7 +2330,11 @@ def pages_checks(argv):
         performance_checks(page, html, rel, public)
         accessibility_checks(page, rel)
         theme_checks(html, rel)
-    if excluded != "404.html":
+    # A folder without a 404 page says so, so that a forgotten one still fails.
+    if "--no-404" in options:
+        if (public / "404.html").exists():
+            fail(f"--no-404, but {shown(public)}404.html is there")
+    elif "404.html" not in excluded:
         not_found_checks(public)
     internal_link_checks(pages, public)
     asset_checks(public)
@@ -2328,7 +2347,7 @@ def pages_checks(argv):
 
 
 # Every option in the usage above.
-OPTIONS = ("--newest-doc", "--live", "--lighthouse", "--observatory", "--admin", "--pages", "--except")
+OPTIONS = ("--newest-doc", "--live", "--lighthouse", "--observatory", "--admin", "--pages", "--except", "--no-404")
 
 
 def main(argv):
