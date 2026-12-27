@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COPIES, TERMS_VERSION, copyOf } from '../copies.mjs';
 import { TITLES, chapterOk, isOnSale, playUrl, priceText, titleOf } from '../titles.mjs';
-import { SWITCHES, allCountries, guessCountry, isUsBrowser, mayBuy, mayHaveAccount, placeOf, recordStart } from '../countries.mjs';
+import {
+  START_ENDS_REFUND, SWITCHES, allCountries, guessCountry, isUsBrowser, mayBuy, mayHaveAccount, placeOf, recordStart,
+} from '../countries.mjs';
 
 const live = copyOf('live'), nf = titleOf('noisefloor', 'live'), ON = SWITCHES;
 const us = { region: 'US', zone: 'America/Chicago' }, de = { region: 'DE', zone: 'Europe/Berlin' };
@@ -105,6 +107,12 @@ test('a copy given in the wrong form is a mistake, not a quiet wrong answer', ()
     assert.throws(() => isOnSale(nf, copy), TypeError);
     assert.throws(() => playUrl(nf, copy), TypeError);
   }
+});
+
+test('starting the paid part ends the 14 days only where that is known to be allowed', () => {
+  assert.deepEqual([...START_ENDS_REFUND].sort().join(' '), 'AU BM CA CH HK ID IN JP KE NG NP NZ PH QA SA SG US VN ZM');
+  const europe = { ...SWITCHES, eu: false, uk: false };
+  for (const code of START_ENDS_REFUND) assert.ok(mayBuy(code, europe), `${code} is open, and outside the EU, EEA and UK`);
 });
 
 test('76 countries may have accounts and buy', () => {

@@ -4,7 +4,7 @@ import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { COPIES, TERMS_VERSION, copyOf } from '../copies.mjs';
-import { SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
+import { START_ENDS_REFUND, SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
 import { legalPages } from '../pages/legal.mjs';
 
 const NAMES = ['terms', 'privacy', 'refunds'];
@@ -38,7 +38,10 @@ says('terms', [
   'You must be 18 or older.',
   "at least 60 days' notice before a paid title is taken down",
   'Sold through Link, a Stripe company.',
-  'You have 14 days to get your money back, for any reason, in every country.',
+  'You have 14 days from the day your payment unlocks the title to get your money back, for any reason.',
+  'No title is sold anywhere else.',
+  'In every other country, those of the European Union and the United Kingdom among them, you have the 14 days also '
+    + 'after you have started.',
   'One email address is one account',
   'if Google does not run the mailbox of its address, as with an Outlook address, it is an account of its own',
   'Deleting your account loses its purchases',
@@ -137,11 +140,17 @@ test('privacy: one link each switches the counting off', () => {
 });
 
 says('refunds', [
+  'You have 14 days, counted from the day your payment unlocks the title. Any reason will do',
+  'Until you start the paid part, that is so in every country.',
+  'In every other country you keep the 14 days.',
+  'The paid part counts as started once you go into it for the first time, on any device. Paying alone does not',
+  'If you live in another country than that, the country where you live counts',
   'Cancel this purchase and get your money back',
   'Confirm withdrawal and refund',
-  'Any reason will do, in every country',
-  'you have 14 days after paying to get your money back',
-  'until the end of the fifteenth day',
+  'until the end of the fifteenth day after the day your payment unlocked the title',
+  'because the last day is a Saturday, a Sunday or a public holiday, the button stays that long too',
+  'shows the date and the time, and I email you what you sent, with both',
+  'The refund starts right away, and within 14 days at the latest.',
   'Sold through Link, a Stripe company. Your receipt comes from Link, and your card statement says LINK.COM* and '
     + 'csarko.sh.',
   // The law's own words: Annex I(B) of Directive 2011/83/EU.
@@ -150,6 +159,33 @@ says('refunds', [
     + 'the provision of the following service (*), Ordered on (*)/received on (*), Name of consumer(s), Address of '
     + 'consumer(s), Signature of consumer(s) (only if this form is notified on paper), Date (*) Delete as appropriate.',
 ]);
+
+test('refunds: the countries where starting ends the 14 days are named, and Europe keeps them', () => {
+  const names = new Intl.DisplayNames('en', { type: 'region' });
+  const said = under('refunds', 'when-you-get-your-money-back');
+  const listed = /In these (\d+) countries you can no longer change your mind: ([^.]+)\./.exec(said);
+  assert.ok(listed, said);
+  assert.equal(Number(listed[1]), START_ENDS_REFUND.size);
+  assert.deepEqual(listed[2].split(', '),
+    [...START_ENDS_REFUND].map((code) => names.of(code)).sort((a, b) => a.localeCompare(b, 'en')));
+  for (const kept of ['Germany', 'Ireland', 'Norway', 'United Kingdom']) assert.ok(!listed[2].includes(kept), kept);
+  // The terms say it in two places, and never the 14 days without the end that the start puts to them.
+  for (const id of ['in-short', 'buying-a-title']) {
+    assert.match(under('terms', id), new RegExp('14 days [^.]*for any reason\\. '
+      + `In ${START_ENDS_REFUND.size} countries, the United States[^.]* among them, `
+      + 'that ends when you start the paid part\\.'), id);
+  }
+});
+
+test('refunds: what is wrong with a title is put right after the start and after the 14 days too', () => {
+  const said = under('refunds', 'when-something-is-wrong-with-a-title');
+  assert.match(said, /also after you have started it and after the 14 days/);
+  assert.match(said, /I repair it within 30 days of your message, or you get your money back\./);
+  assert.match(said, /If somebody paid with your card or account without asking you/);
+  assert.match(said, /within 60 days of paying you can also ask Link/i);
+  assert.match(said, /rights? that the law of the place where you live gives you/);
+  assert.match(under('terms', 'when-something-is-wrong-with-a-title'), /also after you have started it/);
+});
 
 test('nowhere is the 14-day right given up', () => {
   const GIVEN_UP = /waive|give up|forfeit|lose[sd]? (?:the|your|this|that) right|no refund|non-refundable/i;

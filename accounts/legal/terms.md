@@ -8,7 +8,7 @@ These are the terms for the games on games.csarko.sh, the films on films.csarko.
 
 - The free parts cost nothing and need no account.
 - An account is for people who are 18 or older.
-- You pay once for a title. You have 14 days to get your money back, for any reason.
+- You pay once for a title. You have 14 days to get your money back, for any reason. In {number of countries where starting counts} countries, the United States among them, that ends when you start the paid part.
 - What you buy is a licence to play in your browser, not a copy to keep.
 - You get at least 60 days' notice before a paid title is taken down.
 
@@ -39,17 +39,18 @@ This is how it goes when a title is for sale.
 - You pay once. The price includes the tax, and there is no subscription.
 - Sold through Link, a Stripe company. Link takes the payment and sends the receipt, and [Link's terms for buyers](https://link.com/terms#sold-through-link-terms) apply to it. I make the title and answer for it.
 - The title opens as soon as the payment has arrived. A few banks need days for that.
-- Buying makes an account, so you must be 18 or older. In place of a Google account you can pay with an email address, and the payment makes the account for it. Type one of your own: the receipt goes there, and a code sent there opens the title on another device. In the browser you paid in, you can correct a slip on the page after the payment and on [your account](/), until somebody has signed in with that address.
-- Pay only with a card or an account that is yours to use.
-- You have 14 days to get your money back, for any reason, in every country. [Refunds](/refunds) says how.
-- When the money goes back, the title locks again. After two refunds of the same title, or after your bank has taken a payment for it back, you can buy that title again only through support.
+- Buying makes an account, so you must be 18 or older and live in one of [these countries](#countries). No title is sold anywhere else.
+- In place of a Google account you can pay with an email address, and the payment makes the account for it. Type one of your own: the receipt goes there, and a code sent there opens the title on another device. In the browser you paid in, you can correct a slip on the page after the payment and on [your account](/), until somebody has signed in with that address. After that, or without that browser, write to me.
+- Pay only with a card or an account that is yours to use. If somebody paid with yours without asking you, [Refunds](/refunds#when-something-is-wrong-with-a-title) says what to do.
+- You have 14 days from the day your payment unlocks the title to get your money back, for any reason. In {number of countries where starting counts} countries, the United States, Canada and Australia among them, that ends when you start the paid part. In every other country, those of the European Union and the United Kingdom among them, you have the 14 days also after you have started. [Refunds](/refunds) names the countries and says how to do it.
+- When the money goes back, the title locks again, unless a second payment for it is still there. After two refunds of the same title, or after your bank has taken a payment for it back, you can buy that title again only through support.
 
 ## Licence
 
 **You are buying a licence to play this in your browser for as long as it is online, not a copy to keep.** In full:
 
 - The licence is for you, in private, on any of your own devices. You can't sell it or pass it on.
-- It has no end date. It ends when the title is taken down, when you get your money back, when your bank takes the payment back, or when your account is deleted or closed.
+- No date is set for its end. It ends only when the title is taken down, when you get your money back, when your bank takes the payment back, or when your account is deleted or closed.
 - You get at least 60 days' notice before a paid title is taken down, on the title's own screens and on your account.
 - The games and films belong to me or to the people named in their credits. Don't copy the files, don't put them online anywhere else, and don't get around the lock on a paid part. Whatever your law allows you to do with them, you can still do.
 - Some games have public code with a licence of its own. For that code, that licence counts.
@@ -57,9 +58,9 @@ This is how it goes when a title is for sale.
 
 ## When something is wrong with a title
 
-A title you paid for has to work and has to be what its page says. If it isn't, write to me. I repair it, or you get your money back, also after the 14 days. In the EU this is called the legal guarantee of conformity. Other countries have rules like it, and nothing on this page takes them away.
+A title you paid for has to work and has to be what its page says. If it isn't, write to me. I repair it within 30 days, or you get your money back, also after you have started it and after the 14 days. [Refunds](/refunds#when-something-is-wrong-with-a-title) says how, and when you don't have to wait for a repair. In the EU this is called the legal guarantee of conformity. Other countries have rules like it, and nothing on this page takes them away.
 
-Play the free part first. It shows whether the title runs on your device.
+Play or watch the free part first, to see how the title runs on your device and whether you like it.
 
 ## What is not allowed
 

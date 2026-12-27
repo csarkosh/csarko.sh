@@ -12,6 +12,11 @@ const OPEN = new Set([
   ...EU_AND_EEA,
 ]);
 
+// Where somebody who has started the paid part of a title can no longer change their mind about it. It holds only
+// countries where nothing was found against that (December 2026); everybody else keeps the 14 days. In the EU and
+// the UK Link's own terms give them.
+export const START_ENDS_REFUND = codes('AU BM CA CH HK ID IN JP KE NG NP NZ PH QA SA SG US VN ZM');
+
 // A fixed list, so that what a US visitor sees never depends on a browser's zone data.
 const US_ZONES = new Set([
   ...['Adak', 'Anchorage', 'Boise', 'Chicago', 'Denver', 'Detroit', 'Indiana/Indianapolis', 'Indiana/Knox',

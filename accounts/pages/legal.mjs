@@ -6,7 +6,7 @@
 
 import { renderMarkdown } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { TERMS_VERSION } from '../copies.mjs';
-import { SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
+import { START_ENDS_REFUND, SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
 import { accountPage } from './shell.mjs';
 
 const DESCRIPTIONS = {
@@ -14,7 +14,8 @@ const DESCRIPTIONS = {
     + 'gives you, and where to get help.',
   privacy: 'What csarko.sh knows about you, why, for how long, who else gets it, and how to see it, delete it or '
     + 'switch it off.',
-  refunds: 'You have 14 days to get your money back for a game or film of csarko.sh, for any reason. How to do it.',
+  refunds: 'How to get your money back for a game or film of csarko.sh: for any reason until you start the paid part, '
+    + 'and later if something is wrong with it.',
 };
 export const LEGAL = Object.keys(DESCRIPTIONS);
 
@@ -32,8 +33,10 @@ const CSS = `
     main li::marker { color: var(--muted); }
     strong { font-weight: 600; color: var(--text); }
     main code { font-family: var(--mono); font-size: .9em; color: var(--text); white-space: nowrap; }
-    main a.external::after { content: "\\2197"; content: "\\2197" / ""; display: inline-block; margin-left: 2px;
-      font-size: .72em; vertical-align: .3em; }
+    /* The arrow stands in room of its own behind the link, or a line could break before it. */
+    main a.external { padding-right: .8em; }
+    main a.external::after { content: "\\2197"; content: "\\2197" / ""; position: absolute; margin-left: 2px;
+      font-size: .72em; }
     .contents { margin: 24px 0 0; border: 1px solid var(--border-strong); border-radius: var(--radius);
       background: var(--surface); }
     .contents summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px;
@@ -80,11 +83,10 @@ const since = (date) => (date === 'draft'
   ? '<p class="fine" data-draft>Draft, not in force yet.</p>'
   : `<p class="fine">In force since <time datetime="${date}">${DAY.format(new Date(`${date}T00:00:00Z`))}</time>.</p>`);
 
-/** The countries that are open for accounts while no switch closes one, by the names the forms use. */
-function openCountries() {
+/** Countries by the names the forms use, in the order of those names. */
+function named(codes) {
   const names = new Intl.DisplayNames('en', { type: 'region' });
-  return allCountries().filter((code) => mayHaveAccount(code, SWITCHES))
-    .map((code) => names.of(code)).sort((a, b) => a.localeCompare(b, 'en'));
+  return [...codes].map((code) => names.of(code)).sort((a, b) => a.localeCompare(b, 'en'));
 }
 
 function contents(sections) {
@@ -99,13 +101,17 @@ ${lines}
 
 function article(text, file, date) {
   const { title, html, rail } = renderMarkdown(text.replace(DATE, ''), file);
-  const open = openCountries();
+  // Those that are open for accounts while no switch closes one.
+  const open = named(allCountries().filter((code) => mayHaveAccount(code, SWITCHES)));
+  const starting = named(START_ENDS_REFUND);
   const body = html
     .replace(/<div class="section-head">([\s\S]*?)<\/div>/g, '$1')
     .replace(/<a class="anchor" href="#[^"]*">([\s\S]*?)<\/a>/g, '$1')
     .replaceAll('{support}', SUPPORT)
     .replaceAll('{countries}', open.join(', '))
-    .replaceAll('{number of countries}', open.length);
+    .replaceAll('{number of countries}', open.length)
+    .replaceAll('{countries where starting counts}', starting.join(', '))
+    .replaceAll('{number of countries where starting counts}', starting.length);
   const left = /\{[^}]*\}/.exec(body);
   if (left) throw new Error(`${file}: nothing is known by the name ${left[0]}`);
   const first = body.indexOf('<h2');
