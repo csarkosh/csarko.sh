@@ -27,7 +27,7 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 
 | Call | What it does |
 |---|---|
-| `a.mark(title, slot)` | Draws the mark. If the person's activity record is on, it also notes that the title was opened and how long it was on screen |
+| `a.mark(title, slot)` | Draws the mark, which has a menu of its own. If the person's activity record is on, it also notes that the title was opened and how long it was on screen |
 | `a.open(title)` | Answers within 8 seconds and never throws. `pass.state` is `owned`, `not-owned`, `signed-out` or `down`. `{ fresh: true }` asks again, for **Check again**. `pass.started` says whether somebody has gone into the paid part with this purchase before, on any device |
 | `pass.start()` | The person goes into the paid part now. Call it on that press and at no other time. Answers with a state like `open`'s, within 8 seconds, and never throws: `"owned"` once the paid files can be had, and at once if they could already. Anything else is shown as after `open` |
 | `pass.fetch(name)` | Fetches a paid file. If it is refused or does not arrive, it renews the ticket once and tries again, then fails. Before the start it fails at once |
@@ -37,17 +37,32 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 | `a.signIn(title, { chapter, host, changed })` | The same, for "Already bought it?" |
 | `a.note(title, chapter)` | Says a chapter was reached, or `"finished"` at the end. Does nothing unless the person's record is on |
 
+- A press on the mark opens its menu at the mark and does nothing else. With nobody signed in it says "You're not
+  signed in." and has **Sign in**; with somebody it says "You're signed in." and has **Your account** and **Sign out**.
+  Sign in and Your account open the account pages in a new tab. Sign out ends the session of this browser alone, and
+  the mark turns to its outline. The title does nothing for any of it, and is not told. The menu lies over the whole
+  page and closes itself, also when its slot is hidden, made inert, moved or taken out, when the page scrolls, when the
+  window changes size and when the sign-in changes.
 - A press on the mark is not passed on to the title's listeners for `click`, `pointerdown`, `mousedown`, `touchstart`
   and `touchend`, nor for `keydown` and `keypress` of Enter and Space. `pointerup`, `mouseup` and `keyup` are passed
-  on, and a listener in the capture phase on `window` or `document` hears every press. It leaves the title's focus
-  where it was.
+  on, and a listener in the capture phase on `window` or `document` hears every press. A press with a pointer leaves
+  the title's focus where it was; opened by the keyboard, the menu takes it and gives it back.
+- While the menu is open, a press anywhere else only closes it, and the title does not hear that press or any other on
+  the menu's layer. What is typed on the menu, and Tab, the arrows and Esc wherever the keyboard is, are the menu's:
+  the title does not hear their `keydown`, `keypress` or `keyup`. A listener in the capture phase on `window` or
+  `document` still hears every one, so a title that acts on such a listener leaves out the events whose
+  `composedPath()` goes through the slot, and Esc while the menu is open. Other keys typed on the title's own element
+  still reach it.
 - The mark takes the text colour of its slot. On the slot, `--acct-ink` gives it a colour of its own, and
-  `--acct-ground` a disc behind it, for a busy picture. Hide the slot with `display`, `visibility` or `inert`, not with
+  `--acct-ground` a disc behind it, for a busy picture. The menu is dark. A title with a light screen may give it
+  other colours on the slot: `--acct-menu-ground`, `--acct-menu-edge`, `--acct-menu-ink`, `--acct-menu-muted` for its
+  line of text, `--acct-menu-lit` for the first button and the one under the pointer, and `--acct-menu-shadow`. Text
+  keeps a contrast of 4.5:1 at least. Hide the slot with `display`, `visibility` or `inert`, not with
   `opacity` alone: a mark that had the keyboard would keep it, and the title would not hear Space and Enter. In a frame,
   and in an app built on Electron, the script draws and notes nothing.
-- The mark is one `<button>` in an open shadow root. A press by controller may open no tab, because the browser does not
-  count it as a click, and the title is not told. In a menu for controllers, say that it needs a click, a tap or a key,
-  or leave it out.
+- The mark is one `<button>` in an open shadow root, with its menu beside it. A controller does not work the menu,
+  and a tab that a controller asks for may not open, because the browser does not count it as a click. In a menu for
+  controllers, say that the mark needs a click, a tap or a key, or leave it out.
 - `buy` and `signIn` answer `"tab"` when a new tab opened, `"here"` when this page is about to leave, and
   `"blocked"` when the browser did not count the press as a click, which can happen with a controller. The
   title shows its "Paused" screen for `"tab"`, and "Click, tap or press Enter to continue" for `"blocked"`.

@@ -20,10 +20,11 @@ before(async () => {
   for (const name of NAMES) await build(copyOf(name), pathToFileURL(`${scratch}/`));
 });
 
-test('the script is one file under 16,000 bytes, without an import, that exports mark, note and nothing else', () => {
+// Of the 16,000 bytes that the script may have, a later part needs the last 4,000.
+test('the script is one file under 12,000 bytes, without an import, that exports mark, note and nothing else', () => {
   for (const copy of NAMES) {
     const script = built(copy);
-    assert.ok(Buffer.byteLength(script) < 16_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
+    assert.ok(Buffer.byteLength(script) < 12_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
     assert.doesNotMatch(script, /^\s*import\b/m, copy);
     assert.deepEqual(script.match(/^export\b.*$/gm),
       ['export function mark(title, slot) {', 'export function note(title, chapter) {'], copy);
@@ -31,11 +32,12 @@ test('the script is one file under 16,000 bytes, without an import, that exports
   }
 });
 
-test('the script sends only what the record is told, stores nothing and writes no HTML', () => {
+test('the script sends only what the record is told and a sign-out, stores nothing and writes no HTML', () => {
   for (const copy of NAMES) {
     assert.equal(built(copy).match(/\bsendBeacon\b/g).length, 1, copy);
-    assert.deepEqual(built(copy).match(/\/api\/[\w-]*/g), ['/api/note'], copy);
-    assert.doesNotMatch(built(copy), /\bfetch\b|XMLHttpRequest|WebSocket|localStorage|sessionStorage/, copy);
+    assert.equal(built(copy).match(/\bfetch\b/g).length, 1, copy);
+    assert.deepEqual(built(copy).match(/\/api\/[\w-]*/g).sort(), ['/api/note', '/api/out'], copy);
+    assert.doesNotMatch(built(copy), /XMLHttpRequest|WebSocket|localStorage|sessionStorage/, copy);
     assert.doesNotMatch(built(copy), /indexedDB|\.cookie\s*=(?!=)|innerHTML|insertAdjacentHTML|\bconsole\b/, copy);
   }
 });
@@ -64,6 +66,20 @@ test('the build stops at a script without its marked place or with two, or with 
   assert.throws(make(script.replace('__COPY__', 'null')), /marked place/);
   assert.throws(make(`${script}\nconst again = __COPY__;\n`), /marked place/);
   assert.throws(make(`import { x } from './x.js';\n${script}`), /an import/);
+});
+
+test('the build keeps strings and patterns as written while it shortens, and stops at a comment after code', () => {
+  const [script, marks] = [source('script/account.js'), source('pages/client/mark.js')];
+  const make = (more) => accountScript(`${script}\n${more}\n`, marks, copyOf('live'));
+  for (const kept of ["'a ,  b = c'", '"; }  { + - "', '`x  =  ${y}  ;`', '/ +, = /']) {
+    assert.ok(make(`const a = ${kept};`).includes(kept), kept);
+    assert.ok(make(`const b = (c) => ${kept};`).includes(kept), `after an arrow: ${kept}`);
+    assert.ok(make(`function d() { return ${kept}; }`).includes(kept), `after return: ${kept}`);
+  }
+  assert.match(make('const e = f - -g;\nconst h = i + +j;'), /f ?- -g;[^]*i ?\+ \+j;/);
+  for (const comment of ['// why', "// the title's", '/* why */']) {
+    assert.throws(() => make(`const k = 1; ${comment}`), /comment after code/, comment);
+  }
 });
 
 test('the mark is read from the cookie of its name, where that has the shape', () => {

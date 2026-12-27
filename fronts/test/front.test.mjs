@@ -170,6 +170,36 @@ test('the bar has the logo, Games and Films on its left, and only the page you a
   }
 });
 
+test("the mark's menu wears the page's colours, in the dark and in the light theme", async () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const dark of [true, false]) {
+      const at = `${which}, ${dark ? 'dark' : 'light'}`;
+      const tab = await chrome.open(locals.up.url(which), { dark });
+      await tab.wait("document.querySelector('#mark > *')?.shadowRoot.querySelector('button svg')");
+      const found = await tab.eval(`(() => {
+        const root = document.querySelector('#mark > *').shadowRoot;
+        root.querySelector('button').click();
+        const box = root.querySelector('[role="group"]');
+        const of = (element, name) => getComputedStyle(element)[name];
+        const body = document.body.appendChild(document.createElement('i'));
+        const token = (name) => {
+          body.style.color = 'var(' + name + ')';
+          return of(body, 'color');
+        };
+        return {
+          menu: [of(box, 'backgroundColor'), of(box, 'borderTopColor'), of(box.querySelector('button'), 'color'),
+            of(box.querySelector('p'), 'color'), of(box.querySelector('button'), 'backgroundColor'),
+            of(box, 'boxShadow').replace(/ 0px 12px 32px.*/, '')],
+          site: ['--surface', '--border', '--text', '--muted', '--accent-soft', '--menu-shadow'].map(token),
+        };
+      })()`);
+      assert.deepEqual(found.menu, found.site, at);
+      assert.deepEqual(tab.problems.filter((problem) => !beacon(problem)), [], at);
+      await tab.close();
+    }
+  }
+});
+
 test('the mark sits in the bar at 320, 390 and 1280 px without a horizontal scroll', async () => {
   for (const which of Object.keys(PAGES)) {
     for (const width of [320, 390, 1280]) {

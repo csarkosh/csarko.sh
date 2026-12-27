@@ -678,6 +678,65 @@ test('signing out ends this session alone; without one it says done and writes n
   assert.deepEqual(await everything(), held);
 });
 
+// A title's own sign-out, for the circle's menu on games. and films.
+const fromTitle = (browser, body = {}, origin = local.origin.replace('accounts', 'games'), more = {}) => (
+  browser.request('/api/out', { method: 'POST', body: JSON.stringify(body), headers: { origin, ...more } })
+);
+
+test('a title signs out this browser alone, whatever the body says, and clears what /api/signout clears; without a '
+  + 'session it says done and writes nothing', async () => {
+  const laptop = await member('Ada', ADA);
+  await member('Ben', BEN);
+  const [tablet, phone] = [createBrowser(local.origin), createBrowser(local.origin)];
+  for (const browser of [tablet, phone]) await signIn(browser, { person: 'Ada' });
+  const values = [laptop.session, tablet.cookie('__session'), phone.cookie('__session')];
+  const bens = await rowsFor('sessions', BEN);
+  for (const [browser, body, origin] of [
+    [laptop.browser, { everywhere: true, number: ADA, again: true }, local.origin.replace('accounts', 'games')],
+    [tablet, {}, local.origin.replace('accounts', 'films')],
+  ]) {
+    const out = await fromTitle(browser, body, origin);
+    assert.deepEqual([answered(out), out.cookies], [DONE, cleared('out')]);
+    assert.deepEqual([out.headers['access-control-allow-origin'], out.headers['access-control-allow-credentials']],
+      [origin, 'true']);
+    assert.deepEqual([browser.cookie('__session'), browser.cookie('cs_account_local')], [null, null]);
+  }
+  assert.deepEqual(await Promise.all(values.map(opens)), [401, 401, 200]);
+  assert.deepEqual(await rowsFor('sessions', BEN), bens);
+
+  const held = await everything();
+  // No session, an ended one, a made-up one.
+  for (const headers of [{}, { cookie: `__session=${laptop.session}` }, { cookie: '__session=made-up' }]) {
+    for (const body of [{}, { everywhere: true }]) {
+      const out = await fromTitle(createBrowser(local.origin), body, undefined, headers);
+      assert.deepEqual([answered(out), out.cookies], [DONE, cleared('out')]);
+    }
+  }
+  assert.deepEqual(await everything(), held);
+});
+
+test('a title\'s sign-out is taken from games. and films. only, by name, and their preflight is answered', async () => {
+  const ada = await member('Ada', ADA);
+  const held = await everything();
+  for (const origin of [local.origin, 'https://example.com', 'https://games.csarko.sh',
+    'https://fps-csarko--a-preview.web.app', 'null', undefined]) {
+    const out = await ada.browser.request('/api/out', {
+      method: 'POST', body: '{}', headers: { ...(origin && { origin }) },
+    });
+    assert.deepEqual([answered(out), out.cookies, out.headers['access-control-allow-origin']],
+      [[403, { error: 'forbidden' }], [], undefined], String(origin));
+    const asked = await ada.browser.request('/api/out', { method: 'OPTIONS', headers: { ...(origin && { origin }) } });
+    assert.equal(asked.status, 403, String(origin));
+  }
+  assert.deepEqual(await everything(), held);
+  for (const host of ['games', 'films']) {
+    const origin = local.origin.replace('accounts', host);
+    const asked = await ada.browser.request('/api/out', { method: 'OPTIONS', headers: { origin } });
+    assert.deepEqual([asked.status, asked.headers['access-control-allow-origin']], [204, origin]);
+  }
+  assert.equal(await opens(ada.session), 200);
+});
+
 test('delete and download: another number is 409 {"error":"other-account"}, fresh or not, '
   + 'and changes nothing', async () => {
   const ada = await member('Ada', ADA);
@@ -1011,13 +1070,14 @@ test('settings, signout, delete and download write one line each with the result
   await call(ada.browser, 'download', { number: BEN });
   await call(createBrowser(local.origin), 'signout', { everywhere: true });
   await call(ada.browser, 'signout', {});
+  await fromTitle(createBrowser(local.origin));
   await call(ben.browser, 'delete', { number: ADA });
   await call(ben.browser, 'delete', shownBy(ben));
   const line = (event, result) => ({ severity: 'INFO', event, result });
   assert.deepEqual(local.lines.map((each) => JSON.parse(each)), [
     line('settings', 'ok'), line('settings', 'bad-request'),
     line('download', 'ok'), line('download', 'other-account'),
-    line('signout', 'signed-out'), line('signout', 'done'),
+    line('signout', 'signed-out'), line('signout', 'done'), line('signout', 'done'),
     line('delete', 'other-account'), line('delete', 'done'),
   ]);
 });

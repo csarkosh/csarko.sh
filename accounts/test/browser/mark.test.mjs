@@ -8,8 +8,8 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { copyOf } from '../../copies.mjs';
 import {
-  at, becomes, circle, drawn, drawnAt, folder, give, later, member, noted, onPath, open, origin, outline, paths, ready,
-  says, settled, shown, stored, tabsOf, title, until, visible,
+  SHORT, at, becomes, circle, drawn, drawnAt, folder, give, later, line, member, menu, menuAt, noted, onHold, onPath,
+  open, opened, origin, outline, paths, ready, says, settled, shown, stored, tabsOf, title, until, visible,
 } from './account.mjs';
 import { PLACES, launch } from './chrome.mjs';
 
@@ -99,21 +99,32 @@ test("a title's own rules for elements leave the box of the mark as it is", LIMI
   assert.equal(await at(tab, `getComputedStyle(${BUTTON}.getRootNode().host).display`), 'block');
 });
 
-test('Tab reaches the mark, which Enter and Space press; where no tab opens, the title stays', LIMIT, async () => {
-  const tab = await titlePage(undefined);
-  await noTab(tab);
-  await reach(tab);
-  assert.notEqual(await at(tab, `getComputedStyle(${BUTTON}.querySelector('svg')).outlineStyle`), 'none');
-  await tab.press('Enter');
-  await tab.press('Space');
-  // It goes by the cookie as it is at the press, also where the drawing has not caught up.
-  await setMark(tab, 'C.0.5');
-  await tab.press('Enter');
-  const signin = [`${origin()}/signin?title=dayhike`, '_blank'];
-  assert.deepEqual(await at(tab, 'window.asked'), [signin, signin, [`${origin()}/?back=dayhike`, '_blank']]);
-  assert.equal(await at(tab, 'location.href'), title);
-  assert.equal((await tabsOf(tab)).length, 1);
-});
+test('Tab reaches the mark, whose menu Enter and Space open and press; where no tab opens, the title stays', LIMIT,
+  async () => {
+    const tab = await titlePage(undefined);
+    await noTab(tab);
+    await reach(tab);
+    assert.notEqual(await at(tab, `getComputedStyle(${BUTTON}.querySelector('svg')).outlineStyle`), 'none');
+    for (const key of ['Enter', 'Space']) {
+      await tab.press(key);
+      await opened(tab);
+      assert.equal((await menu(tab)).focus, 'Sign in', key);
+      await tab.press(key);
+      await opened(tab, false);
+      const back = await at(tab, `${BUTTON}.getRootNode().activeElement === ${BUTTON}`);
+      assert.equal(back, true, `back to the mark, ${key}`);
+    }
+    // It goes by the cookie as it is at the press, also where the drawing has not caught up.
+    await setMark(tab, 'C.0.5');
+    await tab.press('Enter');
+    await opened(tab);
+    assert.equal((await menu(tab)).focus, 'Your account');
+    await tab.press('Enter');
+    const signin = [`${origin()}/signin?title=dayhike`, '_blank'];
+    assert.deepEqual(await at(tab, 'window.asked'), [signin, signin, [`${origin()}/?back=dayhike`, '_blank']]);
+    assert.equal(await at(tab, 'location.href'), title);
+    assert.equal((await tabsOf(tab)).length, 1);
+  });
 
 test("the title's name is written so that an address can carry it", LIMIT, async () => {
   const tab = await titlePage(undefined);
@@ -121,10 +132,13 @@ test("the title's name is written so that an address can carry it", LIMIT, async
   await tab.eval(`document.querySelector('#slot').replaceChildren();
     window.account.mark('a&b c', document.querySelector('#slot'))`);
   await tab.click('#slot');
+  await opened(tab);
+  await tab.click(line());
   assert.deepEqual(await at(tab, 'window.asked'), [[`${origin()}/signin?title=a%26b%20c`, '_blank']]);
 });
 
-test('a click opens /signin in a new tab, and / for somebody signed in; the title stays where it is', LIMIT,
+test("the menu's first line opens /signin in a new tab, and / for somebody signed in, and closes it; the title "
+  + 'stays where it is', LIMIT,
   async () => {
     const ada = await member();
     for (const [as, address] of [[null, '/signin?title=dayhike'], [ada, '/?back=dayhike']]) {
@@ -135,13 +149,18 @@ test('a click opens /signin in a new tab, and / for somebody signed in; the titl
         await becomes(tab, circle('A'));
       }
       await tab.click('#slot');
+      await opened(tab);
+      assert.equal((await tabsOf(tab)).length, 1, 'the circle itself opens no tab');
+      await tab.click(line());
       await until(async () => (await tabsOf(tab)).length === 2, 'a second tab');
-      const opened = (await tabsOf(tab)).find((each) => each !== tab);
-      await onPath(opened, address);
-      assert.equal(await at(opened, 'location.origin'), origin());
+      const there = (await tabsOf(tab)).find((each) => each !== tab);
+      await onPath(there, address);
+      assert.equal(await at(there, 'location.origin'), origin());
       assert.equal(await at(tab, 'location.href'), title);
-      assert.deepEqual(opened.problems, []);
-      await opened.close();
+      assert.deepEqual(there.problems, []);
+      await there.close();
+      await tab.front();
+      await opened(tab, false);
     }
   });
 
@@ -157,27 +176,33 @@ test('a press on the mark is not heard by the page, by mouse, touch, Enter or Sp
   async () => {
     const tab = await titlePage(undefined, { first: LISTEN });
     await noTab(tab);
-    await tab.click('#slot');
-    assert.deepEqual(await heard(tab), [], 'mouse');
-    await tab.tap('#slot');
-    await until(() => at(tab, 'window.asked.length === 2'), 'the tap presses it');
-    assert.deepEqual(await heard(tab), [], 'touch');
+    for (const by of ['click', 'tap']) {
+      await tab[by]('#slot');
+      await opened(tab);
+      // On the circle's place, which the menu's layer covers.
+      await tab[by]('#slot');
+      await opened(tab, false);
+      assert.deepEqual(await heard(tab), [], by);
+    }
+    // Of all these only the start of a press with a pointer is cancelled, so that the focus stays where it was.
+    assert.deepEqual(
+      await at(tab, 'window.all.filter((event) => event.defaultPrevented).map((event) => event.type)'),
+      ['mousedown', 'mousedown', 'pointerdown', 'pointerdown'],
+    );
     await at(tab, `${BUTTON}.focus()`);
-    await tab.press('Enter');
-    await tab.press('Space');
-    assert.deepEqual(await heard(tab), [], 'keys that press it');
-    assert.equal(await at(tab, 'window.asked.length'), 4);
+    for (const key of ['Enter', 'Space']) {
+      await tab.press(key);
+      await opened(tab);
+      await tab.press('Escape');
+      await opened(tab, false);
+    }
+    assert.deepEqual(await heard(tab), [], 'keys that open and close the menu');
     await tab.press('Escape');
     assert.deepEqual(await heard(tab), ['keydown Escape']);
     await tab.press('A');
     assert.deepEqual(await heard(tab), ['keydown a', 'keypress a']);
     await tab.press('Tab');
     assert.deepEqual(await heard(tab), ['keydown Tab']);
-    // Of all these the mark cancels only the start of a press with a pointer, so that the focus stays where it was.
-    assert.deepEqual(
-      await at(tab, 'window.all.filter((event) => event.defaultPrevented).map((event) => event.type)'),
-      ['mousedown', 'pointerdown'],
-    );
     // And the page does hear a press beside the mark.
     await tab.click('h1');
     assert.deepEqual(await heard(tab), ['pointerdown', 'mousedown', 'click']);
@@ -189,10 +214,10 @@ test("after a click or a tap the mark does not keep the keyboard: the next Space
       const tab = await titlePage(undefined, { first: LISTEN });
       await noTab(tab);
       await tab[by]('#slot');
-      await until(() => at(tab, 'window.asked.length === 1'), by);
+      await opened(tab);
       await tab.press('Space');
       await tab.press('Enter');
-      assert.equal(await at(tab, 'window.asked.length'), 1, by);
+      assert.deepEqual([await at(tab, 'window.asked.length'), (await menu(tab)).focus], [0, null], by);
       assert.deepEqual(await heard(tab), ['keydown  ', 'keypress  ', 'keydown Enter', 'keypress Enter'], by);
     }
   });
@@ -206,22 +231,21 @@ window.keys = [];
 canvas.addEventListener('keydown', (event) => window.keys.push(event.key));`;
 
 test('a press with a pointer leaves the focus on the element of the title that had it', LIMIT, async () => {
-  for (const [by, press, asked] of [
-    ['a click', (tab) => tab.click('#slot'), 1],
-    ['a tap', (tab) => tab.tap('#slot'), 1],
+  for (const [by, press, opens] of [
+    ['a click', (tab) => tab.click('#slot'), true],
+    ['a tap', (tab) => tab.tap('#slot'), true],
     // Held for long it presses nothing, and takes the focus no more than a tap does.
-    ['a long press', (tab) => tab.tap('#slot', { ms: 1200 }), 0],
-    ['a press that is dragged off the mark', (tab) => tab.click('#slot', undefined, { upOn: 'h1' }), 0],
-    ['a right press', (tab) => tab.click('#slot', undefined, { button: 'right' }), 0],
+    ['a long press', (tab) => tab.tap('#slot', { ms: 1200 }), false],
+    ['a press that is dragged off the mark', (tab) => tab.click('#slot', undefined, { upOn: 'h1' }), false],
+    ['a right press', (tab) => tab.click('#slot', undefined, { button: 'right' }), false],
   ]) {
     const tab = await titlePage(undefined);
-    await noTab(tab);
     await tab.eval(CANVAS);
     await press(tab);
-    await until(() => at(tab, `window.asked.length === ${asked}`), by);
+    await opened(tab, opens);
     assert.equal(await at(tab, "document.activeElement.localName"), 'canvas', by);
     await tab.press('Space');
-    assert.deepEqual([await at(tab, 'window.keys'), await at(tab, 'window.asked.length')], [[' '], asked], by);
+    assert.deepEqual([await at(tab, 'window.keys'), (await menu(tab)).open], [[' '], opens], by);
   }
 });
 
@@ -231,6 +255,8 @@ test('a title that cancels touches does not stop a tap on the mark', LIMIT, asyn
     await noTab(tab);
     await tab.eval(`document.addEventListener('${type}', (event) => event.preventDefault(), { passive: false })`);
     await tab.tap('#slot');
+    await opened(tab);
+    await tab.tap(line());
     await until(() => at(tab, 'window.asked.length === 1'), type);
   }
 });
@@ -888,6 +914,570 @@ test('where the browser cannot send a note, or does not, the mark is drawn and n
       assert.deepEqual([noted(tab), await rowsOf(ada)], [[], []], what);
     }
   });
+
+// ---- the menu ----------------------------------------------------------------
+
+const SIGN_IN = ['Sign in', 'Sign in, opens in a new tab'];
+const FAILED = "That didn't work. Try\u00a0again in a moment.";
+const shut = { open: false, expanded: 'false' };
+const isShut = async (tab, what) => {
+  const { open: is, expanded } = await menu(tab);
+  assert.deepEqual({ open: is, expanded }, shut, what);
+};
+
+// Runs in the page: where the parts of the menu are, and the window they are in.
+function places() {
+  const root = document.querySelector('#slot').firstElementChild.shadowRoot;
+  const rect = (element) => {
+    const { x, y, width, height, right, bottom } = element.getBoundingClientRect();
+    return { x, y, width, height, right, bottom };
+  };
+  const box = root.querySelector('[role="group"]');
+  return {
+    circle: rect(root.querySelector('button')), box: rect(box),
+    lines: [...box.querySelectorAll('button')].map(rect),
+    window: [document.documentElement.clientWidth, document.documentElement.clientHeight],
+    scroll: [document.documentElement.scrollWidth, document.documentElement.scrollHeight],
+  };
+}
+
+const moveSlot = (tab, x, y) => tab.eval(
+  `document.querySelector('#slot').style.cssText = 'left: ${x}px; top: ${y}px; right: auto'`,
+);
+
+test('a press on the circle opens its menu: with nobody signed in that line and "Sign in", with somebody that line, '
+  + '"Your account" and "Sign out"; nothing is asked of any server, no tab opens and nothing looks focused', LIMIT,
+  async () => {
+    for (const [value, says, lines] of [
+      [undefined, "You're not signed in.", [SIGN_IN]],
+      ['_.0.5', "You're not signed in.", [SIGN_IN]],
+      ['C.0.5', "You're signed in.", [['Your account', 'Your account, opens in a new tab'], ['Sign out', null]]],
+    ]) {
+      for (const by of ['click', 'tap']) {
+        const tab = await titlePage(value);
+        await noTab(tab);
+        assert.equal(await at(tab, `${BUTTON}.getAttribute('aria-expanded')`), 'false');
+        await tab[by]('#slot');
+        await opened(tab);
+        assert.deepEqual(await menu(tab), { open: true, expanded: 'true', says, lines, focus: null }, `${value} ${by}`);
+        assert.deepEqual(await at(tab, `{
+          const button = ${BUTTON};
+          const root = button.getRootNode();
+          const box = root.getElementById(button.getAttribute('aria-controls'));
+          const icon = box.querySelector('button svg');
+          return [box.getAttribute('role'), box.getAttribute('aria-label'), icon.getAttribute('aria-hidden'),
+            box.querySelector('[role="menu"], [role="menuitem"]'), box.querySelector('p').getAttribute('aria-live'),
+            root.activeElement, document.activeElement === document.body,
+            button.getAttribute('aria-label')];
+        }`), ['group', 'Account', 'true', null, 'polite', null, true, value === 'C.0.5' ? 'Your account' : 'Sign in']);
+        assert.deepEqual([await at(tab, 'window.asked'), tab.calls, (await tabsOf(tab)).length], [[], [], 1]);
+      }
+    }
+  });
+
+test('the menu is 228 px wide with lines of 44 px, 6 px under the circle with their right edges together; it is '
+  + 'turned or put above where the window has no room, and keeps 8 px from the edges of any window from 320 by 265 px',
+  LIMIT, async () => {
+    for (const [width, height] of [[1280, 800], [390, 844], [320, 568], [751, 265], [320, 265]]) {
+      for (const value of [undefined, 'C.0.5']) {
+        const tab = await titlePage(value, { width, height });
+        const xs = [0, 8, Math.round(width / 2) - 22, width - 52, width - 44];
+        const ys = [0, 8, Math.round(height / 2) - 22, height - 52, height - 44];
+        for (const x of xs) {
+          for (const y of ys) {
+            const where = `${width} by ${height}, circle at ${x} ${y}, ${value}`;
+            await moveSlot(tab, x, y);
+            await tab.eval(`${BUTTON}.click()`);
+            await opened(tab);
+            const { circle: c, box, lines, window: [w, h], scroll } = await tab.eval(`(${places})()`);
+            assert.equal(box.width, 228, where);
+            assert.ok(lines.every((each) => each.height === 44), where);
+            assert.ok(box.x >= 8 && box.y >= 8 && box.right <= w - 8 && box.bottom <= h - 8,
+              `${where}: ${JSON.stringify(box)}`);
+            assert.deepEqual(scroll, [w, h], `${where}: the page is made no larger`);
+            // Where there is room under the circle it stands there, else above where there is room. It covers the
+            // circle only where no side has room for it, as of a circle in the middle of the smallest window.
+            const tall = value ? 138 : 94;
+            const apart = box.right <= c.x || box.x >= c.right || box.bottom <= c.y || box.y >= c.bottom;
+            const room = c.bottom + 6 + tall <= h - 8 || c.y - 6 - tall >= 8 || c.x - 6 - 228 >= 8
+              || c.right + 6 + 228 <= w - 8;
+            assert.ok(apart || !room, `${where}: it covers the circle: ${JSON.stringify(box)}`);
+            if (c.bottom + 6 + tall <= h - 8) assert.equal(box.y, c.bottom + 6, where);
+            else if (c.y - 6 - tall >= 8) assert.equal(box.bottom, c.y - 6, where);
+            const below = box.y === c.bottom + 6 || box.bottom === c.y - 6;
+            if (below && c.right - 228 >= 8 && c.right <= w - 8) assert.equal(box.right, c.right, where);
+            else if (below && c.right - 228 < 8 && c.x >= 8 && c.x + 228 <= w - 8) assert.equal(box.x, c.x, where);
+            await tab.eval(`${BUTTON}.click()`);
+            await opened(tab, false);
+          }
+        }
+        await tab.close();
+      }
+    }
+  });
+
+// Runs before the page's own scripts: what a title hears of a press, in bubbling, on its window and on a canvas
+// over the whole page, as of a game that starts on any press.
+const PRESSES = `window.got = [];
+for (const type of ['click', 'auxclick', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'pointermove',
+  'mousedown', 'mouseup', 'mousemove', 'touchstart', 'touchmove', 'touchend']) {
+  addEventListener(type, (event) => window.got.push(type));
+}
+addEventListener('DOMContentLoaded', () => {
+  if (!document.querySelector('#slot')) return;
+  const canvas = document.body.appendChild(document.createElement('canvas'));
+  canvas.style.cssText = 'position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5';
+  document.querySelector('#slot').style.zIndex = 6;
+});`;
+const got = (tab) => tab.eval('window.got.splice(0)');
+const FAR = { x: 300, y: 600 };
+
+test('a press outside only closes the menu and the title does not hear it; the press after it is the title\'s', LIMIT,
+  async () => {
+    for (const [what, press, release] of [
+      ['a click', (tab, where) => tab.click(where)], ['a tap', (tab, where) => tab.tap(where)],
+      ['a right press', (tab, where) => tab.click(where, undefined, { button: 'right' })],
+      ['a middle press', (tab, where) => tab.click(where, undefined, { button: 'middle' })],
+      ["a click on the circle's place", (tab) => tab.click('#slot')],
+      ["a tap on the circle's place", (tab) => tab.tap('#slot')],
+      ['a click on the line of text', (tab) => tab.click('#slot >>> [role="group"] p'), 'stays'],
+    ]) {
+      const tab = await titlePage(undefined, { first: PRESSES });
+      await tab.click('#slot');
+      await opened(tab);
+      await got(tab);
+      await press(tab, FAR);
+      await opened(tab, release === 'stays');
+      assert.deepEqual(await got(tab), [], what);
+      if (release) continue;
+      await isShut(tab, what);
+      await tab.click(FAR);
+      const after = await got(tab);
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+        assert.ok(after.includes(type), `${what}: then ${type} is the title's`);
+      }
+    }
+  });
+
+test('a menu that is leaving cannot be pressed', LIMIT, async () => {
+  const tab = await titlePage('C.0.5', { first: PRESSES });
+  await tab.click('#slot');
+  await opened(tab);
+  // Asked in the same turn as the close, while it still moves.
+  assert.deepEqual(await at(tab, `{
+    const button = ${BUTTON};
+    const box = button.getRootNode().querySelector('[role="group"]');
+    const { x, y } = box.querySelector('button').getBoundingClientRect();
+    button.click();
+    return [box.getAnimations().length > 0, document.elementFromPoint(x + 20, y + 20).localName];
+  }`), [true, 'canvas']);
+  await opened(tab, false);
+});
+
+// Runs before the page's own scripts: the keys that reach a title, in bubbling on its window and on what has the
+// keyboard, and in the capture phase on its window and document.
+const KEYS = `window.keys = [];
+window.captured = [];
+for (const type of ['keydown', 'keypress', 'keyup']) {
+  addEventListener(type, (event) => window.keys.push(type + ' ' + event.key));
+  document.addEventListener(type, (event) => window.keys.push(type + ' ' + event.key + ' on document'));
+  addEventListener(type, (event) => window.captured.push(type + ' ' + event.key), true);
+}`;
+const keys = (tab) => tab.eval('window.keys.splice(0)');
+const focusOf = async (tab) => (await menu(tab)).focus;
+
+test('opened by the keyboard, the first line has the focus with its ring; Tab and the arrows stay inside, Esc gives '
+  + 'the focus back to the mark, and the title hears none of those keys except in the capture phase', LIMIT, async () => {
+  const tab = await titlePage('C.0.5', { first: KEYS });
+  await noTab(tab);
+  await reach(tab);
+  await keys(tab);
+  await tab.press('Enter');
+  await opened(tab);
+  assert.equal(await focusOf(tab), 'Your account');
+  assert.notEqual(await at(tab, `getComputedStyle(${BUTTON}.getRootNode().activeElement).outlineStyle`), 'none');
+  const walk = async (key, expected) => {
+    await tab.press(key);
+    assert.equal(await focusOf(tab), expected, key);
+  };
+  await walk('ArrowDown', 'Sign out');
+  await walk('ArrowDown', 'Your account');
+  await walk('ArrowUp', 'Sign out');
+  await walk('ArrowRight', 'Your account');
+  await walk('ArrowLeft', 'Sign out');
+  await walk('Tab', 'Your account');
+  await walk('Tab', 'Sign out');
+  await walk('Shift+Tab', 'Your account');
+  await walk('Shift+Tab', 'Sign out');
+  await tab.press('A');
+  await tab.press('Escape');
+  await opened(tab, false);
+  assert.equal(await at(tab, `${BUTTON}.getRootNode().activeElement === ${BUTTON}`), true);
+  assert.deepEqual(await keys(tab), []);
+  const captured = await at(tab, 'window.captured.splice(0)');
+  for (const each of ['keydown Escape', 'keyup Escape', 'keydown ArrowDown', 'keydown Tab', 'keypress a']) {
+    assert.ok(captured.includes(each), `${each} is heard in the capture phase`);
+  }
+  // Closed, it takes no key of the title's.
+  await tab.press('A');
+  assert.deepEqual(await keys(tab), ['keydown a on document', 'keydown a', 'keypress a on document', 'keypress a',
+    'keyup a on document', 'keyup a']);
+});
+
+test("a key that the title had down when the menu opened stays the title's, and one that closed the menu stays the "
+  + "menu's for as long as it is held", LIMIT, async () => {
+  const tab = await titlePage('C.0.5', { first: KEYS });
+  await tab.eval(CANVAS);
+  await tab.press('ArrowDown', async (repeat) => {
+    await tab.click('#slot');
+    await opened(tab);
+    await repeat();
+  });
+  const heard = await keys(tab);
+  assert.equal(heard.filter((each) => each === 'keyup ArrowDown').length, 1, 'the title hears it let go');
+  assert.equal((await menu(tab)).focus, null);
+
+  await tab.press('Escape', async (repeat) => {
+    await repeat();
+    await repeat();
+  });
+  await opened(tab, false);
+  assert.deepEqual(await keys(tab), []);
+});
+
+test('a choice by the keyboard opens the tab, closes the menu and gives the focus back, and a held Enter presses '
+  + 'nothing in it', LIMIT, async () => {
+  const tab = await titlePage(undefined, { first: KEYS });
+  await noTab(tab);
+  await reach(tab);
+  await tab.press('Enter', async (repeat) => { await repeat(); await repeat(); });
+  await opened(tab);
+  assert.deepEqual([await at(tab, 'window.asked.length'), await focusOf(tab)], [0, 'Sign in']);
+  await keys(tab);
+  await tab.press('Space');
+  await opened(tab, false);
+  assert.equal(await at(tab, 'window.asked.length'), 1);
+  assert.equal(await at(tab, `${BUTTON}.getRootNode().activeElement === ${BUTTON}`), true);
+  assert.deepEqual(await keys(tab), []);
+});
+
+test("opened by a pointer, the title's focus stays: Esc, the arrows and Tab are the menu's and not the title's, and "
+  + 'the focus goes back to the title', LIMIT, async () => {
+  for (const key of ['ArrowDown', 'Tab', 'ArrowUp']) {
+    const tab = await titlePage('C.0.5', { first: KEYS });
+    await noTab(tab);
+    await tab.eval(`${CANVAS}
+      window.typed = [];
+      canvas.addEventListener('keyup', (event) => window.typed.push(event.key));`);
+    await tab.click('#slot');
+    await opened(tab);
+    assert.equal(await at(tab, 'document.activeElement.localName'), 'canvas');
+    await keys(tab);
+    await tab.press(key);
+    assert.equal(await focusOf(tab), key === 'ArrowUp' ? 'Sign out' : 'Your account', key);
+    await tab.press('Escape');
+    await opened(tab, false);
+    assert.equal(await at(tab, 'document.activeElement.localName'), 'canvas', key);
+    assert.deepEqual([await keys(tab), await at(tab, 'window.typed')], [[], []], key);
+
+    // Esc alone closes it too, and a choice from the keyboard goes back to the canvas as well.
+    await tab.click('#slot');
+    await opened(tab);
+    await tab.press('Escape');
+    await opened(tab, false);
+    await tab.click('#slot');
+    await opened(tab);
+    await tab.press(key);
+    await tab.press(key === 'ArrowUp' ? 'ArrowUp' : 'Enter');
+    if (key === 'ArrowUp') await tab.press('Enter');
+    await opened(tab, false);
+    assert.equal(await at(tab, 'document.activeElement.localName'), 'canvas', key);
+    assert.deepEqual(await keys(tab), [], key);
+    assert.equal(await at(tab, 'window.asked.length'), 1, key);
+  }
+});
+
+test('where the slot is hidden, made inert or taken out, or moves, or the page scrolls or the window changes size, '
+  + 'the menu closes', LIMIT, async () => {
+  const slot = "document.querySelector('#slot')";
+  for (const [what, how] of [
+    ['display: none', (tab) => tab.eval(`${slot}.style.display = 'none'`)],
+    ['visibility: hidden', (tab) => tab.eval(`${slot}.style.visibility = 'hidden'`)],
+    ['inert', (tab) => tab.eval(`${slot}.inert = true`)],
+    ['inert around it', (tab) => tab.eval('document.body.inert = true')],
+    ['taken out', (tab) => tab.eval(`${slot}.remove()`)],
+    ['its mark taken out', (tab) => tab.eval(`${slot}.replaceChildren()`)],
+    ['moved', (tab) => tab.eval(`${slot}.style.top = '30px'`)],
+    ['scrolled', (tab) => tab.eval(`document.body.style.height = '3000px'; ${slot}.style.position = 'absolute';
+      window.scrollTo(0, 5)`)],
+    ['a smaller window', (tab) => tab.resize(1000, 700)],
+  ]) {
+    const tab = await titlePage(undefined);
+    await tab.click('#slot');
+    await opened(tab);
+    await tab.eval(`window.kept = ${slot}.firstElementChild.shadowRoot`);
+    await how(tab);
+    await until(() => at(tab, `window.kept.querySelector('button').getAttribute('aria-expanded') === 'false'
+      && !window.kept.querySelector('[role="group"]').checkVisibility()`), what);
+    // And the page is the title's again.
+    assert.equal(await at(tab, 'document.elementFromPoint(300, 600).getRootNode() === document'), true, what);
+  }
+});
+
+test('where the cookie comes to say somebody else or nobody, an open menu closes, also with no event', LIMIT,
+  async () => {
+    for (const [from, to] of [
+      ['C.0.5', 'C.0.9'], ['C.0.5', 'D.0.9'], ['C.0.5', undefined], [undefined, 'C.0.5'],
+    ]) {
+      const tab = await titlePage(from);
+      await tab.click('#slot');
+      await opened(tab);
+      if (to) await setMark(tab, to);
+      else await tab.eval(`document.cookie = '${NAME}=; Domain=csarko.localhost; Max-Age=0; Path=/'`);
+      await opened(tab, false);
+      await isShut(tab, `${from} to ${to}`);
+    }
+  });
+
+const outCalls = (tab) => tab.calls.filter((call) => call.path === '/api/out');
+const anotherMark = (tab) => tab.eval(`window.account.mark('dayhike',
+  document.body.appendChild(Object.assign(document.createElement('div'), { id: 'pause' })))`);
+const session = async (tab) => (await tab.cookies()).find((each) => each.name === '__session');
+
+test('"Sign out" ends the session of this browser alone, closes the menu and leaves every circle an outline, and '
+  + 'nothing more is told of the visit', LIMIT, async () => {
+  for (const by of ['click', 'tap', 'keys']) {
+    await stored.empty();
+    const ada = await member('Ada', RECORD);
+    await member('Ada');
+    const tab = await playing({ as: ada });
+    await answered(tab, 1);
+    await anotherMark(tab);
+    await pass(tab, 5);
+    if (by === 'keys') {
+      await at(tab, `${BUTTON}.focus()`);
+      await tab.press('Enter');
+      await opened(tab);
+      await tab.press('ArrowDown');
+      await tab.press('Enter');
+    } else {
+      await tab[by]('#slot');
+      await opened(tab);
+      await tab[by](line(2));
+    }
+    await until(() => outCalls(tab)[0]?.status === 200, by);
+    await opened(tab, false);
+    await becomes(tab, outline);
+    await becomes(tab, outline, '#pause');
+    assert.deepEqual(outCalls(tab).map((call) => call.body), [{}], by);
+    assert.equal(await session(tab), undefined);
+    assert.equal(await at(tab, 'document.cookie'), '');
+    assert.equal((await stored.rows('sessions')).length, 1, 'the other browser is signed in still');
+    if (by === 'keys') assert.equal(await at(tab, `${BUTTON}.getRootNode().activeElement === ${BUTTON}`), true);
+    await see(tab, false);
+    await back(tab);
+    await tab.eval("window.account.note('sample', 'one')");
+    assert.equal((await sent(tab)).length, 1, `${by}: nothing is told afterwards`);
+  }
+});
+
+test('while a sign-out is under way its line cannot be pressed again; one that fails says so, and the person is '
+  + 'signed in still and can try again', LIMIT, async () => {
+  const ada = await member('Ada');
+  const tab = await titlePage(undefined, { first: SHORT(10_000, 400) });
+  await give(tab, ada);
+  await back(tab);
+  const held = onHold('cut');
+  tab.answer('/api/out', held.how);
+  await tab.click('#slot');
+  await opened(tab);
+  await tab.click(line(2));
+  const disabled = () => at(tab, `${BUTTON}.getRootNode().querySelectorAll('[role="group"] button')[1]
+    .getAttribute('aria-disabled')`);
+  assert.equal(await disabled(), 'true');
+  await tab.click(line(2));
+  // Also in a menu that is opened anew.
+  await tab.click('#slot');
+  await opened(tab, false);
+  await tab.click('#slot');
+  await opened(tab);
+  assert.equal(await disabled(), 'true');
+  await tab.click(line(2));
+  assert.equal(outCalls(tab).length, 1);
+
+  // Ten seconds, shortened here, without an answer count as failed.
+  await until(async () => (await menu(tab)).says === FAILED, 'it says that it failed');
+  assert.notEqual(await disabled(), 'true');
+  assert.deepEqual(await drawn(tab), circle('A'));
+  assert.equal((await menu(tab)).open, true);
+  held.release();
+
+  // An answer that is no yes says the same.
+  tab.answer('/api/out', 'cut');
+  await tab.click(line(2));
+  await until(() => outCalls(tab).length === 2 && outCalls(tab)[1].to !== null);
+  await until(async () => (await menu(tab)).says === FAILED && await disabled() !== 'true');
+  assert.equal((await stored.rows('sessions')).length, 1);
+
+  // Closed and opened again it says what is true.
+  await tab.click('#slot');
+  await opened(tab, false);
+  await tab.click('#slot');
+  await opened(tab);
+  assert.equal((await menu(tab)).says, "You're signed in.");
+  tab.answer('/api/out', () => null);
+  await tab.click(line(2));
+  await becomes(tab, outline);
+  await opened(tab, false);
+  assert.deepEqual(await stored.rows('sessions'), []);
+});
+
+// Runs in the page: how the menu looks.
+function menuLooks() {
+  const root = document.querySelector('#slot').firstElementChild.shadowRoot;
+  const box = root.querySelector('[role="group"]');
+  const of = (element) => getComputedStyle(element);
+  const [first, second] = box.querySelectorAll('button');
+  const line = (element) => [of(element).fontFamily, of(element).fontSize, of(element).fontWeight,
+    of(element).lineHeight, of(element).letterSpacing, of(element).textTransform, of(element).color,
+    of(element).height, of(element).padding, of(element).borderRadius];
+  return {
+    box: [of(box).backgroundColor, of(box).borderColor, of(box).borderRadius, of(box).boxShadow, of(box).padding,
+      of(box).width],
+    text: line(box.querySelector('p')), first: line(first), lit: of(first).backgroundColor,
+    second: line(second), unlit: of(second).backgroundColor,
+  };
+}
+
+test("the menu wears the dark colours of the games unless the slot gives its own, and a title's rules stay out", LIMIT,
+  async () => {
+    const tab = await titlePage('C.0.5');
+    await tab.click('#slot');
+    await opened(tab);
+    const before = await tab.eval(`(${menuLooks})()`);
+    assert.deepEqual(before.box, ['rgba(16, 16, 20, 0.94)', 'rgba(255, 255, 255, 0.18)', '14px',
+      'rgba(0, 0, 0, 0.5) 0px 12px 32px 0px', '6px', '228px']);
+    assert.deepEqual([before.text[0], before.text[1], before.text[6]],
+      ['system-ui, sans-serif', '13px', 'rgba(255, 255, 255, 0.72)']);
+    assert.deepEqual([before.first[1], before.first[2], before.first[6], before.first[7], before.first[9]],
+      ['15px', '500', 'rgb(255, 255, 255)', '44px', '9px']);
+    assert.deepEqual([before.lit, before.unlit], ['rgba(255, 255, 255, 0.1)', 'rgba(0, 0, 0, 0)']);
+    await tab.eval(`document.head.insertAdjacentHTML('beforeend', '<style>body { color: red; letter-spacing: 9px;'
+      + ' text-transform: uppercase; font: italic 700 30px/3 monospace; direction: rtl; }'
+      + ' * { fill: red; font-family: fantasy; box-sizing: content-box; }'
+      + ' p, button, div { margin: 40px; width: 999px; color: red; background: red; }</style>')`);
+    assert.deepEqual(await tab.eval(`(${menuLooks})()`), before);
+    assert.equal(await at(tab, `getComputedStyle(${BUTTON}.getRootNode().querySelector('[role="group"]')).direction`),
+      'ltr');
+
+    await tab.eval(`const slot = document.querySelector('#slot').style;
+      for (const [name, colour] of [['ground', '1, 2, 3'], ['edge', '4, 5, 6'], ['ink', '7, 8, 9'],
+        ['muted', '10, 11, 12'], ['lit', '13, 14, 15'], ['shadow', '16, 17, 18']]) {
+        slot.setProperty('--acct-menu-' + name, 'rgb(' + colour + ')');
+      }`);
+    const own = await tab.eval(`(${menuLooks})()`);
+    assert.deepEqual([own.box[0], own.box[1], own.box[3], own.first[6], own.text[6], own.lit],
+      ['rgb(1, 2, 3)', 'rgb(4, 5, 6)', 'rgb(16, 17, 18) 0px 12px 32px 0px', 'rgb(7, 8, 9)', 'rgb(10, 11, 12)',
+        'rgb(13, 14, 15)']);
+  });
+
+test('one line of the menu is lit at a time: the first, or the one under the pointer', LIMIT, async () => {
+  const tab = await titlePage('C.0.5');
+  await tab.click('#slot');
+  await opened(tab);
+  const lit = async () => {
+    const found = await tab.eval(`(${menuLooks})()`);
+    return [found.lit, found.unlit].map((colour) => colour !== 'rgba(0, 0, 0, 0)');
+  };
+  assert.deepEqual(await lit(), [true, false]);
+  // A right press moves the pointer there and presses nothing.
+  await tab.click(line(2), undefined, { button: 'right' });
+  assert.deepEqual(await lit(), [false, true]);
+  await tab.click(line(1), undefined, { button: 'right' });
+  assert.deepEqual(await lit(), [true, false]);
+});
+
+test('the text of the menu is 4.5:1 at least on its dark ground, over black and over white', LIMIT, async () => {
+  const tab = await titlePage('C.0.5');
+  await tab.click('#slot');
+  await opened(tab);
+  const { box: [ground], text, first, lit } = await tab.eval(`(${menuLooks})()`);
+  const parse = (colour) => colour.match(/[\d.]+/g).map(Number);
+  const over = ([r, g, b, a = 1], under) => [r, g, b].map((part, i) => part * a + under[i] * (1 - a));
+  const light = (colour) => colour.map((part) => part / 255)
+    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, part, i) => sum + part * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  for (const behind of [[0, 0, 0], [255, 255, 255]]) {
+    const plain = over(parse(ground), behind);
+    for (const [ink, under] of [[text[6], plain], [first[6], plain], [first[6], over(parse(lit), plain)]]) {
+      const found = contrast(over(parse(ink), under), under);
+      assert.ok(found >= 4.5, `${ink} on ${under}: ${found}`);
+    }
+  }
+});
+
+test('the menu grows from the circle and fades in 200 ms and leaves in 150 ms, on the curves of the site, and '
+  + 'under reduced motion does neither', LIMIT, async () => {
+  for (const reducedMotion of [false, true]) {
+    const tab = await titlePage(undefined, { reducedMotion });
+    const moving = () => at(tab, `{
+      const button = ${BUTTON};
+      button.click();
+      const box = button.getRootNode().querySelector('[role="group"]');
+      const style = getComputedStyle(box);
+      return [style.animationDuration, style.animationTimingFunction, style.transformOrigin];
+    }`);
+    const [inTime, inCurve, origin_] = await moving();
+    await opened(tab);
+    const [outTime, outCurve] = await moving();
+    await opened(tab, false);
+    assert.deepEqual([inTime, outTime], reducedMotion ? ['0s', '0s'] : ['0.2s', '0.15s']);
+    assert.deepEqual([inCurve, outCurve],
+      ['cubic-bezier(0.05, 0.7, 0.1, 1)', 'cubic-bezier(0.3, 0, 0.8, 0.15)']);
+    // The corner of the box that is at the circle, which is at the top right of the page.
+    assert.equal(origin_, '228px 0px');
+  }
+});
+
+test("no stacking, clipping or transform of the title's cuts the menu, which lies over the whole page", LIMIT,
+  async () => {
+    const BOXED = `addEventListener('DOMContentLoaded', () => {
+      const slot = document.querySelector('#slot');
+      if (!slot) return;
+      const box = document.createElement('div');
+      box.style.cssText = 'position: fixed; top: 8px; right: 8px; width: 44px; height: 44px; overflow: hidden;'
+        + ' transform: scale(1); z-index: 1; isolation: isolate';
+      slot.before(box);
+      box.append(slot);
+      slot.style.cssText = 'position: static';
+      const over = document.body.appendChild(document.createElement('div'));
+      over.style.cssText = 'position: fixed; inset: 60px 0 0; z-index: 2147483647';
+    });`;
+    const tab = await titlePage(undefined, { first: BOXED });
+    await noTab(tab);
+    await tab.click('#slot');
+    await opened(tab);
+    await tab.click(line());
+    assert.equal(await at(tab, 'window.asked.length'), 1);
+  });
+
+test('a browser without popovers gets the menu as a fixed box with a high z-index', LIMIT, async () => {
+  const tab = await titlePage(undefined, { first: 'delete HTMLElement.prototype.showPopover; '
+    + 'delete HTMLElement.prototype.hidePopover;' });
+  await noTab(tab);
+  await isShut(tab, 'not before it is pressed');
+  await tab.click('#slot');
+  await opened(tab);
+  assert.deepEqual(await at(tab, `{
+    const layer = ${BUTTON}.getRootNode().querySelector('[role="group"]').parentNode;
+    const { position, zIndex } = getComputedStyle(layer);
+    return [layer.matches(':popover-open'), position, zIndex];
+  }`), [false, 'fixed', '2147483647']);
+  await tab.click(line());
+  assert.equal(await at(tab, 'window.asked.length'), 1);
+  await opened(tab, false);
+});
 
 // ---- the account pages -------------------------------------------------------
 

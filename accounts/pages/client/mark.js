@@ -20,14 +20,15 @@ export function markIn(cookies, name) {
 /** Whether a mark stands for somebody with an account to show. `_` is a browser that is paying for the first time. */
 export const isSomebody = (mark) => mark !== null && mark.letter !== '_';
 
-function shape(name, attributes, ...inside) {
+export function shape(name, attributes, ...inside) {
   const element = document.createElementNS(SVG, name);
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
   element.append(...inside);
   return element;
 }
 
-let drawn = 0; // so that each mask has an id of its own
+// So that each mask has an id of its own.
+let drawn = 0;
 
 /**
  * The circle: for `null` the outline of a person, for nobody signed in; else a filled circle with the letter cut
@@ -61,12 +62,15 @@ export function drawing(letter) {
   return svg;
 }
 
+/** Resolves when whatever moves on `element` as it is now has come to rest. */
+export const moved = (element) => Promise.allSettled(element.getAnimations().map((each) => each.finished));
+
 /** Puts a drawing into `box` over the one that is there, which fades away and is then removed. */
 export function draw(box, svg) {
   for (const old of box.children) {
     old.classList.add('gone');
     // A box that is not shown runs no animation, and the old drawing goes at once.
-    Promise.allSettled(old.getAnimations().map((each) => each.finished)).then(() => old.remove());
+    moved(old).then(() => old.remove());
   }
   box.append(svg);
 }

@@ -56,6 +56,37 @@ const MARK_IMPORT = /^import \{[^}]*\} from '\.\.\/pages\/client\/mark\.js';\n/m
 // Where that script holds what it needs to know of its copy.
 const COPY_PLACE = '__COPY__';
 
+// The script for titles has few bytes to spare, so it also loses the indentation, the spaces beside most signs and
+// the ends of lines where a statement cannot end. Its styles lose the spaces beside braces and after colons and commas.
+const tight = (css) => css.replace(/\s+/g, ' ').replace(/ ?([{};]) ?/g, '$1').replace(/([:,]) /g, '$1')
+  .replace(/;\}/g, '}').replace(/ ([!+]) ?/g, '$1');
+// A string, a template or a regular expression, which are left as they are. A `/` opens an expression only where a
+// value may begin, after a sign or `return`; elsewhere it divides.
+const LITERAL = new RegExp(`(${[
+  /'(?:\\.|[^'\\\n])*'/, /"(?:\\.|[^"\\\n])*"/, /`(?:\\.|[^`\\])*`/,
+  /(?<=(?:[(=,:[!&|?{};>+*%-]|\breturn)\s*)\/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n])+\//,
+].map((each) => each.source).join('|')})`);
+
+// What stands between the literals. No `+` or `-` is moved up to another, which would make one sign of the two.
+function squeeze(between) {
+  if (/\/[/*]/.test(between)) throw new Error('script/account.js has a comment after code, which the build keeps');
+  return between
+    .replace(/^[ \t]+/gm, '')
+    .replace(/ *([{}()[\],;:?=<>!&|*%]) */g, '$1')
+    .replace(/([{([,;=]|&&|\|\||=>)\n/g, '$1')
+    .replace(/\n(?=[})\].?:]|&&|\|\||\+ )/g, '')
+    .replace(/ *([+-]) (?![+-])/g, '$1')
+    .replace(/;\}/g, '}')
+    .replace(/,(?=[})\]])/g, '');
+}
+
+// The lines that export stay whole, for whoever reads what the file gives.
+const small = (code) => withoutComments(code)
+  .replace(/^const STYLE = `[^`]*`/m, tight)
+  .split(/^(export .*)$/m)
+  .map((part, i) => (i % 2 ? part : part.split(LITERAL).map((each, j) => (j % 2 ? each : squeeze(each))).join('')))
+  .join('');
+
 /** The script for titles as one file: `source` with the code of `marks` in the place of its import. */
 export function accountScript(source, marks, { origin, hintCookie }) {
   const parts = source.split(COPY_PLACE);
@@ -63,7 +94,7 @@ export function accountScript(source, marks, { origin, hintCookie }) {
   const script = parts.join(JSON.stringify({ origin, hintCookie }))
     .replace(MARK_IMPORT, () => marks.replace(/^export /gm, ''));
   if (/^\s*import\b/m.test(script)) throw new Error('script/account.js has an import that the build cannot take in');
-  return withoutComments(script);
+  return small(script);
 }
 
 /** The addresses of a script and of all that it loads, itself first, so that a page can ask for them at once. */

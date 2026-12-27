@@ -3,7 +3,7 @@
  * what is kept about them, and delete it. A change of the settings is stored in one step, which also asks
  * for what has to be removed of the record. The removal follows. One that fails is done by the next call of
  * `settings` that leaves the record off, or when a copy of the service starts. It also takes what the
- * titles tell for the activity record.
+ * titles tell for the activity record, and the sign-out that their circle's menu offers.
  */
 
 import { allCountries, mayHaveAccount } from '../../countries.mjs';
@@ -111,14 +111,22 @@ export function createAccount({
     return { body: await answerFor(changed, session), cookies: [markOf(copy, changed, session)] };
   }
 
+  const signedOutBrowser = ({ path }) => ({ body: { done: true }, cookies: clearAll(copy, path) });
+
+  // Ends this browser's session, where it has one. It reads nothing of the body, so it can end no other: it is
+  // what titles may call.
+  async function leave(call) {
+    if (call.person) await sessions.end(sessionValue(call));
+    return signedOutBrowser(call);
+  }
+
   async function signout(call) {
-    const { body, person, path } = call;
-    const everywhere = body.everywhere === true;
-    // Without a session there is nothing to end here, and nothing says whose the other sessions are.
-    if (!person && everywhere) throw refuseSignedOut(call);
-    if (everywhere) sameAccount(call);
-    if (person) await (everywhere ? sessions.endAll(person.number) : sessions.end(sessionValue(call)));
-    return { body: { done: true }, cookies: clearAll(copy, path) };
+    if (call.body.everywhere !== true) return leave(call);
+    // Without a session nothing says whose the other sessions are.
+    if (!call.person) throw refuseSignedOut(call);
+    sameAccount(call);
+    await sessions.endAll(call.person.number);
+    return signedOutBrowser(call);
   }
 
   // Delete and download are only for somebody who has just signed in.
@@ -195,6 +203,7 @@ export function createAccount({
       route('download', logged(log, 'download', download), { signedIn: true }),
       // Called by games. and films., not by the account pages.
       { method: 'POST', path: '/api/note', who: 'title', signedIn: true, run: note },
+      { method: 'POST', path: '/api/out', who: 'title', signedIn: false, run: logged(log, 'signout', leave) },
     ],
   };
 }

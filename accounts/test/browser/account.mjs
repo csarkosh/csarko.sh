@@ -111,6 +111,8 @@ performance.now = () => passed() + window.ahead;`;
 export const SHORT = (ms, short = ms / 50) => `{
   const later = window.setTimeout.bind(window);
   window.setTimeout = (run, wait, ...rest) => later(run, wait === ${ms} ? ${short} : wait, ...rest);
+  const abortAfter = AbortSignal.timeout.bind(AbortSignal);
+  AbortSignal.timeout = (wait) => abortAfter(wait === ${ms} ? ${short} : wait);
 }`;
 
 /** The cookies of `browser`, one of helpers.mjs's, are the tab's from here on. */
@@ -258,6 +260,30 @@ export function drawnAt(selector) {
 export const drawn = (tab, selector = '#slot') => tab.eval(`(${drawnAt})('${selector}')`);
 export const outline = { shows: 'outline', name: 'Sign in', title: 'Sign in', drawings: 1 };
 export const circle = (shows) => ({ shows, name: 'Your account', title: 'Your account', drawings: 1 });
+
+// Runs in the page: the menu of the mark in a slot, as it stands. `open` is that it is shown and is not on its
+// way out, `lines` are its buttons by their words and their names for a screen reader, and `focus` the words of
+// the one that has the keyboard.
+export function menuAt(selector) {
+  const root = document.querySelector(selector).firstElementChild.shadowRoot;
+  const button = root.querySelector('button');
+  const box = root.querySelector('[role="group"]');
+  const lines = [...box.querySelectorAll('button')];
+  return {
+    open: box.checkVisibility({ visibilityProperty: true }) && !box.parentNode.inert,
+    expanded: button.getAttribute('aria-expanded'),
+    says: box.querySelector('p')?.textContent ?? '',
+    lines: lines.map((each) => [each.textContent, each.getAttribute('aria-label')]),
+    focus: lines.find((each) => each === root.activeElement)?.textContent ?? null,
+  };
+}
+export const menu = (tab, selector = '#slot') => tab.eval(`(${menuAt})('${selector}')`);
+/** A line of the menu of the mark in a slot, by its place, for a click or a tap. */
+export const line = (place = 1, selector = '#slot') => `${selector} >>> [role="group"] button:nth-of-type(${place})`;
+/** Until that menu is open and has stopped moving, or is not open. */
+export const opened = (tab, is = true, selector = '#slot') => waitFor(tab, is ? `(${menuAt})('${selector}').open
+  && !document.querySelector('${selector}').firstElementChild.shadowRoot.querySelector('[role="group"]')
+    .getAnimations().length` : `!(${menuAt})('${selector}').open`);
 
 /** Until the mark in a slot is this, with the drawing before it gone. */
 export async function becomes(tab, expected, selector = '#slot', ms = 1_000) {

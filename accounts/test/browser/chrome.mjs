@@ -48,6 +48,10 @@ const KEYS = {
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
   Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
+  ArrowLeft: { key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
+  ArrowUp: { key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 },
+  ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 },
+  ArrowDown: { key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 },
   A: { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, text: 'a' },
 };
 
@@ -64,9 +68,13 @@ const NO_STORAGE = `for (const name of ['localStorage', 'sessionStorage']) {
 
 const isApi = (url) => new URL(url).pathname.startsWith('/api/');
 
-// Runs in the page: where to press, or why nobody could.
+// Runs in the page: where to press, or why nobody could. After " >>> " a selector looks into the shadow root
+// of the element before it, or of that element's first child, as of a slot with the mark in it.
 async function aim(selector) {
-  const element = document.querySelector(selector);
+  const [outer, ...inner] = selector.split(' >>> ');
+  const element = inner.reduce((found, part) => (
+    (found?.shadowRoot ?? found?.firstElementChild?.shadowRoot)?.querySelector(part)
+  ), document.querySelector(outer));
   if (!element) return { why: 'there is no such element' };
   // What is fading in or moving is let to finish, but not waited for without end.
   const moving = document.getAnimations()
@@ -85,7 +93,7 @@ async function aim(selector) {
     if (element.matches(':disabled')) return { why: 'it is disabled' };
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
-    const top = document.elementFromPoint(x, y);
+    const top = element.getRootNode().elementFromPoint(x, y);
     if (element.contains(top)) return { x, y };
     if (!top) return { why: 'its middle is off the screen' };
     const why = `it is covered by <${top.localName}${top.id && ` id="${top.id}"`}>`;
@@ -401,13 +409,20 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       return true;
     },
 
+    /** The window is this large from here on. */
+    async resize(width, height) {
+      await tell('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    },
+
     /**
-     * Presses there with the mouse. `during` runs while its button is down. `button` is which one, and `upOn`
+     * Presses there with the mouse. `selector` is an element, or a point `{ x, y }` of the window, where whatever
+     * is on top there gets the press. `during` runs while its button is down. `button` is which one, and `upOn`
      * where the pointer is dragged before it is let go. With `twice` it presses again at once: a double click.
      */
     async click(selector, during, { button = 'left', upOn, twice = false } = {}) {
       await front();
       const place = async (of) => {
+        if (typeof of !== 'string') return of;
         const { why, x, y } = await inPage(aim, of);
         if (why) throw new Error(`cannot click ${of}: ${why}`);
         return { x, y };
@@ -429,7 +444,7 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
     /** Touches there with a finger, for `ms` where it is held. */
     async tap(selector, { ms } = {}) {
       await front();
-      const { why, x, y } = await inPage(aim, selector);
+      const { why, x, y } = typeof selector === 'string' ? await inPage(aim, selector) : selector;
       if (why) throw new Error(`cannot tap ${selector}: ${why}`);
       await tell('Input.synthesizeTapGesture', { x, y, duration: ms, gestureSourceType: 'touch' });
     },

@@ -22,6 +22,18 @@ export function priceLine(title, copy) {
   return `Free to start, ${priceText(title, true)} for all of it`;
 }
 
+// The shadow under the menu of the account's mark, for which the site has no token of its own.
+const MENU_SHADOW = { dark: 'rgba(0, 0, 0, 0.5)', light: 'rgba(10, 11, 14, 0.16)' };
+
+/** The site's colour blocks, each with the shadow of its theme. */
+function withShadow(theme) {
+  return Object.entries(MENU_SHADOW).reduce((out, [scheme, shadow]) => {
+    const start = `color-scheme: ${scheme};`;
+    if (out.split(start).length !== 2) throw new Error(`the theme has no block, or more than one, for ${scheme}`);
+    return out.replace(start, `${start}\n      --menu-shadow: ${shadow};`);
+  }, theme);
+}
+
 // What these pages have besides the rules of every page and of the cards. The legal links look as on the
 // account pages, and the page you are on is lit in the bar like a checked chip on /projects.
 const CSS = `
@@ -40,7 +52,10 @@ const CSS = `
     .app-bar [aria-current]::before { content: ""; position: absolute; inset: 6px 0; z-index: -1; border-radius: 999px;
       background: var(--accent-soft); border: 1px solid var(--accent-border); }
     /* The mark's box is there from the first paint, so the bar does not move when account.js draws in it. */
-    .mark { flex: none; width: 44px; height: 44px; margin: 0 -8px 0 auto; color: var(--text); }
+    /* Its menu, which account.js draws beside it, wears the page's colours too. */
+    .mark { flex: none; width: 44px; height: 44px; margin: 0 -8px 0 auto; color: var(--text);
+      --acct-menu-ground: var(--surface); --acct-menu-edge: var(--border); --acct-menu-ink: var(--text);
+      --acct-menu-muted: var(--muted); --acct-menu-lit: var(--accent-soft); --acct-menu-shadow: var(--menu-shadow); }
     footer { padding-block: 8px 20px; }
     .legal { display: flex; flex-wrap: wrap; gap: 0 20px; }
     .price { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--text); }
@@ -102,7 +117,7 @@ export function frontPage(which, { projects, copy, theme, pictures, analytics = 
         itemListElement: listed.map((project, i) => ({ '@type': 'ListItem', position: i + 1, item: projectItem(project) })),
       },
     }],
-    theme,
+    theme: withShadow(theme),
     name: 'csarko.sh',
     nameHref: SITE,
     logo: `${own}logo.svg`,

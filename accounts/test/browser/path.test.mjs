@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
-  VIEW, address, at, becomes, choose, circle, drawn, folder, later, noted, onPath, open, origin, outline,
+  VIEW, address, at, becomes, choose, circle, drawn, folder, later, line, noted, onPath, open, opened, origin, outline,
   pressDelete, ready, says, seenView, settled, shown, stored, tabsOf, ticked, title, until, visible, watch,
 } from './account.mjs';
 
@@ -45,13 +45,15 @@ async function onChapters(options) {
   return onTitle(options, 'chapters.html');
 }
 
-/** Presses the mark, and gives the tab that opens. */
+/** Presses the mark and the first line of its menu, and gives the tab that opens. */
 async function pressMark(tab, by = 'click') {
   const before = await tabsOf(tab);
   await tab[by]('#slot');
-  let opened;
-  await until(async () => (opened = (await tabsOf(tab)).find((each) => !before.includes(each))), 'a new tab');
-  return watch(opened);
+  await opened(tab);
+  await tab[by](line());
+  let found;
+  await until(async () => (found = (await tabsOf(tab)).find((each) => !before.includes(each))), 'a new tab');
+  return watch(found);
 }
 
 /** On /signin: Continue with Google and her button there. Ends on the form where she is new, or on the account. */
@@ -752,9 +754,12 @@ test('the whole way works with the keyboard alone, from the title to a deleted a
   const before = await tabsOf(game);
   await tabsTo(game, 'button[aria-label="Sign in"]');
   await game.press('Enter');
-  let opened;
-  await until(async () => (opened = (await tabsOf(game)).find((each) => !before.includes(each))), 'a new tab');
-  const tab = watch(opened);
+  await opened(game);
+  // The keyboard is on the menu's first line.
+  await game.press('Enter');
+  let found;
+  await until(async () => (found = (await tabsOf(game)).find((each) => !before.includes(each))), 'a new tab');
+  const tab = watch(found);
   await visible(tab, '#ready');
   await tabsTo(tab, '#google');
   await tab.press('Enter');
