@@ -134,17 +134,17 @@ test('the build writes these pages and no other', () => {
   for (const { page, at } of andTries()) assert.match(page, /<h1[^>]*>[^<]+<\/h1>/, at);
 });
 
-test('/ can be indexed; /signin and /finish carry noindex; the test copy is noindex everywhere', () => {
+test('/ and the legal pages can be indexed; the others and the whole test copy carry noindex', () => {
   for (const { copy, address, page, at } of andTries()) {
     const robots = tags(page).filter((tag) => tag.name === 'meta' && tag.attributes.name === 'robots')
       .map((tag) => tag.attributes.content);
     const data = elements(page, 'script').filter((script) => script.attributes.includes('application/ld+json'));
-    if (copy !== 'test' && address === '/') {
-      const home = `${copyOf(copy).origin}/`;
+    if (copy !== 'test' && ['/', '/terms', '/privacy', '/refunds'].includes(address)) {
+      const own = `${copyOf(copy).origin}${address}`;
       assert.deepEqual(robots, [], at);
-      assert.equal(tags(page).find((tag) => tag.attributes.rel === 'canonical')?.attributes.href, home, at);
+      assert.equal(tags(page).find((tag) => tag.attributes.rel === 'canonical')?.attributes.href, own, at);
       assert.equal(data.length, 1, at);
-      assert.equal(JSON.parse(data[0].inside)['@graph'][0].url, home, at);
+      assert.equal(JSON.parse(data[0].inside)['@graph'][0].url, own, at);
     } else {
       assert.deepEqual(robots, ['noindex'], at);
       assert.equal(data.length, 0, at);

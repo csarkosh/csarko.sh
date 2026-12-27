@@ -10,6 +10,7 @@ const PAID = 'http://game.test/noisefloor/paid/';
 class Storage {
   getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; }
   setItem(key, value) { this[key] = String(value); }
+  removeItem(key) { delete this[key]; }
 }
 const stub = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 
@@ -56,8 +57,46 @@ test('a browser that refuses storage still gets answers', async () => {
   assert.equal(price('noisefloor'), '$3.99');
 });
 
+test('a bought title that nobody has started opens nothing, and only start changes that', async () => {
+  localStorage['cs.fake'] = 'owned';
+  const pass = await open('noisefloor');
+  assert.deepEqual([pass.state, pass.started, pass.url('r1/a.webm')], ['owned', false, null]);
+  await assert.rejects(pass.fetch('r1/a.webm'), /pass\.start/);
+  assert.equal((await open('noisefloor', { fresh: true })).started, false);
+  assert.deepEqual(asked, []);
+
+  assert.equal(await pass.start(), 'owned');
+  assert.deepEqual([pass.state, pass.started, pass.url('r1/a.webm')], ['owned', true, `${PAID}r1/a.webm`]);
+  assert.equal(await pass.start(), 'owned');
+  const next = await open('noisefloor');
+  assert.deepEqual([next.started, next.url('r1/a.webm')], [true, `${PAID}r1/a.webm`]);
+});
+
+test('start says what cs.fake says by then, and can be asked again', async () => {
+  localStorage['cs.fake'] = 'owned';
+  const pass = await open('noisefloor');
+  for (const state of ['down', 'not-owned', 'signed-out']) {
+    localStorage['cs.fake'] = state;
+    assert.equal(await pass.start(), state);
+    assert.deepEqual([pass.state, pass.started, pass.url('r1/a.webm')], [state, false, null]);
+  }
+  localStorage['cs.fake'] = 'owned';
+  assert.equal(await pass.start(), 'owned');
+  assert.deepEqual([pass.state, pass.started], ['owned', true]);
+});
+
+test('start on a pass that is started already asks for nothing', async () => {
+  localStorage['cs.fake'] = 'owned';
+  localStorage['cs.fake.started'] = '1';
+  const pass = await open('noisefloor');
+  localStorage['cs.fake'] = 'down';
+  assert.equal(await pass.start(), 'owned');
+  assert.deepEqual([pass.started, pass.url('r1/a.webm')], [true, `${PAID}r1/a.webm`]);
+});
+
 test('an owned pass reads from paid/ beside the page', async () => {
   localStorage['cs.fake'] = 'owned';
+  localStorage['cs.fake.started'] = '1';
   const pass = await open('noisefloor');
   assert.equal(pass.url('r1/a.webm'), `${PAID}r1/a.webm`);
   answer = async () => new Response('sound');
@@ -67,6 +106,7 @@ test('an owned pass reads from paid/ beside the page', async () => {
 
 test('a refused file is tried once more, then fails', async () => {
   localStorage['cs.fake'] = 'owned';
+  localStorage['cs.fake.started'] = '1';
   const pass = await open('noisefloor');
   await assert.rejects(pass.fetch('missing.bin'), /404/);
   assert.deepEqual(asked, [`${PAID}missing.bin`, `${PAID}missing.bin`]);
@@ -74,6 +114,7 @@ test('a refused file is tried once more, then fails', async () => {
 
 test('a file that does not arrive is tried once more', async () => {
   localStorage['cs.fake'] = 'owned';
+  localStorage['cs.fake.started'] = '1';
   const pass = await open('noisefloor');
   const lost = async () => { throw new TypeError('network'); };
   answer = () => (asked.length === 1 ? lost() : Promise.resolve(new Response('second')));
@@ -86,9 +127,10 @@ test('a file that does not arrive is tried once more', async () => {
 test('a pass that is not owned opens nothing', async () => {
   for (const state of ['not-owned', 'signed-out', 'down']) {
     localStorage['cs.fake'] = state;
+    localStorage['cs.fake.started'] = '1';
     const pass = await open('noisefloor');
     await assert.rejects(pass.fetch('r1/a.webm'));
-    assert.equal(pass.url('r1/a.webm'), null);
+    assert.deepEqual([pass.started, pass.url('r1/a.webm')], [false, null]);
   }
   assert.deepEqual(asked, []);
 });
@@ -122,7 +164,8 @@ for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
     runTimers();
     assert.equal(changed.mock.callCount(), 1);
     const [pass] = changed.mock.calls[0].arguments;
-    assert.equal(pass.state, 'owned');
+    assert.deepEqual([pass.state, pass.started], ['owned', false]);
+    assert.equal(await pass.start(), 'owned');
     assert.equal(pass.url('r1/a.webm'), `${PAID}r1/a.webm`);
     assert.equal(typeof pass.fetch, 'function');
     assert.equal(localStorage['cs.fake'], 'owned');
@@ -131,16 +174,29 @@ for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
 }
 
 for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
-  test(`${name}: a browser that refuses storage still gets its tab and an owned pass`, () => {
+  test(`${name}: a browser that refuses storage still gets its tab and an owned pass`, async () => {
     Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('refused'); }, configurable: true });
     const changed = mock.fn();
     assert.equal(start('noisefloor', { changed }), 'tab');
     assert.deepEqual(timers.map((timer) => timer.ms), [2000]);
     runTimers();
     assert.equal(changed.mock.callCount(), 1);
-    assert.equal(changed.mock.calls[0].arguments[0].state, 'owned');
+    const [pass] = changed.mock.calls[0].arguments;
+    assert.deepEqual([pass.state, pass.started], ['owned', false]);
+    assert.equal(await pass.start(), 'owned');
+    assert.equal(pass.url('r1/a.webm'), `${PAID}r1/a.webm`);
   });
 }
+
+test('a title that is bought anew is not started; one that is signed in to is as it was', () => {
+  for (const [start, started] of [[signIn, true], [buy, false]]) {
+    localStorage['cs.fake.started'] = '1';
+    const changed = mock.fn();
+    start('noisefloor', { changed });
+    runTimers();
+    assert.equal(changed.mock.calls[0].arguments[0].started, started);
+  }
+});
 
 test('the mark is one 28 px circle in the slot', () => {
   const slot = {

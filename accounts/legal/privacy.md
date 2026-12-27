@@ -1,6 +1,6 @@
 # Privacy
 
-{date: draft}
+{date: 2026-12-26}
 
 What csarko.sh knows about you, why, for how long, and who else gets it. This page is for csarko.sh and the sites under it: accounts, games, films, apps and donate. Programs that you install on your own computer are not part of it.
 

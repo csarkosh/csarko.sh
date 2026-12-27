@@ -1,7 +1,7 @@
 /**
  * standin.js: a fake of the account script, so that a title can be built and tested before the real
  * one exists. It sends nothing anywhere and imports nothing, so a title can copy it or load it on its
- * own. localStorage steers it: cs.fake, cs.fake.us and cs.fake.buy (see CONTRACT.md).
+ * own. localStorage steers it: cs.fake, cs.fake.started, cs.fake.us and cs.fake.buy (see CONTRACT.md).
  */
 
 const STATES = ['owned', 'not-owned', 'signed-out', 'down'];
@@ -15,9 +15,17 @@ function stored(key) {
   }
 }
 
+function store(key, value) {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Storage is refused: this pass still knows, but the next open() cannot remember it.
+  }
+}
+
 function passFor(state) {
-  const owned = state === 'owned';
-  const url = (name) => (owned ? new URL(`paid/${name}`, document.baseURI).href : null);
+  const url = (name) => (pass.started ? new URL(`paid/${name}`, document.baseURI).href : null);
 
   async function ask(name) {
     const response = await fetch(url(name));
@@ -25,14 +33,26 @@ function passFor(state) {
     return response;
   }
 
-  return {
+  const pass = {
     state,
+    started: state === 'owned' && stored('cs.fake.started') === '1',
     url,
+    // The person goes into the paid part now. cs.fake may say something else by then, as the service may.
+    async start() {
+      if (pass.started) return pass.state;
+      const now = stored('cs.fake');
+      if (STATES.includes(now)) pass.state = now;
+      pass.started = pass.state === 'owned';
+      if (pass.started) store('cs.fake.started', '1');
+      return pass.state;
+    },
     async fetch(name) {
-      if (!owned) throw new Error(`paid/${name}: the pass is ${state}`);
+      if (pass.state !== 'owned') throw new Error(`paid/${name}: the pass is ${pass.state}`);
+      if (!pass.started) throw new Error(`paid/${name}: pass.start() comes first`);
       return ask(name).catch(() => ask(name));
     },
   };
+  return pass;
 }
 
 export function mark(title, slot) {
@@ -54,21 +74,22 @@ export function price(title) {
   return stored('cs.fake.us') === '0' ? 'US$3.99' : '$3.99';
 }
 
-export function buy(title, { changed } = {}) {
+function ownedSoon(changed, anew) {
   const answer = stored('cs.fake.buy');
   if (answer === 'blocked' || answer === 'here') return answer;
   setTimeout(() => {
-    try {
-      localStorage.setItem('cs.fake', 'owned');
-    } catch {
-      // Storage is refused: this pass is still owned, but the next open() cannot remember it.
-    }
+    store('cs.fake', 'owned');
+    if (anew) store('cs.fake.started', null);
     changed?.(passFor('owned'));
   }, 2000);
   return 'tab';
 }
 
-// The fake person who signs in turns out to own the title.
-export function signIn(title, options) {
-  return buy(title, options);
+export function buy(title, { changed } = {}) {
+  return ownedSoon(changed, true);
+}
+
+// The fake person who signs in turns out to own the title, and may have started it on another device.
+export function signIn(title, { changed } = {}) {
+  return ownedSoon(changed, false);
 }

@@ -20,14 +20,17 @@ acct.then(a => a?.mark("noisefloor", slot))   // slot: an empty 44 by 44 px box 
 ```js
 const a = await Promise.race([acct, new Promise(r => setTimeout(r, 8000, null))])
 const pass = a ? await a.open("noisefloor") : { state: "down" }
+// When pass.state is "owned", show Carry on. Until pass.started is true, no paid file can be had before that press:
+carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart() }
 ```
 
 | Call | What it does |
 |---|---|
 | `a.mark(title, slot)` | Draws the mark. If the person's activity record is on, it also notes that the title was opened and how long it was on screen |
-| `a.open(title)` | Answers within 8 seconds and never throws. `pass.state` is `owned`, `not-owned`, `signed-out` or `down`. `{ fresh: true }` asks again, for **Check again** |
-| `pass.fetch(name)` | Fetches a paid file. If it is refused or does not arrive, it renews the ticket once and tries again, then fails |
-| `pass.url(name)` | The address of a paid file, for a video |
+| `a.open(title)` | Answers within 8 seconds and never throws. `pass.state` is `owned`, `not-owned`, `signed-out` or `down`. `{ fresh: true }` asks again, for **Check again**. `pass.started` says whether somebody has gone into the paid part with this purchase before, on any device |
+| `pass.start()` | The person goes into the paid part now. Call it on that press and at no other time. Answers with a state like `open`'s, within 8 seconds, and never throws: `"owned"` once the paid files can be had, and at once if they could already. Anything else is shown as after `open` |
+| `pass.fetch(name)` | Fetches a paid file. If it is refused or does not arrive, it renews the ticket once and tries again, then fails. Before the start it fails at once |
+| `pass.url(name)` | The address of a paid file, for a video. `null` before the start |
 | `a.price(title)` | `"$3.99"`, or `"US$3.99"` outside the US, without asking a server |
 | `a.buy(title, { chapter, host, changed })` | Starts buying. Call it directly inside the click, after saving |
 | `a.signIn(title, { chapter, host, changed })` | The same, for "Already bought it?" |
@@ -37,7 +40,7 @@ const pass = a ? await a.open("noisefloor") : { state: "down" }
   `"blocked"` when the browser did not count the press as a click, which can happen with a controller. The
   title shows its "Paused" screen for `"tab"`, and "Click, tap or press Enter to continue" for `"blocked"`.
 - `changed(pass)` runs when the sign-in or the purchase changes. If `pass.state` is `owned`, the title shows
-  **Carry on** and starts the chapter on that click. Otherwise its offer stays.
+  **Carry on**, and that click calls `pass.start()` and starts the chapter. Otherwise its offer stays.
 - The script notices a purchase from the counter in the readable cookie and by asking the service, never
   through the window it opened.
 - **`host` is the room for the panel.** It is an empty element over the paused title. The script leaves it
@@ -47,13 +50,19 @@ const pass = a ? await a.open("noisefloor") : { state: "down" }
 
 **Rules**
 
-1. Save the place, then check the pass, then load. This covers loading ahead, Resume, and addresses that jump
-   to a chapter.
+1. Save the place, then check the pass, then start, then load. This covers Resume and addresses that jump to a
+   chapter. **In 19 countries `pass.start()` ends the time in which a buyer can change their mind,** so it belongs
+   to the press with which the person goes into the paid part: Carry on, Resume, Play on a long film, or walking on
+   from the last free chapter as an owner. It never runs because a page has opened, a purchase was noticed or
+   something is loaded ahead. An address that leads into the paid part (**Skip to the full part** on the profile, or
+   the way back after paying in the same tab) shows an owner **Carry on**, and that press starts it. Nothing of the
+   paid part is loaded ahead until `pass.started` is true; from then on it may be.
 2. Paid files go in a folder of their own per release (`r7/…`), uploaded to the private storage. They are
    never in a public repository and never in the public build. A release check fails if one is.
 3. Do not retry a paid file. `pass.fetch` has already tried twice.
 4. Pause, mute and let go of the mouse before calling `buy` or `signIn`.
-5. A film that meets an error asks for a new address and returns to the same second.
+5. A film that meets an error asks for a new address, once, with `a.open(title, { fresh: true })` and `pass.url`, and
+   returns to the same second.
 6. No "Buy me tokens" on a title with a paid part.
 7. With the stand-in script, `localStorage["cs.fake"]` set to `owned`, `not-owned`, `signed-out` or `down`
    gives that answer, so a title can be built and tested before any of this exists.
@@ -100,8 +109,8 @@ everything happens in the same tab and the buttons lead back to that chapter. In
 ## Files
 
 Paid files are asked for by release: `pass.fetch('r2/<name>')`, where `r2` is a build setting of the
-title. `pass.fetch` gives back a `Response`. A pass whose state is not `owned` opens nothing:
-`fetch` fails at once without asking for anything, and `url` gives `null`.
+title. `pass.fetch` gives back a `Response`. A pass whose state is not `owned`, or that is not started, opens
+nothing: `fetch` fails at once without asking for anything, and `url` gives `null`.
 
 ## The stand-in
 
@@ -111,11 +120,14 @@ nothing anywhere.
 | Setting in `localStorage` | What it does |
 |---|---|
 | `cs.fake` = `owned`, `not-owned`, `signed-out` or `down` | The state `open` answers. Without it, or with any other value: `not-owned` |
+| `cs.fake.started` = `1` | The bought title is started already. `pass.start()` sets it, and a purchase takes it away |
 | `cs.fake.us` = `0` | `price` gives the price outside the US, `"US$3.99"` |
 | `cs.fake.buy` = `blocked` or `here` | `buy` and `signIn` give that answer, and `changed` does not run |
 
 - Without `cs.fake.buy`, `buy` and `signIn` answer `"tab"`. No tab opens. Two seconds later `cs.fake`
-  is `owned` and `changed` runs with an owned pass.
+  is `owned` and `changed` runs with an owned pass, which is not started after `buy`.
+- `pass.start()` on a pass that is not started answers with what `cs.fake` says at that moment. Set it to `down` or
+  `not-owned` between `open` and `start` to see what the title shows then.
 - It reads paid files from `paid/` beside the page: `pass.fetch('r2/<name>')` asks for
   `paid/r2/<name>`.
 - Every title costs $3.99 in it.

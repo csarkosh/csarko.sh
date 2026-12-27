@@ -1,6 +1,6 @@
 # Refunds
 
-{date: draft}
+{date: 2026-12-26}
 
 The free part is there so that you can try a title before you pay. If you have paid and want your money back, this page says when you get it and how.
 
