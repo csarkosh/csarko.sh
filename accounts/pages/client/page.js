@@ -1,11 +1,12 @@
 /**
- * page.js: what the scripts of all pages do with the page itself: show one of its states, say one of the
+ * page.js: what the scripts of the pages with states do with the page itself: show one of its states, say one of the
  * sentences that stand in it, work on what is pressed, one press at a time, and carry along the title and chapter
  * that somebody came from.
  */
 
 import { copyOf } from './copies.js';
 import { placeOf } from './countries.js';
+import { isSomebody, markIn } from './mark.js';
 import { chapterOk, titleOf } from './titles.js';
 
 export const at = (id) => document.getElementById(id);
@@ -21,8 +22,11 @@ export const place = placeOf({
 });
 export const gpc = navigator.globalPrivacyControl === true;
 
-/** Whether this browser has the mark of somebody signed in, which every page of the domain may read. */
-export const hasMark = () => document.cookie.split('; ').some((each) => each.startsWith(`${copy.hintCookie}=`));
+const mark = () => markIn(document.cookie, copy.hintCookie);
+/** Whether this browser has a mark, which every page of the domain may read. */
+export const hasMark = () => mark() !== null;
+/** Whether it is the mark of somebody signed in. */
+export const isSignedIn = () => isSomebody(mark());
 
 let shown = main.querySelector('[data-view]:not([hidden])')?.dataset.view ?? null;
 export const isShown = (name) => name === shown;

@@ -124,7 +124,7 @@ ${body.slice(0, first)}${rail.length > 8 ? contents(rail) : ''}${body.slice(firs
 }
 
 /** A page for each name, as { name, html }. `texts` holds each one's Markdown by its name. */
-export function legalPages({ copy, theme, texts, version = TERMS_VERSION }) {
+export function legalPages({ copy, theme, texts, scripts, version = TERMS_VERSION }) {
   return LEGAL.map((name) => {
     const file = `accounts/legal/${name}.md`;
     const date = dateOf(texts[name], file);
@@ -141,6 +141,7 @@ export function legalPages({ copy, theme, texts, version = TERMS_VERSION }) {
         noindex: date === 'draft',
         copy,
         theme,
+        scripts,
         main,
         controls: false,
         css: CSS,

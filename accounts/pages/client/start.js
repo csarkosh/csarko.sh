@@ -4,7 +4,7 @@
  */
 
 import { call } from './call.js';
-import { copy, hasMark, rest } from './page.js';
+import { copy, isSignedIn, rest } from './page.js';
 
 const TRIP = `${copy.prefix}trip`;
 const GOAL = `${copy.prefix}goal`;
@@ -67,7 +67,7 @@ export async function begin({ goal, keep, title, chapter, number, before }) {
   let since = before;
   if (since === undefined) {
     since = null;
-    if (hasMark()) {
+    if (isSignedIn()) {
       const { status, body } = await call('/api/me');
       if (status === 200) since = body.signedInAt;
       else if (status !== 401) return 'trouble';

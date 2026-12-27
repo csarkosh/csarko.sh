@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { copyOf } from '../../copies.mjs';
 import {
   SHORT, TRIP, at, bodies, member, nth, onHold, onPath, open, origin, paths, refused, says, settled, stays, until,
   visible,
@@ -50,6 +51,16 @@ test('the box "Keep me signed in" is ticked for en-US in America/New_York, empty
     assert.deepEqual(tab.calls, []);
   }
 });
+
+test('with the mark of a browser that is paying, a sign-in starts without asking who is signed in', LIMIT,
+  async () => {
+    const tab = await open('/signin', { answers: { '/api/start': stays() } });
+    await ready(tab);
+    await tab.eval(`document.cookie = '${copyOf('local').hintCookie}=_.0.5; Domain=csarko.localhost; Path=/'`);
+    await tab.click('#google');
+    await until(() => paths(tab).includes('start'));
+    assert.deepEqual(paths(tab), ['start']);
+  });
 
 test(`with cookies refused, or storage refused, signin says "${COOKIES}" and Google is never opened`, LIMIT,
   async () => {

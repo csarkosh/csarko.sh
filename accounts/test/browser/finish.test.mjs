@@ -1,7 +1,7 @@
 // client/finish.js in a real browser: the way back from Google and the form that makes an account.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TERMS_VERSION } from '../../copies.mjs';
+import { TERMS_VERSION, copyOf } from '../../copies.mjs';
 import {
   SHORT, TRIP, at, bodies, choose, focused, later, member, nth, onPath, open, origin, address, paths, refused, says,
   onHold, seenView, setCountry, settled, shown, stored, until, visible,
@@ -13,6 +13,12 @@ const trip = (tab) => at(tab, `JSON.parse(sessionStorage.getItem('${TRIP}'))`);
 const form = (tab) => bodies(tab, '/api/finish').filter((body) => body.form).map((body) => body.form);
 const signInLinks = (tab) => at(tab, `[...document.querySelectorAll('a[data-sign-in]')]
   .map((link) => link.getAttribute('href'))`);
+
+// Runs in a page: the mark of a browser that is paying for the first time. The blank page that a tab starts on has no
+// address, and refuses cookies.
+const PAYING = `if (location.hostname) {
+  document.cookie = '${copyOf('local').hintCookie}=_.0.5; Domain=csarko.localhost; Path=/';
+}`;
 
 /** A tab that has been to Google and back as `person`, its calls of /api/finish answered as told. */
 async function back({ from = '/signin', person = 'Ada', finish, ...options } = {}) {
@@ -421,6 +427,11 @@ test('done with no cookies to be seen says that cookies are needed', LIMIT, asyn
   const tab = await back({ finish: { status: 200, body: { done: true, next: '/' } } });
   await shown(tab, 'cookies');
   assert.equal(await address(tab), '/finish');
+
+  // The mark of a browser that is paying is not one of them.
+  const paying = await back({ first: PAYING, finish: { status: 200, body: { done: true, next: '/' } } });
+  await shown(paying, 'cookies');
+  assert.equal(await address(paying), '/finish');
 });
 
 test('without a trip /finish leads to / for somebody signed in, and else says late', LIMIT, async () => {
@@ -437,6 +448,13 @@ test('without a trip /finish leads to / for somebody signed in, and else says la
   await shown(tab, 'late');
   assert.deepEqual(tab.calls, []);
   assert.deepEqual([...new Set(await signInLinks(tab))], ['/signin?title=noisefloor&chapter=party']);
+
+  // The mark of a browser that is paying is nobody signed in.
+  await tab.eval(PAYING);
+  await tab.go(`${origin()}/finish`);
+  await shown(tab, 'late');
+  assert.equal(await address(tab), '/finish');
+  assert.deepEqual(tab.calls, []);
 
   const ada = await member();
   const signed = await open('/finish?a=aaa&v=vvv', { as: ada });

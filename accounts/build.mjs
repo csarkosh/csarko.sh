@@ -1,10 +1,11 @@
 /**
- * build.mjs: writes the pages of the account sites into accounts/public/<copy>, which git ignores.
+ * build.mjs: writes the pages of the account sites into accounts/public/<copy>, which git ignores, and the script
+ * that titles load, v1/account.js.
  *
  *   node accounts/build.mjs [local|test|live]     without a name, all three
  *
- * The words and the markup are in pages/, the legal texts in legal/, the scripts in pages/client/. The
- * colours, the fonts and the icons come from the site's own public/ folder, as it is committed.
+ * The words and the markup are in pages/, the legal texts in legal/, the scripts in pages/client/ and, for
+ * titles, in script/. The colours, the fonts and the icons come from the site's own public/ folder, as it is committed.
  *
  * The pages are tested with `npm run test:pages`, and by the site-quality skill's `check.py --pages
  * accounts/public/<copy>`, which takes `--except try/index.html` for local and test.
@@ -50,6 +51,21 @@ async function clientFiles() {
   ))));
 }
 
+// The import that stands for the file whose code the script for titles takes into itself.
+const MARK_IMPORT = /^import \{[^}]*\} from '\.\.\/pages\/client\/mark\.js';\n/m;
+// Where that script holds what it needs to know of its copy.
+const COPY_PLACE = '__COPY__';
+
+/** The script for titles as one file: `source` with the code of `marks` in the place of its import. */
+export function accountScript(source, marks, { origin, hintCookie }) {
+  const parts = source.split(COPY_PLACE);
+  if (parts.length !== 2) throw new Error(`script/account.js needs its marked place, ${COPY_PLACE}, exactly once`);
+  const script = parts.join(JSON.stringify({ origin, hintCookie }))
+    .replace(MARK_IMPORT, () => marks.replace(/^export /gm, ''));
+  if (/^\s*import\b/m.test(script)) throw new Error('script/account.js has an import that the build cannot take in');
+  return withoutComments(script);
+}
+
 /** The addresses of a script and of all that it loads, itself first, so that a page can ask for them at once. */
 function loadedBy(files, name) {
   const names = new Set([name]);
@@ -88,23 +104,29 @@ export async function build(copy, base = from('./')) {
   const write = async (file, content) => writeFile(await place(file), content);
   const copyTo = async (source, file) => copyFile(from(source), await place(file));
 
-  const [index, client, logos, texts] = await Promise.all([
+  const [index, client, logos, texts, titles, marks] = await Promise.all([
     readFile(from('../public/index.html'), 'utf8'), clientFiles(), googleLogos(), legalTexts(),
+    readFile(from('script/account.js'), 'utf8'), readFile(from('pages/client/mark.js'), 'utf8'),
   ]);
+  const script = accountScript(titles, marks, copy);
   const site = siteHead(index);
   const theme = withGoogle(site.theme, { dark: logos.dark.address, light: logos.light.address });
+  // All that a page which is only read runs: it draws the circle in the bar.
+  const bar = loadedBy(client, 'bar.js');
   const pages = {
     'index.html': homePage({ copy, theme, scripts: loadedBy(client, 'home.js') }),
     'signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js') }),
     'finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js') }),
-    '404.html': notFoundPage({ copy, theme }),
-    ...Object.fromEntries(legalPages({ copy, theme, texts }).map(({ name, html }) => [`${name}/index.html`, html])),
+    '404.html': notFoundPage({ copy, theme, scripts: bar }),
+    ...Object.fromEntries(legalPages({ copy, theme, texts, scripts: bar })
+      .map(({ name, html }) => [`${name}/index.html`, html])),
   };
 
   await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true });
   for (const [file, html] of Object.entries(pages)) await write(file, site.fill(html));
   for (const [name, code] of client) await write(`client/${name}`, code);
+  await write('v1/account.js', script);
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);
   for (const file of site.fontFiles) await copyTo(`../public/assets/${file}`, `assets/${file}`);
   for (const file of ICONS) await copyTo(`../public/${file}`, file);

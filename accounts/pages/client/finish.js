@@ -6,7 +6,9 @@
 import { call } from './call.js';
 import { TERMS_VERSION } from './copies.js';
 import { SWITCHES, guessCountry, mayHaveAccount, recordStart } from './countries.js';
-import { at, change, gpc, hasMark, isShown, linkSignIn, onPress, place, say, view, withTitle } from './page.js';
+import {
+  at, change, gpc, isShown, isSignedIn, linkSignIn, onPress, place, say, view, withTitle,
+} from './page.js';
 import { begin, endTrip, finishTrip, keepTrip, readTrip } from './start.js';
 
 const query = new URLSearchParams(location.search);
@@ -76,7 +78,7 @@ async function done(next) {
     // Still the sign-in from before: the answer with the new cookies got lost, and they with it.
     if (status === 200 && body.signedInAt === trip.before) return view('late');
   }
-  if (!hasMark()) return view('cookies');
+  if (!isSignedIn()) return view('cookies');
   finishTrip(trip.goal);
   return location.replace(next);
 }
@@ -150,7 +152,7 @@ async function arrive() {
     return view('cookies');
   }
   if (trip) linkSignIn(trip);
-  if (!trip?.a) return hasMark() ? location.replace('/') : view('late');
+  if (!trip?.a) return isSignedIn() ? location.replace('/') : view('late');
   return send();
 }
 

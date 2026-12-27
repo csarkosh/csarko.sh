@@ -516,7 +516,24 @@ test('the form for a new account is not left or sent half done', () => {
   }
 });
 
-test('a page with scripts ends what it says with what to do if they never come, which is nothing without them', () => {
+test('every account page has the circle in its bar, and loads what draws it, and never the script for titles', () => {
+  for (const { address, page, at } of everyPage()) {
+    const [bar] = elements(page, 'header');
+    const circles = tags(bar.inside).filter((tag) => tag.attributes.id === 'me').map((tag) => tag.attributes);
+    assert.deepEqual(circles, [{
+      class: 'me', id: 'me', href: '/', 'aria-label': 'Your account', title: 'Your account',
+      ...(address === '/' && { 'aria-current': 'page' }),
+    }], at);
+    const own = tags(page).filter((tag) => tag.name === 'script' && tag.attributes.type === 'module')
+      .map((tag) => tag.attributes.src);
+    const onlyRead = !['/', '/signin', '/finish'].includes(address);
+    if (onlyRead) assert.deepEqual(own, ['/client/bar.js'], at);
+    assert.ok(loadedFrom(page).includes(onlyRead ? '/client/mark.js' : '/client/bar.js'), at);
+    assert.ok(!page.includes('/v1/account.js'), at);
+  }
+});
+
+test('a page that waits for its script ends what it says with what to do if that never comes', () => {
   for (const { address, page, at } of everyPage()) {
     const scripted = ['/', '/signin', '/finish'].includes(address);
     assert.equal(/<p id="stuck">[^<]*<\/p>$/.test(elements(page, 'main')[0].inside.trimEnd()), scripted, at);

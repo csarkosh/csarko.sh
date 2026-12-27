@@ -30,7 +30,8 @@ export const SENTENCES = {
   moment: 'One moment.',
 };
 
-// Last in a page with scripts. CSS alone shows it, for where one of them never arrives: page.js hides it at once.
+// Last in a page that is nothing without its scripts. CSS alone shows it, for where one of them never arrives:
+// page.js hides it at once.
 const STUCK = '\n<p id="stuck">This is taking too long. Load the page again.</p>';
 
 export const RECORD = 'Keep a record on my account of what I play and watch here, to make the next ones better';
@@ -97,6 +98,19 @@ const CSS = `
     .app-bar .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
     .app-name { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--mono); font-weight: 500;
       font-size: 15px; letter-spacing: -0.01em; }
+    /* Always there, or the bar would move: hidden until client/bar.js finds somebody signed in. */
+    .me { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; color: var(--text);
+      visibility: hidden; opacity: 0; transition: opacity var(--md-duration-short4) var(--md-easing-standard),
+      visibility var(--md-duration-short4) var(--md-easing-standard); }
+    .me.on { visibility: visible; opacity: 1; }
+    .me:focus-visible { border-radius: 50%; }
+    .me svg { grid-area: 1 / 1; border-radius: 50%;
+      animation: appear var(--md-duration-short4) var(--md-easing-emphasized-decelerate);
+      transition: transform var(--md-duration-short3) var(--md-easing-standard); }
+    .me .gone { animation: leave var(--md-duration-short3) var(--md-easing-emphasized-accelerate) forwards; }
+    .me:hover svg { transform: scale(1.08); }
+    @keyframes appear { from { opacity: 0; } }
+    @keyframes leave { to { opacity: 0; } }
     main { padding-block: 40px 56px; }
     footer { padding-block: 8px 20px; }
     .legal { display: flex; flex-wrap: wrap; gap: 0 20px; }
@@ -130,7 +144,6 @@ const CONTROLS = `
     [data-view="loading"] { min-height: 100vh; min-height: 100svh; }
     [data-view], [data-panel], [data-say], .swap {
       animation: appear var(--md-duration-short4) var(--md-easing-emphasized-decelerate); }
-    @keyframes appear { from { opacity: 0; } }
     /* change() in client/page.js: what goes fades out, what comes fades in after it, and what that moves glides. */
     main > *, .group, .group > *, .stack > *, footer { view-transition-name: match-element; }
     ::view-transition { pointer-events: none; }
@@ -249,19 +262,23 @@ const CONTROLS = `
 /**
  * A page. `path` is null for the one that answers a missing address. `scripts` holds the page's own script
  * and then every file that one loads, each as its address. `controls` is false for a page that is only read,
- * and `css` is what this page alone needs.
+ * `waits` for one that lacks nothing but the circle in its bar without its scripts, and `css` is what this page
+ * alone needs.
  */
 export function accountPage({
-  title, description, path, noindex = false, copy, theme, main, scripts = [], head = '', controls = true, css = '',
+  title, description, path, noindex = false, copy, theme, main, scripts = [], head = '', controls = true,
+  waits = controls, css = '',
 }) {
   const canonical = path === null ? null : `${copy.origin}${path}`;
   const hiddenFromSearch = noindex || copy.name === 'test';
   const [own, ...loaded] = scripts;
+  const stuck = own && waits;
+  const current = path === '/' ? ' aria-current="page"' : '';
   const lines = [
     hiddenFromSearch && '<meta name="robots" content="noindex" />',
     ...loaded.map((file) => `<link rel="modulepreload" href="${file}" />`),
     own && `<script type="module" src="${own}"></script>`,
-    own && '<noscript><style>#stuck { display: none; }</style></noscript>',
+    stuck && '<noscript><style>#stuck { display: none; }</style></noscript>',
     head,
   ].filter(Boolean);
   return standaloneShell({
@@ -279,9 +296,10 @@ export function accountPage({
     name: 'csarko.sh',
     nameHref: SITE,
     links: null,
+    barEnd: `<a class="me" id="me" href="/" aria-label="Your account" title="Your account"${current}></a>`,
     footer: FOOTER,
     main: `  <main id="top" class="wrap" tabindex="-1" data-copy="${copy.name}">
-${main}${own ? STUCK : ''}
+${main}${stuck ? STUCK : ''}
   </main>`,
   });
 }

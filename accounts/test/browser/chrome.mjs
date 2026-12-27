@@ -38,14 +38,16 @@ export const PATIENCE = 20_000;
 
 // The same on every computer, whatever it is set to.
 const DEFAULTS = {
-  width: 1280, height: 800, dark: false, language: 'en-US', zone: 'America/New_York', userAgent: null,
-  gpc: false, cookies: true, storage: true, scripts: true, first: null,
+  width: 1280, height: 800, dark: false, reducedMotion: false, language: 'en-US', zone: 'America/New_York',
+  userAgent: null, gpc: false, cookies: true, storage: true, scripts: true, first: null,
 };
 
 const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
   Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+  Escape: { key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 },
+  A: { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, text: 'a' },
 };
 
 // Scripts that run before a page's own, where an option asks for one.
@@ -288,12 +290,17 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
   };
   heard.set(sessionId, (method, params) => events[method]?.(params));
 
-  const { width, height, dark, language, zone, userAgent, gpc, cookies, storage, scripts, first } = options;
+  const { width, height, dark, reducedMotion, language, zone, userAgent, gpc, cookies, storage, scripts, first }
+    = options;
+  const media = [
+    { name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' },
+    { name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' },
+  ];
   const settings = [
     ['Page.enable'], ['Page.setLifecycleEventsEnabled', { enabled: true }], ['Runtime.enable'], ['Network.enable'],
     ['Log.enable'],
     ['Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }],
-    ['Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] }],
+    ['Emulation.setEmulatedMedia', { features: media }],
     ['Emulation.setUserAgentOverride', { userAgent, acceptLanguage: language }],
     ['Emulation.setLocaleOverride', { locale: language }],
     ['Emulation.setTimezoneOverride', { timezoneId: zone }],
@@ -347,16 +354,35 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       }
     },
 
-    /** Presses there with the mouse. `during` runs while its button is down. */
-    async click(selector, during) {
+    /**
+     * Presses there with the mouse. `during` runs while its button is down. `button` is which one, and `upOn`
+     * where the pointer is dragged before it is let go.
+     */
+    async click(selector, during, { button = 'left', upOn } = {}) {
       await front();
-      const { why, x, y } = await inPage(aim, selector);
-      if (why) throw new Error(`cannot click ${selector}: ${why}`);
-      const mouse = (type) => tell('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+      const place = async (of) => {
+        const { why, x, y } = await inPage(aim, of);
+        if (why) throw new Error(`cannot click ${of}: ${why}`);
+        return { x, y };
+      };
+      let where = await place(selector);
+      const mouse = (type) => tell('Input.dispatchMouseEvent', { type, ...where, button, clickCount: 1 });
       await mouse('mouseMoved');
       await mouse('mousePressed');
       await during?.();
+      if (upOn) {
+        where = await place(upOn);
+        await mouse('mouseMoved');
+      }
       await mouse('mouseReleased');
+    },
+
+    /** Touches there with a finger, for `ms` where it is held. */
+    async tap(selector, { ms } = {}) {
+      await front();
+      const { why, x, y } = await inPage(aim, selector);
+      if (why) throw new Error(`cannot tap ${selector}: ${why}`);
+      await tell('Input.synthesizeTapGesture', { x, y, duration: ms, gestureSourceType: 'touch' });
     },
 
     /** Presses a key. `during` runs while it is down, and is given what repeats it, as a key does that is held. */
@@ -399,6 +425,11 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
         format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 },
       });
       writeFileSync(file, Buffer.from(data, 'base64'));
+    },
+
+    /** Clears away from memory what nothing in the page holds any more. */
+    async collect() {
+      await tell('HeapProfiler.collectGarbage');
     },
 
     async cookies() {

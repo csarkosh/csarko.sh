@@ -210,6 +210,24 @@ test('where a script never comes, a page says after ten seconds what to do, and 
   }
 });
 
+test('a page that is only read lacks nothing without its script but the circle, and says nothing of it', async () => {
+  const broken = mkdtempSync(path.join(tmpdir(), 'accounts-broken-'));
+  await build(copyOf('local'), pathToFileURL(`${broken}/`));
+  rmSync(path.join(broken, 'public', 'local', 'client', 'bar.js'));
+  const without = await startLocal({ port: await freePort(), folder: broken });
+  try {
+    for (const pathname of ['/terms', '/privacy', '/refunds', '/404']) {
+      const tab = await chrome.open(`${without.origin}${pathname}`);
+      assert.equal(await tab.eval("document.querySelector('#stuck')"), null, pathname);
+      assert.equal(await tab.eval("getComputedStyle(document.querySelector('#me')).visibility"), 'hidden', pathname);
+      await tab.close();
+    }
+  } finally {
+    await without.close();
+    rmSync(broken, { recursive: true, force: true });
+  }
+});
+
 test('a script that does come takes that away, and without scripts it is never there', async () => {
   for (const pathname of ['/', '/signin', '/finish']) {
     for (const scripts of [true, false]) {

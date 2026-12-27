@@ -3,6 +3,7 @@
  * answers that ask for the same call once more get it.
  */
 
+import { showMark } from './bar.js';
 import { copy, rest } from './page.js';
 
 // Every call that a page makes.
@@ -70,6 +71,8 @@ export function call(path, body = {}, { patient = false } = {}) {
   last = turn.then(() => {
     waiting -= 1;
     answeredAt = performance.now();
+    // An answer may have changed the cookie of the mark.
+    showMark();
   });
   return turn;
 }

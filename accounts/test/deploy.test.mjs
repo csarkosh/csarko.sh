@@ -128,20 +128,22 @@ const READ_ONLY = ['.agents', 'donate', 'public'];
 // What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
 const BUILT = [
   '404.html', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/call.js', 'client/copies.js',
-  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/page.js', 'client/signin.js', 'client/start.js',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/bar.js', 'client/call.js',
+  'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/home.js', 'client/mark.js', 'client/page.js',
+  'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'privacy/index.html',
-  'refunds/index.html', 'signin/index.html', 'terms/index.html',
+  'refunds/index.html', 'signin/index.html', 'terms/index.html', 'v1/account.js',
 ];
 // The page for the first tries on phones, which live does not have.
 const TRY = ['try/index.html', 'try/try.js'];
 // The address Hosting serves each of them on, in the order deploy.sh asks for them.
 const ADDRESSES = [
   '404', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/call.js', 'client/copies.js',
-  'client/countries.js', 'client/finish.js', 'client/home.js', 'client/page.js', 'client/signin.js', 'client/start.js',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/bar.js', 'client/call.js',
+  'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/home.js', 'client/mark.js', 'client/page.js',
+  'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'privacy', 'refunds', 'signin', 'terms',
-  'try', 'try/try.js',
+  'try', 'try/try.js', 'v1/account.js',
 ];
 const unhashed = (name) => name.replace(/\.[0-9a-f]{8}\./, '.#.');
 
@@ -166,7 +168,7 @@ function tree(t, answers = {}, { pages, approved = answers.copy === 'live' } = {
   ]) {
     copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
   }
-  for (const name of ['pages', 'legal']) {
+  for (const name of ['pages', 'legal', 'script']) {
     cpSync(path.join(accounts, name), path.join(root, 'accounts', name), { recursive: true });
   }
   if (approved) approve(root);

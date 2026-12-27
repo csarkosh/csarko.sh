@@ -5,7 +5,7 @@
 
 import { call } from './call.js';
 import { isUsBrowser } from './countries.js';
-import { at, change, hasMark, named, onPress, opened, place, say, withTitle } from './page.js';
+import { at, change, isSignedIn, named, onPress, opened, place, say, withTitle } from './page.js';
 import { begin, keeps, readTrip } from './start.js';
 
 const WHY = ['cancelled', 'late', 'down', 'refused'];
@@ -32,7 +32,7 @@ const cookies = keeps();
 
 // A phone can ask for the way back twice. Then the second is late though the first has signed the person in.
 let signedIn = false;
-if (why === 'late' && hasMark()) {
+if (why === 'late' && isSignedIn()) {
   at('loading').hidden = false;
   opened();
   const { status, body } = await call('/api/me');
@@ -47,7 +47,7 @@ at('keep').checked = tabTrip ? tabTrip.keep : isUsBrowser(place);
 at('ways').hidden = inApp;
 at('elsewhere').hidden = !inApp;
 at('address').value = `${location.origin}${withTitle('/signin', 'title', { title, chapter })}`;
-at('here').hidden = !hasMark();
+at('here').hidden = !isSignedIn();
 at('here').querySelector('a').href = withTitle('/', 'back', { title, chapter });
 say('why', signedIn ? null : why);
 say('start-says', cookies ? null : 'cookies');

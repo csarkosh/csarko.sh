@@ -1,7 +1,8 @@
 # Accounts and sales: what a game or film has to do
 
 One account serves games.csarko.sh and films.csarko.sh. This is what a title does to use it.
-The real script does not exist yet. Build and test with the stand-in, `script/standin.js`.
+The real script, `script/account.js`, so far only draws the mark, and the rest is still to come. Build and test with the
+stand-in, `script/standin.js`, whose mark is a plain circle that cannot be pressed.
 
 Every title loads one small script. This is the whole agreement, and it can be handed to the people or
 sessions building each title, together with a stand-in script that only fakes the answers.
@@ -36,6 +37,17 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 | `a.signIn(title, { chapter, host, changed })` | The same, for "Already bought it?" |
 | `a.note(title, chapter)` | Says a chapter was reached, or `"finished"` at the end. Does nothing unless the person's record is on |
 
+- A press on the mark is not passed on to the title's listeners for `click`, `pointerdown`, `mousedown`, `touchstart`
+  and `touchend`, nor for `keydown` and `keypress` of Enter and Space. `pointerup`, `mouseup` and `keyup` are passed
+  on, and a listener in the capture phase on `window` or `document` hears every press. It leaves the title's focus
+  where it was.
+- The mark takes the text colour of its slot. On the slot, `--acct-ink` gives it a colour of its own, and
+  `--acct-ground` a disc behind it, for a busy picture. Hide the slot with `display`, `visibility` or `inert`, not with
+  `opacity` alone: a mark that had the keyboard would keep it, and the title would not hear Space and Enter. In a frame,
+  and in an app built on Electron, the script draws and notes nothing.
+- The mark is one `<button>` in an open shadow root. A press by controller may open no tab, because the browser does not
+  count it as a click, and the title is not told. In a menu for controllers, say that it needs a click, a tap or a key,
+  or leave it out.
 - `buy` and `signIn` answer `"tab"` when a new tab opened, `"here"` when this page is about to leave, and
   `"blocked"` when the browser did not count the press as a click, which can happen with a controller. The
   title shows its "Paused" screen for `"tab"`, and "Click, tap or press Enter to continue" for `"blocked"`.

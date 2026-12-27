@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A title, for tests</title>
+<link rel="icon" href="data:,">
+<style>
+  body { margin: 0; min-height: 100vh; background: #05060a; color: #d8dbe6; font: 16px/1.5 system-ui, sans-serif; }
+  h1 { margin: 0; padding: 40vh 16px 0; text-align: center; font-size: 2rem; letter-spacing: 0.2em; }
+  #slot { position: fixed; top: 8px; right: 8px; width: 44px; height: 44px; }
+</style>
+<h1>A TITLE</h1>
+<div id="slot"></div>
+<script type="module">
+  // As a title does: from the accounts host, beside the page. The test reaches it as window.account.
+  const accounts = location.origin.replace('//games.', '//accounts.').replace('//films.', '//accounts.');
+  window.account = await import(`${accounts}/v1/account.js`);
+  window.account.mark('dayhike', document.querySelector('#slot'));
+</script>
