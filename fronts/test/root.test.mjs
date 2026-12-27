@@ -1,0 +1,62 @@
+// The root of games.csarko.sh: the files the build puts there, and the rules the engine's site tool ships
+// with them. The site is shared with the games, so a rule for every address must change nothing of theirs.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { themeBlocks } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { copyOf } from '../../accounts/copies.mjs';
+import { build } from '../build.mjs';
+import { strayPage } from '../stray.mjs';
+
+const json = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+const out = mkdtempSync(path.join(tmpdir(), 'fronts-root-'));
+const games = path.join(out, 'public/games');
+const read = (name) => readFileSync(path.join(games, name), 'utf8');
+
+before(() => build('games', copyOf('live'), pathToFileURL(`${out}/`)));
+after(() => rmSync(out, { recursive: true, force: true }));
+
+test('the root holds the page, the page for unknown addresses, robots.txt and the icons, and no sitemap', () => {
+  const rootFiles = readdirSync(games, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+  assert.deepEqual(rootFiles, ['apple-touch-icon.png', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'index.html', 'robots.txt', 'stray.html']);
+  assert.equal(read('index.html'), read('home/index.html'));
+});
+
+test('robots.txt leads to Day Hike\'s sitemap', () => {
+  assert.equal(read('robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: https://games.csarko.sh/dayhike/sitemap.xml\n');
+});
+
+test('stray.html is the forwarding page in the site\'s colours', () => {
+  const theme = themeBlocks(readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8'));
+  assert.equal(read('stray.html'), strayPage(theme));
+});
+
+const rules = () => json('../site.rules.json');
+const headersOf = (source) => rules().headers.find((rule) => rule.source === source)?.headers;
+
+test('the rules redirect nothing, and give every unknown address the stray page', () => {
+  assert.equal(rules().redirects, undefined);
+  assert.deepEqual(rules().rewrites, [{ source: '**', destination: '/stray.html' }]);
+});
+
+test('a rule for every address only keeps it from being cached, and the rest name the page\'s own', () => {
+  assert.deepEqual(rules().headers.map((rule) => rule.source), ['**', '/', '/home/**', '/home/assets/**']);
+  assert.deepEqual(headersOf('**'), [{ key: 'Cache-Control', value: 'no-cache' }]);
+});
+
+test('the page has the headers of films., and may also send its visits to csarko.sh', () => {
+  const films = json('../../firebase.json').hosting.find((entry) => entry.site === 'csarko-sh-films');
+  const reach = "connect-src 'self' https://accounts.csarko.sh";
+  const expected = films.headers.find((rule) => rule.source === '**').headers.map(({ key, value }) =>
+    ({ key, value: key === 'Content-Security-Policy' ? value.replace(`${reach};`, `${reach} https://csarko.sh;`) : value }));
+  assert.ok(expected.some(({ value }) => value.includes(`${reach} https://csarko.sh;`)));
+  assert.deepEqual(headersOf('/'), expected);
+  assert.deepEqual(headersOf('/home/**'), expected);
+});
+
+test('the files with a hash in their name are kept for a year', () => {
+  assert.deepEqual(headersOf('/home/assets/**'), [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]);
+});

@@ -6,8 +6,9 @@
  *
  * The cards come from docs/games and docs/films, what a title costs from accounts/titles.mjs, and the
  * pictures, fonts, colours, icons and visit scripts from the site's own public/ folder, as it is committed
- * (generate-assets.sh). The games have the root of their host, so their page and all its files but the icons
- * stand under /home/.
+ * (generate-assets.sh). The page of games. and all its files but the icons stand under /home/, since that
+ * host is shared with the games themselves. Its root gets a copy of the page, the page for unknown addresses
+ * (stray.mjs) and robots.txt.
  */
 
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,10 +17,14 @@ import { loadFilm, loadGame, siteHead, sortProjects } from '../.agents/skills/si
 import { copyOf } from '../accounts/copies.mjs';
 import { titleOf } from '../accounts/titles.mjs';
 import { frontPage, PAGES } from './page.mjs';
+import { strayPage } from './stray.mjs';
 
 const from = (file) => new URL(file, import.meta.url);
 const SITE_PUBLIC = from('../public/');
 const ICONS = ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png'];
+// The robots.txt of games. names Day Hike's sitemap. The root has no sitemap.xml of its own: admin would
+// judge every path visited on the host against it, those of the games among them.
+const ROBOTS = 'User-agent: *\nAllow: /\n\nSitemap: https://games.csarko.sh/dayhike/sitemap.xml\n';
 // Where front.js holds the address of the copy's account.js.
 const ACCOUNT_PLACE = '__ACCOUNT_JS__';
 
@@ -115,6 +120,11 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   writeFileSync(new URL(`${under}front.js`, folder), script);
   // The 404 page names the site's fonts where the films page has them.
   if (notFound) writeFileSync(new URL('404.html', folder), notFound);
+  if (which === 'games') {
+    writeFileSync(new URL('index.html', folder), html);
+    writeFileSync(new URL('stray.html', folder), strayPage(site.theme));
+    writeFileSync(new URL('robots.txt', folder), ROBOTS);
+  }
   for (const name of new Set([...site.fontFiles, ...files, visits, vitals])) {
     copyFileSync(new URL(`assets/${name}`, SITE_PUBLIC), new URL(`${under}assets/${name}`, folder));
   }
