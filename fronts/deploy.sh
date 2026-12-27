@@ -36,6 +36,8 @@ while [[ $# -gt 0 ]]; do
     *) usage ;;
   esac
 done
+# Hosting's live channel is called "live", and the tool and this script would take it for a preview.
+[[ $CHANNEL != live ]] || die "--channel live is the live site: leave --channel out to publish it"
 command -v node >/dev/null || die "node not found"
 
 if [[ $WHICH == films ]]; then

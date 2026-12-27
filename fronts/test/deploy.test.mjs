@@ -2,7 +2,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,12 +32,16 @@ test(`an engine checkout without commit ${COMMIT} is refused before anything is 
   assert.ok(!existsSync(calls), 'no tool that builds or publishes ran');
 });
 
-const FRONTS = path.dirname(SCRIPT);
+// A copy of fronts/ beside links to what it reads: a run builds into it and empties its .site-tool, and in the
+// worktree itself that would pull both from under a real deploy.
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const FRONTS = path.join(folder, 'repo/fronts');
+cpSync(path.join(ROOT, 'fronts'), FRONTS, { recursive: true, filter: (file) => !/fronts\/(public|\.site-tool)$/.test(file) });
+for (const name of ['.agents', 'accounts', 'docs', 'public', 'firebase.json']) symlinkSync(path.join(ROOT, name), path.join(folder, 'repo', name));
 
 /**
  * Runs deploy.sh with stand-ins that let it through to the end. git hands over a made-up site tool, node is
  * the real one for build.mjs and only notes what the tool was given, and curl serves the files just built.
- * The build and the tool's folder are written where a real run writes them, both ignored by git.
  */
 function deploy(name, args) {
   const at = path.join(folder, name);
@@ -69,13 +73,12 @@ done`);
 echo "$url" >> "${at}/curl"
 file="\${url#https://*/}"
 cat "${FRONTS}/public/$WHICH/\${file:-index.html}"`);
-  const run = spawnSync('bash', [SCRIPT, ...args], {
+  const run = spawnSync('bash', [path.join(FRONTS, 'deploy.sh'), ...args], {
     encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: at, ENGINE: path.join(at, 'engine'), WHICH: args[0] },
   });
   const lines = (file) => (existsSync(path.join(at, file)) ? readFileSync(path.join(at, file), 'utf8').trim().split('\n') : []);
   return { ...run, tool: lines('tool-args'), rootFiles: lines('root-files'), asked: lines('curl') };
 }
-after(() => rmSync(path.join(FRONTS, '.site-tool'), { recursive: true, force: true }));
 
 test('the site tool is told of a dry run and of a channel, and only a plain run goes on to prove the live site', () => {
   const always = ['fronts/.site-tool/tools/site/deploy.mjs', '--project', 'fps-csarko', '--site', 'fps-csarko', '--path', '/home',
@@ -88,6 +91,12 @@ test('the site tool is told of a dry run and of a channel, and only a plain run 
       ['apple-touch-icon.png', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'index.html', 'robots.txt', 'stray.html'], name);
     assert.equal(run.asked.length > 0, name === 'plain', `${name}: ${run.asked}`);
   }
+});
+
+test('a channel named live is refused: it would publish the live site and prove nothing', () => {
+  const run = deploy('live', ['games', '--channel', 'live']);
+  assert.notEqual(run.status, 0, run.stdout);
+  assert.deepEqual(run.tool, [], 'the site tool was not run');
 });
 
 test('a deploy of films. proves its page, script, robots.txt and sitemap on both addresses', () => {
