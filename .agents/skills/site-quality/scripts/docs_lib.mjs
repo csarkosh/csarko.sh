@@ -1818,8 +1818,7 @@ ${FOOTER}`;
  *
  * What another host may ask for besides, each without any effect unless it is used:
  *   nameHref   where the name in the bar leads, if not to the page's own address
- *   logo       { light, dark }, a square picture's addresses for the two themes: drawn at 32 px in the
- *              place of the name, which it then says
+ *   logo       a square picture's address: drawn at 32 px in the place of the name, which it then says
  *   links      null for a bar without the list; true as a link's fifth value marks the page itself
  *   barEnd     HTML that stands last in the bar
  *   footer     HTML in place of the two lines of the footer
@@ -1834,8 +1833,7 @@ export function standaloneShell({ title, ogTitle, description, canonical, ogType
   <a class="skip-link" href="#top">Skip to content</a>
   <header class="app-bar">
     <div class="wrap">
-      <a class="app-name" href="${escapeHtml(nameHref ?? canonical)}">${logo === null ? escapeHtml(name)
-    : `<picture><source media="(prefers-color-scheme: dark)" srcset="${escapeHtml(logo.dark)}" /><img src="${escapeHtml(logo.light)}" alt="${escapeHtml(name)}" width="32" height="32" /></picture>`}</a>
+      <a class="app-name" href="${escapeHtml(nameHref ?? canonical)}">${logo === null ? escapeHtml(name) : `<img src="${escapeHtml(logo)}" alt="${escapeHtml(name)}" width="32" height="32" />`}</a>
 ${links === null ? '' : `      <ul>
 ${bar}
       </ul>\n`}${barEnd === '' ? '' : `      ${barEnd}\n`}    </div>

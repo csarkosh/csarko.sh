@@ -796,8 +796,8 @@ test('standaloneShell: each option arrives where it should, and nowhere else', (
     return lines(standaloneShell({ ...SHELL, ...options })).filter((line) => !before.includes(line));
   };
   assert.deepEqual(added({ nameHref: 'https://csarko.sh/' }), ['<a class="app-name" href="https://csarko.sh/">x</a>']);
-  assert.deepEqual(added({ name: 'x & y', logo: { light: '/a.svg', dark: '/b.svg' } }).slice(0, 1),
-    ['<a class="app-name" href="https://donate.csarko.sh/x"><picture><source media="(prefers-color-scheme: dark)" srcset="/b.svg" /><img src="/a.svg" alt="x &amp; y" width="32" height="32" /></picture></a>'],
+  assert.deepEqual(added({ name: 'x & y', logo: '/a.svg' }).slice(0, 1),
+    ['<a class="app-name" href="https://donate.csarko.sh/x"><img src="/a.svg" alt="x &amp; y" width="32" height="32" /></a>'],
     'a picture in the place of the name, which is what it says');
   assert.deepEqual(added({ links: [['Download', '#setup'], ['Here', '/here', false, '', true]] }),
     ['<li><a href="/here" aria-current="page">Here</a></li>'], 'the link to the page itself');

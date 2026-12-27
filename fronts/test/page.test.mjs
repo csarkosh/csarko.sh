@@ -201,21 +201,19 @@ test('each page has its heading and lead, and a bar with the logo, both pages, i
     assert.ok(html.includes(`<p class="lead">${lead}</p>`), which);
     const bar = /<header class="app-bar">[\s\S]*?<\/header>/.exec(html)[0];
     // The logo's words are its alt. Both pages carry the same links in the same order, so a link stays where it is.
-    assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"([^>]*)>(?:<picture>.*?<img [^>]*alt="([^"]*)"[^>]*><\/picture>|([^<]*))<\/a>/g)]
+    assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"([^>]*)>(?:<img [^>]*alt="([^"]*)"[^>]*>|([^<]*))<\/a>/g)]
       .map(([, href, more, alt, text]) => [alt ?? text, href, more.trim()]), [
       ['csarko.sh', 'https://csarko.sh/', ''],
       ['Games', `${games}/`, which === 'games' ? 'aria-current="page"' : ''],
       ['Films', `${films}/`, which === 'films' ? 'aria-current="page"' : ''],
     ], which);
-    // The dark theme has the site's logo with its two colours in each other's place.
-    const dark = `${which === 'games' ? 'home/' : ''}logo-dark.svg`;
-    assert.ok(bar.includes(`<picture><source media="(prefers-color-scheme: dark)" srcset="/${dark}" />`
-      + '<img src="/favicon.svg" alt="csarko.sh" width="32" height="32" /></picture>'), which);
+    // The site's logo with its two colours in each other's place.
+    const logo = `${which === 'games' ? 'home/' : ''}logo.svg`;
+    assert.ok(bar.includes(`<img src="/${logo}" alt="csarko.sh" width="32" height="32" />`), which);
     const [tile, letters] = [/<rect [^>]*fill="([^"]*)"/, /<text [^>]*fill="([^"]*)"/];
-    const [day, night] = ['favicon.svg', dark].map((file) => readFileSync(path.join(site(which), file), 'utf8'));
-    assert.deepEqual([tile.exec(night)[1], letters.exec(night)[1]], ['#7dd3c0', '#0a0b0e'], which);
-    assert.deepEqual([tile.exec(day)[1], letters.exec(day)[1]], ['#0a0b0e', '#7dd3c0'], which);
-    assert.equal(night.replace(/#\w{6}/g, ''), day.replace(/#\w{6}/g, ''), `${which}: nothing else differs`);
+    const [favicon, own] = ['favicon.svg', logo].map((file) => readFileSync(path.join(site(which), file), 'utf8'));
+    assert.deepEqual([tile.exec(own)[1], letters.exec(own)[1]], ['#7dd3c0', '#0a0b0e'], which);
+    assert.equal(own.replace(/#\w{6}/g, ''), favicon.replace(/#\w{6}/g, ''), `${which}: nothing else differs`);
     assert.ok(bar.includes(`<span class="mark" id="mark" data-title="${which}"></span>`), which);
   }
 });

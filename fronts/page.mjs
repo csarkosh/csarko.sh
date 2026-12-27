@@ -105,7 +105,7 @@ export function frontPage(which, { projects, copy, theme, pictures, analytics = 
     theme,
     name: 'csarko.sh',
     nameHref: SITE,
-    logo: { light: '/favicon.svg', dark: `${own}logo-dark.svg` },
+    logo: `${own}logo.svg`,
     links: Object.entries(PAGES).map(([page, { name }]) => [name, `${copy[page]}/`, false, '', page === which]),
     barEnd: `<span class="mark" id="mark" data-title="${which}"></span>`,
     footer: `<nav class="legal" aria-label="Legal and support">
