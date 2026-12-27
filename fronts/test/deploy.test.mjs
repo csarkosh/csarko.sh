@@ -2,7 +2,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,4 +30,69 @@ test(`an engine checkout without commit ${COMMIT} is refused before anything is 
   assert.notEqual(run.status, 0);
   assert.ok(run.stderr.includes(COMMIT), run.stderr);
   assert.ok(!existsSync(calls), 'no tool that builds or publishes ran');
+});
+
+const FRONTS = path.dirname(SCRIPT);
+
+/**
+ * Runs deploy.sh with stand-ins that let it through to the end. git hands over a made-up site tool, node is
+ * the real one for build.mjs and only notes what the tool was given, and curl serves the files just built.
+ * The build and the tool's folder are written where a real run writes them, both ignored by git.
+ */
+function deploy(name, args) {
+  const at = path.join(folder, name);
+  const bin = path.join(at, 'bin');
+  mkdirSync(path.join(at, 'engine/tools/site'), { recursive: true });
+  mkdirSync(bin);
+  writeFileSync(path.join(at, 'engine/tools/site/deploy.mjs'), '');
+  assert.equal(spawnSync('tar', ['-cf', path.join(at, 'tool.tar'), '-C', path.join(at, 'engine'), 'tools']).status, 0);
+  const stub = (tool, script) => {
+    writeFileSync(path.join(bin, tool), `#!/bin/sh\n${script}\n`);
+    chmodSync(path.join(bin, tool), 0o755);
+  };
+  stub('git', `case "$3" in cat-file) exit 0 ;; archive) cat "${at}/tool.tar" ;; *) exit 1 ;; esac`);
+  stub('gcloud', 'exit 1');
+  stub('npx', `echo "$*" >> "${at}/npx"`);
+  stub('terraform', `case "$*" in
+  *gcp_project_id) echo made-up-project ;;
+  *films_hosting_site_id) echo csarko-sh-films ;;
+  *films_hosting_default_url) echo https://default.example.com ;;
+  *films_site_url) echo https://films.example.com ;;
+esac`);
+  stub('node', `[ "$1" = fronts/build.mjs ] && exec "${process.execPath}" "$@"
+printf '%s\\n' "$@" > "${at}/tool-args"
+while [ $# -gt 0 ]; do
+  [ "$1" = --root-dir ] && ls -A "$2" > "${at}/root-files"
+  shift
+done`);
+  stub('curl', `for url; do :; done
+echo "$url" >> "${at}/curl"
+file="\${url#https://*/}"
+cat "${FRONTS}/public/$WHICH/\${file:-index.html}"`);
+  const run = spawnSync('bash', [SCRIPT, ...args], {
+    encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: at, ENGINE: path.join(at, 'engine'), WHICH: args[0] },
+  });
+  const lines = (file) => (existsSync(path.join(at, file)) ? readFileSync(path.join(at, file), 'utf8').trim().split('\n') : []);
+  return { ...run, tool: lines('tool-args'), rootFiles: lines('root-files'), asked: lines('curl') };
+}
+after(() => rmSync(path.join(FRONTS, '.site-tool'), { recursive: true, force: true }));
+
+test('the site tool is told of a dry run and of a channel, and only a plain run goes on to prove the live site', () => {
+  const always = ['fronts/.site-tool/tools/site/deploy.mjs', '--project', 'fps-csarko', '--site', 'fps-csarko', '--path', '/home',
+    '--dir', 'fronts/public/games/home', '--root-dir', 'fronts/.site-tool/root', '--rules', 'fronts/site.rules.json'];
+  for (const [name, args, more] of [['dry', ['--dry-run'], ['--dry-run']], ['channel', ['--channel', 'x'], ['--channel', 'x']], ['plain', [], []]]) {
+    const run = deploy(name, ['games', ...args]);
+    assert.equal(run.status, 0, `${name}: ${run.stdout}${run.stderr}`);
+    assert.deepEqual(run.tool, [...always, ...more], name);
+    assert.deepEqual(run.rootFiles.sort(),
+      ['apple-touch-icon.png', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'index.html', 'robots.txt', 'stray.html'], name);
+    assert.equal(run.asked.length > 0, name === 'plain', `${name}: ${run.asked}`);
+  }
+});
+
+test('a deploy of films. proves its page, script, robots.txt and sitemap on both addresses', () => {
+  const run = deploy('films', ['films']);
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  assert.deepEqual(run.asked, ['default', 'films'].flatMap((host) =>
+    ['/', '/front.js', '/robots.txt', '/sitemap.xml'].map((file) => `https://${host}.example.com${file}`)));
 });

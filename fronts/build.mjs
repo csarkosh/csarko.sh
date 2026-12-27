@@ -8,12 +8,12 @@
  * pictures, fonts, colours, icons and visit scripts from the site's own public/ folder, as it is committed
  * (generate-assets.sh). The page of games. and all its files but the icons stand under /home/, since that
  * host is shared with the games themselves. Its root gets a copy of the page, the page for unknown addresses
- * (stray.mjs) and robots.txt.
+ * (stray.mjs) and robots.txt. films. has a robots.txt and a sitemap.xml.
  */
 
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { loadFilm, loadGame, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { escapeHtml, loadFilm, loadGame, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../accounts/copies.mjs';
 import { titleOf } from '../accounts/titles.mjs';
 import { frontPage, PAGES } from './page.mjs';
@@ -25,6 +25,16 @@ const ICONS = ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-i
 // The robots.txt of games. names Day Hike's sitemap. The root has no sitemap.xml of its own: admin would
 // judge every path visited on the host against it, those of the games among them.
 const ROBOTS = 'User-agent: *\nAllow: /\n\nSitemap: https://games.csarko.sh/dayhike/sitemap.xml\n';
+// films. has a sitemap of its one page, since csarko.sh's admin checks the paths visited on a host
+// against that host's sitemap. Both files name the copy's own address.
+const filmsRobots = (url) => `User-agent: *\nAllow: /\n\nSitemap: ${url}/sitemap.xml\n`;
+const filmsSitemap = (url) => `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${url}/</loc>
+  </url>
+</urlset>
+`;
 // Where front.js holds the address of the copy's account.js.
 const ACCOUNT_PLACE = '__ACCOUNT_JS__';
 
@@ -36,14 +46,29 @@ const BUILDS = {
   films: { load: loadFilm, under: '', beacon: '/v', marker: 'film-poster' },
 };
 
+// What is wrong with the title a project names, or nothing. A game without its own title would show "Free"
+// whatever it costs. A film may name none: it costs nothing.
+function titleProblem({ kind, account, play }, copy) {
+  if (account === undefined) {
+    return kind === 'game' ? 'a game names its title: add "account: <id>", an id of accounts/titles.mjs' : null;
+  }
+  const title = titleOf(account, copy.name);
+  if (!title) return `account "${account}" names no title of the ${copy.name} copy in accounts/titles.mjs`;
+  if (title.kind !== kind) return `account "${account}" names a title that is a ${title.kind}, not a ${kind}`;
+  // Only the paths: a game may still be played at an older address of the same host.
+  if (play && new URL(play).pathname !== title.path) {
+    return `play is at ${new URL(play).pathname}, but the title "${account}" is at ${title.path}`;
+  }
+  return null;
+}
+
 /** The projects of `which`, in their order, from the folder of its kind in `docs`. */
 function loadProjects(which, copy, docs) {
   const dir = new URL(`${which}/`, docs);
   return sortProjects(readdirSync(dir).filter((name) => name.endsWith('.md')).map((name) => {
     const project = BUILDS[which].load(name, readFileSync(new URL(name, dir), 'utf8'));
-    if (project.account !== undefined && !titleOf(project.account, copy.name)) {
-      throw new Error(`docs/${which}/${name}: account "${project.account}" names no title of the ${copy.name} copy in accounts/titles.mjs`);
-    }
+    const problem = titleProblem(project, copy);
+    if (problem) throw new Error(`docs/${which}/${name}: ${problem}`);
     return project;
   }));
 }
@@ -62,6 +87,10 @@ function pictures(which, projects, assets) {
     if (kind === 'game' && !alt) continue;
     const block = new RegExp(`<!-- generated:${marker}:${slug} -->\\s*(<picture[\\s\\S]*?</picture>)\\s*<!-- /generated:${marker}:${slug} -->`).exec(html);
     if (!block) throw new Error(`public/projects/index.html has no finished picture of ${slug} (run generate-assets.sh)`);
+    // Else a card would keep the old words after its file's changed.
+    if (/<img\b[^>]*?\salt="([^"]*)"/.exec(block[1])?.[1] !== escapeHtml(alt)) {
+      throw new Error(`public/projects/index.html has another alt for the picture of ${slug} than its file (run generate-assets.sh)`);
+    }
     found.set(slug, block[1].replace(/(?<=["\s])\/assets\/([\w.-]+)/g, (_, name) => {
       files.add(name);
       return `${assets}${name}`;
@@ -131,6 +160,10 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   writeFileSync(new URL(`${under}logo.svg`, folder), logo);
   // The 404 page names the site's fonts where the films page has them.
   if (notFound) writeFileSync(new URL('404.html', folder), notFound);
+  if (which === 'films') {
+    writeFileSync(new URL('robots.txt', folder), filmsRobots(copy.films));
+    writeFileSync(new URL('sitemap.xml', folder), filmsSitemap(copy.films));
+  }
   if (which === 'games') {
     writeFileSync(new URL('index.html', folder), html);
     writeFileSync(new URL('stray.html', folder), strayPage(site.theme));

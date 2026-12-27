@@ -124,16 +124,17 @@ serves_local() { # serves_local <base url> <path> <local file>
   [[ "$got" == "$want" ]]
 }
 PROVE=("$OUT/index.html" "$OUT${UNDER}front.js")
-[[ $WHICH == films ]] || PROVE+=("$OUT/robots.txt")
+PROVE+=("$OUT/robots.txt")
+[[ $WHICH == games ]] || PROVE+=("$OUT/sitemap.xml")
 verify() {
-  local url="$1" file rel path i
+  local url="$1" file rel path
   for file in "${PROVE[@]}"; do
     rel="${file#"$OUT"/}"
     case "$rel" in
       index.html) path="/" ;;
       *) path="/$rel" ;;
     esac
-    for i in 1 2 3 4 5 6; do
+    for _ in 1 2 3 4 5 6; do
       if serves_local "$url" "$path" "$file"; then echo "✓ $url$path serves $file"; continue 2; fi
       sleep 5
     done

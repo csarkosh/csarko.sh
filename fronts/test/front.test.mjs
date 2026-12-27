@@ -41,7 +41,7 @@ async function start(name, origin) {
 before(async () => {
   for (const kind of Object.keys(PAGES)) cpSync(new URL(`${kind}/`, DOCS), new URL(`${kind}/`, docs), { recursive: true });
   writeFileSync(new URL(`games/${MADE_UP}.md`, docs),
-    '---\ndescription: A made-up game, with a description long enough to pass the seventy characters.\nstatus: in-development\ntags: TypeScript\n---\n# A game\n\nText.\n');
+    '---\ndescription: A made-up game, with a description long enough to pass the seventy characters.\nstatus: in-development\ntags: TypeScript\naccount: dayhike\n---\n# A game\n\nText.\n');
   const port = await freePort();
   for (const host of ['127.0.0.1', '::1']) {
     const server = createServer((req, res) => {

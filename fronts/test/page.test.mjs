@@ -96,8 +96,8 @@ test('a game may have no link or no picture yet, and one still in development sa
     writeFileSync(path.join(docs, 'games', `${slug}.md`), text);
     return loadGame(`${slug}.md`, text);
   };
-  const coming = made('a-coming-game', 'in-development');
-  const bare = made('a-bare-game', 'playable', 'play: https://games.csarko.sh/bare/\n');
+  const coming = made('a-coming-game', 'in-development', 'account: dayhike\n');
+  const bare = made('a-bare-game', 'playable', 'play: https://games.csarko.sh/dayhike/\naccount: dayhike\n');
   await build('games', copyOf('live'), folder('new'), pathToFileURL(`${docs}/`));
   const html = page('games', 'new');
   for (const project of [coming, bare]) assertCard(html, 'games', project);
@@ -144,6 +144,68 @@ test('an account key that names no title stops the build and names the file', as
   await assert.rejects(build('games', copyOf('live'), folder('bad'), pathToFileURL(`${docs}/`)),
     /^Error: docs\/games\/a-game\.md: account "nosuchtitle" names no title/);
   assert.ok(!existsSync(site('games', 'bad')), 'nothing is written');
+});
+
+// A docs folder of the test's own with one made-up project in it.
+function madeDocs(name, kind, slug, more) {
+  const docs = path.join(out, name);
+  mkdirSync(path.join(docs, kind), { recursive: true });
+  const about = 'description: A made-up project, with a description long enough to pass the seventy characters.\n';
+  const fields = kind === 'games' ? 'status: playable\ntags: TypeScript\n'
+    : 'watch: https://www.youtube.com/shorts/C1XsDuJE4MQ\nreleased: 2026-10-29\nruntime: 0:56\nalt: A made-up poster.\ntags: Horror\nmodel: Video model: Veo 3.1\n';
+  writeFileSync(path.join(docs, kind, `${slug}.md`), `---\n${about}${fields}${more}---\n# A project\n\nText.\n`);
+  return pathToFileURL(`${docs}/`);
+}
+
+test('a game that does not name its own title stops the build and names the file', async () => {
+  const cases = [
+    ['no-account', 'games', '', /^Error: docs\/games\/a-project\.md: .*add "account: <id>"/],
+    ['film-title', 'games', 'account: films\n', /^Error: docs\/games\/a-project\.md: account "films" .*front, not a game/],
+    ['game-title', 'films', 'account: dayhike\n', /^Error: docs\/films\/a-project\.md: account "dayhike" .*game, not a film/],
+    ['other-path', 'games', 'play: https://games.csarko.sh/downbelow/\naccount: dayhike\n',
+      /^Error: docs\/games\/a-project\.md: play is at \/downbelow\/, but .*"dayhike".* \/dayhike\//],
+  ];
+  for (const [name, kind, more, message] of cases) {
+    const docs = madeDocs(name, kind, 'a-project', more);
+    await assert.rejects(build(kind, copyOf('live'), folder(name), docs), message, name);
+    assert.ok(!existsSync(site(kind, name)), `${name}: nothing is written`);
+  }
+  // Only the paths are compared (a game may still name an old host), and a film needs no title.
+  await build('games', copyOf('live'), folder('old-host'),
+    madeDocs('old-host-docs', 'games', 'a-project', 'play: https://game.csarko.sh/dayhike/\naccount: dayhike\n'));
+  // The poster's words are the real film's, or the picture check would stop this build.
+  const real = readFileSync(path.join(ROOT, 'docs/films/the-last-trail.md'), 'utf8');
+  const docs = path.join(out, 'free-film-docs', 'films');
+  mkdirSync(docs, { recursive: true });
+  writeFileSync(path.join(docs, 'the-last-trail.md'), real);
+  await build('films', copyOf('live'), folder('free-film'), pathToFileURL(`${path.dirname(docs)}/`));
+  assert.ok(cardOf(page('films', 'free-film'), 'the-last-trail').includes('<p class="price">Free</p>'));
+});
+
+test('a picture whose words are not the file\'s stops the build', async () => {
+  const docs = madeDocs('stale-alt', 'games', 'day-hike', 'account: dayhike\nalt: Other words than the picture has\n');
+  await assert.rejects(build('games', copyOf('live'), folder('stale'), docs), /alt.*day-hike.*generate-assets\.sh|day-hike.*alt.*generate-assets\.sh/);
+  assert.ok(!existsSync(site('games', 'stale')), 'nothing is written');
+});
+
+test('a title\'s price reaches its card where it is on sale', async () => {
+  const docs = madeDocs('paid', 'games', 'a-project', 'play: https://games.csarko.sh/noisefloor/\naccount: noisefloor\n');
+  for (const [copy, line] of [['local', 'Free to start, $3.99 for all of it'], ['live', 'Free']]) {
+    await build('games', copyOf(copy), folder(`paid-${copy}`), docs);
+    assert.ok(cardOf(page('games', `paid-${copy}`), 'a-project').includes(`<p class="price">${line}</p>`), copy);
+  }
+});
+
+// csarko.sh's admin checks the paths visited on a host against that host's sitemap.
+test('films. has a robots.txt and a sitemap of its one page, at its copy\'s address', async () => {
+  await build('films', copyOf('local'), folder('local'));
+  for (const copy of ['live', 'local']) {
+    const { films } = copyOf(copy);
+    assert.equal(file('films', 'robots.txt', copy), `User-agent: *\nAllow: /\n\nSitemap: ${films}/sitemap.xml\n`, copy);
+    assert.equal(file('films', 'sitemap.xml', copy),
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${films}/</loc>\n  </url>\n</urlset>\n`, copy);
+    assert.ok(page('films', copy).includes(`<link rel="canonical" href="${films}/"`), copy);
+  }
 });
 
 test('both pages are canonical at their own root, /home/index.html included', () => {

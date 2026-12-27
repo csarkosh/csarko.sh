@@ -36,6 +36,9 @@ test('stray.html is the forwarding page in the site\'s colours', () => {
 
 const rules = () => json('../site.rules.json');
 const headersOf = (source) => rules().headers.find((rule) => rule.source === source)?.headers;
+// The page's second address. The site tool reads a glob that starts with a name as that path's own and
+// refuses it, so it is a regex.
+const INDEX = '^/index\\.html$';
 
 test('the rules redirect nothing, and give every unknown address the stray page', () => {
   assert.equal(rules().redirects, undefined);
@@ -43,7 +46,7 @@ test('the rules redirect nothing, and give every unknown address the stray page'
 });
 
 test('a rule for every address only keeps it from being cached, and the rest name the page\'s own', () => {
-  assert.deepEqual(rules().headers.map((rule) => rule.source), ['**', '/', '/home/**', '/home/assets/**']);
+  assert.deepEqual(rules().headers.map((rule) => rule.source ?? rule.regex), ['**', '/', INDEX, '/home/**', '/home/assets/**']);
   assert.deepEqual(headersOf('**'), [{ key: 'Cache-Control', value: 'no-cache' }]);
 });
 
@@ -55,6 +58,14 @@ test('the page has the headers of films., and may also send its visits to csarko
   assert.ok(expected.some(({ value }) => value.includes(`${reach} https://csarko.sh;`)));
   assert.deepEqual(headersOf('/'), expected);
   assert.deepEqual(headersOf('/home/**'), expected);
+});
+
+test('/index.html answers with the headers of /, and no other address takes that rule', () => {
+  const rule = rules().headers.find(({ regex }) => regex === INDEX);
+  assert.deepEqual(rule?.headers, headersOf('/'));
+  const answers = ['/index.html', '/', '/stray.html', '/indexXhtml', '/home/index.html', '/dayhike/index.html']
+    .filter((address) => new RegExp(rule.regex).test(address));
+  assert.deepEqual(answers, ['/index.html']);
 });
 
 test('the files with a hash in their name are kept for a year', () => {
