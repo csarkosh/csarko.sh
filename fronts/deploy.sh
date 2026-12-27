@@ -125,7 +125,7 @@ serves_local() { # serves_local <base url> <path> <local file>
   got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' "$1$2" | shasum -a 256 | cut -d' ' -f1)" || return 1
   [[ "$got" == "$want" ]]
 }
-PROVE=("$OUT/index.html" "$OUT${UNDER}front.js")
+PROVE=("$OUT/index.html" "$OUT${UNDER}front.js" "$OUT${UNDER}dance/"*.js)
 PROVE+=("$OUT/robots.txt")
 [[ $WHICH == games ]] || PROVE+=("$OUT/sitemap.xml")
 verify() {

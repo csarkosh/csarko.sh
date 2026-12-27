@@ -37,6 +37,8 @@ const filmsSitemap = (url) => `<?xml version="1.0" encoding="UTF-8"?>
 `;
 // Where front.js holds the address of the copy's account.js.
 const ACCOUNT_PLACE = '__ACCOUNT_JS__';
+// The dancer in the bar's logo, which front.js fetches once somebody points at it.
+const DANCE = readdirSync(from('dance/')).filter((name) => name.endsWith('.js'));
 
 // What differs between the two builds: `under` is the page's path below the root, `beacon` where visits go
 // (the games' host is another project's Hosting, with no rewrite of its own) and `marker` what /projects
@@ -154,10 +156,11 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
 
   const folder = new URL(`public/${which}/`, base);
   rmSync(folder, { recursive: true, force: true });
-  mkdirSync(new URL(`${under}assets/`, folder), { recursive: true });
+  for (const part of ['assets/', 'dance/']) mkdirSync(new URL(under + part, folder), { recursive: true });
   writeFileSync(new URL(`${under}index.html`, folder), html);
   writeFileSync(new URL(`${under}front.js`, folder), script);
   writeFileSync(new URL(`${under}logo.svg`, folder), logo);
+  for (const name of DANCE) copyFileSync(from(`dance/${name}`), new URL(`${under}dance/${name}`, folder));
   // The 404 page names the site's fonts where the films page has them.
   if (notFound) writeFileSync(new URL('404.html', folder), notFound);
   if (which === 'films') {

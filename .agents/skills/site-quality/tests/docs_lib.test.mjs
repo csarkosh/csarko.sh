@@ -784,7 +784,7 @@ const SHELL = {
 
 test('standaloneShell: an option that is not used changes no byte', () => {
   assert.equal(
-    standaloneShell({ ...SHELL, nameHref: null, logo: null, links: [['Download', '#setup', false, '', false]], barEnd: '', extraMeta: '', ogImage: null, footer: null }), standaloneShell(SHELL),
+    standaloneShell({ ...SHELL, nameHref: null, nameAction: null, logo: null, links: [['Download', '#setup', false, '', false]], barEnd: '', extraMeta: '', ogImage: null, footer: null }), standaloneShell(SHELL),
   );
 });
 
@@ -799,6 +799,9 @@ test('standaloneShell: each option arrives where it should, and nowhere else', (
   assert.deepEqual(added({ name: 'x & y', logo: '/a.svg' }).slice(0, 1),
     ['<a class="app-name" href="https://donate.csarko.sh/x"><img src="/a.svg" alt="x &amp; y" width="32" height="32" /></a>'],
     'a picture in the place of the name, which is what it says');
+  assert.deepEqual(added({ name: 'x & y', nameAction: 'x & y: make it dance', logo: '/a.svg', nameHref: 'https://csarko.sh/' }).slice(0, 1),
+    ['<button type="button" class="app-name" aria-label="x &amp; y: make it dance"><img src="/a.svg" alt="" width="32" height="32" /></button>'],
+    'a button in the place of the link, named for what it does');
   assert.deepEqual(added({ links: [['Download', '#setup'], ['Here', '/here', false, '', true]] }),
     ['<li><a href="/here" aria-current="page">Here</a></li>'], 'the link to the page itself');
   assert.deepEqual(added({ extraMeta: '  <meta name="robots" content="noindex" />\n' }), ['<meta name="robots" content="noindex" />']);

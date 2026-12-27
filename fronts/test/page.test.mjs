@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { cardLink, escapeHtml, FILM_NOTICE, loadFilm, loadGame, sortProjects } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../../accounts/copies.mjs';
 import { titleOf } from '../../accounts/titles.mjs';
@@ -230,6 +231,18 @@ test('the games page counts visits through https://csarko.sh/v, the films page t
   }
 });
 
+test('the dancer\'s files are in their folder, name no address outside it, and weigh little', () => {
+  for (const [which, { under }] of Object.entries(PAGES)) {
+    const dir = path.join(site(which), under, 'dance');
+    const files = readdirSync(dir).map((name) => readFileSync(path.join(dir, name), 'utf8'));
+    assert.ok(files.length > 0 && files.every((code) => !/https?:|fetch\(|storage|cookie/i.test(code)), which);
+    assert.match(file(which, 'front.js'), /import\('\.\/dance\/show\.js'\)/);
+    // As they go over the wire.
+    assert.ok(files.reduce((sum, code) => sum + gzipSync(code).length, 0) < 24_000, which);
+    assert.ok(!page(which).includes('dance/'), 'the page itself does not fetch them');
+  }
+});
+
 test('front.js names one address outside the site, the copy\'s account.js', () => {
   for (const which of Object.keys(PAGES)) {
     for (const copy of ['live', 'test']) {
@@ -262,16 +275,15 @@ test('each page has its heading and lead, and a bar with the logo, both pages, i
     assert.ok(html.includes(`<h1>${heading}</h1>`), which);
     assert.ok(html.includes(`<p class="lead">${lead}</p>`), which);
     const bar = /<header class="app-bar">[\s\S]*?<\/header>/.exec(html)[0];
-    // The logo's words are its alt. Both pages carry the same links in the same order, so a link stays where it is.
+    // Both pages carry the same links in the same order, so a link stays where it is.
     assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"([^>]*)>(?:<img [^>]*alt="([^"]*)"[^>]*>|([^<]*))<\/a>/g)]
       .map(([, href, more, alt, text]) => [alt ?? text, href, more.trim()]), [
-      ['csarko.sh', 'https://csarko.sh/', ''],
       ['Games', `${games}/`, which === 'games' ? 'aria-current="page"' : ''],
       ['Films', `${films}/`, which === 'films' ? 'aria-current="page"' : ''],
     ], which);
-    // The site's logo with its two colours in each other's place.
+    // The logo leads nowhere: it dances. It is the site's with its two colours in each other's place.
     const logo = `${which === 'games' ? 'home/' : ''}logo.svg`;
-    assert.ok(bar.includes(`<img src="/${logo}" alt="csarko.sh" width="32" height="32" />`), which);
+    assert.ok(bar.includes(`<button type="button" class="app-name" aria-label="csarko.sh: make the logo dance"><img src="/${logo}" alt="" width="32" height="32" /></button>`), which);
     const [tile, letters] = [/<rect [^>]*fill="([^"]*)"/, /<text [^>]*fill="([^"]*)"/];
     const [favicon, own] = ['favicon.svg', logo].map((file) => readFileSync(path.join(site(which), file), 'utf8'));
     assert.deepEqual([tile.exec(own)[1], letters.exec(own)[1]], ['#7dd3c0', '#0a0b0e'], which);

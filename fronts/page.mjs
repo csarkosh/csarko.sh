@@ -39,10 +39,12 @@ function withShadow(theme) {
 const CSS = `
     .app-bar { border-bottom: 1px solid var(--border); }
     .app-bar .wrap { display: flex; align-items: center; gap: 12px; height: 60px; }
-    .app-name { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; }
+    .app-name { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 0 0 -6px; padding: 0; border: 0;
+      background: none; cursor: pointer; touch-action: manipulation; }
     .app-name img { display: block; border-radius: 7px; box-shadow: 0 0 0 0 var(--accent-soft);
       transition: box-shadow var(--md-duration-short3) var(--md-easing-standard); }
     .app-name:hover img { box-shadow: 0 0 0 4px var(--accent-soft); }
+    .app-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
     .app-bar ul { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
     .app-bar ul a, .legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted);
       transition: color var(--md-duration-short3) var(--md-easing-standard); }
@@ -119,7 +121,8 @@ export function frontPage(which, { projects, copy, theme, pictures, analytics = 
     }],
     theme: withShadow(theme),
     name: 'csarko.sh',
-    nameHref: SITE,
+    // front.js has him dance (dance/show.js).
+    nameAction: 'csarko.sh: make the logo dance',
     logo: `${own}logo.svg`,
     links: Object.entries(PAGES).map(([page, { name }]) => [name, `${copy[page]}/`, false, '', page === which]),
     barEnd: `<span class="mark" id="mark" data-title="${which}"></span>`,

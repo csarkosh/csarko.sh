@@ -80,6 +80,7 @@ const SEEN = `(() => {
       link: link(li.querySelector('.card-link')),
       picture: li.querySelector('img') ? box(li.querySelector('img')) : 'none',
     })),
+    logo: box(document.querySelector('header button.app-name')),
     bar: [...document.querySelectorAll('header a')].map(link),
     foot: [...document.querySelectorAll('footer a')].map(link),
   };
@@ -92,7 +93,7 @@ test('with scripts off every card, price line and link is there', async () => {
   for (const which of Object.keys(PAGES)) {
     for (const width of [390, 1280]) {
       const tab = await chrome.open(locals.up.url(which), { width, scripts: false });
-      const { cards, bar, foot } = await tab.eval(SEEN);
+      const { cards, logo, bar, foot } = await tab.eval(SEEN);
       assert.ok(cards.length >= 2, which);
       for (const card of cards) {
         assert.ok(card.price.startsWith('Free'), `${card.id}: ${card.price}`);
@@ -108,7 +109,8 @@ test('with scripts off every card, price line and link is there', async () => {
         const coming = cards.find((card) => card.id === MADE_UP);
         assert.deepEqual([coming.link, coming.picture], [null, 'none']);
       }
-      assert.deepEqual(bar.map((a) => a.words), ['csarko.sh', 'Games', 'Films']);
+      assert.deepEqual(bar.map((a) => a.words), ['Games', 'Films']);
+      assert.notEqual(logo, 'not seen', `${which} at ${width}`);
       assert.deepEqual(foot.map((a) => a.words), ['Terms', 'Privacy', 'Refunds', 'Support']);
       assert.ok([...bar, ...foot].every((a) => a.box !== 'not seen'), `${which} at ${width}`);
       await tab.wait(LOADED);
@@ -145,7 +147,7 @@ test('with accounts answering 503 the page is the same, nothing moves, and the c
 });
 
 test('the bar has the logo, Games and Films on its left, and only the page you are on is lit', async () => {
-  const look = `(() => [...document.querySelectorAll('.app-bar a')].map((a) => {
+  const look = `(() => [...document.querySelectorAll('.app-bar .app-name, .app-bar a')].map((a) => {
     const lit = getComputedStyle(a, '::before');
     const { left, right, height } = a.getBoundingClientRect();
     return { left, right, height, colour: getComputedStyle(a).color, lit: lit.content !== 'none' && lit.borderTopWidth === '1px' ? lit.backgroundColor : null };

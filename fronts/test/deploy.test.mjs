@@ -103,5 +103,5 @@ test('a deploy of films. proves its page, script, robots.txt and sitemap on both
   const run = deploy('films', ['films']);
   assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
   assert.deepEqual(run.asked, ['default', 'films'].flatMap((host) =>
-    ['/', '/front.js', '/robots.txt', '/sitemap.xml'].map((file) => `https://${host}.example.com${file}`)));
+    ['/', '/front.js', '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js', '/robots.txt', '/sitemap.xml'].map((file) => `https://${host}.example.com${file}`)));
 });
