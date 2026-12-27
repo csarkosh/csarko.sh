@@ -7,12 +7,15 @@
 const FRONT = 'https://games.csarko.sh/';
 
 /**
- * The old address keeps its path, under Day Hike, and so does an invitation to a hike from without its
- * folder. Anything else is no page, and leads to the front page. The function goes into the page as its
- * own text, so it can use nothing from outside itself.
+ * The old address keeps its path, under Day Hike. So do an invitation (/party/) and a hike's own address
+ * (/game/) from without its folder, as the old address's links are when it redirects here. Anything else is
+ * no page, and leads to the front page. The function goes into the page as its own text, so it can use
+ * nothing from outside itself.
  */
 export function strayTarget({ host, pathname, search }) {
-  if (host === 'game.csarko.sh' || pathname.startsWith('/game/')) return `https://games.csarko.sh/dayhike${pathname}${search}`;
+  if (host === 'game.csarko.sh' || pathname.startsWith('/party/') || pathname.startsWith('/game/')) {
+    return `https://games.csarko.sh/dayhike${pathname}${search}`;
+  }
   return 'https://games.csarko.sh/';
 }
 
