@@ -77,6 +77,15 @@ function frontScript(copy) {
   return parts.join(`${copy.origin}/v1/account.js`);
 }
 
+// The logo for the dark theme: the site's, with its two colours in each other's place.
+function darkLogo() {
+  const svg = readFileSync(new URL('favicon.svg', SITE_PUBLIC), 'utf8');
+  const colour = /#[0-9a-f]{6}\b/gi;
+  const found = [...new Set(svg.match(colour))];
+  if (found.length !== 2) throw new Error(`public/favicon.svg has ${found.length} colours, and the dark logo is made of two`);
+  return svg.replace(colour, (one) => found.find((other) => other !== one));
+}
+
 // The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to this
 // host's own page. Its sentence about csarko.sh's home page goes, its analytics tags go, and any other link
 // of it is made absolute.
@@ -111,6 +120,7 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   const analytics = `  <script defer src="${assets}${visits}" data-visits="${beacon}"></script>\n  <script defer src="${assets}${vitals}"></script>\n`;
   const html = site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, analytics }));
   const script = frontScript(copy);
+  const logo = darkLogo();
   const notFound = which === 'films' ? notFoundPage(PAGES[which].name) : null;
 
   const folder = new URL(`public/${which}/`, base);
@@ -118,6 +128,7 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   mkdirSync(new URL(`${under}assets/`, folder), { recursive: true });
   writeFileSync(new URL(`${under}index.html`, folder), html);
   writeFileSync(new URL(`${under}front.js`, folder), script);
+  writeFileSync(new URL(`${under}logo-dark.svg`, folder), logo);
   // The 404 page names the site's fonts where the films page has them.
   if (notFound) writeFileSync(new URL('404.html', folder), notFound);
   if (which === 'games') {

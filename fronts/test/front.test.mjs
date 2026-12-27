@@ -156,6 +156,9 @@ test('the bar has the logo, Games and Films on its left, and only the page you a
         const at = `${which} at ${width}, ${dark ? 'dark' : 'light'}`;
         const tab = await chrome.open(locals.up.url(which), { width, dark, scripts: false });
         const [logo, games, films] = await tab.eval(look);
+        await tab.wait(LOADED);
+        assert.equal(await tab.eval("new URL(document.querySelector('.app-name img').currentSrc).pathname.split('/').pop()"),
+          dark ? 'logo-dark.svg' : 'favicon.svg', at);
         const [current, other] = which === 'games' ? [games, films] : [films, games];
         assert.ok(logo.right <= games.left && games.right <= films.left, at);
         assert.ok(films.right - logo.left < 220, `${at}: together at the left`);
