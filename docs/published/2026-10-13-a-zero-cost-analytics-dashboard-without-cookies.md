@@ -1,6 +1,7 @@
 ---
 description: Whether a personal site is gaining traction, with no cookies and no monthly bill: the metrics, free sources, one API per app, a daily ledger, and the gotchas.
 published: 2026-10-13
+updated: 2026-12-27
 categories: Distributed systems, Tooling
 series: Analytics without cookies
 project: lib-visits
@@ -278,6 +279,11 @@ In the order they were met on the first deploy:
 
 None of these would change the shape. Each is another collector in one app's API, or another
 entry in `apps.json`.
+
+**Added on Dec. 27, 2026.** Since that day csarko.sh has optional accounts for its games and films.
+The counter and the dashboard still set no cookie. Signing in at accounts.csarko.sh sets two, and
+one of them can be read on every csarko.sh site, so that a game can show that you are signed in.
+That one opens nothing.
 
 ## 8. Sources
 
