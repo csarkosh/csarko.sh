@@ -20,6 +20,7 @@ The rules each check protects are explained in .agents/skills/site-quality/SKILL
 """
 
 import base64
+import gzip
 import hashlib
 import html as htmllib
 import http.server
@@ -66,6 +67,10 @@ BUDGET_SCRIPTS = 10_000  # all JavaScript the page loads, first- and third-party
 # The account pages' first page is a whole application (the account, its settings, later purchases and refunds),
 # and the lists that the account service and its pages share are 7,200 bytes of it.
 BUDGET_SCRIPTS_ACCOUNTS = 32_000
+# What a page fetches only once somebody points at or presses the thing it is for, by the folder it is in:
+# the dancer in the front pages' logo (fronts/dance). It does not weigh on the page's load, so it has a budget
+# of its own, compressed as it is sent. That it never comes by itself is checked in the browser, at each page.
+SCRIPTS_ASKED_FOR = {"dance/": 24_000}
 
 BUDGET_HTML_DOCS_INDEX = 80_000  # the research index lists every doc with its card, about 1.7 KB each; 29 docs crossed BUDGET_HTML on 2026-10-14
 BUDGET_HTML_PROJECTS = 60_000  # /projects carries the shared theme blocks, now with the Material 3 motion tokens (+1.2 KB took it from 49.2 KB past BUDGET_HTML) (2026-10-29); raised 2026-10-30 for the Buy me tokens lines, which were removed 2026-10-31 (size about 50.6 KB)
@@ -592,7 +597,14 @@ def performance_checks(page, html, name, public=PUBLIC):
         if any(p.name.startswith(f"{src.stem}.") and p.name != expected for p in font_files):
             fail(f"{name} references a stale build of {src.name} — run generate-assets.sh")
 
-    js = sum(p.stat().st_size for u in scripts if (p := local_path(u, public)) and p.is_file())
+    asked = {folder: [u for u in scripts if f"/{folder}" in u] for folder in SCRIPTS_ASKED_FOR}
+    for folder, urls in asked.items():
+        sent = sum(len(gzip.compress(p.read_bytes())) for u in urls if (p := local_path(u, public)) and p.is_file())
+        if urls:
+            check(sent <= SCRIPTS_ASKED_FOR[folder], f"JavaScript fetched only when asked for, {folder}, {sent:,} B "
+                                                     f"compressed (budget {SCRIPTS_ASKED_FOR[folder]:,})")
+    loaded = [u for u in scripts if not any(u in urls for urls in asked.values())]
+    js = sum(p.stat().st_size for u in loaded if (p := local_path(u, public)) and p.is_file())
     for attrs, body in page.scripts:
         if attrs.get("src"):
             if not ({"async", "defer"} & set(attrs)) and attrs.get("type") != "module":
@@ -2307,8 +2319,12 @@ def folder_motion_pages(pages):
         { url: %s, width: 390, run: async (f, t) => {
           %s
           await t.sleep(500);
-          return moved() ? [moved()] : f.contentWindow.__errors ?? ["the page's errors were not listened for"];
-        } }""" % (url, _moved_js(url))))
+          if (moved()) return [moved()];
+          const early = (f.contentWindow.performance?.getEntriesByType('resource') ?? [])
+            .map(({ name }) => new URL(name).pathname).filter((path) => %s.some((folder) => path.includes(`/${folder}`)))
+            .map((path) => `${path} was fetched before anybody asked for it`);
+          return f.contentWindow.__errors?.concat(early) ?? ["the page's errors were not listened for"];
+        } }""" % (url, _moved_js(url), json.dumps(list(SCRIPTS_ASKED_FOR)))))
     return cases
 
 

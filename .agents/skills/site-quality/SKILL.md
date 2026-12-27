@@ -238,7 +238,9 @@ This is the change most likely to regress everything above. In order:
    there, next to the lib-visits scripts'.
 4. Stay within `BUDGET_SCRIPTS` (10,000 B). The lib-visits scripts already
    and `reading.js` take about 5,225 B of it on a doc page, so anything new displaces something or
-   comes with a deliberate budget change, agreed with Cyrus.
+   comes with a deliberate budget change, agreed with Cyrus. A script that a page fetches only once
+   somebody asks for it (the dancer in the front pages' logo) is measured apart, compressed, in
+   `SCRIPTS_ASKED_FOR`; the check opens each page and fails if it comes by itself.
 5. Run `check.py`, deploy, then `check.py --live --lighthouse --observatory`.
    Performance must stay ≥ 95 and Observatory A+.
 6. Update README.md and AGENTS.md wherever they say the page has no JavaScript.

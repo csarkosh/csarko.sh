@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -326,6 +327,18 @@ class PageScripts(Folder):
         self.assertEqual(len(failed), 1)
         self.assertRegex(failed[0], r"^first-party JavaScript 11,\d{3} B \(budget 10,000")
 
+    def test_the_dancer_who_comes_when_asked_has_a_budget_of_his_own_measured_as_sent(self):
+        def failed(show):
+            root = self.folder({**self.FILES, "client/a.js": "logo.onclick = () => import('../dance/show.js');",
+                                "dance/show.js": "import './moves.js';\n" + show, "dance/moves.js": "//" + "m" * 50_000})
+            return outcome(check.performance_checks, *check.parse(root / "index.html"), "index.html", root)[0]
+        # 50,000 bytes that compress to next to nothing count neither for the page nor against him.
+        self.assertEqual(failed(""), [])
+        noise = "//" + random.Random(1).randbytes(32_000).hex()
+        self.assertEqual(len(failed(noise)), 1)
+        self.assertRegex(failed(noise)[0], r"^JavaScript fetched only when asked for, dance/, \d{2},\d{3} B compressed "
+                                           r"\(budget 24,000\)")
+
     def test_an_import_of_a_file_that_is_not_there_is_reported(self):
         root = self.folder({**self.FILES, "client/a.js": "import './gone.js';"})
         failed = outcome(check.performance_checks, *check.parse(root / "index.html"), "index.html", root)[0]
@@ -560,6 +573,11 @@ const t = {
         window = "{ __errors: ['Uncaught Error: no', 'unhandled rejection: Error: nor this'] }"
         self.assertEqual(self.motion(2, "fake('/')", window=window),
                          ["Uncaught Error: no", "unhandled rejection: Error: nor this"])
+        # What has a budget of its own for coming only when asked must not come by itself.
+        window = """{ __errors: [], performance: { getEntriesByType: () => [
+            { name: 'http://127.0.0.1:1/front.js' }, { name: 'http://127.0.0.1:1/home/dance/show.js' }] } }"""
+        self.assertEqual(self.motion(2, "fake('/')", window=window),
+                         ["/home/dance/show.js was fetched before anybody asked for it"])
         # A page that nobody listened to has not passed.
         self.assertEqual(self.motion(2, "fake('/')", window="{}"), ["the page's errors were not listened for"])
 
