@@ -454,3 +454,123 @@ test('the shell scripts are executable', () => {
     assert.equal(spawnSync('/bin/test', ['-x', path.join(accounts, name)]).status, 0, name);
   }
 });
+
+// What Amazon makes up (ids, ARNs, the distribution's name) is unknown while Terraform plans, so
+// accounts/_infra/tests cannot say whose is whose. These read the text for it.
+const infra = (name) => read(path.join('_infra', name));
+/** The inside of one top-level block, as `terraform fmt` lays it out. */
+const block = (file, header) => {
+  const found = infra(file).match(new RegExp(`^${header.replaceAll('.', '\\.')} \\{\\n([\\s\\S]*?)^\\}`, 'm'));
+  assert.ok(found, `${file} has no ${header}`);
+  return found[1];
+};
+/** A setting's expression in a block, whatever `fmt` puts around the equals sign. */
+const setting = (text, name) => text.match(new RegExp(`^\\s*${name}\\s*=\\s*(.+)$`, 'm'))?.[1];
+
+test('each service is told the files\' address, its own copy\'s key and its own mail role', () => {
+  const service = block('main.tf', 'resource "google_cloud_run_v2_service" "accounts"');
+  assert.equal(setting(service, 'FILES_ORIGIN'), '"https://${aws_cloudfront_distribution.files.domain_name}"');
+  assert.equal(setting(service, 'FILES_KEY_ID'), 'aws_cloudfront_public_key.files[each.key].id');
+  assert.equal(setting(service, 'MAIL_ROLE'), 'aws_iam_role.mail[each.key].arn');
+});
+
+test('the live files open with the live key and test/* with the test key, and each key is its own file', () => {
+  const key = block('files.tf', 'resource "aws_cloudfront_public_key" "files"');
+  assert.equal(setting(key, 'encoded_key'), 'file("${path.module}/files-${each.key}.pub.pem")');
+  const group = block('files.tf', 'resource "aws_cloudfront_key_group" "files"');
+  assert.equal(setting(group, 'items'), '[aws_cloudfront_public_key.files[each.key].id]');
+
+  const distribution = block('files.tf', 'resource "aws_cloudfront_distribution" "files"');
+  const [others, forTest] = distribution.split('ordered_cache_behavior {');
+  assert.equal(setting(others, 'trusted_key_groups'), '[aws_cloudfront_key_group.files["live"].id]');
+  assert.equal(setting(forTest, 'path_pattern'), '"test/*"');
+  assert.equal(setting(forTest, 'trusted_key_groups'), '[aws_cloudfront_key_group.files["test"].id]');
+});
+
+test('only this distribution reads the bucket, and the free plan covers it and its firewall list', () => {
+  const distribution = block('files.tf', 'resource "aws_cloudfront_distribution" "files"');
+  assert.equal(setting(distribution, 'domain_name'), 'aws_s3_bucket.files.bucket_regional_domain_name');
+  assert.equal(setting(distribution, 'origin_access_control_id'), 'aws_cloudfront_origin_access_control.files.id');
+  assert.equal(setting(distribution, 'web_acl_id'), 'aws_wafv2_web_acl.files.arn');
+
+  const policy = block('files.tf', 'data "aws_iam_policy_document" "files"');
+  const allowed = policy.split(/^ {2}statement \{$/m).slice(1).filter((each) => !each.includes('"Deny"'));
+  assert.equal(allowed.length, 2);
+  for (const statement of allowed) {
+    assert.equal(setting(statement, 'identifiers'), '["cloudfront.amazonaws.com"]');
+    assert.equal(setting(statement, 'variable'), '"AWS:SourceArn"');
+    assert.equal(setting(statement, 'values'), '[aws_cloudfront_distribution.files.arn]');
+  }
+
+  const plan = block('files.tf', 'resource "aws_pricingplanmanager_subscription" "files"');
+  assert.equal(setting(plan, 'resource_arns'), '[aws_cloudfront_distribution.files.arn, aws_wafv2_web_acl.files.arn]');
+});
+
+test('the configuration set has no suppression settings: they would override the tenants\' own lists', () => {
+  assert.doesNotMatch(block('mail.tf', 'resource "aws_sesv2_configuration_set" "codes"'), /suppression/);
+  assert.doesNotMatch(infra('mail.tf'), /suppression_options|suppressed_reasons/);
+});
+
+test('each role may do two things, ses:SendEmail and ses:GetSuppressedDestination, the first only from its own address and through its own tenants', () => {
+  const policy = block('mail.tf', 'data "aws_iam_policy_document" "mail"');
+  const statements = policy.split(/^ {2}statement \{$/m).slice(1);
+  assert.deepEqual(statements.map((each) => setting(each, 'actions')), ['["ses:SendEmail"]', '["ses:GetSuppressedDestination"]']);
+  const [send, look] = statements;
+  assert.equal(setting(send, 'resources'),
+    '[aws_sesv2_email_identity.codes.arn, aws_sesv2_configuration_set.codes.arn]');
+  assert.deepEqual([...send.matchAll(/test\s*=\s*"(.+)"\n\s*variable\s*=\s*"(.+)"\n\s*values\s*=\s*(.+)/g)].map((each) => each.slice(1)), [
+    ['StringEquals', 'ses:FromAddress', '[local.mail_senders[each.key]]'],
+    ['StringEquals', 'ses:TenantName', 'distinct(values(each.value.mail_tenants))'],
+  ]);
+  assert.equal(setting(look, 'resources'), '[for name in distinct(values(each.value.mail_tenants)) : aws_sesv2_tenant.codes[name].tenant_arn]');
+
+  const role = block('mail.tf', 'resource "aws_iam_role_policy" "mail"');
+  assert.equal(setting(role, 'role'), 'aws_iam_role.mail[each.key].id');
+  assert.equal(setting(role, 'policy'), 'data.aws_iam_policy_document.mail[each.key].json');
+});
+
+test('each mail role is trusted to its own service\'s Google account alone', () => {
+  const trust = block('mail.tf', 'data "aws_iam_policy_document" "mail_trust"');
+  const conditions = [...trust.matchAll(/variable\s*=\s*"(.+)"\n\s*values\s*=\s*(.+)/g)].map((each) => each.slice(1));
+  assert.deepEqual(conditions, [
+    ['accounts.google.com:oaud', '[local.mail_audiences[each.key]]'],
+    ['accounts.google.com:aud', '[google_service_account.run[each.key].unique_id]'],
+    ['accounts.google.com:sub', '[google_service_account.run[each.key].unique_id]'],
+  ]);
+  assert.equal(setting(block('mail.tf', 'resource "aws_iam_role" "mail"'), 'assume_role_policy'),
+    'data.aws_iam_policy_document.mail_trust[each.key].json');
+});
+
+// SNS takes plain text from EventBridge only as a quoted string, one to a line.
+test('a tenant that stops or starts sending is told by mail, with the command that starts it again', () => {
+  const rule = block('mail.tf', 'resource "aws_cloudwatch_event_rule" "sending"');
+  assert.match(rule, /resources\s*=\s*\[for tenant in aws_sesv2_tenant\.codes : tenant\.tenant_arn\]/);
+  const target = block('mail.tf', 'resource "aws_cloudwatch_event_target" "sending"');
+  assert.equal(setting(target, 'tenant'), '"$.resources[0]"');
+  assert.equal(setting(target, 'origin'), '"$.detail.data.origin"');
+  const lines = target.match(/<<-EOT\n([\s\S]*?)\n\s*EOT/)[1].split('\n').map((line) => line.trim());
+  for (const line of lines) assert.match(line, /^"[^"\\]*"$/);
+  // Who paused it decides who can start it again.
+  assert.equal(lines[0], '"<what> (by <origin>): <tenant>"');
+  assert.equal(lines.at(-1), '"Amazon and you can each pause it. A pause by AWS_SES ends only through Amazon\'s support."');
+  assert.ok(lines.join('\n').includes('aws sesv2 update-reputation-entity-customer-managed-status --region us-east-2 '
+    + '--reputation-entity-type RESOURCE --reputation-entity-reference <tenant> --sending-status REINSTATED'));
+});
+
+test('the mail\'s file holds no email address but the sender\'s, and no account number', () => {
+  const text = infra('mail.tf');
+  // Written out, or put together from the copy's own sender.
+  for (const [address] of text.matchAll(/[^\s"'<>(]+@[^\s"'<>),]+/g)) assert.match(address, /^(codes(-test)?|\$\{copy\.mail_sender\})@/);
+  assert.doesNotMatch(text, /\d{12}/);
+  assert.doesNotMatch(infra('files.tf'), /@|\d{12}/);
+});
+
+test('git lets the two public halves in and no other key', () => {
+  const ignored = (name) => {
+    const { status } = spawnSync('git', ['-C', path.join(accounts, '..'), 'check-ignore', '--no-index', '-q', `accounts/_infra/${name}`]);
+    assert.ok([0, 1].includes(status), `git answered ${status} for ${name}`);
+    return status === 0;
+  };
+  for (const copy of ['test', 'live']) assert.equal(ignored(`files-${copy}.pub.pem`), false, copy);
+  for (const name of ['files-test.pem', 'files-test.key.pem', 'files-live.pem', 'files-live.key.pem']) assert.equal(ignored(name), true, name);
+});

@@ -1,4 +1,4 @@
-# Copy to terraform.tfvars, which git ignores, and fill in both.
+# Copy to terraform.tfvars, which git ignores, and fill in.
 
 # The service account admin's service runs as, in its own project.
 snapshot_caller = "<name>@<project>.iam.gserviceaccount.com"
@@ -7,3 +7,6 @@ snapshot_caller = "<name>@<project>.iam.gserviceaccount.com"
 billing_account_id = "XXXXXX-XXXXXX-XXXXXX"
 
 # monthly_budget_usd = 5
+
+# Where bounces and warnings of the mail go.
+alert_email = "<name>@<domain>"

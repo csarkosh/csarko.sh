@@ -56,6 +56,8 @@ export function createShell(changes = {}) {
   return {
     env: { PATH: bin, HOME: dir, TERM: 'dumb' },
     calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []),
+    // What the stand-in's secret holds, where the test made it keep its versions.
+    versions: () => JSON.parse(readFileSync(path.join(dir, 'secret.json'), 'utf8')).versions,
     remove: () => rmSync(dir, { recursive: true, force: true }),
   };
 }

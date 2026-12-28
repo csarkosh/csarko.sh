@@ -43,6 +43,8 @@ accounts/**/*.tfplan
 accounts/**/tfplan
 accounts/**/.env*
 accounts/**/*.pem
+# The public halves of the file keys, which Terraform reads (accounts/_infra/files.tf).
+!accounts/_infra/files-*.pub.pem
 
 # The front pages of games. and films. are built (fronts/build.mjs), and their deploy scans them here.
 fronts/public/

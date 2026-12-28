@@ -94,3 +94,18 @@ output "required_dns_updates_live" {
   description = "DNS records Firebase still wants for the live address."
   value       = module.hosting_live.required_dns_updates
 }
+
+output "files_origin" {
+  description = "Address the paid files are served from."
+  value       = "https://${aws_cloudfront_distribution.files.domain_name}"
+}
+
+output "files_bucket" {
+  description = "Bucket the paid files are stored in: accounts/tools/files.mjs uploads to it."
+  value       = aws_s3_bucket.files.bucket
+}
+
+output "files_plan" {
+  description = "Status of the CloudFront plan of the paid files: ACTIVE."
+  value       = aws_pricingplanmanager_subscription.files.status
+}

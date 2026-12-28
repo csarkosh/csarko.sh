@@ -51,3 +51,9 @@ variable "snapshot_caller" {
   description = "Email of the service account admin's service runs as, in another project: both services are told it as SNAPSHOT_CALLER. This Terraform gives that account no role."
   type        = string
 }
+
+variable "alert_email" {
+  description = "Where bounces and warnings go. Kept out of the repository: set in the git-ignored terraform.tfvars."
+  type        = string
+  sensitive   = true
+}

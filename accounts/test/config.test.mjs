@@ -14,15 +14,32 @@ const cloud = { GOOGLE_CLOUD_PROJECT: 'a-project', FIRESTORE_DATABASE: 'a-databa
 test('the settings, and what is taken when they are absent', () => {
   assert.deepEqual(readConfig({ COPY: 'local' }), {
     copy: copyOf('local'), port: 8080, project: null, database: null, keys: {},
-    files: { origin: null, keyId: null }, snapshotCaller: null, selfUrl: null,
+    files: { origin: null, keyId: null }, mail: null, snapshotCaller: null, selfUrl: null,
   });
   assert.deepEqual(readConfig({
     COPY: 'live', PORT: '9000', ...cloud, KEYS: '{"a":"b"}', FILES_ORIGIN: 'https://files.example',
     FILES_KEY_ID: 'k1', SNAPSHOT_CALLER: 'caller', SELF_URL: 'https://self.example', K_SERVICE: 'accounts',
   }), {
     copy: copyOf('live'), port: 9000, project: 'a-project', database: 'a-database', keys: { a: 'b' },
-    files: { origin: 'https://files.example', keyId: 'k1' }, snapshotCaller: 'caller', selfUrl: 'https://self.example',
+    files: { origin: 'https://files.example', keyId: 'k1' }, mail: null, snapshotCaller: 'caller',
+    selfUrl: 'https://self.example',
   });
+});
+
+test('mail is all six of its settings, or none, and then the copy has no codes', () => {
+  const env = {
+    MAIL_ROLE: 'a-role', MAIL_AUDIENCE: 'https://accounts.example/mail', MAIL_FROM: 'csarko.sh <codes@code.example>',
+    MAIL_SET: 'a-set', MAIL_KNOWN: 'known', MAIL_OTHER: 'other',
+  };
+  assert.deepEqual(readConfig({ COPY: 'live', ...cloud, ...env }).mail, {
+    role: 'a-role', audience: 'https://accounts.example/mail', from: 'csarko.sh <codes@code.example>',
+    set: 'a-set', known: 'known', other: 'other',
+  });
+  for (const name of Object.keys(env)) {
+    for (const value of [undefined, '']) {
+      assert.equal(readConfig({ COPY: 'live', ...cloud, ...env, [name]: value }).mail, null, name);
+    }
+  }
 });
 
 test('COPY missing or unknown throws', () => {

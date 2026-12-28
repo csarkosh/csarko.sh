@@ -39,6 +39,18 @@ provider "aws" {
   region = var.aws_region
 }
 
+# CloudFront's firewall lists and plans are made here (files.tf).
+provider "aws" {
+  alias  = "global"
+  region = "us-east-1"
+}
+
+# Where csarko.sh's mail is (mail.tf).
+provider "aws" {
+  alias  = "mail"
+  region = "us-east-2"
+}
+
 provider "google" {
   project = var.project_id
   region  = var.region
@@ -68,6 +80,8 @@ locals {
       address       = "accounts.${var.domain_name}"
       database      = "(default)"
       max_instances = 2
+      mail_sender   = "codes"
+      mail_tenants  = { known = "accounts-known", other = "accounts-other" }
     }
     test = {
       service       = "accounts-test"
@@ -75,6 +89,8 @@ locals {
       address       = "accounts-test.${var.domain_name}"
       database      = "test"
       max_instances = 1
+      mail_sender   = "codes-test"
+      mail_tenants  = { known = "accounts-test", other = "accounts-test" }
     }
   }
 
@@ -147,7 +163,7 @@ resource "google_firestore_database" "test" {
 # an empty one would switch off every index on the field.
 resource "google_firestore_field" "ttl" {
   for_each = {
-    for pair in setproduct(keys(local.copies), ["sessions", "attempts", "activity", "deletions"]) :
+    for pair in setproduct(keys(local.copies), ["sessions", "attempts", "activity", "deletions", "counts", "typed", "notices", "orders"]) :
     "${pair[0]}/${pair[1]}" => { database = local.copies[pair[0]].database, collection = pair[1] }
   }
 
@@ -337,6 +353,14 @@ resource "google_cloud_run_v2_service" "accounts" {
           FIRESTORE_DATABASE   = each.value.database
           SNAPSHOT_CALLER      = var.snapshot_caller
           SELF_URL             = local.service_urls[each.key]
+          FILES_ORIGIN         = "https://${aws_cloudfront_distribution.files.domain_name}"
+          FILES_KEY_ID         = aws_cloudfront_public_key.files[each.key].id
+          MAIL_ROLE            = aws_iam_role.mail[each.key].arn
+          MAIL_AUDIENCE        = local.mail_audiences[each.key]
+          MAIL_FROM            = "${var.domain_name} <${local.mail_senders[each.key]}>"
+          MAIL_SET             = aws_sesv2_configuration_set.codes.configuration_set_name
+          MAIL_KNOWN           = aws_sesv2_tenant.codes[each.value.mail_tenants.known].tenant_name
+          MAIL_OTHER           = aws_sesv2_tenant.codes[each.value.mail_tenants.other].tenant_name
         }
         content {
           name  = env.key

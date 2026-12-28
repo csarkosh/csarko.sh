@@ -1,7 +1,7 @@
 // Stands in for gcloud, terraform, npx, curl, git and node in the tests of the owner's commands. It writes
 // down what it was asked and answers from answers.json. Only `node` goes on to the real program.
 const { spawnSync } = require('node:child_process');
-const { appendFileSync, readFileSync } = require('node:fs');
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 
 const [dir, name, ...args] = process.argv.slice(2);
@@ -32,6 +32,40 @@ function served(pathname) {
   return fail(`404 ${pathname}`, 22);
 }
 
+// A secret that keeps its versions, for the tests where two runs meet: `kept` lists what it holds at
+// first, and `meanwhile` is what another run stores, once, just after the read or just before the add.
+function keptSecret() {
+  const file = path.join(dir, 'secret.json');
+  const held = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8'))
+    : { versions: answers.kept.map((data) => ({ data, state: 'ENABLED' })), met: false };
+  // Gives the new version's number.
+  const store = (data) => held.versions.push({ data, state: 'ENABLED' });
+  const meet = (at) => {
+    if (held.met || answers.meanwhile?.at !== at) return;
+    held.met = true;
+    store(answers.meanwhile.data);
+  };
+  const numberOf = (name) => (name === 'latest' ? held.versions.length : Number(name));
+  const [, , verb, name] = args;
+  if (verb === 'describe') say(`${numberOf(name)}\n`);
+  else if (verb === 'list') say(held.versions.map(({ state }, i) => `${i + 1}\t${state}\n`).reverse().join(''));
+  else if (verb === 'add') {
+    meet('add');
+    say(`${store(call.input)}\n`);
+  } else {
+    const version = held.versions[numberOf(name) - 1];
+    if (!version || version.state === 'DESTROYED') fail(`version ${name} is not there`);
+    if (verb === 'access') {
+      say(`${version.data}\n`);
+      meet('read');
+    } else if (verb === 'destroy') {
+      version.state = 'DESTROYED';
+      delete version.data;
+    } else fail(`no answer for ${line}`, 99);
+  }
+  writeFileSync(file, JSON.stringify(held));
+}
+
 const commands = {
   node() {
     process.exit(spawnSync(process.execPath, args, { stdio: 'inherit' }).status ?? 1);
@@ -49,7 +83,11 @@ const commands = {
     else if (!asked('fetch')) fail(`no answer for ${line}`, 99);
   },
   gcloud() {
-    if (asked('secrets', 'versions', 'access')) {
+    if (answers.kept && asked('secrets', 'versions')) keptSecret();
+    else if (asked('secrets', 'versions', 'describe')) {
+      // Unless a test says otherwise, the newest version is the one before what `add` will give.
+      say(`${answers.latest ?? Number(answers.added) - 1}\n`);
+    } else if (asked('secrets', 'versions', 'access')) {
       if (answers.slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, answers.slow);
       say(`${answers.stored}\n`);
     } else if (asked('secrets', 'versions', 'add')) say(`${answers.added}\n`);
@@ -79,6 +117,17 @@ const commands = {
     else process.stdout.write(served(url.pathname));
   },
 };
+
+// Ctrl+C or a closed window while this command runs: the signal goes to everything in the terminal, so
+// only a test that runs the script in a terminal of its own may ask for it. With `caught` the program
+// ends by itself instead of by the signal.
+const { interrupt } = answers;
+if (interrupt && line.startsWith(interrupt.at)) {
+  if (interrupt.caught) process.on(interrupt.signal, () => {});
+  process.kill(0, interrupt.signal);
+  if (!interrupt.caught) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+  process.exit(1);
+}
 
 const failing = answers.fail.some((start) => line.startsWith(start));
 if (failing) fail('failed as the test asked');

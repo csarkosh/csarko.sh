@@ -18,6 +18,15 @@ function keysOf(text = '') {
   return keys;
 }
 
+// The sender of the codes needs all six, so a copy that lacks one has no codes.
+function mailOf(env) {
+  const mail = {
+    role: env.MAIL_ROLE, audience: env.MAIL_AUDIENCE, from: env.MAIL_FROM,
+    set: env.MAIL_SET, known: env.MAIL_KNOWN, other: env.MAIL_OTHER,
+  };
+  return Object.values(mail).every(Boolean) ? mail : null;
+}
+
 export function readConfig(env) {
   if (!env.COPY) throw new Error('COPY is not set: live, test or local');
   const copy = copyOf(env.COPY);
@@ -35,6 +44,7 @@ export function readConfig(env) {
     database: env.FIRESTORE_DATABASE || null,
     keys: keysOf(env.KEYS),
     files: { origin: env.FILES_ORIGIN || null, keyId: env.FILES_KEY_ID || null },
+    mail: mailOf(env),
     snapshotCaller: env.SNAPSHOT_CALLER || null,
     selfUrl: env.SELF_URL || null,
   };

@@ -81,6 +81,13 @@ export function playUrl(title, copy, chapter = null) {
   return `${site}${path}${chapterOk(title, chapter) ? `?${title.query}=${chapter}` : ''}`;
 }
 
+// Where a title's paid files lie in the storage, or null for a title that has none. The test copy keeps its own.
+export function folderOf(title, copy) {
+  checkCopy(copy);
+  if (title.folder === null) return null;
+  return copy.name === 'test' ? `test/${title.folder}` : title.folder;
+}
+
 export function priceText(title, inUs) {
   if (title.cents === null) return null;
   return `${inUs ? '$' : 'US$'}${(title.cents / 100).toFixed(2)}`;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { COPIES, TERMS_VERSION, copyOf } from '../copies.mjs';
-import { TITLES, chapterOk, isOnSale, playUrl, priceText, titleOf } from '../titles.mjs';
+import { TITLES, chapterOk, folderOf, isOnSale, playUrl, priceText, titleOf } from '../titles.mjs';
 import {
   START_ENDS_REFUND, SWITCHES, allCountries, guessCountry, isUsBrowser, mayBuy, mayHaveAccount, placeOf, recordStart,
 } from '../countries.mjs';
@@ -90,6 +90,14 @@ test('a title without a test path keeps its live path on the test copy', () => {
   assert.equal(playUrl(titleOf('dayhike', 'test'), copyOf('test')), 'https://games.csarko.sh/dayhike/');
 });
 
+test('where paid files lie: the test copy keeps its own, and a title that has none gives null', () => {
+  assert.equal(folderOf(nf, live), 'noisefloor');
+  assert.equal(folderOf(nf, copyOf('local')), 'noisefloor');
+  assert.equal(folderOf(nf, copyOf('test')), 'test/noisefloor');
+  assert.equal(folderOf(titleOf('sample', 'test'), copyOf('test')), 'test/sample');
+  for (const name of ['live', 'test', 'local']) assert.equal(folderOf(titleOf('dayhike', name), copyOf(name)), null);
+});
+
 test('prices, chapters and sale', () => {
   assert.equal(priceText(nf, true), '$3.99');
   assert.equal(priceText(nf, false), 'US$3.99');
@@ -106,6 +114,7 @@ test('a copy given in the wrong form is a mistake, not a quiet wrong answer', ()
   for (const copy of ['test', undefined, null, {}, ['test']]) {
     assert.throws(() => isOnSale(nf, copy), TypeError);
     assert.throws(() => playUrl(nf, copy), TypeError);
+    assert.throws(() => folderOf(nf, copy), TypeError);
   }
 });
 
