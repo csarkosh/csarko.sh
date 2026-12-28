@@ -31,6 +31,11 @@ resource "aws_sesv2_configuration_set" "codes" {
   sending_options {
     sending_enabled = true
   }
+
+  # Amazon reports empty delivery options for a set that has none, and every plan would remove them.
+  lifecycle {
+    ignore_changes = [delivery_options]
+  }
 }
 
 resource "aws_sesv2_email_identity" "codes" {
