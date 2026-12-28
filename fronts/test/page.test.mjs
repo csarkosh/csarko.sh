@@ -252,14 +252,14 @@ test('front.js names one address outside the site, the copy\'s account.js', () =
   }
 });
 
-test('both pages link Terms, Privacy, Refunds and Support at the copy\'s accounts address', () => {
+test('both pages link Terms, Privacy and Support, and nothing else, at the copy\'s accounts address', () => {
   for (const which of Object.keys(PAGES)) {
     for (const copy of ['live', 'test']) {
       const footer = /<footer>[\s\S]*<\/footer>/.exec(page(which, copy))[0];
       const links = [...footer.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((match) => [match[2], match[1]]);
       const { origin } = copyOf(copy);
       assert.deepEqual(links, [['Terms', `${origin}/terms`], ['Privacy', `${origin}/privacy`],
-        ['Refunds', `${origin}/refunds`], ['Support', `${origin}/terms#support`]], `${which}, ${copy}`);
+        ['Support', `${origin}/terms#support`]], `${which}, ${copy}`);
     }
   }
 });

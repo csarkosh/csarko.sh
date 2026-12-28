@@ -111,7 +111,7 @@ test('with scripts off every card, price line and link is there', async () => {
       }
       assert.deepEqual(bar.map((a) => a.words), ['Games', 'Films']);
       assert.notEqual(logo, 'not seen', `${which} at ${width}`);
-      assert.deepEqual(foot.map((a) => a.words), ['Terms', 'Privacy', 'Refunds', 'Support']);
+      assert.deepEqual(foot.map((a) => a.words), ['Terms', 'Privacy', 'Support']);
       assert.ok([...bar, ...foot].every((a) => a.box !== 'not seen'), `${which} at ${width}`);
       await tab.wait(LOADED);
       assert.deepEqual(tab.problems, []);

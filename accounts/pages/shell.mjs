@@ -11,7 +11,7 @@ import { allCountries } from '../countries.mjs';
 const SITE = 'https://csarko.sh/';
 
 const FOOTER = `<nav class="legal" aria-label="Legal and support">
-        <a href="/terms">Terms</a> <a href="/privacy">Privacy</a> <a href="/refunds">Refunds</a>
+        <a href="/terms">Terms</a> <a href="/privacy">Privacy</a>
         <a href="/terms#support">Support</a>
       </nav>`;
 

@@ -152,15 +152,16 @@ test('/ and the legal pages can be indexed; the others and the whole test copy c
   }
 });
 
-test('every page links Terms, Privacy, Refunds and Support', () => {
+test('every page links Terms, Privacy and Support at its foot, and Refunds is reached from the terms', () => {
   for (const { page, at } of everyPage()) {
     const [footer] = elements(page, 'footer');
     const links = elements(footer.inside, 'a').map((link) => [/href="([^"]*)"/.exec(link.attributes)[1], link.words]);
     assert.deepEqual(links, [
-      ['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/refunds', 'Refunds'], ['/terms#support', 'Support'],
+      ['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/terms#support', 'Support'],
     ], at);
   }
   for (const copy of COPIES) {
+    assert.match(html(copy, '/terms'), /<a href="\/refunds">Refunds<\/a>/, copy);
     assert.match(html(copy, '/terms'), /id="support"[^>]*>[^<]*<\/h2>\s*<p><a href="mailto:support@csarko\.sh">/, copy);
   }
 });

@@ -129,7 +129,7 @@ export function frontPage(which, { projects, copy, theme, pictures, analytics = 
     links: Object.entries(PAGES).map(([page, { name }]) => [name, `${copy[page]}/`, false, '', page === which]),
     barEnd: `<span class="mark" id="mark" data-title="${which}"></span>`,
     footer: `<nav class="legal" aria-label="Legal and support">
-        <a href="${copy.origin}/terms">Terms</a> <a href="${copy.origin}/privacy">Privacy</a> <a href="${copy.origin}/refunds">Refunds</a>
+        <a href="${copy.origin}/terms">Terms</a> <a href="${copy.origin}/privacy">Privacy</a>
         <a href="${copy.origin}/terms#support">Support</a>
       </nav>`,
     main: `  <main id="top" class="wrap docs-index" tabindex="-1">
