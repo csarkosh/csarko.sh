@@ -1,6 +1,7 @@
 /**
- * stray.mjs: the page that every address nobody has on games.csarko.sh is rewritten to, and on the old
- * address game.csarko.sh too. It was Day Hike's while the root was that game's. One function decides where
+ * stray.mjs: the page that every address nobody has on games.csarko.sh is rewritten to. The old address
+ * game.csarko.sh redirects there with its path since 2026-12-27; its rule below only matters if it should
+ * ever serve pages again. The page was Day Hike's while the root was that game's. One function decides where
  * to send the visitor, and the page holds that function's own text, so what is tested is what is shipped.
  */
 
