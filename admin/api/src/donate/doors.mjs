@@ -146,7 +146,7 @@ export const DOORS = [
     headline: "Fund the next build",
     lead: "The Red Hunt is free to play. If you made it out of the woods, you can help cover the cost of making the next Port Ashford story.",
     captions: GAME_CAPTIONS, thanks: GAME_THANKS,
-    back: { label: "Back to The Red Hunt", href: "https://game.csarko.sh/redhunt/" },
+    back: { label: "Back to The Red Hunt", href: "https://games.csarko.sh/redhunt/" },
     picture: { source: "apps/red-hunt.png" },
   },
 ];

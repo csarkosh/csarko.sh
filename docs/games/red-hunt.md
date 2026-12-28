@@ -1,7 +1,7 @@
 ---
 description: A psychological horror game for one or two players. Restore a telephone line deep in the forests of Port Ashford while a church bell brings the woods to life.
 status: playable
-play: https://game.csarko.sh/redhunt/
+play: https://games.csarko.sh/redhunt/
 repo: https://github.com/csarkosh/game-portashford
 tags: TypeScript, WebGL2, WebRTC, Codex
 order: 4
