@@ -1,20 +1,20 @@
 # Refunds
 
-{date: 2026-12-26}
+{date: 2026-12-27}
 
 The free part is there so that you can try a title before you pay. If you have paid and want your money back, this page says when you get it and how.
 
 ## When you get your money back
 
-You have 14 days, counted from the day your payment unlocks the title. Any reason will do, and nobody asks you for one.
+You have 14 days, counted from the day your payment unlocks the title, until you start the paid part. Any reason will do, and nobody asks you for one.
 
-**Until you start the paid part,** that is so in every country.
+If the law where you live lets you change your mind even after you have started, you keep the full 14 days. The button on [your account](/) shows how long you have: while it is there, you can use it. If it is gone and you think your law still gives you the right, write to me.
 
-**After you have started it,** it depends on where you live. In these {number of countries where starting counts} countries you can no longer change your mind: {countries where starting counts}. You still get your money back if [something is wrong with the title](#when-something-is-wrong-with-a-title). In every other country you keep the 14 days.
+If [something is wrong with the title](#when-something-is-wrong-with-a-title), I repair it or you get your money back, also after you have started it and after the 14 days.
 
 The paid part counts as started once you go into it for the first time, on any device. Paying alone does not start it. The page where you buy says this too, before you pay.
 
-The button below goes by the billing address of your payment. If you live in another country than that, the country where you live counts: write to me. I can ask you to show that you live there.
+The button goes by the billing address of your payment. If you live in another country than that, the country where you live counts: write to me. I can ask you to show that you live there.
 
 ## How to do it
 
@@ -53,7 +53,7 @@ Sold through Link, a Stripe company. Your receipt comes from Link, and your card
 
 ## The standard withdrawal form
 
-The law of the European Union has this form for cancelling a purchase within the 14 days. You can use it, but you don't have to: the button or a sentence of your own does the same. The United Kingdom has a form like it that says "cancel" in place of "withdraw".
+Some laws have a form for cancelling a purchase within the 14 days, and this is it. You can use it, but you don't have to: the button or a sentence of your own does the same. If your law says "cancel" in place of "withdraw", that means the same here.
 
 > **Model withdrawal form**
 >

@@ -46,4 +46,4 @@ export function copyOf(name) {
   return COPIES[name];
 }
 
-export const TERMS_VERSION = '2026-12-26';
+export const TERMS_VERSION = '2026-12-27';

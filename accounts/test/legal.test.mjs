@@ -4,7 +4,7 @@ import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { COPIES, TERMS_VERSION, copyOf } from '../copies.mjs';
-import { START_ENDS_REFUND, SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
+import { SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
 import { legalPages } from '../pages/legal.mjs';
 
 const NAMES = ['terms', 'privacy', 'refunds'];
@@ -38,10 +38,10 @@ says('terms', [
   'You must be 18 or older.',
   "at least 60 days' notice before a paid title is taken down",
   'Sold through Link, a Stripe company.',
-  'You have 14 days from the day your payment unlocks the title to get your money back, for any reason.',
+  'You have 14 days from the day your payment unlocks the title to get your money back, for any reason, until '
+    + 'you start the paid part.',
   'No title is sold anywhere else.',
-  'In every other country, those of the European Union and the United Kingdom among them, you have the 14 days also '
-    + 'after you have started.',
+  'Many laws call this the legal guarantee of conformity',
   'One email address is one account',
   'if Google does not run the mailbox of its address, as with an Outlook address, it is an account of its own',
   'Deleting your account loses its purchases',
@@ -140,9 +140,9 @@ test('privacy: one link each switches the counting off', () => {
 });
 
 says('refunds', [
-  'You have 14 days, counted from the day your payment unlocks the title. Any reason will do',
-  'Until you start the paid part, that is so in every country.',
-  'In every other country you keep the 14 days.',
+  'You have 14 days, counted from the day your payment unlocks the title, until you start the paid part. Any reason '
+    + 'will do',
+  'while it is there, you can use it',
   'The paid part counts as started once you go into it for the first time, on any device. Paying alone does not',
   'If you live in another country than that, the country where you live counts',
   'Cancel this purchase and get your money back',
@@ -160,20 +160,18 @@ says('refunds', [
     + 'consumer(s), Signature of consumer(s) (only if this form is notified on paper), Date (*) Delete as appropriate.',
 ]);
 
-test('refunds: the countries where starting ends the 14 days are named, and Europe keeps them', () => {
-  const names = new Intl.DisplayNames('en', { type: 'region' });
-  const said = under('refunds', 'when-you-get-your-money-back');
-  const listed = /In these (\d+) countries you can no longer change your mind: ([^.]+)\./.exec(said);
-  assert.ok(listed, said);
-  assert.equal(Number(listed[1]), START_ENDS_REFUND.size);
-  assert.deepEqual(listed[2].split(', '),
-    [...START_ENDS_REFUND].map((code) => names.of(code)).sort((a, b) => a.localeCompare(b, 'en')));
-  for (const kept of ['Germany', 'Ireland', 'Norway', 'United Kingdom']) assert.ok(!listed[2].includes(kept), kept);
-  // The terms say it in two places, and never the 14 days without the end that the start puts to them.
-  for (const id of ['in-short', 'buying-a-title']) {
-    assert.match(under('terms', id), new RegExp('14 days [^.]*for any reason\\. '
-      + `In ${START_ENDS_REFUND.size} countries, the United States[^.]* among them, `
-      + 'that ends when you start the paid part\\.'), id);
+test('the refund rule is said once for everybody, never without what a law may add to it, and names no place', () => {
+  const RULE = [['terms', 'in-short'], ['terms', 'buying-a-title'], ['refunds', 'when-you-get-your-money-back']];
+  for (const [name, id] of RULE) {
+    const said = under(name, id);
+    assert.match(said, /You have 14 days[^.]* until you start the paid part\./, `${name} ${id}`);
+    assert.ok(said.includes('If the law where you live lets you change your mind even after you have started, you keep '
+      + 'the full 14 days.'), `${name} ${id}`);
+  }
+  // Which countries those are is the button's to know: START_ENDS_REFUND in countries.mjs.
+  for (const name of ['terms', 'refunds']) {
+    const said = words(main(pages[name])).replace(/ Countries You can open an account if .*? Support /, ' ');
+    assert.doesNotMatch(said, /\bEU\b|\bUK\b|Europe|United Kingdom|Canada|every other country|\d+ countries/, name);
   }
 });
 

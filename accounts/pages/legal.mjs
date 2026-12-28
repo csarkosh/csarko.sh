@@ -6,7 +6,7 @@
 
 import { renderMarkdown } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { TERMS_VERSION } from '../copies.mjs';
-import { START_ENDS_REFUND, SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
+import { SWITCHES, allCountries, mayHaveAccount } from '../countries.mjs';
 import { accountPage } from './shell.mjs';
 
 const DESCRIPTIONS = {
@@ -14,8 +14,8 @@ const DESCRIPTIONS = {
     + 'gives you, and where to get help.',
   privacy: 'What csarko.sh knows about you, why, for how long, who else gets it, and how to see it, delete it or '
     + 'switch it off.',
-  refunds: 'How to get your money back for a game or film of csarko.sh: for any reason until you start the paid part, '
-    + 'and later if something is wrong with it.',
+  refunds: 'How to get your money back for a game or film of csarko.sh: how long you have, how to do it, and what happens '
+    + 'if something is wrong with a title.',
 };
 export const LEGAL = Object.keys(DESCRIPTIONS);
 
@@ -103,15 +103,12 @@ function article(text, file, date) {
   const { title, html, rail } = renderMarkdown(text.replace(DATE, ''), file);
   // Those that are open for accounts while no switch closes one.
   const open = named(allCountries().filter((code) => mayHaveAccount(code, SWITCHES)));
-  const starting = named(START_ENDS_REFUND);
   const body = html
     .replace(/<div class="section-head">([\s\S]*?)<\/div>/g, '$1')
     .replace(/<a class="anchor" href="#[^"]*">([\s\S]*?)<\/a>/g, '$1')
     .replaceAll('{support}', SUPPORT)
     .replaceAll('{countries}', open.join(', '))
-    .replaceAll('{number of countries}', open.length)
-    .replaceAll('{countries where starting counts}', starting.join(', '))
-    .replaceAll('{number of countries where starting counts}', starting.length);
+    .replaceAll('{number of countries}', open.length);
   const left = /\{[^}]*\}/.exec(body);
   if (left) throw new Error(`${file}: nothing is known by the name ${left[0]}`);
   const first = body.indexOf('<h2');

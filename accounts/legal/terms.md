@@ -1,6 +1,6 @@
 # Terms
 
-{date: 2026-12-26}
+{date: 2026-12-27}
 
 These are the terms for the games on games.csarko.sh, the films on films.csarko.sh and your csarko.sh account. A "title" is one game or one film. [Privacy](/privacy) says what is kept about you, and [Refunds](/refunds) how you get your money back.
 
@@ -8,7 +8,7 @@ These are the terms for the games on games.csarko.sh, the films on films.csarko.
 
 - The free parts cost nothing and need no account.
 - An account is for people who are 18 or older.
-- You pay once for a title. You have 14 days to get your money back, for any reason. In {number of countries where starting counts} countries, the United States among them, that ends when you start the paid part.
+- You pay once for a title. You have 14 days to get your money back, for any reason, until you start the paid part. If the law where you live lets you change your mind even after you have started, you keep the full 14 days.
 - What you buy is a licence to play in your browser, not a copy to keep.
 - You get at least 60 days' notice before a paid title is taken down.
 
@@ -42,7 +42,7 @@ This is how it goes when a title is for sale.
 - Buying makes an account, so you must be 18 or older and live in one of [these countries](#countries). No title is sold anywhere else.
 - In place of a Google account you can pay with an email address, and the payment makes the account for it. Type one of your own: the receipt goes there, and a code sent there opens the title on another device. In the browser you paid in, you can correct a slip on the page after the payment and on [your account](/), until somebody has signed in with that address. After that, or without that browser, write to me.
 - Pay only with a card or an account that is yours to use. If somebody paid with yours without asking you, [Refunds](/refunds#when-something-is-wrong-with-a-title) says what to do.
-- You have 14 days from the day your payment unlocks the title to get your money back, for any reason. In {number of countries where starting counts} countries, the United States, Canada and Australia among them, that ends when you start the paid part. In every other country, those of the European Union and the United Kingdom among them, you have the 14 days also after you have started. [Refunds](/refunds) names the countries and says how to do it.
+- You have 14 days from the day your payment unlocks the title to get your money back, for any reason, until you start the paid part. If the law where you live lets you change your mind even after you have started, you keep the full 14 days. The button on [your account](/) is there while you can still use it. [Refunds](/refunds) says how to do it.
 - When the money goes back, the title locks again, unless a second payment for it is still there. After two refunds of the same title, or after your bank has taken a payment for it back, you can buy that title again only through support.
 
 ## Licence
@@ -58,7 +58,7 @@ This is how it goes when a title is for sale.
 
 ## When something is wrong with a title
 
-A title you paid for has to work and has to be what its page says. If it isn't, write to me. I repair it within 30 days, or you get your money back, also after you have started it and after the 14 days. [Refunds](/refunds#when-something-is-wrong-with-a-title) says how, and when you don't have to wait for a repair. In the EU this is called the legal guarantee of conformity. Other countries have rules like it, and nothing on this page takes them away.
+A title you paid for has to work and has to be what its page says. If it isn't, write to me. I repair it within 30 days, or you get your money back, also after you have started it and after the 14 days. [Refunds](/refunds#when-something-is-wrong-with-a-title) says how, and when you don't have to wait for a repair. Many laws call this the legal guarantee of conformity, and nothing on this page takes away what yours gives you.
 
 Play or watch the free part first, to see how the title runs on your device and whether you like it.
 
