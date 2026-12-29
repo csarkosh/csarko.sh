@@ -34,5 +34,8 @@ browsers send `Priority` with every fetch. A small function of our own sets the 
 curl -sI -H 'Origin: https://games.csarko.sh' -H 'Priority: u=1, i' '<address of a file, with its ticket>'
 ```
 
-`access-control-allow-origin: *` has to be in the answer. **Not yet tried online:** the repair, a paid text and a
-paid film in the sample, and the phones (the purchase part of `phones.md`).
+`access-control-allow-origin: *` has to be in the answer. **Mended online the same day:** whole files, parts of a
+file and answers from the cache all carry it, and nothing opens without a ticket. On the sample's own page Chrome,
+Firefox and a WebKit view on a Mac read the paid text and load the paid film. Somebody who had bought the sample
+pressed **Carry on**, read the text and saw the film to its end. **Not tried:** the phones (the purchase part of
+`phones.md`).
