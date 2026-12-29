@@ -492,6 +492,32 @@ test('the live files open with the live key and test/* with the test key, and ea
   assert.equal(setting(forTest, 'trusted_key_groups'), '[aws_cloudfront_key_group.files["test"].id]');
 });
 
+// Amazon's own ready-made rule leaves the header off as soon as a request carries a header that a page
+// could not have set by itself, and browsers send `Priority` with every fetch.
+test('a title on any address may read the files it has a ticket for, whatever else its browser sends', () => {
+  const handler = new Function(`${infra('files-readable.js')}\nreturn handler;`)();
+  const response = { statusCode: 206, headers: { 'content-type': { value: 'video/mp4' }, 'content-range': { value: 'bytes 0-9/10' } } };
+  const request = { method: 'GET', uri: '/test/sample/r1/two.mp4', headers: { origin: { value: 'https://games.csarko.sh' }, priority: { value: 'u=1, i' } } };
+  const answer = handler({ request, response });
+  assert.equal(answer.statusCode, 206);
+  assert.deepEqual(answer.headers, {
+    'content-type': { value: 'video/mp4' },
+    'content-range': { value: 'bytes 0-9/10' },
+    'access-control-allow-origin': { value: '*' },
+  });
+
+  const made = block('files.tf', 'resource "aws_cloudfront_function" "files"');
+  assert.equal(setting(made, 'code'), 'file("${path.module}/files-readable.js")');
+  assert.equal(setting(made, 'publish'), 'true');
+  const paths = block('files.tf', 'resource "aws_cloudfront_distribution" "files"').split('ordered_cache_behavior {');
+  assert.equal(paths.length, 2);
+  for (const each of paths) {
+    assert.equal(setting(each, 'event_type'), '"viewer-response"');
+    assert.equal(setting(each, 'function_arn'), 'aws_cloudfront_function.files.arn');
+    assert.equal(setting(each, 'response_headers_policy_id'), undefined);
+  }
+});
+
 test('only this distribution reads the bucket, and the free plan covers it and its firewall list', () => {
   const distribution = block('files.tf', 'resource "aws_cloudfront_distribution" "files"');
   assert.equal(setting(distribution, 'domain_name'), 'aws_s3_bucket.files.bucket_regional_domain_name');

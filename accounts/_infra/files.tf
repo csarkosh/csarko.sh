@@ -152,9 +152,16 @@ data "aws_cloudfront_cache_policy" "files" {
   name = "Managed-CachingOptimized"
 }
 
-# Lets a title, on its own address, fetch a file and read it.
-data "aws_cloudfront_response_headers_policy" "files" {
-  name = "Managed-SimpleCORS"
+# Lets a title, on its own address, fetch a file and read it. Not one of the managed response headers
+# policies: they leave Access-Control-Allow-Origin off as soon as a request carries a header they do not
+# list, and browsers send `Priority` with every fetch. A policy of one's own is not in the free plan.
+# To try it as a browser asks, send both: curl -H 'Origin: https://games.csarko.sh' -H 'Priority: u=1, i'
+resource "aws_cloudfront_function" "files" {
+  name    = "accounts-files-readable"
+  comment = "Lets a title on another address read the files"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = file("${path.module}/files-readable.js")
 }
 
 # On CloudFront's free plan, which refuses or lacks price classes, logs, origin groups, Origin
@@ -179,23 +186,31 @@ resource "aws_cloudfront_distribution" "files" {
     allowed_methods        = ["GET", "HEAD"]
     cached_methods         = ["GET", "HEAD"]
     # The cache policy asks for it; a file stored with `br` passes through as it is.
-    compress                   = true
-    cache_policy_id            = data.aws_cloudfront_cache_policy.files.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.files.id
-    trusted_key_groups         = [aws_cloudfront_key_group.files["live"].id]
+    compress           = true
+    cache_policy_id    = data.aws_cloudfront_cache_policy.files.id
+    trusted_key_groups = [aws_cloudfront_key_group.files["live"].id]
+
+    function_association {
+      event_type   = "viewer-response"
+      function_arn = aws_cloudfront_function.files.arn
+    }
   }
 
   # A test ticket opens the test copy's files and no others.
   ordered_cache_behavior {
-    path_pattern               = "test/*"
-    target_origin_id           = "files"
-    viewer_protocol_policy     = "https-only"
-    allowed_methods            = ["GET", "HEAD"]
-    cached_methods             = ["GET", "HEAD"]
-    compress                   = true
-    cache_policy_id            = data.aws_cloudfront_cache_policy.files.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.files.id
-    trusted_key_groups         = [aws_cloudfront_key_group.files["test"].id]
+    path_pattern           = "test/*"
+    target_origin_id       = "files"
+    viewer_protocol_policy = "https-only"
+    allowed_methods        = ["GET", "HEAD"]
+    cached_methods         = ["GET", "HEAD"]
+    compress               = true
+    cache_policy_id        = data.aws_cloudfront_cache_policy.files.id
+    trusted_key_groups     = [aws_cloudfront_key_group.files["test"].id]
+
+    function_association {
+      event_type   = "viewer-response"
+      function_arn = aws_cloudfront_function.files.arn
+    }
   }
 
   restrictions {

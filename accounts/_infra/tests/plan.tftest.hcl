@@ -345,14 +345,20 @@ run "a_later_apply" {
       b.cached_methods == toset(["GET", "HEAD"]) &&
       b.compress == true &&
       b.cache_policy_id == data.aws_cloudfront_cache_policy.files.id &&
-      b.response_headers_policy_id == data.aws_cloudfront_response_headers_policy.files.id
+      b.response_headers_policy_id == null &&
+      [for f in b.function_association : f.event_type] == ["viewer-response"]
     ])
-    error_message = "files are only read, over HTTPS, with the two managed policies"
+    error_message = "files are only read, over HTTPS, with the managed cache policy and the function that lets a title read them"
   }
 
   assert {
-    condition     = data.aws_cloudfront_cache_policy.files.name == "Managed-CachingOptimized" && data.aws_cloudfront_response_headers_policy.files.name == "Managed-SimpleCORS"
-    error_message = "the managed policies are looked up by these names"
+    condition     = data.aws_cloudfront_cache_policy.files.name == "Managed-CachingOptimized"
+    error_message = "the managed policy is looked up by this name"
+  }
+
+  assert {
+    condition     = aws_cloudfront_function.files.runtime == "cloudfront-js-2.0" && aws_cloudfront_function.files.publish
+    error_message = "a function that is not published does nothing"
   }
 
   assert {
