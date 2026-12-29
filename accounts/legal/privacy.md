@@ -1,6 +1,6 @@
 # Privacy
 
-{date: 2026-12-26}
+{date: 2026-12-29}
 
 What csarko.sh knows about you, why, for how long, and who else gets it. This page is for csarko.sh and the sites under it: accounts, games, films, apps and donate. Programs that you install on your own computer are not part of it.
 
@@ -26,7 +26,7 @@ An account needs an email address or Google's ID for you, and a country. These a
 - **When you made the account,** which version of the terms you agreed to and when, and whether the activity record is on and since when.
 - **For each browser that is signed in,** a scrambled copy of its cookie, how you signed in, when, and when that ends. This goes when you sign out there, or when that sign-in ends.
 
-Tries to sign in are counted by internet connection, against floods. That count is only in the server's memory and is never written down.
+Tries to sign in and calls of the pages for buying are counted by internet connection, against floods. That count is only in the server's memory and is never written down.
 
 ### Signing in with Google
 
@@ -43,7 +43,7 @@ If Google runs the mailbox of your address, the account belongs to that address.
 | `__session`, for accounts.csarko.sh alone | A random value that stands for your sign-in | 180 days from your last visit to an account page. Without "Keep me signed in", until the browser closes, and two days at most |
 | `cs_account`, for all csarko.sh sites | The first letter of your address, whether the activity record is on, and when your account last changed: a sign-in, a purchase or a setting | 180 days from your last visit to an account page. Without "Keep me signed in", until the browser closes |
 
-Signing in does not work without them. They are set when you sign in or buy, and signing out deletes them. The sign-in page also sets a test cookie and deletes it at once, to see whether your browser keeps cookies. There are no others.
+Signing in does not work without them. They are set when you sign in or buy, and signing out deletes them. The pages for signing in and buying also set a test cookie and delete it at once, to see whether your browser keeps cookies. There are no others.
 
 ### The activity record
 
@@ -62,21 +62,24 @@ Everything here works the same without it.
 You do it yourself on [your account](/). Everything above is deleted at once, except this:
 
 - For 30 days I keep the account number, the date, and a scrambled copy of the sign-in of the browser that asked. If you only switched off or emptied the record, I keep the number, the date and which of the two it was. With this a deletion that was interrupted is finished, and stays done if the database ever has to be restored.
-- Orders stay for the books, without the account number.
+- Orders stay for the books, without the account number. Stripe keeps its own record of the payment, with your name and address, and I can still see it there.
 - Deleted data stays in the database's history for up to 7 days. Google then clears it from its own systems within 180 days.
 
 ## When a title is for sale
 
 Buying adds this:
 
-- **The order.** The title, whether it is paid, refunded or in dispute, the amount, the currency, the country, the dates, Stripe's reference, when you first started the paid part, the account number, how you were signed in, whether your address has been confirmed, and any warning about the payment. If the purchase is moved to another address, the order also keeps when, and from which account to which. Orders are kept for seven years after the year of the purchase, for taxes and for questions about the payment.
-- **An email address typed to pay.** It goes to Stripe for the payment and to Amazon for the codes that open your purchase on another device. It is kept with the account, or for a day if no payment comes. A code works for ten minutes. If mail to the address comes back, Amazon keeps the address on a list and sends nothing more to it, until you ask me to take it off.
-- **Counts against fraud and spam.** Who opened a payment page, paid, refunded or asked for a code is counted for a day, by address and by internet connection, under scrambled names.
-- **The browser that paid.** It can have an activity record of its own, if you chose that on its form. You see it and switch it off in that browser on [your account](/). From another browser you can only delete it.
-- **The files.** The files of a title you bought can stay in that browser, for the title to start at once. Clearing the site's data in the browser removes them.
-- **Daily totals.** How many people reached each step of buying, with nobody in them.
+- **The order.** The title, whether it is paid, refunded or in dispute, the amount, the currency, the country, the dates, Stripe's reference, when you first started the paid part, the account number, how you were signed in, whether your address has been confirmed, and any warning about the payment. If the purchase is moved to another address, the order also keeps when, and from which account to which. Orders are kept for seven years after the year of the purchase, for taxes and for questions about the payment. An order that nobody paid goes about a day later.
+- **An email address typed to pay.** It goes to Stripe for the payment and to Amazon for the codes that open your purchase on another device. It is kept with the account, together with your answers on the form, or for a day if no payment comes. If the money goes back before anybody has signed in with that address, the address and the answers go. If that refund then fails, I take the address from Stripe again, unless you had corrected it. A code works for ten minutes. The address you typed to get it is kept that long too, or until you have finished signing in, for an hour at most. If mail to the address comes back, or is marked as spam, Amazon tells me the address by email and keeps it on a list. It sends nothing more to it, until you ask me to take it off.
+- **What a cancelled purchase leaves.** The email that confirms it is kept with your address until it is sent, for 14 days at most. The order stays, as above. If you cancelled before anybody had signed in with the address, a note of which account number goes with which browser also stays for 13 months, or until 13 months after the last entry in that browser's activity record, so that the record can still be deleted. Write to me if you want it gone sooner.
+- **Counts against fraud and spam.** Who opened a payment page, paid, refunded or asked for a code is counted for a day, by account, address or internet connection, under scrambled names and with Stripe's reference. How many codes went out for a purchase stays with its order.
+- **The browser that paid.** It can have an activity record of its own, if that was switched on in its form. You see it and switch it off in that browser on [your account](/), for as long as nobody signs in or out there. After that, or from another browser, you can only delete it, from your account. It is not in the download of your account. If you delete the account, a random number stays, with nothing about you: for 30 days, or for 13 months if you had that record switched off, so that it stays off. If you delete the account or sign out everywhere from another browser, a scrambled copy of this browser's cookie, the first letter of the address, your answers on the form and Stripe's reference stay until this browser comes back, or for 180 days at most.
+- **The files.** The files of a title you bought can stay in each browser you play it in, for the title to start at once. With them is a pass that works for two days at most and holds the first letter of your address. They go when the title is next opened there after you have signed out, or when you clear the site's data in the browser.
+- **Daily totals.** How often each step of buying was reached, and how many sales, warnings and disputes there were, with nobody in them.
 
-You type your card or bank details on Stripe's page, and they never reach my servers. Stripe shows me your name, your email address, your billing address, how you paid with the last four digits, and your phone or tax number if you gave one. Stripe and its company Link keep a record of their own and answer for it themselves. [Link's privacy page](https://link.com/privacy) says how to see it or have it deleted.
+When one of these times is over, the database can take a day longer to delete what it was for.
+
+From me Stripe gets your email address, your account number, the title and the chapter you came from. You type your card or bank details on Stripe's page, and they never reach my servers. Stripe shows me your name, your email address, your billing address, how you paid with the last four digits, and your phone or tax number if you gave one. Stripe and its company Link keep a record of their own and answer for it themselves. [Link's privacy page](https://link.com/privacy) says how to see it or have it deleted.
 
 ## Counted without your account
 
@@ -124,7 +127,7 @@ Your internet address reaches a server with every page, as on every site. I do n
 
 ## In your own browser
 
-The games keep saved games, settings and the name you play under in your browser. While you sign in, the tab keeps what it needs to finish: a few random values, your choices, the title you came from and, if you sign in again, your account number. Clearing the site's data in the browser removes all of it.
+The games keep saved games, settings and the name you play under in your browser. While you sign in, the tab keeps what it needs to finish: a few random values, your choices, the title you came from and, if you sign in again, your account number. The tab also keeps what you typed to buy something, until the payment is there, and the address that a code went to, until you have used the code. The browser keeps the numbers of the accounts that signed in on the account pages. These go when you sign out or delete your account on those pages. Clearing the site's data in the browser removes all of it.
 
 ## Tips and mail
 
@@ -158,7 +161,7 @@ The United States have other privacy laws than Europe. My contracts with Google 
 | Activity record | You said yes, and can take that back at any time on your account (consent). In the United States it starts switched on, and you can switch it off |
 | Keeping an order after a refund or a deletion, and keeping the record of a tip | Paying taxes in the United States, and answering questions about a payment (legitimate interest) |
 | Counts against fraud, spam and floods | Keeping stolen cards and unwanted mail out (legitimate interest) |
-| What is kept after a deletion | Making sure that it stays deleted (legitimate interest) |
+| What is kept after a deletion or a cancelled purchase | Making sure that it stays deleted, or can still be deleted (legitimate interest) |
 | Visits and plays without an account | Seeing what is used and what is broken (legitimate interest) |
 
 If you want to know how I weighed an interest of mine against yours, ask me.

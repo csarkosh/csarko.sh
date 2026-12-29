@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, withoutComments } from '../build.mjs';
 import { copyOf } from '../copies.mjs';
 import { allCountries } from '../countries.mjs';
+import { TITLES } from '../titles.mjs';
 
 const COPIES = ['local', 'test', 'live'];
 // Each page's address and the file it is in.
@@ -21,14 +22,18 @@ const PAGES = {
   '/privacy': 'privacy/index.html',
   '/refunds': 'refunds/index.html',
   '/404': '404.html',
+  '/bought': 'bought/index.html',
 };
+// One for each title that a copy sells. Live sells none.
+const BUY = { '/buy/noisefloor': 'buy/noisefloor/index.html', '/buy/sample': 'buy/sample/index.html' };
+const pagesOf = (copy) => ({ ...PAGES, ...(copy !== 'live' && BUY) });
 const source = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-pages-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 const folder = (copy) => path.join(scratch, 'public', copy);
 const read = (copy, name) => readFileSync(path.join(folder(copy), name), 'utf8');
-const html = (copy, address) => read(copy, PAGES[address]);
+const html = (copy, address) => read(copy, pagesOf(copy)[address]);
 const scriptsOf = (copy) => readdirSync(path.join(folder(copy), 'client')).sort();
 
 before(async () => {
@@ -38,7 +43,7 @@ before(async () => {
 });
 
 /** Each page of each copy. */
-const everyPage = () => COPIES.flatMap((copy) => Object.keys(PAGES).map((address) => (
+const everyPage = () => COPIES.flatMap((copy) => Object.keys(pagesOf(copy)).map((address) => (
   { copy, address, page: html(copy, address), at: `${copy} ${address}` }
 )));
 // The page for the first tries on phones wears none of the account site's clothes, and live does not have it.
@@ -129,7 +134,7 @@ test('the build writes these pages and no other', () => {
   for (const copy of COPIES) {
     const built = readdirSync(folder(copy), { recursive: true }).filter((name) => name.endsWith('.html')).sort();
     const tries = copy === 'live' ? [] : [TRY];
-    assert.deepEqual(built, [...Object.values(PAGES), ...tries].sort(), copy);
+    assert.deepEqual(built, [...Object.values(pagesOf(copy)), ...tries].sort(), copy);
   }
   for (const { page, at } of andTries()) assert.match(page, /<h1[^>]*>[^<]+<\/h1>/, at);
 });
@@ -237,7 +242,7 @@ function linesOf(node) {
 }
 
 // What a script finds a button or a link by, where it has no id.
-const FOUND_BY = ['data-again', 'data-try-again', 'data-sign-in'];
+const FOUND_BY = ['data-again', 'data-code', 'data-try-again', 'data-sign-in'];
 
 /**
  * A button as [what it is called here, its words], a link with its address too. What has no id is called by
@@ -303,8 +308,10 @@ const HOME = {
       'Your account',
       'Purchases',
       'Nothing here yet. What you buy shows up here.',
+      'Paid for in this browser, on another account',
       '(This account)',
       'Signed in with Google',
+      'Your email address',
       'an address that Google has not checked',
       'Account number, for support',
       'Country',
@@ -312,14 +319,41 @@ const HOME = {
       RECORD,
       `${RECORD}?`,
       `Switching it off deletes what was recorded. ${COUNTED}`,
+      'A browser that paid for something on this account keeps a record here too.',
       '(Signing out, your data and deleting)',
+      'The record that a browser keeps for a payment is not in the download.',
       'Download my data',
       'First sign in once more, so that nobody else can take it.',
       'Everything this account holds, in one file.',
       'Delete account',
       'Your purchases go with the account. Buying them again is the only way back.',
+      'If you want your money back for a purchase, cancel that purchase first.',
+      'Stripe and Link keep their own record of a payment. Ask them at link.com/privacy.',
       'First sign in once more, so that nobody else can delete it.',
+      'Bought in this browser with . You get back to it with a code we send to that address. Is that address right?',
     ],
+    paid: [
+      'What you bought here',
+      'Nothing is open here at the moment.',
+      // No Google button stands here.
+      'If something here was bought with this address, a code is on its way.',
+      '',
+      'Code from the mail',
+      '(The record of this browser)',
+      'Keep a record of what I play and watch in this browser, to make the next ones better',
+      `Switching it off deletes what was recorded. ${COUNTED}`,
+      '(Your data and signing out)',
+      'You get back in with a code we send to . Is that address right?',
+    ],
+    refund: [
+      'Cancel this purchase',
+      ',',
+      'The paid part locks again. The title stays open: another payment for it is still there. The whole price goes '
+        + 'back to the card or account you paid with.',
+      'A confirmation goes to .',
+      'A confirmation goes to the address that your receipt went to.',
+    ],
+    refunded: ['Purchase cancelled', 'We received this on at .'],
     trouble: ['Your account', TROUBLE],
     out: ["You're signed out", 'This browser has forgotten you. The free parts work as before.'],
     everywhere: ["You're signed out everywhere", 'Every browser that was signed in to this account has forgotten it.'],
@@ -333,7 +367,17 @@ const HOME = {
       'Nobody is signed in here any more. The free parts work as before, and you can make a new account at any time.',
     ],
   },
-  outside: [STUCK],
+  // The entry for one purchase, which client/purchases.js copies.
+  outside: [
+    '', 'Bought with Account number, for support', 'Your email address', 'This purchase was refunded.',
+    'The bank took this payment back. Write to support@csarko.sh.', 'This sale was not taken. Your money goes back to you.',
+    'The bank did not make this payment. Nothing was charged.',
+    'Your bank is still working on it. This opens by itself once it is paid.',
+    'The refund did not go through. The title is open again, and we have been told.',
+    'Your 14 days began on . They end early when you start the paid part.',
+    'You started the paid part on . Is something wrong with it?',
+    'You cancelled this purchase on .', STUCK,
+  ],
   places: {
     'back-says': { close: 'Close this tab to go back to . Or open it here.' },
     'country-says': {
@@ -361,6 +405,46 @@ const HOME = {
       moment: MOMENT,
       trouble: TROUBLE,
     },
+    'mail-says': {
+      back: 'This address takes no mail. Please check the spelling.',
+      nothing: 'Nothing after a minute? Look in spam, check the address, or ask again. Still nothing? Write to '
+        + 'support@csarko.sh.',
+    },
+    'code-says': {
+      code: 'That is not the code. Please check it.',
+      late: 'That code does not work any more. Ask again.',
+      'codes-off': 'Codes by email are off for the moment.',
+      cookies: COOKIES,
+      'slow-down': SLOW,
+      moment: MOMENT,
+      trouble: TROUBLE,
+    },
+    'own-says': {
+      on: 'Switched on.',
+      off: 'Switched off, and what was recorded is deleted.',
+      forgotten: 'What was recorded is deleted.',
+      moment: MOMENT,
+      trouble: TROUBLE,
+    },
+    'own-out-says': {
+      downloaded: 'Your data is in the file csarko-sh-account.json.',
+      'slow-down': SLOW,
+      moment: MOMENT,
+      trouble: TROUBLE,
+    },
+    'refund-says': { 'slow-down': SLOW, moment: MOMENT, trouble: TROUBLE },
+    'purchase-says': {
+      'bad-address': 'Please check the spelling of the address.',
+      'no-mail': 'This address takes no mail. Please check the spelling.',
+      'no-more': 'The address cannot be changed again. Write to support@csarko.sh.',
+      locked: 'The address cannot be changed any more.',
+      saved: 'Saved.',
+      'codes-off': 'Codes by email are off for the moment.',
+      cookies: COOKIES,
+      'slow-down': SLOW,
+      moment: MOMENT,
+      trouble: TROUBLE,
+    },
   },
   controls: [
     ['intro data-sign-in', 'Sign in', '/signin'],
@@ -372,15 +456,41 @@ const HOME = {
     ['record-no', 'No thanks'],
     ['account /privacy', 'Privacy', '/privacy'],
     ['forget', 'Delete what was recorded'],
+    ['forget-browsers', 'Delete that record'],
     ['out', 'Sign out'],
     ['everywhere', 'Sign out everywhere'],
     ['download', 'Download my data'],
     ['delete', 'Delete account'],
     ['download data-again="download"', 'Sign in again'],
+    ['download data-code="download"', 'Send me a code'],
     ['download-now', 'Download my data'],
+    ['delete https://link.com/privacy', 'link.com/privacy', 'https://link.com/privacy'],
     ['delete data-again="delete"', 'Sign in again'],
+    ['delete data-code="delete"', 'Send me a code'],
     ['delete-now', 'Delete my account'],
     ['keep-account', 'Keep my account'],
+    ['ending-change', 'Change the address'],
+    ['ending-go', ''],
+    ['code-send', 'Sign in'],
+    ['code-again', 'Ask again'],
+    ['code-change', 'Change the address'],
+    ['paid /privacy', 'Privacy', '/privacy'],
+    ['own-forget', 'Delete what was recorded'],
+    ['own-download', 'Download my data'],
+    ['own-out', 'Sign out'],
+    ['unconfirmed-change', 'Change the address'],
+    ['unconfirmed-out', 'It\'s right, sign out'],
+    ['refund-now', 'Confirm cancellation and refund'],
+    ['refund-keep', 'Keep it'],
+    ['refunded-back', 'Back to your purchases'],
+    ['purchase-entry undefined', 'Change the email address'],
+    ['purchase-entry undefined', 'Send me a code'],
+    ['purchase-entry undefined', 'Save'],
+    ['purchase-entry undefined', 'Play', null],
+    ['purchase-entry undefined', 'Skip to the full part', null],
+    ['purchase-entry /refunds#when-something-is-wrong-with-a-title', 'Is something wrong with it?',
+      '/refunds#when-something-is-wrong-with-a-title'],
+    ['purchase-entry undefined', 'Cancel this purchase and get your money back'],
     ['reload', 'Try again'],
     ['out data-sign-in', 'Sign in', '/signin'],
     ['everywhere data-sign-in', 'Sign in', '/signin'],
@@ -394,6 +504,7 @@ const FINISH = {
     working: ['Signing you in', 'Signing in needs JavaScript.', MOMENT],
     form: [
       'Almost there',
+      'Your purchase is here. We need this once.',
       'A new account for',
       'This makes a new account. Bought something here before with an email address? Go back and use that one.',
       'Where do you live?',
@@ -404,12 +515,17 @@ const FINISH = {
       'Yes [yes]',
       'No thanks [no]',
       COUNTED,
+      'Your purchases go with the account. Buying them again is the only way back.',
+      'This browser also paid for something with , which you get back to with a code we send there. If that address '
+        + 'is right, press again.',
     ],
     late: ['Sign in', LATE],
     cookies: ['Not signed in', COOKIES],
     trouble: ['Not signed in yet', TROUBLE],
     'not-listed': ['Not signed in yet', 'This copy is for testing. Your account number is .'],
     'other-account': ['Sign in again', OTHER],
+    out: ["You're signed out", 'This browser has forgotten you. The free parts work as before.'],
+    deleted: ['Your account is deleted', 'Nobody is signed in here any more. The free parts work as before.'],
     gone: [
       'Nobody is signed in here any more',
       'Sign in again to go on. If your account was deleted, you are asked to make a new one.',
@@ -421,12 +537,23 @@ const FINISH = {
       closed: "Accounts aren't open in your country yet. The free parts work everywhere.",
     },
     'form-says': { moment: MOMENT, trouble: TROUBLE },
+    'end-says': {
+      downloaded: 'Your data is in the file csarko-sh-account.json.',
+      stale: 'First sign out, then sign in again and try once more.',
+      'slow-down': SLOW,
+      moment: MOMENT,
+      trouble: TROUBLE,
+    },
     'start-says': { cookies: COOKIES, 'slow-down': SLOW, moment: MOMENT, trouble: TROUBLE },
   },
   controls: [
     ['form /terms', 'Terms', '/terms'],
     ['form /privacy', 'Privacy', '/privacy'],
-    ['make', 'Make my account'],
+    ['make', 'Make my account Continue to payment Continue'],
+    ['form-out', 'Sign out'],
+    ['form-download', 'Download my data'],
+    ['form-delete', 'Not yours? Delete this account'],
+    ['form-delete-now', 'Delete my account'],
     ['late data-sign-in', 'Sign in', '/signin'],
     ['cookies data-sign-in', 'Try again', '/signin'],
     ['trouble data-try-again', 'Try again'],
@@ -437,7 +564,8 @@ const FINISH = {
   ],
 };
 
-// Only a copy that sells a title says that a first purchase makes an account. Live sells none yet.
+// Only a copy that sells a title says that a first purchase makes an account. Live sells none yet, so it has no
+// account that a code could go to, and asks for no address.
 const signin = (copy) => ({
   views: {},
   outside: [
@@ -446,6 +574,10 @@ const signin = (copy) => ({
     MOMENT,
     "You're signed in here already. Open your account",
     'Keep me signed in',
+    ...(copy === 'live' ? [] : ['Your email address']),
+    'If something here was bought with this address, a code is on its way. Bought it with Google? Go back and use Google.',
+    '',
+    'Code from the mail',
     'Open this in Safari or Chrome',
     'Google does not sign people in inside other apps. Copy the address and open it there.',
     '(The address to open)',
@@ -460,13 +592,58 @@ const signin = (copy) => ({
       refused: "That didn't work. Please sign in again.",
     },
     'copy-says': { copied: 'Copied.', select: 'Copy the marked address above.' },
-    'start-says': { cookies: COOKIES, 'slow-down': SLOW, moment: MOMENT, trouble: TROUBLE },
+    'mail-says': {
+      back: 'This address takes no mail. Please check the spelling.',
+      nothing: 'Nothing after a minute? Look in spam, check the address, or ask again. Still nothing? Write to '
+        + 'support@csarko.sh.',
+    },
+    'code-says': {
+      code: 'That is not the code. Please check it.',
+      late: 'That code does not work any more. Ask again.',
+      'codes-off': 'Codes by email are off for the moment.',
+      cookies: COOKIES,
+      'slow-down': SLOW,
+      moment: MOMENT,
+      trouble: TROUBLE,
+    },
+    'start-says': {
+      'bad-address': 'That does not look like an email address. Please check it.',
+      'codes-off': 'Codes by email are off for the moment.',
+      cookies: COOKIES,
+      'slow-down': SLOW,
+      moment: MOMENT,
+      trouble: TROUBLE,
+      'other-account': OTHER,
+    },
   },
   controls: [
     ['here /', 'Open your account', '/'],
     ['google', 'Continue with Google'],
+    ...(copy === 'live' ? [] : [['send-code', 'Send me a code']]),
+    ['code-send', 'Sign in'],
+    ['code-again', 'Ask again'],
+    ['code-change', 'Go back'],
     ['copy', 'Copy the address'],
   ],
+});
+
+test('a title that is no longer sold keeps its buy page and the field for an address where it was sold', async () => {
+  const title = TITLES.find((each) => each.id === 'noisefloor');
+  const sample = TITLES.find((each) => each.id === 'sample');
+  const lists = [title, sample].map((each) => [each, each.onSale]);
+  const after = path.join(scratch, 'off-sale');
+  mkdirSync(after);
+  try {
+    for (const [each, onSale] of lists) Object.assign(each, { onSale: [], offSale: onSale });
+    for (const copy of ['local', 'live']) await build(copyOf(copy), pathToFileURL(`${after}/`));
+  } finally {
+    for (const [each, onSale] of lists) Object.assign(each, { onSale, offSale: [] });
+  }
+  const built = (copy, name) => path.join(after, 'public', copy, name);
+  for (const [copy, sold] of [['local', true], ['live', false]]) {
+    assert.equal(existsSync(built(copy, BUY['/buy/noisefloor'])), sold, copy);
+    assert.equal(/id="email-way"/.test(readFileSync(built(copy, PAGES['/signin']), 'utf8')), sold, copy);
+  }
 });
 
 test('every word, button and link of /, /signin and /finish is the one meant, and there is no other', () => {
@@ -527,7 +704,7 @@ test('every account page has the circle in its bar, and loads what draws it, and
     }], at);
     const own = tags(page).filter((tag) => tag.name === 'script' && tag.attributes.type === 'module')
       .map((tag) => tag.attributes.src);
-    const onlyRead = !['/', '/signin', '/finish'].includes(address);
+    const onlyRead = !['/', '/signin', '/finish', '/bought', ...Object.keys(BUY)].includes(address);
     if (onlyRead) assert.deepEqual(own, ['/client/bar.js'], at);
     assert.ok(loadedFrom(page).includes(onlyRead ? '/client/mark.js' : '/client/bar.js'), at);
     assert.ok(!page.includes('/v1/account.js'), at);
@@ -536,7 +713,7 @@ test('every account page has the circle in its bar, and loads what draws it, and
 
 test('a page that waits for its script ends what it says with what to do if that never comes', () => {
   for (const { address, page, at } of everyPage()) {
-    const scripted = ['/', '/signin', '/finish'].includes(address);
+    const scripted = ['/', '/signin', '/finish', '/bought', ...Object.keys(BUY)].includes(address);
     assert.equal(/<p id="stuck">[^<]*<\/p>$/.test(elements(page, 'main')[0].inside.trimEnd()), scripted, at);
     assert.equal(page.includes('id="stuck"'), scripted, at);
     assert.equal(page.includes('<noscript><style>#stuck { display: none; }</style></noscript>'), scripted, at);
@@ -597,7 +774,8 @@ function comparable(value) {
 
 /**
  * The lines of a script that the built one lacks and should not: all but whole-line comments, and empty lines
- * outside a template literal. A comment after code stays, and the browser gets it.
+ * outside a template literal. A line outside one comes without its indentation. A comment after code stays, and
+ * the browser gets it.
  */
 function wronglyLeftOut(source, built) {
   const kept = built.split('\n');
@@ -612,8 +790,9 @@ function wronglyLeftOut(source, built) {
     if (inComment || opens) inComment = !line.includes('*/');
     const whole = comment && (!line.includes('*/') || /\*\/\s*$/.test(line));
     const empty = !inTemplate && line.trim() === '';
+    const sent = inTemplate ? line : line.trimStart();
     if (!comment && line.split('`').length % 2 === 0) inTemplate = !inTemplate;
-    if (line === kept[next]) next += 1;
+    if (sent === kept[next]) next += 1;
     else if (!whole && !empty) wrong.push(line);
   }
   assert.equal(next, kept.length, 'the built script has a line that its source has not');
@@ -624,18 +803,21 @@ test('a line that the build should have kept is noticed', () => {
   const lost = (source) => wronglyLeftOut(source, withoutComments(source));
   assert.deepEqual(lost('/**\n * Gone.\n */\n// Gone.\n\nconst a = 1; // Stays.\n'), []);
   assert.deepEqual(lost('const a = `one\n\ntwo`;\n'), ['']);
+  // Indentation is not sent, but for what a template holds.
+  assert.deepEqual(lost('if (a) {\n  b(`c\n  d`, \'  e\');\n}\n'), []);
   assert.deepEqual(wronglyLeftOut('a();\nb(); /* c */\n', 'a();\n'), ['b(); /* c */']);
 });
 
-// The three lists that the service has too. The other scripts run in a browser alone, where their own tests are.
-const LISTS = ['copies', 'countries', 'titles'];
+// The lists that the service has too, each with its source. The other scripts run in a browser alone, where their
+// own tests are.
+const LISTS = new Map([['copies', 'copies.mjs'], ['countries', 'countries.mjs'], ['place', 'place.js'], ['titles', 'titles.mjs']]);
 
-test('the scripts reach the browser without their comments, and with everything else', async () => {
+test('the scripts reach the browser without their comments and indentation, and with everything else', async () => {
   // The sources, laid out under the names a browser gets them by, so that they can load each other.
   const sources = path.join(scratch, 'sources');
   mkdirSync(sources);
   cpSync(source('pages/client'), sources, { recursive: true });
-  for (const name of LISTS) cpSync(source(`${name}.mjs`), path.join(sources, `${name}.js`));
+  for (const [name, from] of LISTS) cpSync(source(from), path.join(sources, `${name}.js`));
 
   const load = (file) => import(pathToFileURL(file).href);
   for (const name of scriptsOf('live')) {
@@ -644,7 +826,7 @@ test('the scripts reach the browser without their comments, and with everything 
     assert.deepEqual(built.split('\n').filter((line) => /^\s*(\/\/|\/\*|\*)/.test(line)), [], name);
     assert.deepEqual(wronglyLeftOut(written, built), [], `${name} has lost a line`);
   }
-  for (const name of LISTS) {
+  for (const name of LISTS.keys()) {
     const [got, meant] = await Promise.all([
       load(path.join(folder('live'), 'client', `${name}.js`)), load(path.join(sources, `${name}.js`)),
     ]);
@@ -657,8 +839,7 @@ test('the scripts reach the browser without their comments, and with everything 
 test('no script reads where the page came from or what follows the #, writes HTML, or speaks to the console', () => {
   for (const copy of COPIES) {
     for (const name of scriptsOf(copy)) {
-      const list = LISTS.find((each) => name === `${each}.js`);
-      const written = readFileSync(source(list ? `${list}.mjs` : `pages/client/${name}`), 'utf8');
+      const written = readFileSync(source(LISTS.get(name.slice(0, -3)) ?? `pages/client/${name}`), 'utf8');
       for (const code of [written, read(copy, `client/${name}`)]) {
         assert.doesNotMatch(code, /location\.hash|location\.href|document\.referrer/, `${copy} ${name}`);
         assert.doesNotMatch(code, /innerHTML|\bconsole\b|\beval\b|TODO/, `${copy} ${name}`);

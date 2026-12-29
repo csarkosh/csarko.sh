@@ -134,7 +134,7 @@ test('the price line: free, or the price of all of it when the title has one and
   const live = copyOf('live');
   assert.equal(priceLine(titleOf('dayhike', 'live'), live), 'Free');
   assert.equal(priceLine(titleOf('noisefloor', 'live'), live), 'Free'); // not on sale there yet
-  assert.equal(priceLine(titleOf('noisefloor', 'test'), copyOf('test')), 'Free to start, $3.99 for all of it');
+  assert.equal(priceLine(titleOf('noisefloor', 'test'), copyOf('test')), 'Free to start, $2.99 for all of it');
   assert.equal(priceLine(null, live), 'Free'); // a film without an account title
 });
 
@@ -191,7 +191,7 @@ test('a picture whose words are not the file\'s stops the build', async () => {
 
 test('a title\'s price reaches its card where it is on sale', async () => {
   const docs = madeDocs('paid', 'games', 'a-project', 'play: https://games.csarko.sh/noisefloor/\naccount: noisefloor\n');
-  for (const [copy, line] of [['local', 'Free to start, $3.99 for all of it'], ['live', 'Free']]) {
+  for (const [copy, line] of [['local', 'Free to start, $2.99 for all of it'], ['live', 'Free']]) {
     await build('games', copyOf(copy), folder(`paid-${copy}`), docs);
     assert.ok(cardOf(page('games', `paid-${copy}`), 'a-project').includes(`<p class="price">${line}</p>`), copy);
   }

@@ -27,10 +27,35 @@ function store(key, value) {
 function passFor(state) {
   const url = (name) => (pass.started ? new URL(`paid/${name}`, document.baseURI).href : null);
 
-  async function ask(name) {
-    const response = await fetch(url(name));
-    if (!response.ok) throw new Error(`paid/${name}: ${response.status}`);
-    return response;
+  const failed = (name, status, why = status) => Object.assign(new Error(`paid/${name}: ${why}`), { status });
+
+  // The whole file, as the real pass gives it. `status` is that of the answer, or 0 when nothing whole came.
+  async function ask(name, progress) {
+    // The title's own mistake is not a file that did not come.
+    const tell = (bytes) => {
+      try {
+        progress?.(bytes);
+      } catch {
+        // As the real pass, which says nothing of it.
+      }
+    };
+    let response;
+    const parts = [];
+    try {
+      response = await fetch(url(name));
+      let total = 0;
+      for (const reader = response.ok && response.body.getReader(); reader;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        total += value.length;
+        tell(total);
+      }
+    } catch (error) {
+      throw failed(name, 0, error.message);
+    }
+    if (!response.ok) throw failed(name, response.status);
+    return new Response(new Blob(parts), { headers: response.headers });
   }
 
   const pass = {
@@ -39,17 +64,31 @@ function passFor(state) {
     url,
     // The person goes into the paid part now. cs.fake may say something else by then, as the service may.
     async start() {
+      // What was opened as not owned has nothing to start.
+      if (state !== 'owned') return 'not-owned';
       if (pass.started) return pass.state;
-      const now = stored('cs.fake');
-      if (STATES.includes(now)) pass.state = now;
+      // Where storage is refused, the pass goes on knowing what it knew.
+      let now = pass.state;
+      try {
+        now = localStorage.getItem('cs.fake');
+      } catch {}
+      pass.state = STATES.includes(now) ? now : 'not-owned';
       pass.started = pass.state === 'owned';
       if (pass.started) store('cs.fake.started', '1');
       return pass.state;
     },
-    async fetch(name) {
-      if (pass.state !== 'owned') throw new Error(`paid/${name}: the pass is ${pass.state}`);
-      if (!pass.started) throw new Error(`paid/${name}: pass.start() comes first`);
-      return ask(name).catch(() => ask(name));
+    async fetch(name, { progress } = {}) {
+      if (pass.state !== 'owned') throw failed(name, 0, `the pass is ${pass.state}`);
+      if (!pass.started) throw failed(name, 0, 'pass.start() comes first');
+      return ask(name, progress).catch((error) => {
+        if (error.status === 404) throw error;
+        try {
+          progress?.(0);
+        } catch {
+          // The same.
+        }
+        return ask(name, progress);
+      });
     },
   };
   return pass;
@@ -71,7 +110,7 @@ export async function open(title) {
 }
 
 export function price(title) {
-  return stored('cs.fake.us') === '0' ? 'US$3.99' : '$3.99';
+  return stored('cs.fake.us') === '0' ? 'US$2.99' : '$2.99';
 }
 
 function ownedSoon(changed, anew) {

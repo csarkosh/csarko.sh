@@ -5,9 +5,11 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { accountScript, build } from '../build.mjs';
+import { accountScript, shortNames, build } from '../build.mjs';
 import { COPIES, copyOf } from '../copies.mjs';
+import { US_ZONES } from '../countries.mjs';
 import { isSomebody, markIn } from '../pages/client/mark.js';
+import { TITLES } from '../titles.mjs';
 
 const NAMES = Object.keys(COPIES);
 const source = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
@@ -20,25 +22,35 @@ before(async () => {
   for (const name of NAMES) await build(copyOf(name), pathToFileURL(`${scratch}/`));
 });
 
-// Of the 16,000 bytes that the script may have, a later part needs the last 4,000.
-test('the script is one file under 12,000 bytes, without an import, that exports mark, note and nothing else', () => {
+test('the script is one file under 16,000 bytes, without an import, that exports the calls of the agreement and owned', () => {
   for (const copy of NAMES) {
     const script = built(copy);
-    assert.ok(Buffer.byteLength(script) < 12_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
+    assert.ok(Buffer.byteLength(script) < 16_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
     assert.doesNotMatch(script, /^\s*import\b/m, copy);
-    assert.deepEqual(script.match(/^export\b.*$/gm),
-      ['export function mark(title, slot) {', 'export function note(title, chapter) {'], copy);
+    assert.deepEqual(script.match(/^export\b[^(]*/gm).map((line) => line.split(' ').at(-1)).sort(),
+      ['buy', 'mark', 'note', 'open', 'owned', 'price', 'signIn'], copy);
     assert.doesNotMatch(script, /^\s*(\/\/|\/\*|\*)/m, copy);
   }
 });
 
-test('the script sends only what the record is told and a sign-out, stores nothing and writes no HTML', () => {
+test('the script calls only its four calls of the service, keeps no cookie and writes no HTML', () => {
   for (const copy of NAMES) {
     assert.equal(built(copy).match(/\bsendBeacon\b/g).length, 1, copy);
-    assert.equal(built(copy).match(/\bfetch\b/g).length, 1, copy);
-    assert.deepEqual(built(copy).match(/\/api\/[\w-]*/g).sort(), ['/api/note', '/api/out'], copy);
-    assert.doesNotMatch(built(copy), /XMLHttpRequest|WebSocket|localStorage|sessionStorage/, copy);
+    assert.deepEqual([...new Set(built(copy).match(/\/api\/[\w-]*/g))].sort(),
+      ['/api/note', '/api/open', '/api/out', '/api/owned'], copy);
+    assert.doesNotMatch(built(copy), /XMLHttpRequest|WebSocket|sessionStorage/, copy);
     assert.doesNotMatch(built(copy), /indexedDB|\.cookie\s*=(?!=)|innerHTML|insertAdjacentHTML|\bconsole\b/, copy);
+  }
+});
+
+test('the script has the prices of its copy, and the zones of the US, and not the two lists', () => {
+  for (const copy of NAMES) {
+    const script = built(copy);
+    const sold = TITLES.filter((title) => title.copies.includes(copy) && title.cents !== null);
+    for (const { id, cents } of sold) assert.ok(script.includes(`"${id}":${cents}`), `${copy}: ${id}`);
+    assert.equal(script.includes('"sample"'), copy !== 'live', copy);
+    for (const zone of US_ZONES) assert.ok(script.includes(zone.replace('America/', '').replace(/(?<=Indiana|Kentucky|North_Dakota)\/.*/, '')), zone);
+    assert.doesNotMatch(script, /txcd_|The rest of Noise Floor|Europe\/|START_ENDS_REFUND/, copy);
   }
 });
 
@@ -71,17 +83,46 @@ test('the build stops at a script without its marked place or with two, or with 
 test('the build keeps strings and patterns as written while it shortens, and stops at a comment after code', () => {
   const [script, marks] = [source('script/account.js'), source('pages/client/mark.js')];
   const make = (more) => accountScript(`${script}\n${more}\n`, marks, copyOf('live'));
-  for (const kept of ["'a ,  b = c'", '"; }  { + - "', '`x  =  ${y}  ;`', '/ +, = /']) {
+  for (const kept of ["'a ,  b = c'", '"; }  { + - "', '`x  =  ${zz}  ;`', '/ +, = /']) {
     assert.ok(make(`const a = ${kept};`).includes(kept), kept);
     assert.ok(make(`const b = (c) => ${kept};`).includes(kept), `after an arrow: ${kept}`);
     assert.ok(make(`function d() { return ${kept}; }`).includes(kept), `after return: ${kept}`);
   }
-  assert.match(make('const e = f - -g;\nconst h = i + +j;'), /f ?- -g;[^]*i ?\+ \+j;/);
+  assert.match(make('const e = f - -g;\nconst h = i + +j;'), /f ?- -g[;,][^]*i ?\+ \+j;/);
   // A lone parameter loses its brackets, but not where `async` would then run into it.
-  assert.match(make('const k = (l) => l;\nconst m = async (n) => n;'), /k=l=>l;[^]*m=async\(n\)=>n;/);
+  assert.match(make('const k = (l) => l;\nconst m = async (n) => n;'), /\w+=(\w+)=>\1[;,][^]*\w+=async\((\w+)\)=>\2;/);
   for (const comment of ['// why', "// the title's", '/* why */']) {
     assert.throws(() => make(`const k = 1; ${comment}`), /comment after code/, comment);
   }
+});
+
+test('the build shortens the script\'s own names and no others', () => {
+  const code = [
+    'const first = 2;',
+    'const second = { first, other: first, run(value) { return value + first; } };',
+    'function third({ first, other }, ...rest) { const [fourth = 0] = rest; return `${first}/${other}/${fourth}`; }',
+    'const fifth = second.first + second.run(1) + Math.max(second.other, 0);',
+    'return [third(second, 7), fifth, Object.keys(second), third({ first: first ? first : 0, other: 1 })];',
+  ].join('\n');
+  const short = shortNames(code);
+  assert.deepEqual(new Function(short)(), new Function(code)());
+  assert.ok(short.length < code.length);
+  assert.doesNotMatch(short, /\b(third|fourth|fifth|rest|value)\b/);
+});
+
+test('the build stops at each shape whose names it cannot read, and does not give other code for it', () => {
+  for (const code of [
+    // A default in the pattern of an object, and a name in a default value.
+    'const a = { first: 1 }; return (({ first = 2 }) => first)(a);',
+    'const later = (at = performance.now()) => at; return later() > 0;',
+    'class Thing { run(value) { return value; } } return new Thing().run(1);',
+    'const value = 1; return { get twice() { return value + value; } }.twice;',
+    'const a = { kept: 0, set name(value) { this.kept = value; } }; a.name = 2; return a.kept;',
+  ]) assert.throws(() => shortNames(code), /cannot read/, code);
+  // An object that is thrown is read, and so is a default that names nothing.
+  const code = 'function fail(code) { throw { code }; } try { fail(7); } catch (error) { '
+    + "return [error.code, ((a = 0, b = null, c = 'd') => [a, b, c])()]; }";
+  assert.deepEqual(new Function(shortNames(code))(), new Function(code)());
 });
 
 test('the mark is read from the cookie of its name, where that has the shape', () => {

@@ -41,3 +41,9 @@ never came back from Google; the log does not say on which device.
 | "Back to Noise Floor", after a real trip through Google | It closes. If not, the page's sentence is enough | | It closed |
 | Leave for another app while the page is still signing in, come back after a minute. Five times, the first after the service has slept | Signed in, or one more tap on the Google button | | Not tried yet |
 | Eight days after a sign-in with "Keep me signed in", in Safari, without a visit in between | Still signed in. After `no-cookie` the privacy page's cookie table says so; `session-over` is not Safari's doing | | For Safari only |
+
+## What the script does until then
+
+Nothing above says yet that a kind of phone has to use the same tab. So every browser is tried with a new tab, and
+goes to the account page in the same tab only where no new one can open. The one place for a kind of phone that uses
+the same tab from the start is `SAME_TAB` in `script/account.js`, a pattern over the browser's name for itself.

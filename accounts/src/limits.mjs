@@ -1,34 +1,32 @@
 /**
- * limits.mjs: how often a sign-in may start, and how often an account may tell the activity record
- * something or download. The times of what was allowed are kept and counted, so the numbers hold however
- * the calls are spaced. Each running copy of the service counts its own.
+ * limits.mjs: how often a sign-in may start, how often the calls of the buy page and of "It's yours" may be
+ * made, and how often an account may tell the activity record something or download. The times of what was allowed are kept and counted, so the numbers hold however
+ * the calls are spaced, in each running copy of the service.
  */
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const CALLER_A_MINUTE = 10;
-const CALLER_AN_HOUR = 60;
-// Behind one right-most address: whoever goes around Hosting can name a new caller with every call.
-const EDGE_AN_HOUR = 600;
-// All together. Past it somebody is told, but nothing is refused: that would be a cheap way to switch
-// signing in off for everybody.
+// What one caller may do, [a minute, an hour], each kind counted by itself. A household behind one connection
+// comes nowhere near any of them, its pages that wait for a payment and ask again included.
+const CALLER = { signin: [10, 60], offer: [60, 600], checkout: [30, 200], address: [20, 100], bought: [90, 1200] };
+// What all the callers behind one right-most address may do together, in one caller's numbers.
+const EDGE_TIMES = 10;
+// All sign-in starts together. Past it somebody is told; this count refuses nothing.
 const ALERT_AN_HOUR = 20_000;
 // What one account may do. A person who plays or watches comes nowhere near what it may tell the record,
 // and a download reads every row of that.
 const ACCOUNT_AN_HOUR = { note: 120, download: 10 };
-// So many callers are held, as many right-most addresses and as many accounts, or a flood from countless
-// networks would fill the memory.
+// So many callers are held, as many right-most addresses and as many accounts, which bounds the memory they take.
 const MOST_HELD = 100_000;
 
 export function createLimits({ now = Date.now, log }) {
-  // `callers` maps a caller, written "edge caller" where the call has a right-most address of its own,
-  // and `edges` such an address alone, each to the times of its allowed starts, oldest first. A refused
-  // start is not written down.
-  const callers = new Map();
-  const edges = new Map();
+  // For each kind, `callers` maps a caller, written "edge caller" where the call has a right-most address of
+  // its own, and `edges` such an address alone, each to the times of its allowed calls, oldest first. A refused
+  // call is not written down.
+  const calls = Object.fromEntries(Object.keys(CALLER).map((kind) => (
+    [kind, { callers: new Map(), edges: new Map(), alertedAt: -Infinity }])));
   // For each thing an account does, its number to the times of it, apart from the starts.
   const accounts = { note: new Map(), download: new Map() };
-  let alertedAt = -Infinity;
   let totalAlertedAt = -Infinity;
   let sweptAt = -Infinity;
 
@@ -44,12 +42,14 @@ export function createLimits({ now = Date.now, log }) {
   function sweep(at) {
     if (at - sweptAt < MINUTE) return;
     sweptAt = at;
-    for (const map of [callers, edges, ...Object.values(accounts)]) {
+    const ofCalls = Object.values(calls).flatMap(({ callers, edges }) => [callers, edges]);
+    for (const map of [...ofCalls, ...Object.values(accounts)]) {
       for (const [key, times] of map) {
         if (at - times.at(-1) >= HOUR) map.delete(key);
       }
     }
     let total = 0;
+    const { callers } = calls.signin;
     for (const caller of callers.keys()) total += lastHour(callers, caller, at).length;
     if (total > ALERT_AN_HOUR && at - totalAlertedAt >= HOUR) {
       totalAlertedAt = at;
@@ -66,20 +66,23 @@ export function createLimits({ now = Date.now, log }) {
 
   return {
     /**
-     * Counts a start, or what an account does, and says whether it may go on. For 'signin' the key is
+     * Counts a call, or what an account does, and says whether it may go on. For a kind of CALLER the key is
      * { caller, edge }, with `edge` null for a call through Hosting, and for 'note' and 'download' the
      * account's number.
      */
     allow(kind, key) {
-      if (kind !== 'signin' && !Object.hasOwn(accounts, kind)) throw new RangeError(`no such limit: ${kind}`);
+      const ofCall = Object.hasOwn(CALLER, kind);
+      if (!ofCall && !Object.hasOwn(accounts, kind)) throw new RangeError(`no such limit: ${kind}`);
       const at = now();
       sweep(at);
-      if (kind !== 'signin') return allowAccount(kind, key, at);
+      if (!ofCall) return allowAccount(kind, key, at);
+      const [aMinute, anHour] = CALLER[kind];
+      const held = calls[kind];
       const { caller, edge } = key;
-      const byEdge = edge === null ? [] : lastHour(edges, edge, at);
-      if (byEdge.length >= EDGE_AN_HOUR) {
-        if (at - alertedAt >= HOUR) {
-          alertedAt = at;
+      const byEdge = edge === null ? [] : lastHour(held.edges, edge, at);
+      if (byEdge.length >= anHour * EDGE_TIMES) {
+        if (at - held.alertedAt >= HOUR) {
+          held.alertedAt = at;
           log.alert('limit', { which: kind });
         }
         return false;
@@ -87,17 +90,17 @@ export function createLimits({ now = Date.now, log }) {
       // Within its edge: a call sent straight to the service can name anybody as its caller, and
       // must use up nothing but what is counted behind its own right-most address.
       const within = edge === null ? caller : `${edge} ${caller}`;
-      const byCaller = lastHour(callers, within, at);
-      if (byCaller.length >= CALLER_AN_HOUR) return false;
-      if (byCaller.filter((time) => at - time < MINUTE).length >= CALLER_A_MINUTE) return false;
-      hold(callers, within, [...byCaller, at]);
-      if (edge !== null) hold(edges, edge, [...byEdge, at]);
+      const byCaller = lastHour(held.callers, within, at);
+      if (byCaller.length >= anHour) return false;
+      if (byCaller.filter((time) => at - time < MINUTE).length >= aMinute) return false;
+      hold(held.callers, within, [...byCaller, at]);
+      if (edge !== null) hold(held.edges, edge, [...byEdge, at]);
       return true;
     },
 
     /** How many callers and right-most addresses are held. */
     get tracked() {
-      return callers.size + edges.size;
+      return Object.values(calls).reduce((sum, { callers, edges }) => sum + callers.size + edges.size, 0);
     },
   };
 }

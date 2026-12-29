@@ -5,7 +5,7 @@
  */
 
 import { copyOf } from './copies.js';
-import { placeOf } from './countries.js';
+import { placeOf } from './place.js';
 import { isSomebody, markIn } from './mark.js';
 import { chapterOk, titleOf } from './titles.js';
 
@@ -25,7 +25,7 @@ export const gpc = navigator.globalPrivacyControl === true;
 const mark = () => markIn(document.cookie, copy.hintCookie);
 /** Whether this browser has a mark, which every page of the domain may read. */
 export const hasMark = () => mark() !== null;
-/** Whether it is the mark of somebody signed in. */
+/** Whether the mark has a letter: somebody signed in, or a browser that has paid. /api/me says which. */
 export const isSignedIn = () => isSomebody(mark());
 
 let shown = main.querySelector('[data-view]:not([hidden])')?.dataset.view ?? null;
@@ -135,6 +135,29 @@ export function withTitle(address, name, { title, chapter }) {
 /** Every link to /signin on the page takes the title and chapter with it. */
 export function linkSignIn(from) {
   for (const link of main.querySelectorAll('a[data-sign-in]')) link.href = withTitle('/signin', 'title', from);
+}
+
+/** An account that a payment made asks for its form before anything else on a page. Never comes back. */
+export function formFirst() {
+  location.replace(`/finish?answers=${encodeURIComponent(location.pathname + location.search)}`);
+  return new Promise(() => {});
+}
+
+/**
+ * The purchases of /api/me that a signed-out browser reaches only by a code to an address that nobody has signed in
+ * with yet, on another account than the one signed in: a slip in that address is found before, or not at all.
+ */
+export const doubtful = (purchases = []) => purchases.filter((entry) => entry.address && !entry.confirmed
+  && !entry.here && ['owned', 'processing'].includes(entry.state));
+
+/** Saves the answer as a file that can be read. */
+export function saveFile(data) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  link.download = 'csarko-sh-account.json';
+  link.click();
+  // Not at once, or some browsers save nothing.
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 // A page that the browser has kept since it was left knows nothing of what has happened meanwhile.

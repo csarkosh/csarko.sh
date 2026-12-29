@@ -74,7 +74,8 @@ test('the store holds the SHA-256 of the token, never the token', async () => {
   assert.ok(!JSON.stringify([await rows(), session]).includes(token));
 });
 
-const idsOf = async () => (await rows()).map((row) => row.id).sort();
+// The rows that open something: of a value that was replaced, one stays that leads to the new one.
+const idsOf = async () => (await rows()).filter((row) => !row.next).map((row) => row.id).sort();
 const person = async (token) => (await sessions.read(token))?.person ?? null;
 // A sign-in in a browser that brought this session.
 const replacing = (session, more = {}) => sessions.start(ANNA, { how: 'google', keep: true, from: session.id, ...more });

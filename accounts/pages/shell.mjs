@@ -7,6 +7,7 @@
 
 import { standaloneShell } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { allCountries } from '../countries.mjs';
+import { isOnSale } from '../titles.mjs';
 
 const SITE = 'https://csarko.sh/';
 
@@ -14,6 +15,10 @@ const FOOTER = `<nav class="legal" aria-label="Legal and support">
         <a href="/terms">Terms</a> <a href="/privacy">Privacy</a>
         <a href="/terms#support">Support</a>
       </nav>`;
+
+// Whether a copy sells the title or has sold it, which keeps its buy page. Not in titles.mjs: a browser asks nothing
+// of it, and that file is on every page.
+export const wasSold = (title, copy) => isOnSale(title, copy) || title.offSale.includes(copy.name);
 
 // What a script may have to say, by the name it is called by. The numbers, titles and links that it fills in
 // have a place of their own in the page.
@@ -49,12 +54,73 @@ ${Object.entries(words).map(([name, sentence]) => `  <p data-say="${name}" hidde
 /** Those of the sentences above that a place needs. */
 export const sentences = (...names) => Object.fromEntries(names.map((name) => [name, SENTENCES[name]]));
 
+/**
+ * Where somebody lives, their age and the terms, and the record: what a form that makes an account asks.
+ * client/form.js runs it. `away` is what a link in it needs, so that the form stays.
+ */
+export const formFields = (away) => `<label class="field" for="country">Where do you live?</label>
+<span class="select"><select id="country" name="country" autocomplete="country" required>
+<option value="">Choose a country</option>
+${countryOptions()}
+</select></span>
+${says('country-says', sentences('closed'))}
+<label class="check"><input id="agreed" name="agreed" type="checkbox" required />
+<span>I am 18 or older and I agree to the <a href="/terms"${away}>Terms</a></span></label>
+<label class="switch-row swap" id="record-switch" hidden><span>${RECORD}</span>
+<input class="switch" id="record" type="checkbox" role="switch" checked /></label>
+<fieldset class="swap" id="record-ask" hidden>
+<legend>${RECORD}?</legend>
+<div class="choices">
+<label class="choice"><input type="radio" name="record" value="yes" /> Yes</label>
+<label class="choice"><input type="radio" name="record" value="no" /> No thanks</label>
+</div>
+</fieldset>
+<p class="fine">${counted(away)}</p>`;
+
 /** One state of a page. A script shows one at a time and moves to its heading. */
 export const view = (name, heading, body, { shown = false } = {}) => `
 <section data-view="${name}"${shown ? '' : ' hidden'}>
 <h1 tabindex="-1">${heading}</h1>
 ${body}
 </section>`;
+
+const CODE_SENT = 'If something here was bought with this address, a code is on its way.';
+
+/** The field for a code by email, and what stands by it, under `said`. client/code.js runs it. */
+export const codeBlock = (said, back = 'Change the address') => `<div id="code-block" class="stack" hidden>
+<p>${said}</p>
+<p><b id="code-address"></b></p>
+${says('mail-says', {
+    back: 'This address takes no mail. Please check the spelling.',
+    nothing: 'Nothing after a minute? Look in spam, check the address, or ask again. Still nothing? Write to '
+      + 'support@csarko.sh.',
+  })}
+<form id="code-form" class="stack">
+<label class="field" for="code">Code from the mail</label>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required />
+<button class="btn" id="code-send">Sign in</button>
+${says('code-says', {
+    code: 'That is not the code. Please check it.',
+    late: 'That code does not work any more. Ask again.',
+    'codes-off': 'Codes by email are off for the moment.',
+    ...sentences('cookies', 'slow-down', 'moment', 'trouble'),
+  })}
+</form>
+<div class="links">
+<button class="text" id="code-again" type="button">Ask again</button>
+<button class="text" id="code-change" type="button">${back}</button>
+</div>
+</div>`;
+
+export const CODE_BLOCK = codeBlock(`${CODE_SENT} Bought it with Google? Go back and use Google.`, 'Go back');
+/** On a page that has no Google button. */
+export const CODE_BLOCK_ALONE = codeBlock(CODE_SENT);
+
+/** The look of the fields that a code needs, for the pages that have them. */
+export const CODE_CSS = `
+    #code, input[type="email"] { width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 1px solid var(--faint);
+      border-radius: 10px; background: none; font-size: 16px; }
+    #code-address { overflow-wrap: anywhere; }`;
 
 export const GOOGLE_BUTTON = '<button class="google" id="google" type="button"><span class="google-logo"></span>'
   + 'Continue with Google</button>';
@@ -201,6 +267,12 @@ const CONTROLS = `
     .check { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
     .check input, .choice input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent);
       cursor: inherit; }
+    /* A browser's own empty box is a grey square in the dark theme, which looks switched off for good. */
+    .check input { appearance: none; -webkit-appearance: none; display: grid; place-content: center;
+      border: 2px solid var(--faint); border-radius: 4px; }
+    .check input:checked { border-color: var(--accent); background: var(--accent); }
+    .check input:checked::before { content: ""; width: 5px; height: 10px; margin-top: -2px;
+      border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
     fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
     legend { padding: 0; }
     .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
@@ -257,6 +329,8 @@ const CONTROLS = `
     @media (forced-colors: active) {
       .switch { appearance: auto; -webkit-appearance: auto; width: 24px; height: 24px; }
       .switch::before { content: none; }
+      .check input { appearance: auto; -webkit-appearance: auto; }
+      .check input::before { content: none; }
     }`;
 
 /**

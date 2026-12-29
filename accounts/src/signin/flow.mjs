@@ -5,20 +5,24 @@
  * activity record included.
  */
 
-import { TERMS_VERSION } from '../../copies.mjs';
-import { allCountries, mayHaveAccount, recordStart } from '../../countries.mjs';
-import { chapterOk, titleOf } from '../../titles.mjs';
-import { signedInCookies } from '../cookies.mjs';
+import { chapterOk, isOnSale, titleOf } from '../../titles.mjs';
+import { SESSION_COOKIE, readCookies, signedInCookies } from '../cookies.mjs';
 import { Refusal } from '../http.mjs';
 import { kindOf, logged } from '../log.mjs';
 import { signedOut } from '../sessions.mjs';
 import { createAttempts, hashOf, isValue } from './attempts.mjs';
+import { checkForm } from './form.mjs';
 import { SignInError } from './token.mjs';
 
-const COUNTRIES = new Set(allCountries());
+// Goals that are about a purchase of a title, which has to be one with a price. Buying it asks more: it is on sale.
+// Seeing what was bought does not: a title that is no longer sold stays its owners'.
+const OF_A_SALE = new Set(['buy', 'have']);
 
 // Goals that act on an account the browser is signed in to already.
 const NEEDS_SESSION = new Set(['delete', 'download']);
+
+// The account has no answers yet, so the page asks for the form first.
+const unanswered = (person) => person.country === null && { form: true };
 
 const titleAndChapter = ({ title, chapter }) => ({ ...(title && { title }), ...(chapter && { chapter }) });
 
@@ -28,37 +32,51 @@ function backHome({ title, chapter }) {
 
 const late = () => new Refusal(410, 'late');
 
-// What the browser said about where it is. Anything else is nowhere, which is never a US browser.
-function placeFrom(place) {
-  const short = (text) => typeof text === 'string' && text.length <= 64;
-  return short(place?.region) && short(place?.zone)
-    ? { region: place.region, zone: place.zone }
-    : { region: null, zone: null };
-}
-
-// What a new account is made of, from the sign-up form. Throws where the form does not pass.
-function newPerson(form, headers, switches) {
-  const { country, agreed, terms, record, gpc, place } = form;
-  if (agreed !== true || !COUNTRIES.has(country)) throw new Refusal(400, 'form');
-  if (!mayHaveAccount(country, switches)) throw new Refusal(403, 'closed');
-  if (terms !== TERMS_VERSION) throw new Refusal(409, 'terms');
-  const start = recordStart(country, { place: placeFrom(place), gpc: gpc === true || headers['sec-gpc'] === '1', switches });
-  return { country, terms, record: start === 'on' ? record !== false : start === 'ask' && record === true };
-}
+const withQuery = (path, query) => {
+  const text = String(new URLSearchParams(query));
+  return text ? `${path}?${text}` : path;
+};
 
 export function createFlow({
-  copy, store, providers, sessions, people, deletions, switches, activity, log, now = Date.now,
+  copy, store, providers, sessions, people, deletions, switches, activity, orders, totals, codes, attempts, log,
+  now = Date.now,
 }) {
-  const attempts = createAttempts({ store, now });
+  // An owner goes on to what they own, anyone else to where it is sold, or home where it is not sold now.
+  async function toTitle({ title, chapter }, person) {
+    const owned = await orders.titlesOf({ number: person.number, holds: [] });
+    if (owned.has(title)) return withQuery('/bought', { title, ...(chapter && { chapter }) });
+    return isOnSale(titleOf(title, copy.name), copy)
+      ? withQuery(`/buy/${title}`, { ...(chapter && { chapter }), have: '1' })
+      : '/';
+  }
 
   // Goal to (attempt, person) => the address the page goes on to.
   const afterFinish = new Map([
     ['profile', backHome],
     ['delete', backHome],
     ['download', backHome],
+    ['buy', ({ title, chapter }) => withQuery(`/buy/${title}`, chapter ? { chapter } : {})],
+    ['have', toTitle],
   ]);
 
-  const done = (attempt, person) => ({ body: { done: true, next: afterFinish.get(attempt.goal)(attempt, person) } });
+  const done = async (attempt, person) => ({
+    body: { done: true, next: await afterFinish.get(attempt.goal)(attempt, person), ...unanswered(person) },
+  });
+
+  // The answers that this browser gave for the newest paid checkout of the account `number` that it holds: the
+  // record is on only if it is still on here too. Null where it holds none.
+  async function answersHere(session, number) {
+    const paid = (session?.holds ?? []).filter((hold) => hold.paid);
+    const rows = await Promise.all(paid.map((hold) => store.get('typed', hold.order)));
+    const mine = rows.filter((row) => row?.form && row.person === number).sort((a, b) => b.at - a.at)[0];
+    if (!mine) return null;
+    const { country, terms, record } = mine.form;
+    return { country, terms, termsAt: mine.at, record: record && Boolean(session.own?.record) && !mine.recordOff };
+  }
+
+  // Whether a payment has made this account, or is about to.
+  const paidFor = async (number) => (await store.list('orders', 'person', number))
+    .some((row) => row.state === 'owned' || row.state === 'processing');
 
   // A used attempt says "done" again only to a browser signed in to the account it was used for. It
   // gives no new value, even where the first answer never arrived: nothing limits how often this is
@@ -71,7 +89,7 @@ export function createFlow({
   // The finish, in one transaction, so that no deletion comes between its steps and each document is
   // written once: the attempt, the account that `settle` gives, the session, the used attempt and the line
   // of the record. Null when another call used the attempt first.
-  function spend(id, settle, { keep, from, agent, rules }) {
+  function spend(id, settle, { how, keep, from, agent, rules }) {
     // What the last run of the function gave. The database runs it again when its commit landed and only
     // the answer was lost: the attempt is used then, and the session of that run is stored.
     let last = null;
@@ -79,10 +97,12 @@ export function createFlow({
       const attempt = await attempts.read(id, t);
       if (!attempt) return null;
       if (attempt.usedAt) return last && await t.get('sessions', last.session) ? last : null;
+      // What the browser has paid for, or is paying for, moves over. Read before anything is written.
+      const carried = await sessions.carry(from, t);
       const person = await settle(t);
       // The account is being deleted, or is gone. Thrown in here, so that nothing is stored.
       if (!person) throw late();
-      const { token, session } = await sessions.start(person.number, { how: 'google', keep, from }, t);
+      const { token, session } = await sessions.start(person.number, { how, keep, from, carried }, t);
       attempts.use(t, id, attempt, person.number);
       activity.signedIn(t, person, { id, title: attempt.title, agent, rules });
       last = { person, token, session: session.id };
@@ -90,7 +110,20 @@ export function createFlow({
     });
   }
 
-  async function start({ body, person, path }, about) {
+  // Nobody is signed in where a sign-in needs somebody. A browser that only paid keeps its cookies.
+  const unsigned = ({ body, path, session }) => (
+    session ? new Refusal(401, 'signed-out') : signedOut(copy, path, body.again === true)
+  );
+
+  // Nobody is signed in where a delete or a download needs somebody, or the page shows another account.
+  function mustBe(call, number) {
+    if (!call.person) throw unsigned(call);
+    // The page that leads here may still show the account of before: the one it shows is the one signed in.
+    if (number !== call.person.number) throw new Refusal(409, 'other-account');
+  }
+
+  async function start(call, about) {
+    const { body, person } = call;
     const { provider, keptHash, goal, keep, number } = body;
     const title = body.title ?? null;
     const chapter = body.chapter ?? null;
@@ -98,18 +131,26 @@ export function createFlow({
     if (copy.providers.includes(provider)) about.provider = provider;
     if (afterFinish.has(goal)) about.goal = goal;
     if (!about.provider || !about.goal || !isValue(keptHash) || (title !== null && !known)
-      || (chapter !== null && !(known && chapterOk(known, chapter)))) throw new Refusal(400, 'bad-request');
+      || (chapter !== null && !(known && chapterOk(known, chapter)))
+      || (OF_A_SALE.has(goal) && !(known && known.cents !== null))
+      || (goal === 'buy' && !isOnSale(known, copy))) throw new Refusal(400, 'bad-request');
+    // A code has checks of its own: the switch, the limit of the connection and the address.
+    if (provider === 'code') {
+      const needs = NEEDS_SESSION.has(goal);
+      return codes.start(call, {
+        goal, keptHash, title, chapter, keep: keep === true, needs: needs ? () => mustBe(call, number) : null,
+      });
+    }
 
     const needsSession = NEEDS_SESSION.has(goal);
-    if (needsSession && !person) throw signedOut(copy, path, body.again === true);
-    // The page that leads here may still show the account of before: the one it shows is the one signed in.
-    if (needsSession && number !== person.number) throw new Refusal(409, 'other-account');
+    if (needsSession) mustBe(call, number);
     if (!providers[provider]) throw new Refusal(503, 'off');
 
     const { id, nonce, verifier } = await attempts.begin({
       provider, goal, keptHash, title, chapter, keep: keep === true, whose: needsSession ? person.number : null,
     });
     const url = providers[provider].begin({ state: id, nonce, challenge: verifier && hashOf(verifier) });
+    if (goal === 'buy') await totals.bump(new Date(now()), 'google');
     return { body: { url, id } };
   }
 
@@ -125,9 +166,13 @@ export function createFlow({
 
     function toSignIn(why, failure) {
       log.line('return', { ...about, result: why, ...failure });
-      // A late return says nothing about the attempt it named.
-      const query = new URLSearchParams({ why, ...(why !== 'late' && attempt && titleAndChapter(attempt)) });
-      return leadTo('/signin', query);
+      if (attempt?.goal === 'buy') {
+        return leadTo(`/buy/${attempt.title}`, new URLSearchParams({ ...(attempt.chapter && { chapter: attempt.chapter }), why }));
+      }
+      // A late return says nothing about the attempt it named, save that it was to see a purchase.
+      const have = attempt?.goal === 'have';
+      const named = (why !== 'late' || have) && attempt && titleAndChapter(attempt);
+      return leadTo('/signin', new URLSearchParams(have ? { ...named, have: '1', why } : { why, ...named }));
     }
 
     try {
@@ -158,16 +203,20 @@ export function createFlow({
   };
 
   // Done, with the new value for the session, which every sign-in gives, and the mark that goes with it.
-  function welcome(attempt, { person, token }, keep) {
-    return { ...done(attempt, person), cookies: signedInCookies(copy, person, token, { keep }) };
+  async function welcome(attempt, { person, token }, keep) {
+    return { ...await done(attempt, person), cookies: signedInCookies(copy, person, token, { keep }) };
   }
 
-  async function finish({ body, person, session, headers, path }, about) {
+  async function finish(call, about) {
+    const { body, person, session, headers } = call;
     const { id, v, kept, form } = body;
     const attempt = await attempts.proven(id, v, kept);
     if (!attempt) throw late();
     about.goal = attempt.goal;
     if (attempt.usedAt) return again(attempt, person);
+    // An old value that somebody else has replaced is still here: what it led to ends with this sign-in.
+    const [old] = readCookies(headers.cookie, SESSION_COOKIE);
+    if (old && !session) await sessions.endReplaced(old);
 
     const { who } = attempt;
     about.provider = who.provider;
@@ -179,24 +228,41 @@ export function createFlow({
     // Which account this is for, asked in the transaction, and how its session is kept.
     let settle;
     let keep = attempt.keep;
+    const here = !known || known.country === null ? await answersHere(session, number) : null;
     if (NEEDS_SESSION.has(attempt.goal)) {
-      if (!person) throw signedOut(copy, path, body.again === true);
+      if (!person) throw unsigned(call);
       if (number !== attempt.whose || person.number !== attempt.whose) throw new Refusal(409, 'other-account');
       // Nothing on the account changes. The session is kept as the one it replaces was.
       settle = (t) => people.readAgain(person, t);
       keep = session.keep;
     } else if (known) {
-      settle = (t) => people.join(number, who, t);
+      settle = (t) => people.join(number, who, t, here);
     } else {
-      if (form === undefined || form === null) return { body: { new: true, provider: who.provider, email: who.email } };
-      const fields = newPerson(form, headers, rules);
+      const paid = await paidFor(number);
+      // A code is sent for a purchase. Where that is gone by the time it is typed, no account is made for it.
+      if (who.provider === 'code' && !paid) throw late();
+      // The payment made this account: no form stands in the way of what was bought.
+      if (paid || here) settle = (t) => people.create(who, here, t);
+    }
+    if (!settle) {
+      if (form === undefined || form === null) {
+        return { body: { new: true, provider: who.provider, email: who.email, goal: attempt.goal } };
+      }
+      const fields = checkForm(form, { headers, switches: rules });
       settle = (t) => people.create(who, fields, t);
     }
+    // With this sign-in somebody has the address: what was paid with it cannot be moved any more.
+    await orders.confirm(number);
     const signedIn = await spend(id, settle, {
-      keep, from: session?.id ?? null, agent: headers['user-agent'], rules,
+      how: who.provider, keep, from: session?.id ?? null, agent: headers['user-agent'], rules,
     });
     if (!signedIn) return again(await attempts.read(id), person);
-    return welcome(attempt, signedIn, keep);
+    const answer = await welcome(attempt, signedIn, keep);
+    // The buy page asks about an account that this browser was not told of, and somebody new who came to buy goes
+    // on to the payment.
+    if (OF_A_SALE.has(attempt.goal)) answer.body.number = signedIn.person.number;
+    if (attempt.goal === 'buy' && !known) answer.body.go = true;
+    return answer;
   }
 
   return {

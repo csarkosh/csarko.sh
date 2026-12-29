@@ -71,6 +71,11 @@ BUDGET_SCRIPTS_ACCOUNTS = 32_000
 # the dancer in the front pages' logo (fronts/dance). It does not weigh on the page's load, so it has a budget
 # of its own, compressed as it is sent. That it never comes by itself is checked in the browser, at each page.
 SCRIPTS_ASKED_FOR = {"dance/": 24_000}
+# The account pages' first page holds the profile with its purchases and the two screens of a refund (57,400 B).
+# What draws the purchases, client/purchases.js and what it alone loads, comes only once there is something to
+# list, so it has a budget of its own, compressed as it is sent.
+BUDGET_HTML_ACCOUNT_HOME = 58_000
+BUDGET_SCRIPTS_ACCOUNTS_ASKED = 4_500
 
 BUDGET_HTML_DOCS_INDEX = 80_000  # the research index lists every doc with its card, about 1.7 KB each; 29 docs crossed BUDGET_HTML on 2026-10-14
 BUDGET_HTML_PROJECTS = 60_000  # /projects carries the shared theme blocks, now with the Material 3 motion tokens (+1.2 KB took it from 49.2 KB past BUDGET_HTML) (2026-10-29); raised 2026-10-30 for the Buy me tokens lines, which were removed 2026-10-31 (size about 50.6 KB)
@@ -531,9 +536,10 @@ _JS_IMPORT = re.compile(
 _JS_PATH = re.compile(r"[./]|[a-z][a-z0-9+.-]*:")
 
 
-def page_scripts(page, public=PUBLIC, address="/"):
+def page_scripts(page, public=PUBLIC, address="/", asked=True):
     """The address of every script the page loads: those its tags name and all that their imports
-    load, followed all the way down, each file once. A file's address comes back from the root."""
+    load, followed all the way down, each file once. A file's address comes back from the root. Without
+    `asked`, only what comes by itself: nothing that an `import()` fetches."""
     named = [(a["src"], address) for a, _ in page.scripts if a.get("src")]
     texts = [(body, address) for a, body in page.scripts if not a.get("src")]
     found = {}
@@ -541,7 +547,8 @@ def page_scripts(page, public=PUBLIC, address="/"):
         if texts:
             js, base = texts.pop()
             code = _JS_TEXT.sub(lambda m: m[1] or " ", js)
-            named += [(u, base) for m in _JS_IMPORT.finditer(code) if _JS_PATH.match(u := m[1] or m[2])]
+            named += [(u, base) for m in _JS_IMPORT.finditer(code)
+                      if (asked or m[1]) and _JS_PATH.match(u := m[1] or m[2])]
             continue
         url, base = named.pop(0)
         path = local_path(url, public, base)
@@ -554,8 +561,12 @@ def page_scripts(page, public=PUBLIC, address="/"):
     return list(found.values())
 
 
+def of_accounts(public):
+    return ROOT / "accounts" in public.resolve().parents
+
+
 def script_budget(public):
-    return BUDGET_SCRIPTS_ACCOUNTS if ROOT / "accounts" in public.resolve().parents else BUDGET_SCRIPTS
+    return BUDGET_SCRIPTS_ACCOUNTS if of_accounts(public) else BUDGET_SCRIPTS
 
 
 def performance_checks(page, html, name, public=PUBLIC):
@@ -566,6 +577,8 @@ def performance_checks(page, html, name, public=PUBLIC):
     kind = page_kind(name) if public == PUBLIC else None
     budget = {"doc": BUDGET_HTML_DOC, "docs-index": BUDGET_HTML_DOCS_INDEX,
               "projects-index": BUDGET_HTML_PROJECTS}.get(kind, BUDGET_HTML)
+    if of_accounts(public) and name == "index.html":
+        budget = BUDGET_HTML_ACCOUNT_HOME
     check(size <= budget, f"HTML {size:,} B (budget {budget:,})")
 
     scripts = page_scripts(page, public, address)
@@ -604,6 +617,14 @@ def performance_checks(page, html, name, public=PUBLIC):
             check(sent <= SCRIPTS_ASKED_FOR[folder], f"JavaScript fetched only when asked for, {folder}, {sent:,} B "
                                                      f"compressed (budget {SCRIPTS_ASKED_FOR[folder]:,})")
     loaded = [u for u in scripts if not any(u in urls for urls in asked.values())]
+    if of_accounts(public):
+        own = page_scripts(page, public, address, asked=False)
+        later = [u for u in loaded if u not in own]
+        loaded = own
+        if later:
+            sent = sum(len(gzip.compress(p.read_bytes())) for u in later if (p := local_path(u, public)) and p.is_file())
+            check(sent <= BUDGET_SCRIPTS_ACCOUNTS_ASKED, f"JavaScript fetched only when asked for, {sent:,} B "
+                                                         f"compressed (budget {BUDGET_SCRIPTS_ACCOUNTS_ASKED:,})")
     js = sum(p.stat().st_size for u in loaded if (p := local_path(u, public)) and p.is_file())
     for attrs, body in page.scripts:
         if attrs.get("src"):

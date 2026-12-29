@@ -6,12 +6,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import {
   chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
+import { once } from 'node:events';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { brotliDecompressSync } from 'node:zlib';
 import { CHECK_TEXT, createAwsStorage, runFiles } from '../tools/files.mjs';
+import { createFakeStripe } from './fakes/stripe.mjs';
 
 const TOOL = fileURLToPath(new URL('../tools/files.mjs', import.meta.url));
 const INFRA = fileURLToPath(new URL('../_infra', import.meta.url));
@@ -341,6 +344,23 @@ test('check fails when a paid file is in the public build, found by its bytes an
   assert.doesNotMatch(said, /nothing\.txt|empty\.js|index\.html/);
 });
 
+test('check fails when a paid file of another release, of either copy, is in the public build, and names that release', async () => {
+  for (const [copy, other] of [['live', 'test'], ['test', 'live']]) {
+    const storage = folderStorage();
+    for (const [release, at, words] of [['r1', copy, 'of the release before'], ['r3', other, 'of the other copy']]) {
+      assert.equal((await upload(storage, folder(release, { 'old.txt': words }), { copy: at })).code, 0);
+    }
+    const paid = folder('r2', PAID);
+    assert.equal((await upload(storage, paid, { copy })).code, 0);
+    const built = write(scratch(), { ...BUILD, 'left.txt': 'of the release before', 'also.txt': 'of the other copy' });
+    const { code, said } = await tool(storage, 'check', 'noisefloor/r2', paid, '--copy', copy, '--public', built);
+    assert.equal(code, 1, said);
+    const under = (at) => (at === 'test' ? 'test/noisefloor' : 'noisefloor');
+    assert.ok(said.includes(`left.txt in the public build is the paid file old.txt of ${under(copy)}/r1.`), said);
+    assert.ok(said.includes(`also.txt in the public build is the paid file old.txt of ${under(other)}/r3.`), said);
+  }
+});
+
 test('check fails when the folder differs from the list file, and names each difference', async () => {
   const { paid, check } = await uploaded();
   write(paid, { 'two.txt': PAID['two.txt'].toUpperCase(), 'mat/oak.png': 'oaks', 'more.txt': 'new' });
@@ -378,6 +398,59 @@ test('check fails for a release without a list file, and for folders that are no
     assert.equal(code, 1, said);
     assert.ok(said.includes(public_), said);
   }
+});
+
+// The stand-in for Stripe on a port, and a check that is handed a key.
+async function atStripe(t) {
+  const key = ['rk', 'test', randomBytes(12).toString('hex')].join('_');
+  let handle;
+  const server = http.createServer((req, res) => handle(req, res));
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const stripe = createFakeStripe({ origin: base, key });
+  handle = stripe.handle;
+  const { storage, paid, built } = await uploaded('test');
+  const check = async (handed = key) => {
+    const lines = [];
+    const code = await runFiles(['check', 'noisefloor/r2', paid, '--copy', 'test', '--public', built],
+      { storage, print: (line) => lines.push(line), key: handed, base });
+    return { code, lines, said: lines.join('\n') };
+  };
+  return { stripe, check };
+}
+
+test('check compares the price at Stripe with the list, when a key is handed to it', async (t) => {
+  const { stripe, check } = await atStripe(t);
+  const same = await check();
+  assert.equal(same.code, 0, same.said);
+  assert.equal(same.lines.length, 1);
+  assert.match(same.said, /price at Stripe is as the list says/);
+  assert.equal(stripe.calls.length, 1);
+});
+
+test('check fails when Stripe\'s price differs from the list, or cannot be asked', async (t) => {
+  const { stripe, check } = await atStripe(t);
+  const price = stripe.prices.find((each) => each.lookup_key === 'title-noisefloor');
+  price.unit_amount = 399;
+  price.tax_behavior = 'exclusive';
+  const other = await check();
+  assert.equal(other.code, 1);
+  assert.match(other.said, /price at Stripe.*amount, tax setting/);
+  const refused = await check(['rk', 'test', 'wrong'].join('_'));
+  assert.equal(refused.code, 1);
+  assert.match(refused.said, /could not be asked.*refused/);
+});
+
+test('without a key, check asks Stripe nothing and says so', async (t) => {
+  const { stripe, check } = await atStripe(t);
+  const { code, said } = await check(null);
+  assert.equal(code, 0, said);
+  assert.match(said, /price at Stripe was not compared/);
+  assert.deepEqual(stripe.calls, []);
 });
 
 // Answers as the two commands would, and keeps what was asked.

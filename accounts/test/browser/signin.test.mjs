@@ -48,7 +48,8 @@ test('the box "Keep me signed in" is ticked for en-US in America/New_York, empty
     await visible(tab, '#google');
     await visible(tab, '#elsewhere', false);
     assert.equal(await here(tab), null);
-    assert.deepEqual(tab.calls, []);
+    // Only the call that wakes the service.
+    assert.deepEqual(paths(tab), ['me']);
   }
 });
 
@@ -59,7 +60,7 @@ test('with the mark of a browser that is paying, a sign-in starts without asking
     await tab.eval(`document.cookie = '${copyOf('local').hintCookie}=_.0.5; Domain=csarko.localhost; Path=/'`);
     await tab.click('#google');
     await until(() => paths(tab).includes('start'));
-    assert.deepEqual(paths(tab), ['start']);
+    assert.deepEqual(paths(tab), ['me', 'start']);
   });
 
 test(`with cookies refused, or storage refused, signin says "${COOKIES}" and Google is never opened`, LIMIT,
@@ -73,7 +74,7 @@ test(`with cookies refused, or storage refused, signin says "${COOKIES}" and Goo
       await settled(tab);
       await says(tab, 'start-says', 'cookies');
       await tab.wait("!document.querySelector('#google').hasAttribute('aria-disabled')");
-      assert.deepEqual(tab.calls, []);
+      assert.deepEqual(paths(tab), ['me']);
       assert.equal(await at(tab, 'location.pathname'), '/signin');
     }
   });
@@ -84,7 +85,9 @@ test('an iPhone agent without Safari/ or an Android one with "; wv)" shows "Open
     const tab = await open('/signin?title=noisefloor', { userAgent });
     await ready(tab);
     await visible(tab, '#elsewhere');
-    await visible(tab, '#ways', false);
+    // A code works there, so only Google's button goes.
+    await visible(tab, '#google', false);
+    await visible(tab, '#send-code');
     assert.match(await tab.text('#elsewhere'), /^Open this in Safari or Chrome/);
     const address = `${origin()}/signin?title=noisefloor`;
     await tab.eval(`Object.defineProperty(navigator, 'clipboard', { configurable: true,
@@ -152,14 +155,14 @@ test('signin says why somebody came back and takes title and goal from the trip 
   await go(tab, '/signin?why=cancelled');
   assert.equal(await ticked(tab), false);
   await tab.click('#google');
-  await until(() => tab.calls.length === 2);
+  await until(() => bodies(tab, '/api/start').length === 2);
   const again = bodies(tab, '/api/start')[1];
   assert.deepEqual([again.goal, again.keep, again.title, again.chapter], ['delete', false, 'noisefloor', 'party']);
 
   // A title in the address comes before the one of the trip.
   await go(tab, '/signin?why=cancelled&title=dayhike');
   await tab.click('#google');
-  await until(() => tab.calls.length === 3);
+  await until(() => bodies(tab, '/api/start').length === 3);
   assert.deepEqual([bodies(tab, '/api/start')[2].title, bodies(tab, '/api/start')[2].chapter], ['dayhike', null]);
 });
 
@@ -183,7 +186,7 @@ test('the button leaves for Google with a trip that holds what the service was n
   await ready(tab);
   await tab.click('#keep');
   await tab.click('#google');
-  await until(() => tab.calls.length === 1);
+  await until(() => bodies(tab, '/api/start').length === 1);
   const [sent] = bodies(tab, '/api/start');
   await tab.wait(`sessionStorage.getItem('${TRIP}') !== null`);
   const held = await trip(tab);
@@ -197,7 +200,7 @@ test('the button leaves for Google with a trip that holds what the service was n
     kept: held.kept, goal: 'profile', keep: false, title: 'noisefloor', chapter: 'party', before: null,
   });
   // Nobody was signed in, and nobody had to be asked.
-  assert.deepEqual(paths(tab), ['start']);
+  assert.deepEqual(paths(tab), ['me', 'start']);
 });
 
 test('signed in already, signin links the account, and the trip holds since when', LIMIT, async () => {
@@ -205,19 +208,20 @@ test('signed in already, signin links the account, and the trip holds since when
   const tab = await open('/signin?title=noisefloor&chapter=party', { as: ada, answers: { '/api/start': stays() } });
   await ready(tab);
   assert.equal(await here(tab), '/?back=noisefloor&chapter=party');
-  assert.deepEqual(tab.calls, []);
+  // A mark does not say whether somebody is signed in or has only paid, so that is asked first.
+  assert.deepEqual(paths(tab), ['me']);
   await tab.click('#google');
-  await until(() => tab.calls.length === 2);
-  assert.deepEqual(paths(tab), ['me', 'start']);
+  await until(() => tab.calls.length === 3);
+  assert.deepEqual(paths(tab), ['me', 'me', 'start']);
   await tab.wait(`sessionStorage.getItem('${TRIP}') !== null`);
   assert.equal((await trip(tab)).before, ada.signedInAt);
 
   const plain = await open('/signin', { as: ada, answers: { '/api/me': { status: 500, body: {} } } });
   await ready(plain);
-  assert.equal(await here(plain), '/');
+  assert.equal(await here(plain), null);
   await plain.click('#google');
   await says(plain, 'start-says', 'trouble');
-  assert.deepEqual(paths(plain), ['me']);
+  assert.deepEqual(paths(plain), ['me', 'me']);
 });
 
 test('what stands in the way of Google is said, and signed out goes on as a plain sign-in', LIMIT, async () => {
@@ -230,13 +234,13 @@ test('what stands in the way of Google is said, and signed out goes on as a plai
     await says(tab, 'start-says', sentence);
   }
   // Without an answer it asked once more.
-  assert.equal(tab.calls.length, 4);
+  assert.equal(bodies(tab, '/api/start').length, 4);
 
   await keep(tab, HELD);
   await go(tab, '/signin?why=cancelled');
   tab.answer('/api/start', nth({ 3: stays() }));
   await tab.click('#google');
-  await until(() => tab.calls.length === 7);
+  await until(() => bodies(tab, '/api/start').length === 7);
   const sent = bodies(tab, '/api/start').slice(4);
   assert.deepEqual(sent.map(({ goal, again }) => [goal, again]), [
     ['delete', undefined], ['delete', true], ['profile', undefined],
@@ -251,10 +255,11 @@ test('a trip\'s goal goes with the trip\'s number, and another account signed in
     await ready(tab);
     await keep(tab, { ...HELD, number: 'of-another-account' });
     await go(tab, '/signin?why=cancelled');
+    const before = tab.calls.length;
     await tab.click('#google');
-    await until(() => tab.calls.length === 4);
+    await until(() => tab.calls.length === before + 4);
     // Somebody is signed in, so who and since when is asked anew.
-    assert.deepEqual(paths(tab), ['me', 'start', 'me', 'start']);
+    assert.deepEqual(paths(tab).slice(before), ['me', 'start', 'me', 'start']);
     const [first, second] = bodies(tab, '/api/start');
     assert.deepEqual([first.goal, first.number], ['delete', 'of-another-account']);
     assert.deepEqual([second.goal, second.number, second.title], ['profile', undefined, 'noisefloor']);
@@ -313,11 +318,11 @@ test('a press while Google is being asked for does nothing, and the button works
     await ready(tab);
     await tab.click('#google');
     await tab.click('#google');
-    await until(() => tab.calls.length === 1);
+    await until(() => bodies(tab, '/api/start').length === 1);
     await tab.wait("!document.querySelector('#google').hasAttribute('aria-disabled')");
-    assert.equal(tab.calls.length, 1);
+    assert.equal(bodies(tab, '/api/start').length, 1);
     await tab.click('#google');
-    await until(() => tab.calls.length === 2);
+    await until(() => bodies(tab, '/api/start').length === 2);
   });
 
 test('after a second late answer signin shows only the way to the account', LIMIT, async () => {
@@ -345,7 +350,7 @@ test('a late answer to nobody, or to somebody signed out, says so', LIMIT, async
   await ready(tab);
   await says(tab, 'why', 'late');
   assert.equal(await here(tab), null);
-  assert.deepEqual(tab.calls, []);
+  assert.deepEqual(paths(tab), ['me']);
 
   const ada = await member();
   const held = await open('/signin?why=late', { as: ada, answers: { '/api/me': { after: 600 } } });
@@ -362,7 +367,7 @@ test('a late answer to nobody, or to somebody signed out, says so', LIMIT, async
   const silent = await open('/signin?why=late', { as: ada, answers: { '/api/me': { status: 500, body: {} } } });
   await ready(silent);
   await says(silent, 'why', 'late');
-  assert.equal(await here(silent), '/');
+  assert.equal(await here(silent), null);
 });
 
 const CALLS = ['me', 'settings', 'signout', 'delete', 'download', 'start', 'finish'];
@@ -373,9 +378,10 @@ test('a __session planted for the whole domain at /, /api or the path of a call,
   await ready(tab);
   const planted = async () => (await tab.cookies()).filter((cookie) => cookie.name === '__session');
   let atTheCall = null;
-  tab.answer('/api/start', async () => {
+  // The first call of a page is the one that wakes the service.
+  tab.answer('/api/me', async () => {
     atTheCall = await planted();
-    return stays();
+    return { status: 200, body: { person: null } };
   });
   const where = ['/', '/api', '/api/', ...CALLS.map((name) => `/api/${name}`)];
   await tab.eval(`for (const path of ${JSON.stringify(where)}) {
@@ -384,7 +390,7 @@ test('a __session planted for the whole domain at /, /api or the path of a call,
     }
   }`);
   await until(async () => (await planted()).length === where.length * 2);
-  await tab.click('#google');
+  await tab.reload();
   await until(() => atTheCall !== null);
   assert.deepEqual(atTheCall, []);
 });
@@ -398,4 +404,28 @@ test('the whole way there and back keeps to the page it says', LIMIT, async () =
   await onPath(tab, '/signin');
   await ready(tab);
   await tab.wait("!document.querySelector('#google').hasAttribute('aria-disabled')");
+});
+
+test('signin with a title only wakes the service, with the call that counts no opened buy page', LIMIT, async () => {
+  const tab = await open('/signin?title=noisefloor');
+  await ready(tab);
+  assert.deepEqual(paths(tab), ['me']);
+});
+
+test('"Change the address" under the code leaves the keyboard in the field for the address', LIMIT, async () => {
+  const tab = await open('/signin');
+  await ready(tab);
+  await tab.eval("document.querySelector('#email-address').value = 'sam@example.com'");
+  await tab.click('#send-code');
+  await visible(tab, '#code-form');
+  await tab.wait("document.activeElement.id === 'code'");
+  await tab.eval("document.querySelector('#code-change').scrollIntoView({ behavior: 'instant' })");
+  await tab.wait(`new Promise((done) => {
+    let last = -1;
+    const look = () => (scrollY === last ? done(true) : (last = scrollY, setTimeout(look, 100)));
+    look();
+  })`);
+  await tab.click('#code-change');
+  await visible(tab, '#email-address');
+  await tab.wait("document.activeElement.id === 'email-address'");
 });

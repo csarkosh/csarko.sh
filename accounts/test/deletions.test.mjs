@@ -143,7 +143,7 @@ test('a delete that stops at any step is finished by resume(), '
       }
     }
   }
-  assert.equal(stops, 4 * 11);
+  assert.equal(stops, 4 * 12);
 });
 
 test('signing in while the deletion of that account is unfinished finishes it first; '
@@ -185,7 +185,7 @@ test('signing in while the deletion of that account is unfinished finishes it fi
       }
     }
   }
-  assert.equal(stops, 2 * 11);
+  assert.equal(stops, 2 * 12);
 });
 
 // A sign-in of Cleo's on its way back from Google: to the profile in a new browser, to delete or download
@@ -235,7 +235,7 @@ test('a finish that runs through the middle of a deletion is late, for profile, 
       }
     }
   }
-  assert.equal(finishes, 3 * 2 * 11);
+  assert.equal(finishes, 3 * 2 * 12);
 
   // A whole deletion at every call of a finish.
   let asked = 0;
@@ -267,7 +267,7 @@ test('a finish that runs through the middle of a deletion is late, for profile, 
       }
     }
   }
-  assert.equal(asked, 3 * 2 * 9);
+  assert.equal(asked, 64);
 });
 
 // The finds and removes of a run are apart in time, so a finish can be stored between two of them.
@@ -298,7 +298,7 @@ test('a deletion that is half way when a finish is stored removes what the finis
       await assertGone(CLEO);
     }
   }
-  assert.equal(runs, 2 * 9);
+  assert.equal(runs, 2 * 10);
 });
 
 test('a finish of delete or download starts no session of an account that was made again while it ran', async () => {
@@ -324,7 +324,7 @@ test('a finish of delete or download starts no session of an account that was ma
       }
     }
   }
-  assert.equal(runs, 2 * 2 * 9);
+  assert.equal(runs, 2 * 2 * 11);
 });
 
 test('an account made again for the same address: neither a phone that was signed in before nor a second '
@@ -392,7 +392,7 @@ test('a slow run of an older deletion leaves an account made again alone', async
       }
     }
   }
-  assert.equal(runs, 2 * 2 * 9);
+  assert.equal(runs, 2 * 2 * 10);
 });
 
 test('only the session that asked goes on with a deletion: '
@@ -475,7 +475,7 @@ test('an ask leaves alone an account that was made again while it ran', async ()
       assert.deepEqual(await everything(), stored, at);
     }
   }
-  assert.equal(runs, 2 * 11);
+  assert.equal(runs, 2 * 12);
 });
 
 test('two that ask at once open one deletion, which keeps the time it was first asked for', async () => {
@@ -536,7 +536,7 @@ test('a second ask while a deletion is open keeps its date, and the run under wa
       await assertGone(CLEO);
     }
   }
-  assert.equal(runs, 2 * 11);
+  assert.equal(runs, 2 * 12);
 });
 
 test('two runs at once both end, and one row says done', async () => {
@@ -593,7 +593,8 @@ test('a step that fails is one alert with its name and the error\'s name, '
   for (const [step, changes] of [
     ['sessions', { removeWhere: STOP }],
     ['activity', { removeWhere: activity }],
-    ['person', { list: async () => STOP() }],
+    ['browsers', { list: async () => STOP() }],
+    ['person', { list: (name, ...rest) => (name === 'identities' ? STOP() : local.store.list(name, ...rest)) }],
   ]) {
     logged = [];
     await assert.rejects(deletionsWith({ store: { ...local.store, ...changes } }).finish(ADA), TypeError);

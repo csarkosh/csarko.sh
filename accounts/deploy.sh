@@ -5,6 +5,13 @@
 #
 # Usage:
 #   accounts/deploy.sh <test|live>
+#   accounts/deploy.sh sample [--dry-run]
+#
+# `sample` publishes the sample title, accounts/sample/ without paid/, as the path /account-sample of
+# games.csarko.sh, after accounts/tools/files.mjs has checked its paid files against the test copy's storage
+# and that copy. That site is shared by several games, so it is published with the engine's site tool, which
+# replaces that one path (fronts/deploy.sh games says more). --dry-run reads the live site, prints what would
+# change and writes nothing.
 #
 # `test` goes from the tree as it is. `live` goes only from a clean tree at origin/master.
 # Exit status is non-zero if a check or a deploy fails, if a page is not served byte for byte on
@@ -18,7 +25,43 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 die() { echo "error: $*" >&2; exit 1; }
 
-[[ $# -eq 1 && ( $1 == test || $1 == live ) ]] || die "run it as accounts/deploy.sh test, or accounts/deploy.sh live"
+USAGE="run it as accounts/deploy.sh test, accounts/deploy.sh live, or accounts/deploy.sh sample [--dry-run]"
+
+# The sample title. The engine commit with the site tool is the one that fronts/deploy.sh takes.
+sample() {
+  local engine="${ENGINE:-$HOME/Projects/engine}" commit=715a979f3aa348abf669d387647b8713abdcb59f
+  local out=accounts/public/sample tool=accounts/public/site-tool file release tool_of
+  for tool_of in node git gcloud; do command -v "$tool_of" >/dev/null || die "install $tool_of first, then run this again"; done
+  git -C "$engine" cat-file -e "$commit^{commit}" 2>/dev/null \
+    || die "the engine checkout at $engine has no commit $commit (fetch it there, or point ENGINE at a checkout that has it)"
+
+  rm -rf "$out" "$tool"
+  mkdir -p "$out" "$tool"
+  while IFS= read -r file; do
+    mkdir -p "$out/$(dirname "$file")"
+    cp "accounts/sample/$file" "$out/$file"
+  done < <(cd accounts/sample && find . -type f ! -path './paid/*' ! -name '.*')
+
+  # A title's own deploy script runs this on what it is about to publish (accounts/CONTRACT.md).
+  for release in accounts/sample/paid/r*/; do
+    release="$(basename "$release")"
+    node accounts/tools/files.mjs check "sample/$release" "accounts/sample/paid/$release" --copy test --public "$out" \
+      || die "put right what the check says above and run this again (a release is uploaded with: node accounts/tools/files.mjs upload sample accounts/sample/paid/$release --copy test): nothing was published"
+  done
+
+  git -C "$engine" archive "$commit" tools/site | tar -x -C "$tool"
+  # One path of the site, and no root files: every other game stays as it is.
+  node "$tool/tools/site/deploy.mjs" --project fps-csarko --site fps-csarko --path /account-sample --dir "$out" "$@" \
+    || die "read what the site tool said above and run this again: nothing was published"
+}
+if [[ ${1:-} == sample ]]; then
+  [[ $# -eq 1 || ( $# -eq 2 && $2 == --dry-run ) ]] || die "$USAGE"
+  shift
+  sample "$@"
+  exit 0
+fi
+
+[[ $# -eq 1 && ( $1 == test || $1 == live ) ]] || die "$USAGE"
 COPY="$1"
 PAUSE="${ACCOUNTS_DEPLOY_PAUSE:-5}" # seconds between two tries; only the tests change it
 for tool in terraform gcloud npx node git curl; do command -v "$tool" >/dev/null || die "install $tool first, then run this again"; done

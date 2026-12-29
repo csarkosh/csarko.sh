@@ -1,12 +1,16 @@
 /**
- * signin.js: the page that leads to Google. It asks the service nothing before the button is pressed, except
- * after a late answer, to see whether the sign-in was done all the same.
+ * signin.js: the page that leads to Google. Before the button is pressed it asks the service only, in a browser
+ * with a mark, whether somebody is signed in.
  */
 
+import './back.js';
 import { call } from './call.js';
-import { isUsBrowser } from './countries.js';
-import { at, change, isSignedIn, named, onPress, opened, place, say, withTitle } from './page.js';
-import { begin, keeps, readTrip } from './start.js';
+import { codeWay } from './code.js';
+import { keepStart } from './form.js';
+import {
+  at, change, formFirst, isSignedIn, named, onPress, opened, say, withTitle,
+} from './page.js';
+import { begin, inApp, keeps, offerElsewhere, readTrip } from './start.js';
 
 const WHY = ['cancelled', 'late', 'down', 'refused'];
 
@@ -27,51 +31,67 @@ const tabTrip = broughtTrip();
 const trip = why ? tabTrip : null;
 const inAddress = named(query, 'title');
 const { title, chapter } = !inAddress.title && trip ? trip : inAddress;
-const goal = trip?.goal ?? 'profile';
+// "Already bought it?": to see a purchase, and else to buy it.
+const have = query.get('have') === '1';
+// To delete the account or download it, somebody who is signed in signs in once more, in a way it has.
+const fresh = ['delete', 'download'].includes(query.get('fresh')) ? query.get('fresh') : null;
+const goal = fresh ?? trip?.goal ?? (have && title ? 'have' : 'profile');
 const cookies = keeps();
 
-// A phone can ask for the way back twice. Then the second is late though the first has signed the person in.
-let signedIn = false;
-if (why === 'late' && isSignedIn()) {
+// A sign-in that began at a buy page goes back to it.
+if (trip?.goal === 'buy' && trip.title) {
+  location.replace(`${withTitle(`/buy/${trip.title}`, 'title', { chapter })}${chapter ? '&' : '?'}why=${why}`);
+  await new Promise(() => {});
+}
+
+// Whether somebody is signed in, and since when. A mark alone is also that of a browser that has only paid, so the
+// service is asked where there is one.
+let since = null;
+let person = null;
+if (isSignedIn()) {
   at('loading').hidden = false;
   opened();
   const { status, body } = await call('/api/me');
-  signedIn = status === 200 && (!trip || body.signedInAt !== trip.before);
+  if (status === 200 && body.person) {
+    since = body.signedInAt;
+    person = body.person;
+    if (person.country === null) await formFirst();
+  }
+  // The service is woken as the page opens, so that a press does not wait for it to start.
+// Not with the offer of a title: only the buy page counts as opened.
+} else call('/api/me', {}, { wake: true });
+if (fresh && !person) {
+  location.replace('/');
+  await new Promise(() => {});
 }
+const somebody = since !== null;
+// A phone can ask for the way back twice. Then the second is late though the first has signed the person in.
+const signedIn = why === 'late' && somebody && (!trip || since !== trip.before);
 
-// Inside another app's own browser Google signs nobody in.
-const agent = navigator.userAgent;
-const inApp = agent.includes('; wv)') || (agent.includes('AppleWebKit') && !agent.includes('Safari/'));
-
-at('keep').checked = tabTrip ? tabTrip.keep : isUsBrowser(place);
-at('ways').hidden = inApp;
+at('keep').checked = tabTrip ? tabTrip.keep : keepStart();
+// Google signs nobody in inside another app's own browser; a code works there.
+at('google').hidden = inApp || Boolean(fresh && !person.ways.includes('google'));
 at('elsewhere').hidden = !inApp;
-at('address').value = `${location.origin}${withTitle('/signin', 'title', { title, chapter })}`;
-at('here').hidden = !isSignedIn();
+// A copy that never sold anything has no field for an address: there is no account with one.
+if (fresh && at('email-way')) {
+  at('email-way').hidden = !person.ways.includes('address');
+  at('email-label').hidden = true;
+  at('email-address').hidden = true;
+  at('email-address').required = false;
+}
+offerElsewhere(`${location.origin}${withTitle('/signin', 'title', { title, chapter })}${have ? '&have=1' : ''}`);
+at('here').hidden = !somebody || Boolean(fresh);
 at('here').querySelector('a').href = withTitle('/', 'back', { title, chapter });
 // Somebody is signed in, and no sign-in of theirs is under way: the reason is an old one, come back to with Back.
 // Firefox can give the page the trip of that time again, which began while nobody was signed in.
-// Not "late": whether that sign-in was done all the same has been asked above, and a mark alone can be out of date.
-const old = why !== 'late' && (tabTrip?.before ?? null) === null && isSignedIn();
+// Not "late": whether that sign-in was done all the same is looked at above.
+const old = why !== 'late' && (tabTrip?.before ?? null) === null && somebody;
 say('why', signedIn || old ? null : why);
 say('start-says', cookies ? null : 'cookies');
 
-onPress(at('copy'), async () => {
-  say('copy-says');
-  try {
-    // At once: some browsers copy only while the press is being handled.
-    await navigator.clipboard.writeText(at('address').value);
-    await say('copy-says', 'copied');
-  } catch {
-    at('address').focus();
-    at('address').select();
-    await say('copy-says', 'select');
-  }
-});
-
 onPress(at('google'), async () => {
   say('start-says');
-  const way = { goal, keep: at('keep').checked, title, chapter, number: trip?.number };
+  const way = { goal, keep: at('keep').checked, title, chapter, number: fresh ? person.number : trip?.number };
   let held = await begin(way);
   if (held === 'signed-out' || held === 'other-account') {
     // A plain sign-in instead. Where somebody is signed in, since when is asked anew.
@@ -80,6 +100,41 @@ onPress(at('google'), async () => {
   }
   if (held) await say('start-says', held);
 }, 'start-says');
+
+// The field for a code takes the place of the ways that ask for one.
+let wasHidden;
+const codes = codeWay({
+  show: () => {
+    wasHidden = at('email-way')?.hidden;
+    at('ways').hidden = true;
+    at('no-google').hidden = true;
+    if (at('email-way')) at('email-way').hidden = true;
+  },
+  hide: () => {
+    at('ways').hidden = false;
+    at('no-google').hidden = false;
+    if (at('email-way')) at('email-way').hidden = wasHidden;
+  },
+  changed: () => at('email-address').focus(),
+});
+
+if (at('email-way')) onPress(at('email-way'), async () => {
+  say('start-says');
+  const way = {
+    goal, keep: at('keep').checked, title, chapter, before: since,
+    ...(fresh ? { number: person.number, shown: person.email } : {
+      address: at('email-address').value.trim(), shown: at('email-address').value.trim(), number: trip?.number,
+    }),
+  };
+  let why = await codes.ask(way);
+  // As with Google: a plain sign-in instead, where the delete or download it was for is not to be had.
+  if (!fresh && (why === 'signed-out' || why === 'other-account')) {
+    why = await codes.ask({ ...way, goal: 'profile', number: undefined, before: undefined });
+  }
+  if (why === 'signed-out') location.replace('/');
+  else if (why) await say('start-says', why);
+}, 'start-says');
+codes.resume();
 
 await change(() => {
   at('loading').hidden = true;

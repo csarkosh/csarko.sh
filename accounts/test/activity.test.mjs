@@ -458,7 +458,7 @@ test('a sign-in that fails writes no row, at whatever call it fails', async () =
     assert.equal(answer.status, 500, `call ${n}`);
     assert.deepEqual(await recorded(), [], `call ${n}`);
   }
-  assert.equal(n - 1, 7, 'the calls of a finish');
+  assert.equal(n - 1, 9, 'the calls of a finish');
 });
 
 test('the record adds no read to a sign-in and one write to its transaction', async () => {
@@ -523,7 +523,7 @@ test('a deletion removes every row, also what arrives while it runs', async () =
       }
     }
   }
-  assert.equal(runs, 3 * 2 * 11);
+  assert.equal(runs, 3 * 2 * 12);
 });
 
 test('a switch-off removes every row, also what arrives while it runs', async () => {
@@ -545,7 +545,7 @@ test('a switch-off removes every row, also what arrives while it runs', async ()
       }
     }
   }
-  assert.equal(runs, 3 * 2 * 10);
+  assert.equal(runs, 3 * 2 * 15);
 });
 
 test('a note that is under way while the account is deleted or the record switched off leaves no '
@@ -573,7 +573,7 @@ test('a note that is under way while the account is deleted or the record switch
       }
     }
   }
-  assert.equal(runs, 84);
+  assert.equal(runs, 88);
 });
 
 /** Puts back the rows as they were, as when the database is restored. */

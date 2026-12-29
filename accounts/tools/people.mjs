@@ -1,6 +1,7 @@
 /**
- * people.mjs: lists the accounts of a copy, or one account with what its activity record holds. It only
- * reads, and never prints an email address.
+ * people.mjs: lists the accounts of a copy, or one account with what its activity record holds. A buyer who
+ * never signed in is listed from the orders, and what a browser that only paid has recorded stands with the
+ * account it paid for, marked `browser`. It only reads, and never prints an email address.
  *
  *   node accounts/tools/people.mjs <local|test|live> [account number]
  */
@@ -27,20 +28,25 @@ function columns(lines) {
   return lines.map((line) => line.map((cell, i) => String(cell).padEnd(widths[i])).join('  ').trimEnd());
 }
 
-// What is known of one account. `ways` and `recorded` are its rows of `identities` and `activity`.
-function summaryOf(account, ways = [], recorded = []) {
-  const rows = recorded.filter((row) => isOfAccount(row, account)).sort((a, b) => a.at - b.at);
+// What is known of one account. `ways` and `recorded` are its rows of `identities` and `activity`, `browsed`
+// what browsers that only paid for it have recorded.
+function summaryOf(account, ways = [], recorded = [], browsed = []) {
+  const oldestFirst = (a, b) => a.at - b.at;
+  const own = recorded.filter((row) => isOfAccount(row, account)).sort(oldestFirst);
+  const theirs = [...browsed].sort(oldestFirst);
+  const rows = [...own, ...theirs].sort(oldestFirst);
   const seen = rows.at(-1)?.at;
   const titles = new Set(rows.map((row) => row.title).filter(Boolean));
   const fromRows = seen
     ? [dayOf(seen), titles.size, rows.reduce((sum, row) => sum + row.minutes, 0)]
     : [NONE, NONE, NONE];
   const told = waysTold(ways.map((way) => way.kind)).join(',') || NONE;
-  return { account, rows, seen, cells: [account.id, told, account.country, dayOf(account.createdAt), ...fromRows] };
+  const since = account.createdAt ? dayOf(account.createdAt) : NONE;
+  return { account, own, theirs, seen, cells: [account.id, told, account.country ?? NONE, since, ...fromRows] };
 }
 
 // Newest seen first, those without a record after them, then the newest account first.
-const newestFirst = (a, b) => (b.seen ?? 0) - (a.seen ?? 0) || b.account.createdAt - a.account.createdAt;
+const newestFirst = (a, b) => (b.seen ?? 0) - (a.seen ?? 0) || (b.account.createdAt ?? 0) - (a.account.createdAt ?? 0);
 
 async function everyRow(store, collection) {
   const rows = [];
@@ -55,9 +61,19 @@ async function read(store, number) {
     : (collection) => everyRow(store, collection);
   const held = number && await store.get('people', number);
   const accounts = number ? [held && { ...held, id: number }].filter(Boolean) : await everyRow(store, 'people');
-  const [ways, recorded] = await Promise.all(['identities', 'activity']
+  const [ways, recorded, orders, typed] = await Promise.all(['identities', 'activity', 'orders', 'typed']
     .map(async (collection) => Map.groupBy(await rowsOf(collection), (row) => row.person)));
-  return accounts.map((account) => summaryOf(account, ways.get(account.id), recorded.get(account.id)));
+  // A buyer without an account is known from a payment alone.
+  const known = new Set(accounts.map((account) => account.id));
+  for (const [buyer, rows] of orders) {
+    if (!buyer || known.has(buyer) || !rows.some((row) => row.paidAt)) continue;
+    accounts.push({ id: buyer, country: typed.get(buyer)?.find((row) => row.form)?.form.country ?? null, createdAt: null });
+  }
+  const browsed = async (id) => (await Promise.all([...new Set((typed.get(id) ?? []).map((row) => row.own))]
+    .map((own) => store.list('activity', 'person', own)))).flat();
+  return Promise.all(accounts.map(async (account) => summaryOf(
+    account, ways.get(account.id), recorded.get(account.id), await browsed(account.id),
+  )));
 }
 
 export async function run({ store, args: [number], print }) {
@@ -71,10 +87,16 @@ export async function run({ store, args: [number], print }) {
     print(`${found.length} ${found.length === 1 ? 'account' : 'accounts'}`);
     return 0;
   }
-  const rows = found[0].rows.map(({ at, kind, title, chapter, minutes, device, system, browser }) => [
-    minuteOf(at), kind, title ?? NONE, chapter ?? NONE, minutes, device, system, browser,
-  ]);
-  if (rows.length) for (const line of columns([ROW_HEADINGS, ...rows])) print(line);
+  const table = (recorded) => {
+    const rows = recorded.map(({ at, kind, title, chapter, minutes, device, system, browser }) => [
+      minuteOf(at), kind, title ?? NONE, chapter ?? NONE, minutes, device, system, browser,
+    ]);
+    if (rows.length) for (const line of columns([ROW_HEADINGS, ...rows])) print(line);
+  };
+  const [{ own, theirs }] = found;
+  table(own);
+  if (theirs.length) print('recorded by a browser that paid:');
+  table(theirs);
   return 0;
 }
 

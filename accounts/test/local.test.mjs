@@ -10,9 +10,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyOf } from '../copies.mjs';
 import { startLocal } from '../dev.mjs';
+import { createStripe } from '../src/stripe.mjs';
+import { titleOf } from '../titles.mjs';
 import { createBrowser, firstLine, freePort, leave, newKept, send } from './helpers.mjs';
 
-test('the local copy answers four names and no other', async (t) => {
+test('the local copy answers six names and no other', async (t) => {
   const port = await freePort();
   const local = await startLocal({ port });
   t.after(() => local.close());
@@ -26,6 +28,8 @@ test('the local copy answers four names and no other', async (t) => {
     assert.equal((await at(host)).status, 404, host);
   }
   assert.equal((await at(`games.csarko.localhost:${port}`)).status, 404);
+  // The paid files open with a ticket only.
+  assert.equal((await at(`files.csarko.localhost:${port}`, '/sample/r1/two.txt')).status, 403);
   assert.equal((await at(`accounts.csarko.localhost:${port}`, '/hooks/nothing')).headers['content-type'],
     'application/json; charset=utf-8');
 });
@@ -33,10 +37,35 @@ test('the local copy answers four names and no other', async (t) => {
 test('the local copy stands in for Google with four people, and for nobody at Apple', async (t) => {
   const local = await startLocal({ port: await freePort() });
   t.after(() => local.close());
-  assert.deepEqual(Object.keys(local.fakes), ['google']);
+  assert.deepEqual(Object.keys(local.fakes), ['google', 'stripe', 'mail', 'files']);
   const { page } = await leave(createBrowser(local.origin));
   assert.deepEqual([...page.text.matchAll(/<button>([^<]*)<\/button>/g)].map(([, name]) => name),
     ['Ada', 'Ben', 'Cleo', 'Dora', 'Cancel']);
+});
+
+test('the local copy stands in for Stripe, with keys made as it starts', async (t) => {
+  const port = await freePort();
+  const local = await startLocal({ port });
+  t.after(() => local.close());
+  const { origin, client } = local.fakes.stripe;
+  assert.equal(origin, `http://checkout.csarko.localhost:${port}`);
+  assert.match(client.key, /^rk_test_./);
+  assert.match(client.hook, /^whsec_./);
+  const stripe = createStripe({ key: client.key, base: origin });
+  assert.equal(await stripe.price(titleOf('noisefloor', 'local')), 'price_noisefloor');
+});
+
+test('the local copy\'s stand-in for Stripe sends its messages to the local service', async (t) => {
+  const local = await startLocal({ port: await freePort() });
+  t.after(() => local.close());
+  const { origin, client } = local.fakes.stripe;
+  const stripe = createStripe({ key: client.key, base: origin });
+  const title = titleOf('noisefloor', 'local');
+  const price = await stripe.price(title);
+  const { id } = await stripe.createCheckout({ title, price, account: null, chapter: null, copy: { origin: local.origin } });
+  local.fakes.stripe.pay(id);
+  assert.deepEqual(await local.fakes.stripe.send('checkout.session.completed', id), [200]);
+  assert.equal((await local.store.get('orders', id)).state, 'owned');
 });
 
 test('the local copy sends the files of its folders, and nothing outside them', async (t) => {

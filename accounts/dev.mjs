@@ -1,11 +1,12 @@
 /**
- * dev.mjs: the whole of accounts on this computer: the service with a store in memory, a stand-in
- * for Google, and the files of the three sites, all on one port. The owner's tools reach this copy's
+ * dev.mjs: the whole of accounts on this computer: the service with a store in memory, stand-ins
+ * for Google, Stripe, Amazon and the delivery of the paid files, and the files of the three sites, all on one port. The owner's tools reach this copy's
  * data through it, since that data is in its memory and nowhere else.
  *
  *   node accounts/dev.mjs
  */
 
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -14,13 +15,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from './build.mjs';
 import { copyOf } from './copies.mjs';
 import { createServer, readBody, send } from './src/http.mjs';
+import { readConfig } from './src/config.mjs';
 import { createLimits } from './src/limits.mjs';
 import { createLog } from './src/log.mjs';
 import { createProviders, createService } from './src/service.mjs';
 import { createMemoryStore } from './src/store.mjs';
 import { run as runPeople } from './tools/people.mjs';
 import { run as runSwitch } from './tools/switch.mjs';
+import { createFakeResolver } from './test/fakes/dns.mjs';
+import { createFakeFiles } from './test/fakes/files.mjs';
 import { PEOPLE, createFakeGoogle } from './test/fakes/google.mjs';
+import { createFakeMail } from './test/fakes/mail.mjs';
+import { createFakeStripe } from './test/fakes/stripe.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const SERVICE_PATHS = /^\/(api|auth|hooks)\/|^\/health(\?|$)/;
@@ -132,11 +138,14 @@ async function sendFile(req, res, folders, hosting) {
 }
 
 /**
- * `copy` replaces fields of the local copy, `keys` replaces a provider's keys (null turns it off)
- * and `timeout` is how long a provider is waited for. `print` gets each log line as it is written.
+ * `copy` replaces fields of the local copy, `keys` replaces the keys of Google, Stripe or the files (null turns it off),
+ * `mail` the settings of the sender (null turns it off), `timeout` is how long a provider is waited for,
+ * `mailTimeout` how long one mail is, and `pause` stands in for the waits before an answer. `print` gets each log line as it is written.
  * `folder` is where the files it serves are: its public/local, sample, test/site and ../fronts/public.
  */
-export async function startLocal({ port = 4180, now = Date.now, copy: changes, keys, timeout, print, folder = HERE } = {}) {
+export async function startLocal({
+  port = 4180, now = Date.now, copy: changes, keys, mail, timeout, mailTimeout, pause, print, folder = HERE,
+} = {}) {
   const at = (name) => `http://${name}.csarko.localhost:${port}`;
   const copy = { ...copyOf('local'), origin: at('accounts'), games: at('games'), films: at('films'), ...changes };
   const store = createMemoryStore();
@@ -145,18 +154,44 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
     lines.push(line);
     print?.(line);
   });
+  // Made anew at each start: they open nothing but the stand-in.
+  const made = (...parts) => [...parts, randomBytes(24).toString('hex')].join('_');
+  const stripe = { key: made('rk', 'test'), hook: made('whsec') };
+  const pair = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+  });
   const fakes = {
     google: createFakeGoogle({
       origin: at('google'), now,
       client: { id: 'local-google', secret: 'local-secret', redirectUri: `${copy.origin}/auth/google` },
     }),
+    stripe: createFakeStripe({ origin: at('checkout'), hook: `${copy.origin}/hooks/stripe`, secret: stripe.hook, key: stripe.key, now }),
+    mail: createFakeMail({ origin: at('mail'), now }),
+    files: createFakeFiles({ origin: at('files'), publicKey: pair.publicKey, root: path.join(folder, 'sample', 'paid'), now }),
   };
-  const { app, resume } = createService({
+  // Nothing on this computer asks a real name server.
+  const resolver = createFakeResolver();
+  // What the service is given as its keys, and it sends its messages by itself, as Stripe does.
+  Object.assign(fakes.stripe, { client: stripe, auto: true });
+  // What config.mjs would read, with the stand-ins' keys.
+  const sending = {
+    role: 'arn:aws:iam::000000000000:role/local', audience: 'local', from: 'codes@code.csarko.localhost', set: 'local',
+    known: 'local-known', other: 'local-other',
+  };
+  const config = {
+    ...readConfig({ COPY: 'local' }), copy,
+    keys: { google: fakes.google.client, stripe, files: { key: pair.privateKey }, ...keys },
+    files: { origin: at('files'), keyId: 'local' },
+    mail: mail === undefined ? sending : mail,
+  };
+  const { app, routes, orders, resume, idle } = createService({
     copy,
     store,
     providers: createProviders({
       copy,
-      keys: { google: fakes.google.client, ...keys },
+      keys: config.keys,
       endpoints: { google: fakes.google.endpoints },
       now,
       timeout,
@@ -164,6 +199,11 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
     limits: createLimits({ now, log }),
     log,
     now,
+    config,
+    endpoints: { stripe: fakes.stripe.origin, mail: fakes.mail.endpoints },
+    resolver,
+    pause,
+    mailTimeout,
   });
 
   const front = (name) => [
@@ -182,6 +222,9 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
     games: (req, res) => sendFile(req, res, front('games')),
     films: (req, res) => sendFile(req, res, front('films')),
     google: fakes.google.handle,
+    checkout: fakes.stripe.handle,
+    mail: fakes.mail.handle,
+    files: fakes.files.handle,
   };
   const byHost = new Map(Object.entries(handlers).map(([name, handle]) => [`${name}.csarko.localhost:${port}`, handle]));
   const answer = (req, res) => {
@@ -191,10 +234,13 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
   };
 
   const servers = [];
-  const close = () => Promise.all(servers.map((server) => new Promise((closed) => {
-    server.close(closed);
-    server.closeAllConnections();
-  })));
+  const close = () => {
+    fakes.stripe.close();
+    return Promise.all(servers.map((server) => new Promise((closed) => {
+      server.close(closed);
+      server.closeAllConnections();
+    })));
+  };
   try {
     // Both, because a name under localhost stands for either, and only this computer reaches them.
     for (const host of ['127.0.0.1', '::1']) {
@@ -206,7 +252,7 @@ export async function startLocal({ port = 4180, now = Date.now, copy: changes, k
     await close();
     throw error;
   }
-  return { origin: copy.origin, store, fakes, lines, resume, close };
+  return { origin: copy.origin, store, fakes, resolver, lines, routes, orders, resume, idle, close };
 }
 
 // The real path, or a run through a symbolic link would quietly start nothing.
@@ -218,6 +264,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     `Accounts  ${local.origin}`,
     `Games     ${games}`,
     `Films     ${films}`,
+    `Mails     ${local.fakes.mail.endpoints.ses}`,
     `Made-up people at Google: ${PEOPLE.map(({ name, email }) => `${name} (${email})`).join(', ')}`,
     'Ctrl+C ends it.',
   ].join('\n'));

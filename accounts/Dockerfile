@@ -10,7 +10,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY src ./src
-COPY copies.mjs titles.mjs countries.mjs ./
+COPY copies.mjs titles.mjs countries.mjs place.js limits.mjs ./
 USER node
 # Cloud Run injects PORT; 8080 is the default `config.mjs` falls back to.
 ENV PORT=8080

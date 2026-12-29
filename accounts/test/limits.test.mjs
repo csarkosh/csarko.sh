@@ -237,7 +237,43 @@ test('an account that has told nothing for an hour is no longer held', (t) => {
 });
 
 test('any other kind of limit is a mistake', () => {
-  for (const kind of ['checkout', 'signIn', '', undefined]) {
+  for (const kind of ['pay', 'signIn', '', undefined]) {
     assert.throws(() => limits.allow(kind, { caller: 'a', edge: 'b' }), RangeError);
+  }
+});
+
+// The calls of the buy page and of "It's yours": [kind, a minute, an hour] for one caller.
+const PAGE_CALLS = [['offer', 60, 600], ['checkout', 30, 200], ['address', 20, 100], ['bought', 90, 1200]];
+
+test('each call of the buy page and of "It\'s yours" has a limit of its own for one caller', () => {
+  for (const [kind, minute, hour] of PAGE_CALLS) {
+    const allow = () => limits.allow(kind, { caller: `c-${kind}`, edge: null });
+    let first = 0;
+    for (let i = 0; i < minute + 5; i++) first += allow();
+    assert.equal(first, minute, kind);
+    let all = first;
+    for (let turn = 0; turn < 40; turn++) {
+      at += MINUTE;
+      for (let i = 0; i < minute; i++) all += allow();
+    }
+    assert.equal(all, hour, `${kind} in an hour`);
+    assert.equal(start(`c-${kind}`), true, 'signing in is counted apart');
+    at += HOUR;
+  }
+});
+
+test('six buy pages of a household that wait for a payment at once, ten minutes long, never meet the limit', () => {
+  const PAUSES = [1, 2, 4, 8, 15];
+  const times = [];
+  for (let page = 0; page < 6; page++) {
+    for (let waited = 0, turn = 0; waited <= 600; turn++) {
+      times.push(waited);
+      waited += PAUSES[Math.min(turn, PAUSES.length - 1)];
+    }
+  }
+  const began = at;
+  for (const second of times.sort((a, b) => a - b)) {
+    at = began + second * 1000;
+    assert.equal(limits.allow('bought', { caller: 'home', edge: null }), true, `after ${second} seconds`);
   }
 });

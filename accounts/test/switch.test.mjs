@@ -8,8 +8,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyOf } from '../copies.mjs';
+import { LIMITS } from '../limits.mjs';
 import { startLocal } from '../dev.mjs';
 import { createMemoryStore } from '../src/store.mjs';
+import { createSwitches } from '../src/switches.mjs';
 import { DATABASES, PROJECT, openStore, runTool } from '../tools/lib.mjs';
 import * as switchTool from '../tools/switch.mjs';
 import { freePort, send } from './helpers.mjs';
@@ -32,7 +34,7 @@ test('eu off changes that one switch and keeps the rest', async () => {
   const store = createMemoryStore();
   await store.set('switches', 'main', { sales: false, eu: true, people: [NUMBER] });
   assert.deepEqual(await flip(store, 'live', 'eu', 'off'), {
-    code: 0, lines: ['sales off, eu off, uk on, recording on, 1 person'],
+    code: 0, lines: ['sales off, eu off, uk on, recording on, email on, codes on, 1 person'],
   });
   assert.deepEqual(await kept(store), { sales: false, eu: false, people: [NUMBER] });
   assert.equal((await flip(store, 'live', 'eu', 'on')).code, 0);
@@ -42,7 +44,7 @@ test('eu off changes that one switch and keeps the rest', async () => {
 test('where nothing has been switched yet, only the named switch is written', async () => {
   const store = createMemoryStore();
   assert.deepEqual(await flip(store, 'local', 'recording', 'off'), {
-    code: 0, lines: ['sales on, eu on, uk on, recording off, 0 people'],
+    code: 0, lines: ['sales on, eu on, uk on, recording off, email on, codes on, 0 people'],
   });
   assert.deepEqual(await kept(store), { recording: false });
 });
@@ -53,7 +55,7 @@ test('allow adds an account number once', async () => {
   await flip(store, 'test', 'allow', NUMBER);
   await flip(store, 'test', 'allow', OTHER);
   assert.deepEqual(await flip(store, 'test', 'allow', NUMBER), {
-    code: 0, lines: ['sales on, eu on, uk off, recording on, 2 people'],
+    code: 0, lines: ['sales on, eu on, uk off, recording on, email on, codes on, 2 people'],
   });
   assert.deepEqual(await kept(store), { uk: false, people: [NUMBER, OTHER] });
 });
@@ -77,6 +79,48 @@ test('an unknown name or value, a missing or an extra word changes nothing and e
     assert.equal(lines.length, 1);
     assert.match(lines[0], USAGE);
   }
+});
+
+test('limit pages-hour 20 holds within 30 seconds; a name not on the list, or anything but a whole number from 0 up, changes nothing and exits 1; without a number it prints what holds', async () => {
+  const store = createMemoryStore();
+  let time = 0;
+  const switches = createSwitches({ store, now: () => time });
+  assert.equal((await switches.read()).limits['pages-hour'], 10);
+  assert.deepEqual(await flip(store, 'live', 'limit', 'pages-hour', '20'), { code: 0, lines: ['pages-hour 20'] });
+  time = 30_000;
+  assert.equal((await switches.read()).limits['pages-hour'], 20);
+  assert.deepEqual(await flip(store, 'live', 'limit', 'refunds-day', '0'), { code: 0, lines: ['refunds-day 0'] });
+
+  for (const args of [
+    ['limit', 'pages', '1'], ['limit', 'toString', '1'], ['limit', 'pages-hour', '-1'], ['limit', 'pages-hour', '1.5'],
+    ['limit', 'pages-hour', 'many'], ['limit', 'pages-hour', ''], ['limit', 'pages-hour', '1e3'], ['limit', 'pages-hour', '1', '2'],
+    ['limit', 'nothing'],
+  ]) {
+    const { code, lines } = await flip(untouchable, 'live', ...args);
+    assert.equal(code, 1, args.join(' '));
+    assert.match(lines[0], USAGE);
+  }
+  assert.deepEqual(await kept(store), { limits: { 'pages-hour': 20, 'refunds-day': 0 } });
+
+  assert.deepEqual(await flip(store, 'live', 'limit', 'pages-hour'), { code: 0, lines: ['pages-hour 20'] });
+  const all = await flip(store, 'live', 'limit');
+  assert.equal(all.code, 0);
+  assert.equal(all.lines.length, Object.keys(LIMITS).length);
+  assert.ok(all.lines.includes('pages-day 30'));
+
+  await store.set('switches', 'main', { loweredAt: new Date('2027-01-05T10:00:00Z') });
+  assert.deepEqual((await flip(store, 'live', 'limit', 'all-sales-day')).lines, ['all-sales-day 50 (lowered to 10 since 2027-01-05)']);
+  await flip(store, 'live', 'limit', 'pages-hour', '5');
+  assert.ok((await kept(store)).loweredAt);
+  assert.deepEqual((await flip(store, 'live', 'limit', 'all-sales-day', '100')).lines, ['all-sales-day 100']);
+  assert.equal((await kept(store)).loweredAt, undefined);
+});
+
+test('email and codes are switches like the others', async () => {
+  const store = createMemoryStore();
+  await flip(store, 'live', 'email', 'off');
+  await flip(store, 'live', 'codes', 'off');
+  assert.deepEqual(await kept(store), { email: false, codes: false });
 });
 
 test('the command opens nothing for a copy or words it does not know', async () => {
@@ -145,7 +189,7 @@ test('local: the command changes the running local copy', async (t) => {
   if (!local) return t.skip('something listens on port 4180: stop the local copy, then run this again');
   t.after(() => local.close());
   assert.deepEqual(await command(['local', 'eu', 'off']), {
-    code: 0, stdout: 'sales on, eu off, uk on, recording on, 0 people\n', stderr: '',
+    code: 0, stdout: 'sales on, eu off, uk on, recording on, email on, codes on, 0 people\n', stderr: '',
   });
   assert.deepEqual(await local.store.get('switches', 'main'), { eu: false });
   const refused = await command(['local', 'eu', 'maybe']);
@@ -176,7 +220,7 @@ test('the local copy runs a tool only for a request that says it is one', async 
   assert.equal(await local.store.get('switches', 'main'), null);
 
   const done = await post(body);
-  assert.deepEqual([done.status, JSON.parse(done.text)], [200, { lines: ['sales on, eu on, uk off, recording on, 0 people'], code: 0 }]);
+  assert.deepEqual([done.status, JSON.parse(done.text)], [200, { lines: ['sales on, eu on, uk off, recording on, email on, codes on, 0 people'], code: 0 }]);
   assert.deepEqual(await local.store.get('switches', 'main'), { uk: false });
 });
 
@@ -203,4 +247,27 @@ test('without a Google login it says how to make one', async (t) => {
   assert.equal(code, 1);
   assert.match(stdout, /^[^\n]*gcloud auth application-default login[^\n]*\n$/);
   assert.equal(stderr, '');
+});
+
+test('down 2027-01-10 2027-01-12 adds three days, a second time none; without a day it prints them; a last day before '
+  + 'the first, or a word that is no day, changes nothing and exits 1', async () => {
+  const store = createMemoryStore();
+  await store.set('switches', 'main', { sales: false });
+  assert.deepEqual(await flip(store, 'live', 'down'), { code: 0, lines: ['no days'] });
+  const three = 'down on 2027-01-10, 2027-01-11, 2027-01-12';
+  for (let i = 0; i < 2; i += 1) {
+    assert.deepEqual(await flip(store, 'live', 'down', '2027-01-10', '2027-01-12'), { code: 0, lines: [three] });
+  }
+  assert.deepEqual(await flip(store, 'live', 'down'), { code: 0, lines: [three] });
+  assert.equal((await flip(store, 'live', 'down', '2027-01-09')).lines[0].startsWith('down on 2027-01-09'), true);
+  const held = await kept(store);
+  assert.equal(held.sales, false);
+  for (const words of [
+    ['2027-01-12', '2027-01-10'], ['tomorrow'], ['2027-02-30'], ['2027-01-10', 'later'], ['2027-1-1'],
+    ['2027-01-10', '2027-01-11', '2027-01-12'], ['2027-01-01', '2028-01-01'],
+  ]) {
+    assert.equal(switchTool.fits(copyOf('live'), ['down', ...words]), false, words.join(' '));
+    assert.equal((await flip(store, 'live', 'down', ...words)).code, 1, words.join(' '));
+  }
+  assert.deepEqual(await kept(store), held);
 });

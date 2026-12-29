@@ -19,6 +19,7 @@ const FILES = {
   '/try/try.js': 'try/try.js',
   '/client/copies.js': 'client/copies.js',
   '/client/countries.js': 'client/countries.js',
+  '/client/place.js': 'client/place.js',
 };
 const elsewhere = http.createServer(async (req, res) => {
   const file = FILES[req.url];

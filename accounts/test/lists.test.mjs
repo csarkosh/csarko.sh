@@ -13,9 +13,9 @@ const us = { region: 'US', zone: 'America/Chicago' }, de = { region: 'DE', zone:
 test('the three copies', () => {
   assert.deepEqual(Object.keys(COPIES), ['live', 'test', 'local']);
   const shape = (c) => [c.name, c.origin, c.games, c.films, c.hintCookie, c.cookieDomain, c.prefix, c.listedOnly, c.providers];
-  assert.deepEqual(shape(copyOf('live')), ['live', 'https://accounts.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account', 'csarko.sh', 'cs.', false, ['google']]);
-  assert.deepEqual(shape(copyOf('test')), ['test', 'https://accounts-test.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account_test', 'csarko.sh', 'cst.', true, ['google']]);
-  assert.deepEqual(shape(copyOf('local')), ['local', 'http://accounts.csarko.localhost:4180', 'http://games.csarko.localhost:4180', 'http://films.csarko.localhost:4180', 'cs_account_local', 'csarko.localhost', 'csl.', false, ['google']]);
+  assert.deepEqual(shape(copyOf('live')), ['live', 'https://accounts.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account', 'csarko.sh', 'cs.', false, ['google', 'code']]);
+  assert.deepEqual(shape(copyOf('test')), ['test', 'https://accounts-test.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account_test', 'csarko.sh', 'cst.', true, ['google', 'code']]);
+  assert.deepEqual(shape(copyOf('local')), ['local', 'http://accounts.csarko.localhost:4180', 'http://games.csarko.localhost:4180', 'http://films.csarko.localhost:4180', 'cs_account_local', 'csarko.localhost', 'csl.', false, ['google', 'code']]);
   for (const name of ['prod', '__proto__', 'constructor', '', undefined]) assert.throws(() => copyOf(name), RangeError);
   assert.match(TERMS_VERSION, /^(?:draft|\d{4}-\d\d-\d\d)$/);
 });
@@ -45,18 +45,18 @@ test('the titles and their values', () => {
   for (const t of TITLES.filter((x) => x.id !== 'sample')) assert.deepEqual(t.copies, all, t.id);
   for (const t of TITLES.filter((x) => x.id !== 'noisefloor' && x.id !== 'sample')) {
     for (const key of ['cents', 'currency', 'taxCode', 'lookup', 'query', 'folder', 'testPath']) assert.equal(t[key], null, `${t.id} ${key}`);
-    for (const key of ['onSale', 'chapters', 'free']) assert.deepEqual(t[key], [], `${t.id} ${key}`);
+    for (const key of ['onSale', 'offSale', 'chapters', 'free']) assert.deepEqual(t[key], [], `${t.id} ${key}`);
   }
   assert.deepEqual(nf, {
-    id: 'noisefloor', name: 'Noise Floor', kind: 'game', cents: 399, currency: 'usd', taxCode: 'txcd_10201000',
-    lookup: 'title-noisefloor', onSale: ['test', 'local'],
+    id: 'noisefloor', name: 'Noise Floor', kind: 'game', cents: 299, currency: 'usd', taxCode: 'txcd_10201000',
+    lookup: 'title-noisefloor', onSale: ['test', 'local'], offSale: [],
     chapters: ['flat', 'ear', 'house', 'party', 'live', 'archive', 'hall', 'dead', 'floor', 'tone'],
     free: ['flat', 'ear', 'house', 'party'], path: '/noisefloor/', testPath: '/noisefloor-test/', query: 'reel',
     folder: 'noisefloor', copies: all,
   });
   assert.deepEqual(titleOf('sample', 'test'), {
-    id: 'sample', name: 'Sample', kind: 'game', cents: 399, currency: 'usd', taxCode: 'txcd_10201000',
-    lookup: 'title-sample', onSale: ['test', 'local'], chapters: ['one', 'two'], free: ['one'],
+    id: 'sample', name: 'Sample', kind: 'game', cents: 299, currency: 'usd', taxCode: 'txcd_10201000',
+    lookup: 'title-sample', onSale: ['test', 'local'], offSale: [], chapters: ['one', 'two'], free: ['one'],
     path: '/account-sample/', testPath: '/account-sample/', query: 'part', folder: 'sample', copies: ['test', 'local'],
   });
   assert.equal(TITLES.every((t) => t.free.every((c) => t.chapters.includes(c))), true);
@@ -99,8 +99,8 @@ test('where paid files lie: the test copy keeps its own, and a title that has no
 });
 
 test('prices, chapters and sale', () => {
-  assert.equal(priceText(nf, true), '$3.99');
-  assert.equal(priceText(nf, false), 'US$3.99');
+  assert.equal(priceText(nf, true), '$2.99');
+  assert.equal(priceText(nf, false), 'US$2.99');
   assert.equal(priceText(titleOf('dayhike', 'live'), true), null);
   assert.equal(chapterOk(nf, 'tone'), true);
   for (const chapter of ['one', '', null, undefined]) assert.equal(chapterOk(nf, chapter), false);
@@ -134,7 +134,7 @@ test('76 countries may have accounts and buy', () => {
 });
 
 test('the switches close regions and sales', () => {
-  assert.deepEqual(SWITCHES, { sales: true, eu: true, uk: true, recording: true });
+  assert.deepEqual(SWITCHES, { sales: true, eu: true, uk: true, recording: true, email: true, codes: true });
   const noEu = { ...ON, eu: false };
   for (const c of ['DE', 'CY', 'MT', 'IS', 'LI', 'NO']) assert.equal(mayHaveAccount(c, noEu), false, c);
   assert.equal(allCountries().filter((c) => mayHaveAccount(c, noEu)).length, 76 - 30);

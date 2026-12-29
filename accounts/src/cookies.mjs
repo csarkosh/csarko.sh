@@ -53,6 +53,13 @@ export function markOf(copy, person, { keep }) {
   return hintCookie(copy, { letter: letterOf(person), record: person.record, n: person.n, keep });
 }
 
+// The mark of the session: that of who is signed in, or else that of the browser's own, which has `_` for
+// a letter until something is paid here.
+export function markFor(copy, person, { keep, own }) {
+  if (person) return markOf(copy, person, { keep });
+  return hintCookie(copy, { letter: own.letter ?? '_', record: Boolean(own.letter) && own.record, n: own.n, keep });
+}
+
 export function signedInCookies(copy, person, token, { keep }) {
   return [sessionCookie(token, { keep }), markOf(copy, person, { keep })];
 }

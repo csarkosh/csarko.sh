@@ -3,7 +3,9 @@
  * the two holds is for client/home.js to say. Without scripts it is the first.
  */
 
-import { RECORD, accountPage, counted, countryOptions, says, sentences, view } from './shell.mjs';
+import {
+  CODE_BLOCK_ALONE, CODE_CSS, RECORD, accountPage, counted, countryOptions, says, sentences, view,
+} from './shell.mjs';
 
 const DESCRIPTION = 'One account for the games and films of csarko.sh. See what you bought, download your data, '
   + 'sign out or delete it. The free parts never ask for one.';
@@ -28,14 +30,62 @@ ${says('back-says', {
   })}
 </div>`;
 
-const PURCHASES = `<section class="group" aria-labelledby="purchases">
+// client/purchases.js fills the lists with a copy of the entry below for each payment.
+const PURCHASES = `<section class="group" id="mine" aria-labelledby="purchases">
 <h2 id="purchases">Purchases</h2>
-<p>Nothing here yet. What you buy shows up here.</p>
+<p id="no-purchases">Nothing here yet. What you buy shows up here.</p>
+<div id="bought-list"></div>
+</section>
+<section class="group" id="elsewhere" aria-labelledby="elsewhere-heading" hidden>
+<h2 id="elsewhere-heading">Paid for in this browser, on another account</h2>
+<div id="elsewhere-list"></div>
 </section>`;
+
+const ENTRY = `<template id="purchase-entry"><article class="purchase">
+<h3 data-part="name" tabindex="-1"></h3>
+<p class="fine"><span data-part="paid"></span></p>
+<div data-part="bought-with">
+<p class="fine">Bought with <b data-part="address"></b><br />Account number, for support <span class="number" data-part="number"></span></p>
+<div class="links">
+<button class="text" type="button" data-part="change">Change the email address</button>
+<button class="text" type="button" data-part="send-code">Send me a code</button>
+</div>
+<form class="stack" data-part="change-form" hidden>
+<label class="field">Your email address
+<input type="email" maxlength="254" autocomplete="email" required data-part="new-address" /></label>
+<button class="btn quiet">Save</button>
+</form>
+${says('purchase-says', {
+    'bad-address': 'Please check the spelling of the address.',
+    'no-mail': 'This address takes no mail. Please check the spelling.',
+    'no-more': 'The address cannot be changed again. Write to support@csarko.sh.',
+    locked: 'The address cannot be changed any more.',
+    saved: 'Saved.',
+    'codes-off': 'Codes by email are off for the moment.',
+    ...sentences('cookies', 'slow-down', 'moment', 'trouble'),
+  })}
+</div>
+<div data-part="open"><a class="btn" data-part="play">Play</a>
+<a class="btn quiet" data-part="full">Skip to the full part</a></div>
+<p class="fine" data-part="refunded">This purchase was refunded.</p>
+<p class="fine" data-part="disputed">The bank took this payment back. Write to support@csarko.sh.</p>
+<p class="fine" data-part="too-many">This sale was not taken. Your money goes back to you.</p>
+<p class="fine" data-part="unpaid">The bank did not make this payment. Nothing was charged.</p>
+<p class="fine" data-part="processing">Your bank is still working on it. This opens by itself once it is paid.</p>
+<p class="fine" data-part="failed">The refund did not go through. The title is open again, and we have been told.</p>
+<p class="fine" data-part="began">Your 14 days began on <span data-part="paid-date"></span>.<span data-part="ends-early">
+They end early when you start the paid part.</span></p>
+<p class="fine" data-part="started">You started the paid part on <span data-part="started-date"></span>.
+<a href="/refunds#when-something-is-wrong-with-a-title">Is something wrong with it?</a></p>
+<p class="fine" data-part="cancelled">You cancelled this purchase on <span data-part="cancelled-date"></span>.</p>
+<div class="links">
+<button class="text" type="button" data-part="cancel">Cancel this purchase and get your money back</button>
+</div>
+</article></template>`;
 
 const WHOSE = (countries) => `<section class="group" aria-label="This account">
 <dl class="rows">
-<div class="row"><dt>Signed in with Google</dt><dd><span id="email"></span><span id="no-email" hidden>an address that
+<div class="row"><dt id="with-google">Signed in with Google</dt><dt id="by-code" hidden>Your email address</dt><dd><span id="email"></span><span id="no-email" hidden>an address that
 Google has not checked</span></dd></div>
 <div class="row"><dt>Account number, for support</dt><dd class="number" id="number"></dd></div>
 </dl>
@@ -65,6 +115,8 @@ const RECORDED = `<section class="group" id="the-record" aria-label="The record"
 </div>
 <p class="fine near">Switching it off deletes what was recorded. ${counted('')}</p>
 <button class="text" id="forget" type="button">Delete what was recorded</button>
+<div id="browsers" hidden><p class="fine near">A browser that paid for something on this account keeps a record here
+too.</p><button class="text" id="forget-browsers" type="button">Delete that record</button></div>
 ${says('record-says', {
     on: 'Switched on.',
     off: 'Switched off, and what was recorded is deleted.',
@@ -78,34 +130,102 @@ const panel = (goal, heading, { words = '', again, ready = '', button, keep = ''
 <div data-panel="${goal}" hidden>
 <h2 tabindex="-1">${heading}</h2>
 ${words}<div data-when="stale"><p>${again}</p>
-<button class="btn" type="button" data-again="${goal}">Sign in again</button></div>
+<button class="btn" type="button" data-again="${goal}">Sign in again</button>
+<button class="btn" type="button" data-code="${goal}" hidden>Send me a code</button></div>
 <div data-when="fresh" hidden>${ready}${button}</div>${keep}
 </div>`;
 
 const ENDING = `<section class="group" aria-label="Signing out, your data and deleting">
-<div class="links">
+<div class="links" id="ending-links">
 <button class="text" id="out" type="button">Sign out</button>
 <button class="text" id="everywhere" type="button">Sign out everywhere</button>
 <button class="text" id="download" type="button">Download my data</button>
 <button class="text" id="delete" type="button">Delete account</button>
 </div>
+<p class="fine near" id="not-in-file" hidden>The record that a browser keeps for a payment is not in the download.</p>
 ${panel('download', 'Download my data', {
     again: 'First sign in once more, so that nobody else can take it.',
     ready: '<p>Everything this account holds, in one file.</p>',
     button: '<button class="btn" id="download-now" type="button">Download my data</button>',
   })}
 ${panel('delete', 'Delete account', {
-    words: '<p>Your purchases go with the account. Buying them again is the only way back.</p>\n',
+    words: `<p>Your purchases go with the account. Buying them again is the only way back.</p>
+<p id="refund-first" hidden>If you want your money back for a purchase, cancel that purchase first.</p>
+<p class="fine">Stripe and Link keep their own record of a payment. Ask them at
+<a href="https://link.com/privacy">link.com/privacy</a>.</p>\n`,
     again: 'First sign in once more, so that nobody else can delete it.',
     button: '<button class="btn quiet" id="delete-now" type="button">Delete my account</button>',
     keep: '\n<button class="text" id="keep-account" type="button">Keep my account</button>',
   })}
+<div id="ending-unconfirmed" role="group" aria-labelledby="ending-question" hidden>
+<p id="ending-question">Bought in this browser with <b id="ending-address"></b>. You get back to it with a code we send
+to that address. Is that address right?</p>
+<button class="btn quiet" id="ending-change" type="button">Change the address</button>
+<button class="btn quiet" id="ending-go" type="button"></button>
+</div>
 ${says('ending-says', {
     downloaded: 'Your data is in the file csarko-sh-account.json.',
     unfinished: "It isn't certain that your account is deleted. Press Delete my account again to finish it.",
     ...sentences('other-account', 'slow-down', 'cookies', 'moment', 'trouble'),
   })}
 </section>`;
+
+// A browser that has paid and where nobody is signed in: what it paid for, and what is its own.
+const PAID = view('paid', 'What you bought here', `<div id="paid-list"></div>
+<p id="paid-none" hidden>Nothing is open here at the moment.</p>
+${CODE_BLOCK_ALONE}
+<section class="group" aria-label="The record of this browser">
+<label class="switch-row"><b>Keep a record of what I play and watch in this browser, to make the next ones better</b>
+<input class="switch" id="own-record" type="checkbox" role="switch" /></label>
+<p class="fine near">Switching it off deletes what was recorded. ${counted('')}</p>
+<button class="text" id="own-forget" type="button">Delete what was recorded</button>
+${says('own-says', {
+    on: 'Switched on.',
+    off: 'Switched off, and what was recorded is deleted.',
+    forgotten: 'What was recorded is deleted.',
+    ...sentences('moment', 'trouble'),
+  })}
+</section>
+<section class="group" aria-label="Your data and signing out">
+<div class="links" id="own-links">
+<button class="text" id="own-download" type="button">Download my data</button>
+<button class="text" id="own-out" type="button">Sign out</button>
+</div>
+<div id="unconfirmed" role="group" aria-labelledby="unconfirmed-question" hidden>
+<p id="unconfirmed-question">You get back in with a code we send to <b id="unconfirmed-address"></b>. Is that address right?</p>
+<button class="btn quiet" id="unconfirmed-change" type="button">Change the address</button>
+<button class="btn quiet" id="unconfirmed-out" type="button">It's right, sign out</button>
+</div>
+${says('own-out-says', {
+    downloaded: 'Your data is in the file csarko-sh-account.json.',
+    ...sentences('slow-down', 'moment', 'trouble'),
+  })}
+</section>`);
+
+const REFUND = view('refund', 'Cancel this purchase', `<p><b data-refund="name"></b>, <span data-refund="paid"></span></p>
+<p><span id="locks">The paid part locks again.</span> <span id="stays-open" hidden>The title stays open: another payment
+for it is still there.</span> The whole price goes back to the card or account you paid with.</p>
+<p id="refund-to">A confirmation goes to <b data-refund="address"></b>.</p>
+<p id="refund-receipt" hidden>A confirmation goes to the address that your receipt went to.</p>
+<button class="btn quiet" id="refund-now" type="button">Confirm cancellation and refund</button>
+<button class="text" id="refund-keep" data-back type="button">Keep it</button>
+${says('refund-says', sentences('slow-down', 'moment', 'trouble'))}`);
+
+const REFUNDED = view('refunded', 'Purchase cancelled', `<p>We received this on <span data-refund="date"></span> at
+<span data-refund="time"></span>.</p>
+<button class="btn quiet" id="refunded-back" data-back type="button">Back to your purchases</button>`);
+
+const PURCHASE_CSS = `
+    .purchase + .purchase { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
+    .purchase h3 { font-size: 1rem; font-weight: 600; margin: 0 0 4px; }
+    .purchase h3:focus-visible { outline: none; }
+    .purchase p { margin-bottom: 8px; }
+    .purchase [data-part="open"] { margin: 12px 0; }
+    .purchase a.btn { text-decoration: none; }
+    .purchase a.btn + .btn { margin-top: 10px; }
+    #paid-list { margin-bottom: 24px; }
+    .purchase [data-part="started"] a { white-space: nowrap; }
+    [data-panel]:not([hidden]) ~ #ending-unconfirmed { margin-top: 20px; }`;
 
 const over = (name, heading, words, more = SIGN_IN) => view(name, heading, `<p>${words}</p>\n${more}`);
 
@@ -117,11 +237,16 @@ export function homePage({ copy, theme, scripts }) {
     copy,
     theme,
     scripts,
+    css: CODE_CSS + PURCHASE_CSS,
     head: '<noscript><style>main [data-view="intro"][hidden] { display: block !important; }</style></noscript>',
     main: [
       INTRO,
       view('loading', 'Your account', '<p>One moment.</p>'),
       view('account', 'Your account', [BACK, PURCHASES, WHOSE(countryOptions()), RECORDED, ENDING].join('\n')),
+      PAID,
+      REFUND,
+      REFUNDED,
+      ENTRY,
       view('trouble', 'Your account', `<p>${sentences('trouble').trouble}</p>
 <button class="btn quiet" id="reload" type="button">Try again</button>`),
       over('out', "You're signed out", 'This browser has forgotten you. The free parts work as before.'),

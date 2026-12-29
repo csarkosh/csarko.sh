@@ -119,7 +119,7 @@ test('the list reads each collection once, and writes nothing', async () => {
   const asked = [];
   const reading = { each: (name, fn) => { asked.push(name); return store.each(name, fn); } };
   assert.equal((await list(reading)).code, 0);
-  assert.deepEqual(asked.sort(), ['activity', 'identities', 'people']);
+  assert.deepEqual(asked.sort(), ['activity', 'identities', 'orders', 'people', 'typed']);
 });
 
 test('the command takes no word or one account number', async () => {

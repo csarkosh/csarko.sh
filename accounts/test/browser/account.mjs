@@ -61,7 +61,8 @@ export const ready = () => {
 
 before(async () => {
   await build(copyOf('local'), pathToFileURL(`${folder}/`));
-  local = await startLocal({ port: await freePort(), folder, now });
+  // The wait before an answer about a code is not waited for here.
+  local = await startLocal({ port: await freePort(), folder, now, pause: () => Promise.resolve() });
   chrome = await launch();
   await once(nowhere.listen(0, '127.0.0.1'), 'listening');
 });
@@ -93,8 +94,8 @@ afterEach(async () => {
       last.set(call.document, call);
       return before && !(call.from >= (before.to ?? Infinity));
     });
-    // The stand-in for Google has no icon, which is nothing of ours.
-    assert.deepEqual(tab.problems.filter((each) => !/google\.csarko\.localhost:\d+\/favicon\.ico/.test(each)), []);
+    // The stand-ins for Google and Stripe have no icon, which is nothing of ours.
+    assert.deepEqual(tab.problems.filter((each) => !/(google|checkout)\.csarko\.localhost:\d+\/favicon\.ico/.test(each)), []);
     const among = () => calls.map(({ path: called, from, to, page }) => `${called} ${from} to ${to}, on ${page}`);
     assert.deepEqual(together.map((call) => call.path), [], together.length
       ? `two calls at the same time, among:\n${among().join('\n')}` : '');

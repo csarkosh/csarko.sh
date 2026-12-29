@@ -65,8 +65,8 @@ ${body}
 export const refusal = (res, provider, why) => html(res, 400, provider, `<p>Refused: ${escaped(why)}.</p>`);
 
 // One form for each choice, which sends its fields back to the service with no script.
-export function choices(res, provider, { action, list }) {
-  html(res, 200, provider, list.map(({ label, fields }) => [
+export function choices(res, provider, { action, list, says = '' }) {
+  html(res, 200, provider, (says ? `<p>${escaped(says)}</p>\n` : '') + list.map(({ label, fields }) => [
     `<form method="get" action="${escaped(action)}">`,
     ...Object.entries(fields).map(([name, value]) => `<input type="hidden" name="${escaped(name)}" value="${escaped(value)}">`),
     `<button>${escaped(label)}</button>`,

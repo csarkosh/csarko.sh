@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { build as buildAccounts } from '../../accounts/build.mjs';
 import { copyOf } from '../../accounts/copies.mjs';
 import { startLocal } from '../../accounts/dev.mjs';
-import { freePort } from '../../accounts/test/helpers.mjs';
+import { createBrowser, freePort, signIn } from '../../accounts/test/helpers.mjs';
 import { launch } from '../../accounts/test/browser/chrome.mjs';
 import { build } from '../build.mjs';
 
@@ -21,6 +21,8 @@ const PAGES = { games: '/home', films: '/' };
 const DOCS = new URL('../../docs/', import.meta.url);
 const docs = pathToFileURL(`${folder}/docs/`);
 const MADE_UP = 'a-coming-game';
+// And one that is sold, as the local copy sells Noise Floor.
+const PAID = 'a-paid-game';
 const locals = {}; // `up` has the accounts site, `down` one that answers 503
 const down = [];
 const asked = [];
@@ -42,6 +44,8 @@ before(async () => {
   for (const kind of Object.keys(PAGES)) cpSync(new URL(`${kind}/`, DOCS), new URL(`${kind}/`, docs), { recursive: true });
   writeFileSync(new URL(`games/${MADE_UP}.md`, docs),
     '---\ndescription: A made-up game, with a description long enough to pass the seventy characters.\nstatus: in-development\ntags: TypeScript\naccount: dayhike\n---\n# A game\n\nText.\n');
+  writeFileSync(new URL(`games/${PAID}.md`, docs),
+    '---\ndescription: A made-up game, with a description long enough to pass the seventy characters.\nstatus: in-development\ntags: TypeScript\naccount: noisefloor\n---\n# A game\n\nText.\n');
   const port = await freePort();
   for (const host of ['127.0.0.1', '::1']) {
     const server = createServer((req, res) => {
@@ -234,5 +238,62 @@ test('the mark sits in the bar at 320, 390 and 1280 px without a horizontal scro
       assert.deepEqual(tab.problems.filter((problem) => !beacon(problem)), [], at);
       await tab.close();
     }
+  }
+});
+
+const PRICES = "Object.fromEntries([...document.querySelectorAll('main li.card')].map((li) => [li.id, li.querySelector('.price').innerText]))";
+const DRAWN = "document.querySelector('#mark > *')?.shadowRoot.querySelector('button svg')";
+
+test('the front page shows "Yours" on an owned title, and US$2.99 outside the US', async () => {
+  const stripe = locals.up.fakes.stripe;
+  const url = locals.up.url('games');
+  const away = await chrome.open(url, { language: 'de-DE', zone: 'Europe/Berlin' });
+  await away.wait(`(${PRICES})['${PAID}'] === 'Free to start, US$2.99 for all of it'`);
+  assert.equal((await away.eval(PRICES))['day-hike'], 'Free');
+  await away.close();
+
+  const ada = createBrowser(locals.up.origin);
+  await signIn(ada);
+  const { body: me } = await ada.call('/api/me', {});
+  const { body } = await ada.call('/api/checkout', { title: 'noisefloor', number: me.person.number });
+  stripe.pay(body.id, { country: 'US' });
+  await stripe.send('checkout.session.completed', body.id);
+
+  for (const dark of [true, false]) {
+    const tab = await chrome.open('about:blank', { dark });
+    const cookie = { path: '/', secure: true, sameSite: 'Lax' };
+    const mark = copyOf('local').hintCookie;
+    await tab.setCookies([
+      { ...cookie, name: '__session', value: ada.cookie('__session'), url: locals.up.origin, httpOnly: true },
+      { ...cookie, name: mark, value: ada.cookie(mark), domain: '.csarko.localhost' },
+    ]);
+    await tab.go(url);
+    await tab.wait(DRAWN);
+    await tab.wait("document.querySelector('.yours') !== null");
+    const found = await tab.eval(PRICES);
+    assert.equal(found[PAID], 'Yours');
+    assert.deepEqual(Object.entries(found).filter(([id, line]) => id !== PAID && line === 'Yours'), []);
+    const colours = await tab.eval(`(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      const token = (name) => { probe.style.color = 'var(' + name + ')'; return getComputedStyle(probe).color; };
+      const style = getComputedStyle(document.querySelector('.yours'));
+      return [[style.color, style.backgroundColor, style.borderTopColor], ['--accent', '--accent-soft', '--accent-border'].map(token)];
+    })()`);
+    assert.deepEqual(colours[0], colours[1]);
+    // "Yours" goes with the sign-out, without a reload: one in another tab takes the mark's cookie away, and the
+    // other is from this page's own mark, which ends the session.
+    await tab.eval('window.same = true');
+    if (dark) {
+      await tab.eval(`document.cookie = '${mark}=; domain=.csarko.localhost; path=/; secure; max-age=0'`);
+    } else {
+      await tab.eval("document.querySelector('#mark > *').shadowRoot.querySelector('button').click()");
+      await tab.eval(`[...document.querySelector('#mark > *').shadowRoot.querySelectorAll('.box button')]
+        .find((button) => button.textContent === 'Sign out').click()`);
+    }
+    await tab.wait("document.querySelector('.yours') === null");
+    assert.equal((await tab.eval(PRICES))[PAID], 'Free to start, $2.99 for all of it');
+    assert.equal(await tab.eval('window.same'), true);
+    assert.deepEqual(tab.problems.filter((problem) => !beacon(problem)), []);
+    await tab.close();
   }
 });

@@ -8,8 +8,9 @@
  * <release>.list.json, beside it, says what was uploaded, and is there only when the upload finished.
  * check.txt, beside the releases, is what a check of the delivery asks for.
  *
- * `check` compares the folder, the list file and what is stored, and looks for paid files in the public
- * build by their bytes. It does not compare the price at Stripe with the list of titles yet.
+ * `check` compares the folder, the list file and what is stored, and looks in the public build, by their bytes,
+ * for the paid files of every release of the title, of both copies. Handed a Stripe key, in STRIPE_KEY for the command, it also compares the title's
+ * price at Stripe with the list of titles.
  *
  * It uses the installed aws command with the owner's login, and asks Terraform for the storage's name.
  */
@@ -24,6 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify, stripVTControlCharacters } from 'node:util';
 import { brotliCompress, constants } from 'node:zlib';
 import { copyOf } from '../copies.mjs';
+import { PriceDiffers, StripeError, createStripe } from '../src/stripe.mjs';
 import { folderOf, titleOf } from '../titles.mjs';
 
 const USAGE = 'usage: node accounts/tools/files.mjs upload <title> <folder> --copy <test|live>, or '
@@ -242,7 +244,40 @@ function differences(local, listed, stored) {
   return found;
 }
 
-async function check({ storage, title, copy, release, source, built, print }) {
+// What to say when Stripe's price is not the list's, or null when it is.
+async function priceDifference(title, stripe) {
+  try {
+    await stripe.price(title);
+    return null;
+  } catch (error) {
+    if (error instanceof PriceDiffers) return `The price at Stripe for ${title.id} differs from the list: ${error.differs.join(', ')}.`;
+    if (error instanceof StripeError) return `Stripe could not be asked for the price of ${title.id}: ${error.why}.`;
+    throw error;
+  }
+}
+
+// Every paid file of the title by its bytes, as "<name> of <folder>/<release>": those of the release that is
+// checked, `files` under `made`, and of each release that has a list file, in the folder of either copy.
+async function paidEverywhere({ storage, title, made, files }) {
+  const paid = new Map();
+  const add = (list, release) => {
+    for (const file of list) {
+      if (file.size > 0 && !paid.has(file.sha256)) paid.set(file.sha256, `${file.name} of ${release}`);
+    }
+  };
+  add(files, made);
+  for (const copy of ['live', 'test']) {
+    const folder = folderOf(title, copyOf(copy));
+    for (const { key } of await storage.list(`${folder}/`)) {
+      const release = /^(.*)\.list\.json$/.exec(key)?.[1];
+      if (!release || release === made || !RELEASE.test(release.slice(folder.length + 1))) continue;
+      add(JSON.parse(await storage.get(key)), release);
+    }
+  }
+  return paid;
+}
+
+async function check({ storage, title, copy, release, source, built, stripe, print }) {
   const folder = folderOf(title, copy);
   const made = `${title.id}/${release}`;
   const local = [];
@@ -264,15 +299,19 @@ async function check({ storage, title, copy, release, source, built, print }) {
   const found = differences(local, listed, stored);
 
   // By the bytes alone: a copy under another name is still the paid file.
-  const paid = new Map([...listed, ...local].filter((file) => file.size > 0).map((file) => [file.sha256, file.name]));
+  const paid = await paidEverywhere({ storage, title, made: `${folder}/${release}`, files: [...listed, ...local] });
   for (const file of shown) {
-    const name = paid.get(hashOf(await readFile(path.join(built, file))));
-    if (name !== undefined) found.push(`${file} in the public build is the paid file ${name}.`);
+    const hit = paid.get(hashOf(await readFile(path.join(built, file))));
+    if (hit !== undefined) found.push(`${file} in the public build is the paid file ${hit}.`);
   }
+
+  const price = stripe && await priceDifference(title, stripe);
+  if (price) found.push(price);
 
   for (const line of found) print(line);
   if (found.length) return 1;
-  print(`${made} is as the folder and its list file say, and no paid file is in the public build.`);
+  const compared = stripe ? 'The price at Stripe is as the list says.' : 'The price at Stripe was not compared: no key was handed over.';
+  print(`${made} is as the folder and its list file say, and no paid file is in the public build. ${compared}`);
   return 0;
 }
 
@@ -364,8 +403,11 @@ function understood(argv) {
   return null;
 }
 
-/** Resolves to the exit code. `storage` is { list(prefix), get(key), put(key, body, headers) }. */
-export async function runFiles(argv, { storage = createAwsStorage(), print = console.log } = {}) {
+/**
+ * Resolves to the exit code. `storage` is { list(prefix), get(key), put(key, body, headers) }. `key` is a
+ * Stripe key that may read prices, for `check`; `base` is where Stripe is.
+ */
+export async function runFiles(argv, { storage = createAwsStorage(), print = console.log, key = null, base } = {}) {
   const asked = understood(argv);
   if (!asked) {
     print(USAGE);
@@ -384,7 +426,8 @@ export async function runFiles(argv, { storage = createAwsStorage(), print = con
   }
   try {
     const command = verb === 'upload' ? upload : check;
-    return await command({ storage, title, copy, release, source, built, print });
+    const stripe = key ? createStripe({ key, base }) : null;
+    return await command({ storage, title, copy, release, source, built, stripe, print });
   } catch (error) {
     print(error instanceof Refusal ? error.message : `That did not work: ${String(error.message).split('\n')[0]}`);
     return 1;
@@ -393,5 +436,5 @@ export async function runFiles(argv, { storage = createAwsStorage(), print = con
 
 // The real path, or a run through a symbolic link would quietly do nothing.
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  process.exitCode = await runFiles(process.argv.slice(2));
+  process.exitCode = await runFiles(process.argv.slice(2), { key: process.env.STRIPE_KEY || null });
 }

@@ -2,6 +2,8 @@
  * titles.mjs: every title and front page, what is free in it and what it costs. The price in the
  * game, on the buy page and at the payment provider all come from this one list. Browsers load it
  * too, so it must stay free of Node imports.
+ * A title that is no longer sold has that copy moved from `onSale` to `offSale`: its owners still sign in to it, and
+ * its buy page stays and says that buying is off.
  */
 
 const EVERY_COPY = ['live', 'test', 'local'];
@@ -9,7 +11,7 @@ const EVERY_COPY = ['live', 'test', 'local'];
 const unsold = (id, name, kind, path) => ({
   id, name, kind, path,
   cents: null, currency: null, taxCode: null, lookup: null, query: null, folder: null, testPath: null,
-  onSale: [], chapters: [], free: [],
+  onSale: [], offSale: [], chapters: [], free: [],
   copies: EVERY_COPY,
 });
 
@@ -26,11 +28,12 @@ export const TITLES = [
     id: 'noisefloor',
     name: 'Noise Floor',
     kind: 'game',
-    cents: 399,
+    cents: 299,
     currency: 'usd',
     taxCode: 'txcd_10201000',
     lookup: 'title-noisefloor',
     onSale: ['test', 'local'],
+    offSale: [],
     chapters: ['flat', 'ear', 'house', 'party', 'live', 'archive', 'hall', 'dead', 'floor', 'tone'],
     free: ['flat', 'ear', 'house', 'party'],
     path: '/noisefloor/',
@@ -43,11 +46,12 @@ export const TITLES = [
     id: 'sample',
     name: 'Sample',
     kind: 'game',
-    cents: 399,
+    cents: 299,
     currency: 'usd',
     taxCode: 'txcd_10201000',
     lookup: 'title-sample',
     onSale: ['test', 'local'],
+    offSale: [],
     chapters: ['one', 'two'],
     free: ['one'],
     path: '/account-sample/',

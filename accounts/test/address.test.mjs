@@ -11,6 +11,14 @@ test('the address is kept as typed, with the domain in small ASCII letters', () 
   assert.equal(readAddress('sam@BÜCHER.example').key, 'sam@xn--bcher-kva.example');
 });
 
+test('a dot at the start or the end of the part before the @, or two in a row, is no address, at Gmail too', () => {
+  for (const bad of ['.sam@example.com', 'sam.@example.com', 'sam..smith@example.com', '.sam@gmail.com', 'sam.@gmail.com',
+    's..am@gmail.com', 's.a..m+x@googlemail.com']) {
+    assert.equal(readAddress(bad), null, bad);
+  }
+  assert.equal(readAddress('s.a.m@gmail.com').key, 'sam@gmail.com');
+});
+
 test('dots and a "+" are dropped at Gmail, and nowhere else', () => {
   for (const address of ['sam@gmail.com', 's.a.m@gmail.com', 'Sam+shop@gmail.com', 'sam+a+b@GMAIL.com', 's.am+x.y@googlemail.com']) {
     assert.equal(readAddress(address).key, 'sam@gmail.com', address);

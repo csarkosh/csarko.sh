@@ -54,7 +54,7 @@ test('the state is what cs.fake says, and not-owned otherwise', async () => {
 test('a browser that refuses storage still gets answers', async () => {
   Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('refused'); }, configurable: true });
   assert.equal((await open('noisefloor')).state, 'not-owned');
-  assert.equal(price('noisefloor'), '$3.99');
+  assert.equal(price('noisefloor'), '$2.99');
 });
 
 test('a bought title that nobody has started opens nothing, and only start changes that', async () => {
@@ -85,6 +85,25 @@ test('start says what cs.fake says by then, and can be asked again', async () =>
   assert.deepEqual([pass.state, pass.started], ['owned', true]);
 });
 
+test('start takes an unset cs.fake as not-owned, as the table says', async () => {
+  localStorage['cs.fake'] = 'owned';
+  const pass = await open('noisefloor');
+  delete localStorage['cs.fake'];
+  assert.equal(await pass.start(), 'not-owned');
+  assert.deepEqual([pass.started, pass.url('r1/a.webm')], [false, null]);
+});
+
+test('start on a pass that is not owned answers "not-owned" and reads nothing', async () => {
+  for (const state of ['not-owned', 'signed-out', 'down']) {
+    localStorage['cs.fake'] = state;
+    const pass = await open('noisefloor');
+    localStorage['cs.fake'] = 'owned';
+    assert.equal(await pass.start(), 'not-owned');
+    assert.deepEqual([pass.state, pass.started, pass.url('r1/a.webm')], [state, false, null]);
+    assert.equal(localStorage['cs.fake.started'], undefined);
+  }
+});
+
 test('start on a pass that is started already asks for nothing', async () => {
   localStorage['cs.fake'] = 'owned';
   localStorage['cs.fake.started'] = '1';
@@ -108,8 +127,27 @@ test('a refused file is tried once more, then fails', async () => {
   localStorage['cs.fake'] = 'owned';
   localStorage['cs.fake.started'] = '1';
   const pass = await open('noisefloor');
-  await assert.rejects(pass.fetch('missing.bin'), /404/);
-  assert.deepEqual(asked, [`${PAID}missing.bin`, `${PAID}missing.bin`]);
+  answer = async () => new Response('', { status: 403 });
+  await assert.rejects(pass.fetch('kept.bin'), { status: 403 });
+  assert.deepEqual(asked, [`${PAID}kept.bin`, `${PAID}kept.bin`]);
+});
+
+test('a file that is not there fails at once, with 404', async () => {
+  localStorage['cs.fake'] = 'owned';
+  localStorage['cs.fake.started'] = '1';
+  const pass = await open('noisefloor');
+  await assert.rejects(pass.fetch('missing.bin'), { status: 404 });
+  assert.deepEqual(asked, [`${PAID}missing.bin`]);
+});
+
+test('a file comes whole, with progress from 0 again on the second try', async () => {
+  localStorage['cs.fake'] = 'owned';
+  localStorage['cs.fake.started'] = '1';
+  const pass = await open('noisefloor');
+  answer = async () => (asked.length === 1 ? new Response('', { status: 403 }) : new Response('second'));
+  const counted = [];
+  const got = await pass.fetch('r1/a.webm', { progress: (bytes) => counted.push(bytes) });
+  assert.deepEqual([await got.text(), counted], ['second', [0, 6]]);
 });
 
 test('a file that does not arrive is tried once more', async () => {
@@ -120,7 +158,7 @@ test('a file that does not arrive is tried once more', async () => {
   answer = () => (asked.length === 1 ? lost() : Promise.resolve(new Response('second')));
   assert.equal(await (await pass.fetch('r1/a.webm')).text(), 'second');
   answer = lost;
-  await assert.rejects(pass.fetch('r1/a.webm'), /network/);
+  await assert.rejects(pass.fetch('r1/a.webm'), { status: 0 });
   assert.equal(asked.length, 4);
 });
 
@@ -138,9 +176,9 @@ test('a pass that is not owned opens nothing', async () => {
 test('one price for every title, the same as in the list', () => {
   const noisefloor = titleOf('noisefloor', 'local');
   assert.equal(price('noisefloor'), priceText(noisefloor, true));
-  assert.equal(price('deadstorage'), '$3.99');
+  assert.equal(price('deadstorage'), '$2.99');
   localStorage['cs.fake.us'] = '0';
-  assert.equal(price('noisefloor'), 'US$3.99');
+  assert.equal(price('noisefloor'), 'US$2.99');
   assert.equal(price('noisefloor'), priceText(noisefloor, false));
 });
 
@@ -218,4 +256,13 @@ test('nothing is sent anywhere', () => {
   buy('noisefloor');
   runTimers();
   assert.deepEqual(asked, []);
+});
+
+test('a title\'s own mistake in progress is not a file that failed, as with the real script', async () => {
+  localStorage['cs.fake'] = 'owned';
+  localStorage['cs.fake.started'] = '1';
+  const pass = await open('noisefloor');
+  answer = async () => new Response('whole');
+  const got = await pass.fetch('r1/a.webm', { progress: () => { throw new Error('the title'); } });
+  assert.deepEqual([await got.text(), asked.length], ['whole', 1]);
 });

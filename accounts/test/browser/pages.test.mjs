@@ -113,7 +113,7 @@ function alone(selector, index) {
 
 // Each page, with what holds its states and how many it has. A page without any is looked at as it is.
 const STATES = [
-  ['/', '[data-view]', 9], ['/finish', '[data-view]', 8], ['/signin', '#ready', 1], ['/terms'], ['/404'],
+  ['/', '[data-view]', 12], ['/finish', '[data-view]', 10], ['/signin', '#ready', 1], ['/terms'], ['/404'],
 ];
 
 test('no state of any page is wider than the screen, from 320 to 1440 px', async () => {
@@ -153,7 +153,7 @@ function focusedNow() {
 
 test('the keyboard finds an outline at every button, field and switch of /signin and of the account', async () => {
   // Each page with the state that is looked at, all that is in it shown, and how much there is to stop at.
-  const LOOKED_AT = [['/signin', '#ready', 'ready', 4], ['/', '[data-view]', 'account', 16]];
+  const LOOKED_AT = [['/signin', '#ready', 'ready', 10], ['/', '[data-view]', 'account', 21]];
   for (const [pathname, selector, which, count] of LOOKED_AT) {
     const tab = await still(pathname);
     const index = await tab.eval(`[...document.querySelectorAll('${selector}')]
@@ -250,3 +250,26 @@ test('without scripts / says what an account is for, and /signin and /finish say
     assert.doesNotMatch(said, /Continue with Google|Make my account|One moment/, pathname);
   }
 });
+
+test('an unticked box is empty with a line round it, 3:1 against the page, in both themes; a ticked one is filled',
+  async () => {
+    const tab = await open('/signin');
+    await tab.wait("document.querySelector('#keep').checkVisibility()");
+    for (const theme of ['dark', 'light']) {
+      await tab.scheme(theme);
+      const box = () => tab.eval(`(() => { const box = document.querySelector('#keep');
+        const light = (color) => color.match(/[\\d.]+/g).slice(0, 3).map((part) => part / 255)
+          .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+        const style = getComputedStyle(box);
+        const [a, b] = [light(style.borderTopColor), light(getComputedStyle(document.body).backgroundColor)].sort();
+        return { look: style.appearance, fill: style.backgroundColor, contrast: (b + 0.05) / (a + 0.05) }; })()`);
+      await tab.eval("document.querySelector('#keep').checked = false");
+      const off = await box();
+      assert.equal(off.look, 'none', theme);
+      assert.equal(off.fill, 'rgba(0, 0, 0, 0)', theme);
+      assert.ok(off.contrast >= 3, `${theme} ${off.contrast}`);
+      await tab.eval("document.querySelector('#keep').checked = true");
+      assert.notEqual((await box()).fill, off.fill, theme);
+    }
+  });

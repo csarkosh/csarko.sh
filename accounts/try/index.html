@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
 <meta name="robots" content="noindex">
 <title>Sign-in tries, csarko.sh accounts</title>
 <style>
-:root { color-scheme: light dark; }
+:root { --bg: #0a0b0e; --text: #e8eaf0; --md-duration-short4: 200ms; }
+@media (prefers-color-scheme: light) { :root { --bg: #f6f7f9; --text: #12151c; } }
+@media (prefers-reduced-motion: reduce) { :root { --md-duration-short4: 0ms; } }
+body { background: var(--bg); color: var(--text); }
+.skip-link { position: absolute; left: 1rem; top: -4rem; padding: .5rem 1rem; background: var(--bg); color: var(--text); }
+.skip-link:focus { top: .5rem; }
 body { margin: 0 auto; max-width: 36rem; padding: 1.25rem 1.25rem 4rem; font: 1.0625rem/1.5 system-ui, sans-serif; }
 h1 { margin: 0 0 .5rem; font-size: 1.5rem; }
 h2 { margin: 2.25rem 0 .25rem; font-size: 1.125rem; }
@@ -26,7 +33,8 @@ button:disabled { opacity: .5; }
 <script type="module" src="/try/try.js"></script>
 </head>
 <body>
-<main>
+<a class="skip-link" href="#top">Skip to the page</a>
+<main id="top" tabindex="-1">
 <h1>Sign-in tries</h1>
 <p id="say" role="status">One moment.</p>
 

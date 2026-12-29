@@ -4,7 +4,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
-  copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+  copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -128,19 +128,24 @@ const READ_ONLY = ['.agents', 'donate', 'public'];
 // What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
 const BUILT = [
   '404.html', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/bar.js', 'client/call.js',
-  'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/home.js', 'client/mark.js', 'client/page.js',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'bought/index.html', 'client/back.js', 'client/bar.js', 'client/bought.js',
+  'client/buy.js', 'client/call.js',
+  'client/code.js', 'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/form.js', 'client/home.js', 'client/mark.js', 'client/near.js', 'client/page.js', 'client/place.js', 'client/purchases.js',
   'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'privacy/index.html',
   'refunds/index.html', 'signin/index.html', 'terms/index.html', 'v1/account.js',
 ];
 // The page for the first tries on phones, which live does not have.
 const TRY = ['try/index.html', 'try/try.js'];
+// The buy pages, one for each title that a copy sells. Live sells nothing.
+const SOLD = ['buy/noisefloor/index.html', 'buy/sample/index.html'];
 // The address Hosting serves each of them on, in the order deploy.sh asks for them.
 const ADDRESSES = [
   '404', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'client/bar.js', 'client/call.js',
-  'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/home.js', 'client/mark.js', 'client/page.js',
+  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'bought', 'buy/noisefloor',
+  'buy/sample', 'client/back.js', 'client/bar.js', 'client/bought.js',
+  'client/buy.js', 'client/call.js',
+  'client/code.js', 'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/form.js', 'client/home.js', 'client/mark.js', 'client/near.js', 'client/page.js', 'client/place.js', 'client/purchases.js',
   'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'privacy', 'refunds', 'signin', 'terms',
   'try', 'try/try.js', 'v1/account.js',
@@ -163,7 +168,7 @@ function tree(t, answers = {}, { pages, approved = answers.copy === 'live' } = {
   mkdirSync(path.join(root, 'accounts'), { recursive: true });
   mkdirSync(path.join(root, 'accounts', 'try'));
   for (const name of [
-    'deploy.sh', 'build.mjs', 'copies.mjs', 'countries.mjs', 'titles.mjs', 'firebase.json', 'try/index.html',
+    'deploy.sh', 'build.mjs', 'copies.mjs', 'countries.mjs', 'place.js', 'titles.mjs', 'firebase.json', 'try/index.html',
     'try/try.js',
   ]) {
     copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
@@ -433,7 +438,7 @@ test('the pages: one folder a copy, emptied and written, the try page on all but
     .sort();
   const text = (copy, name) => readFileSync(path.join(folder(copy), name), 'utf8');
   const checkTry = (copy) => {
-    assert.deepEqual(built(copy), [...BUILT, ...TRY].sort(), copy);
+    assert.deepEqual(built(copy), [...BUILT, ...TRY, ...SOLD].sort(), copy);
     for (const file of TRY) assert.equal(text(copy, file), read(file), file);
   };
   mkdirSync(folder('test'), { recursive: true });
@@ -573,4 +578,69 @@ test('git lets the two public halves in and no other key', () => {
   };
   for (const copy of ['test', 'live']) assert.equal(ignored(`files-${copy}.pub.pem`), false, copy);
   for (const name of ['files-test.pem', 'files-test.key.pem', 'files-live.pem', 'files-live.key.pem']) assert.equal(ignored(name), true, name);
+});
+
+/**
+ * `deploy.sh sample` in a tree that holds the script and the sample, with a stand-in for every program it could
+ * reach. git hands over a made-up site tool, and node only notes what it was given, with the files of the folder
+ * that it was pointed at.
+ */
+function sampleTree(t, { check = 0 } = {}) {
+  const at = path.join(scratch, `${trees += 1}`);
+  const bin = path.join(at, 'bin');
+  mkdirSync(path.join(at, 'engine', 'tools', 'site'), { recursive: true });
+  mkdirSync(path.join(at, 'accounts'), { recursive: true });
+  mkdirSync(bin);
+  copyFileSync(path.join(accounts, 'deploy.sh'), path.join(at, 'accounts', 'deploy.sh'));
+  cpSync(path.join(accounts, 'sample'), path.join(at, 'accounts', 'sample'), { recursive: true });
+  writeFileSync(path.join(at, 'engine', 'tools', 'site', 'deploy.mjs'), '');
+  execFileSync('tar', ['-cf', path.join(at, 'tool.tar'), '-C', path.join(at, 'engine'), 'tools']);
+  const stub = (tool, script) => {
+    writeFileSync(path.join(bin, tool), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  };
+  const note = `echo "$(basename "$0") $*" >> "${at}/calls"`;
+  stub('git', `case "$3" in cat-file) exit 0 ;; archive) cat "${at}/tool.tar" ;; *) exit 1 ;; esac`);
+  for (const tool of ['gcloud', 'curl', 'npx', 'terraform', 'aws']) stub(tool, `${note}\nexit 1`);
+  stub('node', `${note}
+all="$*"
+while [ $# -gt 0 ]; do
+  case "$1" in --public|--dir) (cd "$2" && find . -type f | sort) >> "${at}/shown" ;; esac
+  shift
+done
+case "$all" in *' check '*) exit ${check} ;; esac`);
+  const run = (...args) => spawnSync('/bin/bash', [path.join(at, 'accounts', 'deploy.sh'), ...args], {
+    env: { PATH: `${bin}:/usr/bin:/bin`, HOME: at, ENGINE: path.join(at, 'engine') }, encoding: 'utf8',
+  });
+  const lines = (file) => (existsSync(path.join(at, file)) ? readFileSync(path.join(at, file), 'utf8').trim().split('\n') : []);
+  return { at, run, calls: () => lines('calls'), shown: () => lines('shown') };
+}
+
+test('deploy.sh sample --dry-run: one path, no root file, nothing from paid/', (t) => {
+  const { run, calls, shown } = sampleTree(t);
+  const { status, stdout, stderr } = run('sample', '--dry-run');
+  assert.equal(status, 0, `${stdout}${stderr}`);
+  assert.deepEqual(calls(), [
+    'node accounts/tools/files.mjs check sample/r1 accounts/sample/paid/r1 --copy test --public accounts/public/sample',
+    'node accounts/public/site-tool/tools/site/deploy.mjs --project fps-csarko --site fps-csarko --path /account-sample '
+      + '--dir accounts/public/sample --dry-run',
+  ]);
+  // What is checked and what is published are the same files, and the paid ones are not among them.
+  assert.deepEqual(shown(), ['./index.html', './index.html']);
+});
+
+test('deploy.sh sample stops where the paid files do not pass the check, and takes no other word', (t) => {
+  const refused = sampleTree(t, { check: 1 });
+  const { status, stderr } = refused.run('sample');
+  assert.equal(status, 1);
+  assert.match(stderr, /nothing was published/);
+  assert.equal(refused.calls().length, 1);
+
+  const other = sampleTree(t);
+  for (const args of [['sample', '--channel'], ['sample', '--dry-run', 'x']]) assert.equal(other.run(...args).status, 1);
+  assert.deepEqual(other.calls(), []);
+});
+
+test('deploy.sh and fronts/deploy.sh take the site tool from the same commit of the engine', () => {
+  const commit = (text) => /(?:ENGINE_COMMIT|commit)=([0-9a-f]{40})/.exec(text)[1];
+  assert.equal(commit(read('deploy.sh')), commit(read('../fronts/deploy.sh')));
 });

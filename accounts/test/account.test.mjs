@@ -365,6 +365,8 @@ test('me says who it is, since when, and when this browser signed in', async () 
     person: {
       number: CLEO, email: 'c.l.e.o@gmail.com', country: 'US', record: false, since: iso(made), ways: ['google'],
     },
+    own: null,
+    browsers: 0,
     purchases: [],
     fresh,
     signedInAt: iso(at),
@@ -534,7 +536,7 @@ test('a settings call that fails at any call has stored the change with the remo
       }
     }
   }
-  assert.equal(stops, 3 * 2 * 10);
+  assert.equal(stops, 2 * (13 + 10 + 18));
 });
 
 // Nobody calls `resume` here: the call that says the record is off removes what is left of it.
@@ -558,7 +560,7 @@ test('the same settings call again after one that failed at any call removes wha
       }
     }
   }
-  assert.equal(stops, 3 * 2 * 10);
+  assert.equal(stops, 2 * (13 + 10 + 18));
 });
 
 test('leaving the US twice at once: each answer of 200 comes when the rows are gone', async () => {
@@ -586,7 +588,7 @@ test('leaving the US twice at once: each answer of 200 comes when the rows are g
       assert.deepEqual([first.status, await rowsFor('activity', ADA)], [200, []], at);
     }
   }
-  assert.equal(runs, 2 * 10);
+  assert.equal(runs, 2 * 14);
 });
 
 test('settings and delete whose every step the database runs again do what they say', async () => {
@@ -634,7 +636,7 @@ test('two settings at once both count', async () => {
       }
     }
   }
-  assert.equal(runs, 2 * (6 + 10));
+  assert.equal(runs, 2 * (10 + 14));
 });
 
 test('settings of an account that is being deleted are 401 and change nothing', async () => {
@@ -868,7 +870,7 @@ test('a delete that fails at any call is 500 with the cookies left alone, and th
       await assertGone(CLEO);
     }
   }
-  assert.equal(stops, 2 * 13);
+  assert.equal(stops, 2 * 21);
 });
 
 test('two deletes at once both say done', async () => {
@@ -889,7 +891,7 @@ test('two deletes at once both say done', async () => {
       await assertGone(CLEO);
     }
   }
-  assert.equal(runs, 2 * 13);
+  assert.equal(runs, 2 * 21);
 });
 
 test('settings and signing out at every call of a deletion bring nothing back', async () => {
@@ -919,7 +921,7 @@ test('settings and signing out at every call of a deletion bring nothing back', 
       }
     }
   }
-  assert.equal(runs, 6 * 2 * 11);
+  assert.equal(runs, 6 * 2 * 12);
 });
 
 test('a settings call from before a deletion changes nothing of an account made again while it ran', async () => {
@@ -948,7 +950,7 @@ test('a settings call from before a deletion changes nothing of an account made 
       }
     }
   }
-  assert.equal(runs, 72);
+  assert.equal(runs, 108);
 });
 
 test('a download is whole or 401, also when the account is deleted while it runs, or deleted and made '
@@ -978,7 +980,7 @@ test('a download is whole or 401, also when the account is deleted while it runs
       }
     }
   }
-  assert.equal(runs, 2 * 2 * 7);
+  assert.equal(runs, 2 * 2 * 8);
 });
 
 test('the five calls answer the account pages only', async () => {
@@ -1025,7 +1027,7 @@ test('a renewal at every call of a deletion brings no session back', async () =>
       }
     }
   }
-  assert.deepEqual(runs, [2 * 11, 2 * 5]);
+  assert.deepEqual(runs, [2 * 12, 2 * 9]);
 });
 
 test('a renewal that crosses with signing out or a deletion puts the session back only where it was stored '
@@ -1053,9 +1055,9 @@ test('a renewal that crosses with signing out or a deletion puts the session bac
       }
     }
   }
-  // The renewal is the last of the five calls that `me` makes to the database.
-  assert.deepEqual(putBack, ['signout after call 5', 'delete after call 5']);
-  assert.equal(runs, 2 * 2 * 5);
+  // The renewal is the last of the nine calls that `me` makes to the database.
+  assert.deepEqual(putBack, ['signout after call 9', 'delete after call 9']);
+  assert.equal(runs, 2 * 2 * 9);
 });
 
 test('settings, signout, delete and download write one line each with the result alone, and me writes '

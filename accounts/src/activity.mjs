@@ -11,6 +11,8 @@
 
 import { createHash } from 'node:crypto';
 import { mayHaveAccount } from '../countries.mjs';
+import { beingDeleted } from './deletions.mjs';
+import { lasting } from './typed.mjs';
 
 const KEPT_FOR = 396 * 24 * 60 * 60 * 1000; // 13 months
 // Longer than a browser's text is, so that nothing long is looked through.
@@ -55,6 +57,27 @@ const nameOf = (...parts) => createHash('sha256').update(JSON.stringify(parts)).
 export const isOfAccount = (row, { createdAt }) => !(row.at < createdAt);
 
 export function createActivity({ store, people, switches, now = Date.now }) {
+  // What a browser that only paid has of its own, as the session `id` holds it now, or null where it is not to
+  // be written for: its switch is off, on the account that was paid for too, or its record is being removed.
+  // `last` is to be called with what is recorded: the rows by which it is found from an account outlast it.
+  async function ownNow(t, id) {
+    const session = await t.get('sessions', id);
+    const own = session?.own;
+    if (!own) return null;
+    const leading = [];
+    for (const { order } of session.holds ?? []) {
+      const row = await t.get('typed', order);
+      if (row?.recordOff) return null;
+      if (row) leading.push([order, row]);
+    }
+    if (await beingDeleted(`${own.id}.record`, t)) return null;
+    const last = ({ endsAt }) => leading.forEach(([order, row]) => {
+      const longer = lasting(row, endsAt.getTime());
+      if (longer !== row) t.set('typed', order, longer);
+    });
+    return { own, last };
+  }
+
   // Whether this account may be recorded now. `rules` are the switches.
   const mayRecord = ({ record, country }, rules) => record && rules.recording && mayHaveAccount(country, rules);
 
@@ -66,27 +89,75 @@ export function createActivity({ store, people, switches, now = Date.now }) {
     };
   }
 
+  // The row of what a title told, among the rows of `number`: an account's, or a browser's own. `last` is ownNow's.
+  async function add(t, number, { title, kind, chapter, visit, minutes }, agent, last = () => {}) {
+    // The minutes of a visit go onto the row of its opening.
+    const id = nameOf(number, title, visit, kind === 'minutes' ? 'open' : kind, chapter);
+    const row = await t.get('activity', id);
+    if (kind === 'minutes') {
+      // The total of the visit so far, so it only grows. Without the opening there is nothing to add to.
+      if (row && minutes > row.minutes) t.set('activity', id, { ...row, minutes });
+    } else if (!row) {
+      const added = rowOf({ number }, { title, kind, chapter }, agent);
+      t.set('activity', id, added);
+      last(added);
+    }
+  }
+
   return {
+    /**
+     * Stores what a title told in a browser that only paid, under its own id, going by the session `id` as it is
+     * at the moment of writing. Gives 'done', or 'off' where nothing is paid yet or it is not to be recorded.
+     */
+    async noteOwn(id, event, agent) {
+      const rules = await switches.read();
+      return store.run(async (t) => {
+        const { own, last } = await ownNow(t, id) ?? {};
+        if (!own?.letter || !mayRecord(own, rules)) return 'off';
+        await add(t, own.id, event, agent, last);
+        return 'done';
+      });
+    },
+
     /**
      * Stores what a title told, checked already. `person` is as the router found them. Gives 'done', 'off'
      * where this account may not be recorded, or 'gone' where it is not there any more.
      */
-    async note(person, { title, kind, chapter, visit, minutes }, agent) {
+    async note(person, event, agent) {
       const rules = await switches.read();
-      // The minutes of a visit go onto the row of its opening.
-      const id = nameOf(person.number, title, visit, kind === 'minutes' ? 'open' : kind, chapter);
       return store.run(async (t) => {
         const held = await people.readAgain(person, t);
         if (!held) return 'gone';
         if (!mayRecord(held, rules)) return 'off';
-        const row = await t.get('activity', id);
-        if (kind === 'minutes') {
-          // The total of the visit so far, so it only grows. Without the opening there is nothing to add to.
-          if (row && minutes > row.minutes) t.set('activity', id, { ...row, minutes });
-        } else if (!row) {
-          t.set('activity', id, rowOf(held, { title, kind, chapter }, agent));
-        }
+        await add(t, held.number, event, agent);
         return 'done';
+      });
+    },
+
+    /**
+     * The row of a purchase that a page has said is owned (`kind` 'purchase'), or of its refund ('refund'):
+     * once in the life of each order, which is marked in the same step, so that a record that is removed is not
+     * written again. Only where the account, or the browser that only paid, may be recorded. One of `person`
+     * and `own` is given, the second with the id of its `session`.
+     */
+    async purchase({ person, own, session }, { order, title, kind }, agent) {
+      const rules = await switches.read();
+      if (!person && !own?.letter) return;
+      if (!mayRecord(person ?? own, rules)) return;
+      await store.run(async (t) => {
+        const found = person ? null : await ownNow(t, session);
+        const held = person ? await people.readAgain(person, t) : found?.own;
+        if (!held || !mayRecord(held, rules)) return;
+        const number = person ? held.number : held.id;
+        const bought = await t.get('orders', order);
+        if (!bought || bought.recorded?.[kind]) return;
+        const id = nameOf(number, kind, order);
+        if (!await t.get('activity', id)) {
+          const added = rowOf({ number }, { title, kind, chapter: null }, agent);
+          t.set('activity', id, added);
+          found?.last(added);
+        }
+        t.set('orders', order, { ...bought, recorded: { ...bought.recorded, [kind]: true } });
       });
     },
 

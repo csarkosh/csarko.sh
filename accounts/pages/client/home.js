@@ -4,11 +4,12 @@
  */
 
 import { call, quietFor } from './call.js';
-import { isUsBrowser } from './countries.js';
+import { isUsBrowser } from './place.js';
 import {
-  at, change, copy, gpc, hasMark, isBusy, isShown, linkSignIn, named, onPress, place, rest, say, saying, view,
+  at, change, copy, doubtful, formFirst, gpc, hasMark, isBusy, isShown, linkSignIn, named, onPress, place, rest, saveFile,
+  say, saying, view,
 } from './page.js';
-import { begin, endTrip, takeGoal } from './start.js';
+import { begin, forgetHere, note, takeGoal } from './start.js';
 import { playUrl, titleOf } from './titles.js';
 
 const query = new URLSearchParams(location.search);
@@ -23,6 +24,8 @@ let asking = false; // whether the question about the record stands where its sw
 let unfinished = false; // a deletion that may have begun
 let unsure = false; // whether a press on "Sign out everywhere" brought no clean answer
 let holding; // the timer that puts "Delete my account" on again
+let doubt = null; // what a press was about to do when it met an address that is in doubt
+let lists = null; // purchases.js, which comes once there is something to list
 
 const country = at('country');
 const save = at('save-country');
@@ -31,17 +34,18 @@ const boxes = [...document.querySelectorAll('[data-panel]')];
 // ---- what is shown -----------------------------------------------------------
 
 /**
- * Puts "Delete my account" off for a second: it looks so, and no press on it counts. A timer ends it and not a look
- * at the clock: where the page was stuck for a while, that would take an early press for a late one.
+ * Puts "Delete my account" off for a second, and what confirms it: they look so, and no press on them counts. A timer
+ * ends it and not a look at the clock: where the page was stuck for a while, that would take an early press for a
+ * late one.
  */
 function holdDelete() {
-  const button = at('delete-now');
-  button.dataset.held = '';
+  const buttons = [at('delete-now'), at('ending-go')];
+  for (const button of buttons) button.dataset.held = '';
   clearTimeout(holding);
   holding = setTimeout(() => {
     // A press that is still going on began too early.
-    if (button.matches(':active')) holdDelete();
-    else delete button.dataset.held;
+    if (buttons.some((button) => button.matches(':active'))) holdDelete();
+    else for (const button of buttons) delete button.dataset.held;
   }, 1_000);
 }
 
@@ -55,7 +59,17 @@ function draw() {
   at('number').textContent = person.number;
   at('email').textContent = person.email ?? '';
   at('no-email').hidden = person.email !== null;
+  // The ways in that this account has: a code is asked for on /signin.
+  const byCode = person.ways.includes('address');
+  const google = person.ways.includes('google') || !byCode;
+  at('with-google').hidden = !google;
+  at('by-code').hidden = google;
+  for (const each of document.querySelectorAll('[data-again]')) each.hidden = !google;
+  for (const each of document.querySelectorAll('[data-code]')) each.hidden = !byCode;
   at('record').checked = person.record;
+  // It can be deleted from here, and read only in that browser.
+  at('not-in-file').hidden = !account.browsers;
+  lists?.draw(account, hooks);
   // Read before anything goes: a browser may take the focus away as it hides what has it.
   const had = document.activeElement;
   at('record-row').hidden = asking;
@@ -92,6 +106,7 @@ function clear() {
   panel = null;
   asking = false;
   unfinished = false;
+  noDoubt();
   for (const each of ['country-says', 'record-says', 'ending-says']) say(each);
 }
 
@@ -102,9 +117,10 @@ function clear() {
 async function leave(name) {
   comeBackTo = null;
   clear();
-  endTrip();
+  forgetHere();
   await view(name);
   account = null;
+  lists?.clear();
   at('number').textContent = '';
   at('email').textContent = '';
   country.value = '';
@@ -113,11 +129,27 @@ async function leave(name) {
 /** An account that was made anew has the number of the one before it, but not since when. */
 const another = (one, other) => one.number !== other.number || one.since !== other.since;
 
+/** Fetches what draws the purchases, where `answer` has some, or has what only a browser that paid has. */
+async function listed(answer) {
+  if (!lists && (answer.purchases?.length || answer.own || answer.browsers)) lists = await import('./purchases.js');
+}
+
+/** A browser that has paid and where nobody is signed in. */
+async function paid(answer) {
+  await listed(answer);
+  // What stands of an account goes first.
+  if (account) await leave('loading');
+  lists.draw(answer, hooks);
+  await view('paid');
+}
+
 /** Takes a good answer of the service in. */
 function take(answer) {
   const before = account?.person;
   const other = before !== undefined && another(before, answer.person);
   account = answer;
+  // The buy page need not ask about an account that has just signed in here.
+  if (signedInFor) note(answer.person.number);
   if (other) clear();
   // Somebody is signed in: an earlier press on "Sign out everywhere" did not end that.
   unsure = false;
@@ -130,6 +162,7 @@ function take(answer) {
 }
 
 async function openPanel(goal) {
+  noDoubt();
   say('ending-says', goal === 'delete' && unfinished && account.fresh ? 'unfinished' : null);
   panel = goal;
   await change(() => {
@@ -147,6 +180,7 @@ function stale(goal) {
 }
 
 async function show(answer) {
+  await listed(answer);
   const same = isShown('account') && JSON.stringify(answer) === JSON.stringify(account);
   take(answer);
   // While the page eases, nothing on it can be pressed: so not where there is nothing new.
@@ -168,11 +202,14 @@ function over(deleting) {
 async function ask() {
   // Asking would take the cookie by which this browser may go on with a deletion.
   const { status, body } = unfinished ? {} : await call('/api/me');
-  if (status === 401) {
+  if (status === 401 || (status === 200 && !body.person)) {
     await over();
     return false;
   }
-  if (status === 200) take(body);
+  if (status === 200) {
+    await listed(body);
+    take(body);
+  }
   await render();
   return true;
 }
@@ -196,7 +233,9 @@ async function failed({ status, body }, where, { mayStand = false, deleting = fa
 async function load() {
   await view('loading');
   const { status, body } = await call('/api/me');
-  if (status === 200) await show(body);
+  // A browser that has only paid has a mark too: nobody is signed in there.
+  if (body.person?.country === null) await formFirst();
+  if (status === 200) await (body.person ? show(body) : body.own ? paid(body) : view('intro'));
   else await (status === 401 ? leave('ended') : view('trouble'));
 }
 
@@ -205,11 +244,16 @@ async function look() {
   // The press that brought the page to the front may not have been meant for what lies there.
   holdDelete();
   if (isBusy() || unfinished || quietFor() < 2000 || !(isShown('account') || hasMark())) return;
+  // The two screens of a refund stay as they are.
+  if (isShown('refund') || isShown('refunded')) return;
   const { status, body } = await call('/api/me');
   // What a newer press brings is newer than this.
   if (isBusy()) return;
-  if (status === 200) await show(body);
-  else if (status === 401 && isShown('account')) await leave('ended');
+  if (body.person?.country === null) await formFirst();
+  if (status === 200 && body.person) await show(body);
+  else if (status === 200 && body.own) await paid(body);
+  // Signed out meanwhile, in this browser alone or everywhere.
+  else if ((status === 200 || status === 401) && (isShown('account') || isShown('paid'))) await leave('ended');
 }
 
 // ---- the presses -------------------------------------------------------------
@@ -227,6 +271,7 @@ async function settings(wanted, where) {
     }
     return false;
   }
+  await listed(answer.body);
   take(answer.body);
   await render();
   return true;
@@ -278,32 +323,56 @@ onPress(at('record-no'), () => {
   return answered();
 });
 
-onPress(at('out'), async () => {
+// ---- an address that is in doubt ---------------------------------------------
+
+function noDoubt() {
+  doubt = null;
+  question(false);
+}
+
+/** While the question stands, nothing else there offers what it asks about. */
+function question(stands) {
+  at('ending-unconfirmed').hidden = !stands;
+  at('ending-links').hidden = stands;
+  at('delete-now').hidden = stands;
+}
+
+/** Does `run`, or first asks about the address, with `words` on the button that goes on. */
+async function sure(words, run, { deletes = false } = {}) {
   say('ending-says');
+  const entries = doubtful(account.purchases);
+  if (!entries.length) return run();
+  doubt = { run, deletes };
+  at('ending-address').textContent = [...new Set(entries.map((entry) => entry.address))].join(' and ');
+  at('ending-go').textContent = words;
+  return change(() => {
+    question(true);
+    at('ending-unconfirmed').scrollIntoView({ block: 'nearest' });
+  }).then(() => at('ending-change').focus({ preventScroll: true }));
+}
+
+onPress(at('ending-change'), () => {
+  const [entry] = doubtful(account.purchases);
+  noDoubt();
+  return entry && lists.change(entry);
+});
+
+async function signOut() {
   const answer = await call('/api/signout');
   if (answer.status === 200) await leave('out');
   else await failed(answer, 'ending-says');
-}, 'ending-says');
+}
+onPress(at('out'), () => sure("It's right, sign out", signOut), 'ending-says');
 
-onPress(at('everywhere'), async () => {
-  say('ending-says');
+async function signOutEverywhere() {
   const answer = await call('/api/signout', { number: account.person.number, everywhere: true });
   const { status, lost } = answer;
   // Signed out after an answer that never came, or a failed one: then it was this page that did it.
   if (status === 200 || (status === 401 && (lost || unsure))) return leave('everywhere');
   unsure ||= status === 0 || status >= 500;
   return failed(answer, 'ending-says');
-}, 'ending-says');
-
-/** Saves the answer as a file that can be read. */
-function saveFile(data) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  link.download = 'csarko-sh-account.json';
-  link.click();
-  // Not at once, or some browsers save nothing.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
+onPress(at('everywhere'), () => sure("It's right, sign out everywhere", signOutEverywhere), 'ending-says');
 
 async function download() {
   say('ending-says');
@@ -327,8 +396,19 @@ at('delete-now').addEventListener('click', ({ currentTarget }) => {
   meant = !('held' in currentTarget.dataset);
   holdDelete();
 });
-onPress(at('delete-now'), async () => {
-  if (!meant) return;
+at('ending-go').addEventListener('click', ({ currentTarget }) => {
+  if (!doubt?.deletes) return;
+  meant = !('held' in currentTarget.dataset);
+  holdDelete();
+});
+onPress(at('ending-go'), async () => {
+  if (!doubt || (doubt.deletes && !meant)) return;
+  await doubt.run();
+  // It has had its answer: what it stood in place of is back.
+  if (account) noDoubt();
+}, 'ending-says');
+
+async function remove() {
   say('ending-says');
   const { number, since } = account.person;
   const answer = await call('/api/delete', { number, since });
@@ -342,9 +422,12 @@ onPress(at('delete-now'), async () => {
   }
   // Nobody is signed in here. The account may be gone only where a try of this press brought no answer.
   return failed(answer, 'ending-says', { deleting: answer.lost });
-}, 'ending-says');
+}
+onPress(at('delete-now'), () => (meant
+  ? sure("It's right, delete my account", remove, { deletes: true }) : undefined), 'ending-says');
 onPress(at('keep-account'), async () => {
   say('ending-says');
+  noDoubt();
   panel = null;
   await render();
   at('delete').focus();
@@ -362,6 +445,14 @@ for (const button of document.querySelectorAll('[data-again]')) {
   }, 'ending-says');
 }
 
+for (const button of document.querySelectorAll('[data-code]')) {
+  onPress(button, () => {
+    const { title, chapter } = from;
+    const about = { fresh: button.dataset.code, ...(title && { title }), ...(chapter && { chapter }) };
+    location.assign(`/signin?${new URLSearchParams(about)}`);
+  });
+}
+
 onPress(at('reload'), load);
 
 onPress(at('close'), async () => {
@@ -373,6 +464,9 @@ onPress(at('close'), async () => {
 
 addEventListener('focus', look);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+
+// What purchases.js asks of this page.
+const hooks = { paid, reload: load, settings, over, leave, save: saveFile };
 
 // ---- the page ----------------------------------------------------------------
 

@@ -37,6 +37,8 @@ async function rows(name, { store } = local) {
   await store.each(name, (row) => found.push(row));
   return found;
 }
+// The sessions that still open something: a replaced value leaves a row that leads on to the new one.
+const live = async () => (await rows('sessions')).filter((session) => !session.next);
 const everything = (where) => Promise.all(COLLECTIONS.map((name) => rows(name, where)));
 async function wipe({ store }) {
   for (const name of COLLECTIONS) {
@@ -108,7 +110,7 @@ test('a new person fills the form, then has a session', async () => {
   assert.equal(new URL(went.back.location).searchParams.get('a'), went.id);
 
   const first = await ada.call('/api/finish', went.what);
-  assert.deepEqual(answered(first), [200, { new: true, provider: 'google', email: 'ada@example.com' }]);
+  assert.deepEqual(answered(first), [200, { new: true, provider: 'google', email: 'ada@example.com', goal: 'profile' }]);
   assert.deepEqual(first.cookies, []);
   await none();
 
@@ -219,7 +221,7 @@ test('somebody whose address Google has not verified signs in without one, and g
   google.spoil = { claims: (good) => ({ ...good, email_verified: false }) };
   const cleo = browser();
   const went = await goAndReturn(cleo, { person: 'Cleo' });
-  assert.deepEqual(answered(await cleo.call('/api/finish', went.what)), [200, { new: true, provider: 'google', email: null }]);
+  assert.deepEqual(answered(await cleo.call('/api/finish', went.what)), [200, { new: true, provider: 'google', email: null, goal: 'profile' }]);
   assert.deepEqual(answered(await cleo.call('/api/finish', { ...went.what, form: FORM })), [200, { done: true, next: '/' }]);
   const number = accountNumber('google', SUBS.Cleo);
   const person = await local.store.get('people', number);
@@ -372,7 +374,7 @@ test('two attempts at once: both finish, the last account stands', async () => {
   for (const went of [first, second]) {
     assert.deepEqual((await both.call('/api/finish', { ...went.what, form: FORM })).body, { done: true, next: '/' });
   }
-  const signedIn = async () => (await rows('sessions')).map((session) => session.person).sort();
+  const signedIn = async () => (await live()).map((session) => session.person).sort();
   assert.deepEqual(await signedIn(), [BEN, ADA], 'the value the browser no longer has waits for the new one to be used');
   assert.match(both.cookie('cs_account_local'), /^B\./);
   assert.equal(await opens(both.cookie('__session')), 200);
@@ -392,7 +394,7 @@ test('signing in again, also as somebody else, ends the old value only once the 
     assert.equal(await opens(fresh), 200, person);
     assert.equal(await opens(old), 401, person);
   }
-  assert.deepEqual((await rows('sessions')).map((session) => session.person), [BEN]);
+  assert.deepEqual((await live()).map((session) => session.person), [BEN]);
 });
 
 test('an answer that got lost: the old value goes on, and a second sign-in works', async () => {
@@ -737,9 +739,9 @@ async function writesOf(call) {
 // So that no deletion comes between its steps, and a finish that fails can be asked for again.
 test('a finish stores everything in one transaction, each document once, and nothing when it fails', async () => {
   for (const [what, documents, calls] of [
-    ['a new person', ['attempts', 'identities', 'people', 'sessions'], 7],
-    ['a known one', ['attempts', 'people', 'sessions'], 12],
-    ['to delete', ['attempts', 'sessions'], 10],
+    ['a new person', ['attempts', 'identities', 'people', 'sessions'], 9],
+    ['a known one', ['attempts', 'people', 'sessions'], 14],
+    ['to delete', ['attempts', 'sessions'], 12],
   ]) {
     const goal = what === 'to delete' ? 'delete' : 'profile';
     // Ada's way back from Google, ready to be finished.
@@ -881,7 +883,7 @@ test('delete and download give a new value too: kept as the old one was, both co
       const again = await ada.call('/api/finish', went.what);
       assert.deepEqual(answered(again), [200, { done: true, next }]);
       assert.deepEqual(again.cookies, []);
-      const sessions = await rows('sessions');
+      const sessions = await live();
       assert.deepEqual(sessions.map((each) => [each.person, each.how, each.keep, each.at]), [[ADA, 'google', keep, new Date(clock)]]);
       assert.equal(await opens(old), 401);
     }
@@ -936,16 +938,16 @@ test('a sign-in whose every step the database runs again ends as any other', asy
     const went = await goAndReturn(own, { goal });
     assert.match(went.back.location, /\/finish\?/, what);
     const old = own.cookie('__session');
-    const sessions = (await rows('sessions')).length;
+    const sessions = (await live()).length;
     let done = await own.call('/api/finish', went.what);
     if (done.body.new) done = await own.call('/api/finish', { ...went.what, form: FORM });
     assert.deepEqual(answered(done), [200, { done: true, next: '/' }], what);
     assert.equal(done.cookies.length, 2, what);
     assert.notEqual(own.cookie('__session'), old, what);
-    assert.equal((await rows('sessions')).length, sessions + 1, what);
+    assert.equal((await live()).length, sessions + 1, what);
     // The first read of the new value ends the one it replaces.
     assert.equal((await own.call('/api/me', {})).status, 200, what);
-    assert.equal((await rows('sessions')).length, old ? sessions : sessions + 1, what);
+    assert.equal((await live()).length, old ? sessions : sessions + 1, what);
   }
 });
 

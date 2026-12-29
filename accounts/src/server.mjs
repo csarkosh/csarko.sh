@@ -21,6 +21,7 @@ const { app, resume } = createService({
   providers: createProviders({ copy, keys: config.keys }),
   limits: createLimits({ now: Date.now, log }),
   log,
+  config,
 });
 const server = createServer(app);
 

@@ -3,7 +3,7 @@
  * The service, the pages and the tests all read it, so it must stay free of Node imports.
  */
 
-const PROVIDERS = ['google']; // the ways to sign in, in the order of the buttons
+const PROVIDERS = ['google', 'code']; // the ways to sign in, in the order of the buttons
 
 export const COPIES = {
   live: {

@@ -7,7 +7,9 @@ import { showMark } from './bar.js';
 import { copy, rest } from './page.js';
 
 // Every call that a page makes.
-const CALLS = ['/api/me', '/api/settings', '/api/signout', '/api/delete', '/api/download', '/api/start', '/api/finish'];
+const CALLS = ['/api/me', '/api/settings', '/api/signout', '/api/delete', '/api/download', '/api/start', '/api/finish',
+  '/api/offer', '/api/checkout', '/api/bought', '/api/pay', '/api/address', '/api/keep', '/api/code', '/api/mail', '/api/answers',
+  '/api/refund'];
 
 // Another site of the domain may have set a session cookie for the whole domain, where neither a page nor the
 // service can see it. A browser keeps one set as "Partitioned" apart, so each place is cleared both ways.
@@ -34,7 +36,7 @@ async function tried(path, body) {
   }
 }
 
-async function send(path, body, patient) {
+async function send(path, body, patient, wake) {
   let sent = body;
   let spare = patient ? 3 : 1; // how many tries may go without an answer
   let lost = false;
@@ -47,7 +49,7 @@ async function send(path, body, patient) {
       await rest(1_000);
     } else if (status === 409 && answered.error === 'again' && !again) {
       again = true;
-    } else if (status === 401 && !sent.again) {
+    } else if (status === 401 && !sent.again && !wake) {
       // The cookie may have changed while this was on its way. Only the answer to this clears it.
       sent = { ...body, again: true };
     } else {
@@ -63,11 +65,11 @@ let answeredAt = -Infinity;
 /** For how long no call has been under way, in milliseconds. */
 export const quietFor = () => (waiting ? 0 : performance.now() - answeredAt);
 
-/** One call to the service, after every one before it. */
-export function call(path, body = {}, { patient = false } = {}) {
+/** One call to the service, after every one before it. `wake` is one whose answer nobody reads. */
+export function call(path, body = {}, { patient = false, wake = false } = {}) {
   if (!last) clearStraySessions();
   waiting += 1;
-  const turn = Promise.resolve(last).then(() => send(path, body, patient));
+  const turn = Promise.resolve(last).then(() => send(path, body, patient, wake));
   last = turn.then(() => {
     waiting -= 1;
     answeredAt = performance.now();

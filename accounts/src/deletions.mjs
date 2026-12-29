@@ -21,7 +21,10 @@
 
 import { kindOf } from './log.mjs';
 
-const DONE_KEPT = 30 * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const DONE_KEPT = 30 * DAY;
+// Longer than any session lasts unread: by then each has taken over that its record is off.
+const OFF_KEPT = 396 * DAY;
 
 const isOpen = (row) => Boolean(row) && !row.done;
 
@@ -62,7 +65,35 @@ export function createDeletions({ store, activity, now = Date.now, log, steps = 
   }
 
   const recorded = { name: 'activity', run: (number, still) => activity.forget(number, { still }) };
-  const all = [rowsOf('sessions'), ...steps, recorded, { name: 'person', run: removePerson }];
+  const all = [
+    rowsOf('sessions'), ...steps, { name: 'browsers', run: removeBrowsers }, recorded, { name: 'person', run: removePerson },
+  ];
+
+  // The browsers that paid with the account's address: the rows that lead to them go, and what each has
+  // recorded. The removal of a record is asked for in the step that takes the row, so it is never lost.
+  async function removeBrowsers(number, still) {
+    for (const { id, own } of await store.list('typed', 'person', number)) {
+      const askedAt = await store.run(async (t) => {
+        if (!await still(t)) return null;
+        const row = await t.get('typed', id);
+        const asked = await t.get('deletions', `${own}.record`);
+        // Gone already: by this very write, or by another run, which may have stopped before the removal.
+        if (row?.person !== number) return isOpen(asked) ? asked.askedAt : null;
+        const at = askRecord(t, own, { off: true });
+        // A record that was switched off stays off: that alone is left, for the browser's session to take over.
+        if (row.recordOff) t.set('typed', id, { own, recordOff: true, endsAt: new Date(now() + OFF_KEPT) });
+        else t.remove('typed', id);
+        return at;
+      });
+      if (askedAt) await removeRecorded(own, askedAt);
+    }
+  }
+
+  function askRecord(t, number, { off }) {
+    const askedAt = new Date(now());
+    t.set('deletions', `${number}.record`, { askedAt, off, done: false, endsAt: null });
+    return askedAt;
+  }
 
   // A failure is told by the name of its step, and goes on to the caller.
   async function told(step, work) {
@@ -127,11 +158,7 @@ export function createDeletions({ store, activity, now = Date.now, log, steps = 
      * Among the writes of the caller's transaction: asks for what was recorded of an account to be
      * removed, and gives `askedAt` for `removeRecord`.
      */
-    askRecord(t, number, { off }) {
-      const askedAt = new Date(now());
-      t.set('deletions', `${number}.record`, { askedAt, off, done: false, endsAt: null });
-      return askedAt;
-    },
+    askRecord,
 
     removeRecord: (number, askedAt) => removeRecorded(number, askedAt),
 

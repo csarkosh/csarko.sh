@@ -239,14 +239,27 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
     if (what?.status !== undefined) {
       // With `sent` the call reaches the service all the same, and only its answer is another one.
       if (what.sent) await ask(request);
+      // To a page of another host the answer says, as the service's own do, that it may be read there.
+      const from = request.headers.Origin;
       return fulfill(what.status, [
+        ...(from ? [
+          { name: 'access-control-allow-origin', value: from },
+          { name: 'access-control-allow-credentials', value: 'true' },
+        ] : []),
         { name: 'content-type', value: 'application/json; charset=utf-8' },
         { name: 'cache-control', value: 'no-store' },
       ], JSON.stringify(what.body ?? {}));
     }
     // A page instead of an answer, as Hosting can give one of its own.
     if (what?.html !== undefined) {
-      return fulfill(what.html, [{ name: 'content-type', value: 'text/html; charset=utf-8' }], '<!DOCTYPE html>');
+      const from = request.headers.Origin;
+      return fulfill(what.html, [
+        ...(from ? [
+          { name: 'access-control-allow-origin', value: from },
+          { name: 'access-control-allow-credentials', value: 'true' },
+        ] : []),
+        { name: 'content-type', value: 'text/html; charset=utf-8' },
+      ], '<!DOCTYPE html>');
     }
     if (what?.after !== undefined) await delay(what.after);
     else if (what !== undefined && what !== null) throw new TypeError(`no such answer: ${JSON.stringify(what)}`);
@@ -501,6 +514,11 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
         format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 },
       });
       writeFileSync(file, Buffer.from(data, 'base64'));
+    },
+
+    /** The browser asks for the light or the dark theme from here on. */
+    async scheme(name) {
+      await tell('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: name }] });
     },
 
     /** Clears away from memory what nothing in the page holds any more. */

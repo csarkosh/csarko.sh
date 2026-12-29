@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<title>Sample</title>
+<link rel="icon" href="data:,">
+<!-- One page with a free part and a paid one, written from accounts/CONTRACT.md. A title of its own copies the
+script at the foot and puts its own screens around it. -->
+<style>
+:root { --bg: #0a0b0e; --text: #e8eaf0; --prose: #c9ced9; --faint: #7d8597; --accent: #7dd3c0; --on-accent: #06231d; }
+@media (prefers-color-scheme: light) {
+  :root { --bg: #f6f7f9; --text: #12151c; --prose: #2b3240; --faint: #5f677a; --accent: #0a735f; --on-accent: #fff; }
+}
+body { margin: 0; background: var(--bg); color: var(--prose); font: 16px/1.6 system-ui, sans-serif; }
+main { box-sizing: border-box; max-width: 440px; margin: 0 auto; padding: 48px 20px; }
+h1 { margin: 0 0 20px; color: var(--text); font-size: 2.2rem; line-height: 1.1; letter-spacing: -0.03em; }
+p { margin: 0 0 20px; }
+button { display: block; width: 100%; min-height: 48px; margin: 0 0 10px; padding: 11px 16px;
+  border: 1px solid transparent; border-radius: 10px; background: var(--accent); color: var(--on-accent);
+  font: 600 16px/24px system-ui, sans-serif; cursor: pointer; }
+button.quiet { border-color: var(--faint); background: none; color: var(--text); }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+video { display: block; width: 100%; margin: 0 0 20px; border-radius: 10px; background: #000; }
+/* The mark takes the text colour of its slot, and its menu the colours given on the slot. */
+.mark { width: 44px; height: 44px; margin: 24px 0 0; color: var(--text); }
+@media (prefers-color-scheme: light) {
+  .mark { --acct-menu-ground: #fff; --acct-menu-edge: #0a0b0e29; --acct-menu-ink: #12151c; --acct-menu-muted: #4a5263;
+    --acct-menu-lit: #0a735f1a; --acct-menu-shadow: #0a0b0e33; }
+}
+</style>
+<main>
+<h1>Sample</h1>
+
+<section id="title">
+<p>A short title with a free part and a paid one.</p>
+<button id="play">Start</button>
+<div class="mark" id="title-mark"></div>
+</section>
+
+<section id="one" hidden>
+<p>Part one is free. There is a door at the end of it.</p>
+<button id="end-one">Open the door</button>
+</section>
+
+<section id="wait" hidden><p role="status">One moment.</p></section>
+
+<section id="offer" hidden>
+<p><span id="was-free">That was the free part. </span>The rest of Sample is under a minute. Pay once.</p>
+<button id="keep">Keep playing</button>
+<button class="quiet" id="have">Already bought it? Sign in</button>
+<button class="quiet" data-leave>Not now</button>
+<p id="says" role="status"></p>
+</section>
+
+<section id="blocked" hidden>
+<button id="again">Click, tap or press Enter to continue</button>
+<button class="quiet" data-leave>Not now</button>
+</section>
+
+<section id="paused" hidden>
+<p>Paused. Finish in the other tab, then come back here.</p>
+<button id="check">Check again</button>
+<button class="quiet" data-leave>Not now</button>
+<div class="mark" id="paused-mark"></div>
+<div id="host"></div>
+</section>
+
+<section id="carry" hidden>
+<button id="carry-on">Carry on</button>
+<button class="quiet" data-leave>Not now</button>
+</section>
+
+<section id="two" hidden>
+<p id="text"></p>
+<video id="film" controls playsinline preload="auto" crossorigin="anonymous"></video>
+<p id="end" hidden>The end.</p>
+<button class="quiet" data-leave>Back to the title screen</button>
+</section>
+
+<section id="cant" hidden>
+<p>We can't check your purchase right now. Your place is saved.</p>
+<button id="retry">Check again</button>
+<button class="quiet" data-leave>Not now</button>
+</section>
+</main>
+
+<script type="module">
+// The build setting ACCOUNT_JS. This page is on the test copy, and on this computer it is on the local one.
+const ACCOUNT_JS = location.hostname.endsWith('.localhost')
+  ? `http://accounts.csarko.localhost:${location.port}/v1/account.js`
+  : 'https://accounts-test.csarko.sh/v1/account.js';
+const ID = 'sample';
+const RELEASE = 'r1';
+// A test build keeps its saves under names of its own. The chapters are "one" and "two", and ?part=two opens two.
+const PLACE = 'sample-test.place';
+
+const acct = import(ACCOUNT_JS).catch(() => null);
+const $ = (id) => document.getElementById(id);
+const film = $('film');
+let a = null;
+let pass = { state: 'down' };
+let screen = 'title';
+let leftFor = 'buy';
+let renewed = false;
+let asked = false;
+
+function saved() {
+  try {
+    return localStorage.getItem(PLACE);
+  } catch {
+    return null;
+  }
+}
+
+function save(chapter) {
+  try {
+    localStorage.setItem(PLACE, chapter);
+  } catch {
+    // Storage is refused: the place is not kept.
+  }
+}
+
+function show(name) {
+  screen = name;
+  for (const section of document.querySelectorAll('section')) section.hidden = section.id !== name;
+  if (name !== 'two') film.pause();
+  // For the keyboard, but not on a page that has only opened.
+  if (navigator.userActivation?.hasBeenActive) $(name).querySelector('button')?.focus();
+}
+
+async function openPass(how) {
+  a = await Promise.race([acct, new Promise((done) => setTimeout(done, 8000, null))]);
+  return a ? a.open(ID, how) : { state: 'down' };
+}
+
+function titleScreen() {
+  $('play').textContent = saved() === 'two' ? 'Resume' : 'Start';
+  show('title');
+}
+
+function offer() {
+  const price = a?.price(ID);
+  $('keep').textContent = price ? `Keep playing, ${price}` : 'Keep playing';
+  $('says').textContent = '';
+  // Said only to somebody who has just played to the end of it.
+  $('was-free').hidden = asked;
+  show('offer');
+}
+
+// The paid chapter: save the place, then check the pass. `opened` is that it was asked for by name, with Resume or
+// an address, and not reached by playing on.
+async function reach(opened) {
+  asked = opened;
+  save('two');
+  show('wait');
+  pass = await openPass();
+  if (pass.state === 'owned') show('carry');
+  else if (opened && pass.state === 'down') show('cant');
+  else offer();
+}
+
+// `buy` or `signIn`, called directly inside the click.
+function leave(how) {
+  if (!a || pass.state === 'down') {
+    $('says').textContent = how === 'buy' ? 'Buying is off for the moment.'
+      : "We can't check your purchase right now. Your place is saved.";
+    // Asked again, so that a later press finds what has come back.
+    openPass().then((found) => {
+      pass = found;
+      if (found.state === 'owned' && screen === 'offer') show('carry');
+    });
+    return;
+  }
+  leftFor = how;
+  const went = a[how](ID, { chapter: 'two', host: $('host'), changed });
+  if (went === 'tab') show('paused');
+  else if (went === 'blocked') show('blocked');
+}
+
+function changed(found) {
+  pass = found;
+  if (found.state === 'owned' && ['offer', 'blocked', 'paused'].includes(screen)) show('carry');
+}
+
+async function play() {
+  show('two');
+  a.note(ID, 'two');
+  renewed = false;
+  $('end').hidden = true;
+  $('text').textContent = '';
+  film.src = pass.url(`${RELEASE}/two.mp4`);
+  try {
+    const file = await pass.fetch(`${RELEASE}/two.txt`);
+    $('text').textContent = await file.text();
+  } catch {
+    $('text').textContent = "We can't check your purchase right now. Your place is saved.";
+  }
+}
+
+// A film's address ends after a while: a new one is asked for, once, and the film goes on where it was.
+film.addEventListener('error', async () => {
+  if (renewed) return;
+  renewed = true;
+  const at = film.currentTime;
+  const playing = !film.paused;
+  const found = await a.open(ID, { fresh: true });
+  // The person may have left the film in the meantime: they stay where they are.
+  if (screen !== 'two') return;
+  const url = found.url(`${RELEASE}/two.mp4`);
+  if (!url) return reach(true);
+  film.src = url;
+  film.currentTime = at;
+  if (playing) film.play().catch(() => {});
+});
+film.addEventListener('ended', () => {
+  $('end').hidden = false;
+  a.note(ID, 'finished');
+});
+
+$('play').onclick = () => {
+  if (saved() === 'two') return reach(true);
+  acct.then((found) => found?.note(ID, 'one'));
+  return show('one');
+};
+$('end-one').onclick = () => reach(false);
+$('keep').onclick = () => leave('buy');
+$('have').onclick = () => leave('signIn');
+$('again').onclick = () => leave(leftFor);
+$('check').onclick = async () => {
+  $('check').disabled = true;
+  const found = await openPass({ fresh: true });
+  $('check').disabled = false;
+  if (screen === 'paused') changed(found);
+};
+// The press with which the person goes into the paid part, and the only call of `start`.
+$('carry-on').onclick = async () => {
+  $('carry-on').disabled = true;
+  const state = await pass.start();
+  $('carry-on').disabled = false;
+  if (screen !== 'carry') return;
+  if (state === 'owned') play();
+  else if (state === 'down') show('cant');
+  else offer();
+};
+$('retry').onclick = () => reach(true);
+for (const button of document.querySelectorAll('[data-leave]')) button.onclick = titleScreen;
+
+acct.then((found) => {
+  a = found;
+  found?.mark(ID, $('title-mark'));
+  found?.mark(ID, $('paused-mark'));
+});
+if (new URLSearchParams(location.search).get('part') === 'two') reach(true);
+else titleScreen();
+</script>

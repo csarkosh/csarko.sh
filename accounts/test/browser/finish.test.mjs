@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TERMS_VERSION, copyOf } from '../../copies.mjs';
+import { FORM, createBrowser } from '../helpers.mjs';
 import {
   SHORT, TRIP, at, bodies, choose, focused, later, member, nth, onPath, open, origin, address, paths, refused, says,
-  onHold, seenView, setCountry, settled, shown, stored, ticked, until, visible,
+  onHold, running, seenView, setCountry, settled, shown, stored, ticked, until, visible,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -366,7 +367,7 @@ test('/finish never has two calls under way', LIMIT, async () => {
   const ada = await member();
   const tab = await back({ as: ada, finish: nth({ 1: 'lost', 2: 'cut' }) });
   await shown(tab, 'late');
-  assert.deepEqual(paths(tab), ['me', 'start', 'finish', 'finish', 'finish', 'me']);
+  assert.deepEqual(paths(tab), ['me', 'me', 'start', 'finish', 'finish', 'finish', 'me']);
   // That no two of them were under way at once is checked after every test.
   assert.ok(tab.calls.every((call) => call.to !== null));
 
@@ -379,10 +380,10 @@ test('/finish never has two calls under way', LIMIT, async () => {
   await held.click('#make');
   await held.eval("import('/client/call.js').then(({ call }) => { call('/api/me'); })");
   await settled(held);
-  assert.deepEqual(paths(held), ['start', 'finish', 'finish']);
+  assert.deepEqual(paths(held), ['me', 'start', 'finish', 'finish']);
   trouble.release();
   await says(held, 'form-says', 'trouble');
-  await until(() => held.calls.length === 4 && held.calls.at(-1).to !== null);
+  await until(() => held.calls.length === 5 && held.calls.at(-1).to !== null);
   assert.deepEqual([paths(held).at(-1), form(held).length], ['me', 1]);
 });
 
@@ -568,4 +569,61 @@ test('signed out in the meantime: nobody is signed in here any more, and the tri
   assert.equal(await trip(tab), null);
   assert.equal(await seenView(tab), 'gone');
   assert.deepEqual([...new Set(await signInLinks(tab))], ['/signin?title=noisefloor&chapter=party']);
+});
+
+/** A purchase with a typed address in `who`'s browser, which makes that address's account without its answers. */
+async function paidFor(who, email) {
+  const { stripe } = running().fakes;
+  const { body } = await who.call('/api/checkout',
+    { title: 'noisefloor', address: email, form: { ...FORM, record: false }, keep: false });
+  stripe.pay(body.id);
+  await stripe.send('checkout.session.completed', body.id);
+}
+
+const words = async (tab, selector) => (await tab.text(selector)).replace(/\s+/g, ' ').trim();
+
+test('the form of an account that a payment made has the way out: Sign out, Download my data and "Not yours? Delete '
+  + 'this account", which asks once', LIMIT, async () => {
+  await stored.empty();
+  await paidFor(createBrowser(origin()), 'cleo@gmail.com');
+  const out = await back({ person: 'Cleo' });
+  await shown(out, 'form');
+  await visible(out, '#not-yours');
+  assert.equal(await words(out, '#form-delete'), 'Not yours? Delete this account');
+  await visible(out, '#delete-ask', false);
+  await out.click('#form-download');
+  await says(out, 'end-says', 'downloaded');
+  await out.click('#form-out');
+  await shown(out, 'out');
+  // Only the browser that paid is left, with nobody signed in.
+  assert.deepEqual((await stored.rows('sessions')).filter((row) => row.how), []);
+
+  const tab = await back({ person: 'Cleo' });
+  await shown(tab, 'form');
+  await tab.click('#form-delete');
+  await visible(tab, '#delete-ask');
+  assert.equal((await stored.rows('people')).length, 1);
+  await tab.click('#form-delete-now');
+  await shown(tab, 'deleted');
+  assert.deepEqual(await stored.rows('people'), []);
+});
+
+test('a new account\'s own form has no way out of that kind, and on the other one an address in doubt is named before '
+  + 'the browser is signed out', LIMIT, async () => {
+  await stored.empty();
+  const fresh = await back({ person: 'Ben' });
+  await shown(fresh, 'form');
+  await visible(fresh, '#not-yours', false);
+
+  await paidFor(createBrowser(origin()), 'cleo@gmail.com');
+  const sam = createBrowser(origin());
+  await paidFor(sam, 'kim@example.com');
+  const tab = await back({ person: 'Cleo', as: sam });
+  await shown(tab, 'form');
+  await tab.click('#form-out');
+  await visible(tab, '#doubt');
+  assert.match(await words(tab, '#doubt'), /kim@example\.com/);
+  assert.equal(tab.calls.filter((call) => call.path === '/api/signout').length, 0);
+  await tab.click('#form-out');
+  await shown(tab, 'out');
 });

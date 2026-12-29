@@ -1,6 +1,6 @@
 # Refunds
 
-{date: 2026-12-27}
+{date: 2026-12-29}
 
 The free part is there so that you can try a title before you pay. If you have paid and want your money back, this page says when you get it and how.
 
@@ -12,7 +12,7 @@ If the law where you live lets you change your mind even after you have started,
 
 If [something is wrong with the title](#when-something-is-wrong-with-a-title), I repair it or you get your money back, also after you have started it and after the 14 days.
 
-The paid part counts as started once you go into it for the first time, on any device. Paying alone does not start it. The page where you buy says this too, before you pay.
+The paid part counts as started once you go into it for the first time, on any device. Paying alone does not start it.
 
 The button goes by the billing address of your payment. If you live in another country than that, the country where you live counts: write to me. I can ask you to show that you live there.
 
@@ -20,7 +20,7 @@ The button goes by the billing address of your payment. If you live in another c
 
 1. Open [your account](/) in the browser you paid in, or sign in.
 2. Next to the purchase, press **Cancel this purchase and get your money back**.
-3. The next page says that the title locks again. Press **Confirm withdrawal and refund**.
+3. The next page says that the paid part locks again. Press **Confirm cancellation and refund**.
 
 The page then shows the date and the time, and I email you what you sent, with both. Link emails you the refund notice. The whole price goes back, without a fee, to the card or account you paid with. The refund starts right away, and within 14 days at the latest. When you see it there depends on your bank.
 

@@ -75,8 +75,8 @@ export function edgeOf(req) {
   return HOSTING.check(address ?? '', isIP(address ?? '') === 6 ? 'ipv6' : 'ipv4') ? null : networkOf(address);
 }
 
-// The one before it is who called Hosting. In a call that went around Hosting it is already the sender's
-// own word, as anything further left always is.
+// The one before it: the caller of the pages, for a call that came through them. It is counted together with
+// edgeOf's address, which holds for every call.
 export function callerOf(req) {
   const addresses = forwardedFor(req);
   return networkOf(addresses.at(-2) ?? addresses[0] ?? req.socket.remoteAddress);
@@ -84,7 +84,7 @@ export function callerOf(req) {
 
 // An oversized body is refused at once; what is still on its way is read and dropped, so that the
 // sender gets the answer instead of a reset connection.
-export function readBody(req, maxBytes) {
+export function readBytes(req, maxBytes) {
   return new Promise((resolve, reject) => {
     const tooLarge = () => reject(new Refusal(413, 'too-large'));
     if (Number(req.headers['content-length']) > maxBytes) {
@@ -98,11 +98,13 @@ export function readBody(req, maxBytes) {
       if (size <= maxBytes) chunks.push(chunk);
       else tooLarge();
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     // The sender went away half way: nothing is left to run, and it is not the service's fault.
     req.on('error', () => reject(new Refusal(400, 'bad-request')));
   });
 }
+
+export const readBody = async (req, maxBytes) => (await readBytes(req, maxBytes)).toString('utf8');
 
 export function send(res, { status = 200, body, cookies = [], goTo }, headers = {}) {
   const text = body === undefined || goTo ? '' : JSON.stringify(body);

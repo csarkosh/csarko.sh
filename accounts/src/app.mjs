@@ -1,18 +1,22 @@
 /**
  * app.mjs: the shell of the service, which settles who may call a route before the route runs.
  *
- * A route is { method, path, who, signedIn, limit, run(call) }. `who` is one of:
+ * A route is { method, path, who, signedIn, strict, limit, maxBytes, run(call) }. `who` is one of:
  *   page      the account pages' own calls: their origin only, a JSON body
  *   title     calls from games. and films.: those two origins by name, a JSON body
- *   provider  the way back from a sign-in provider: a query
+ *   provider  the way back from a sign-in provider, a query, or a provider's message: `call.raw`, the body as it came
  *   machine   another program: a JSON body
  * The route checks for itself who a provider or a machine is.
+ *
+ * `signedIn: true` means somebody signed in. 'either' lets in a session with either half: somebody signed in,
+ * or a checkout that it holds, paid or not. Where neither is asked for, an ended session counts as none,
+ * except with `strict`, where it is 401.
  *
  * The order of the checks: health, route, method, origin, limit, body, person, run. The browser's
  * own rules are not enough for the origin, because all csarko.sh addresses count as one site.
  */
 
-import { Refusal, callerOf, edgeOf, readBody, send } from './http.mjs';
+import { Refusal, callerOf, edgeOf, readBytes, send } from './http.mjs';
 import { kindOf } from './log.mjs';
 
 const MAX_BODY_BYTES = 10_240;
@@ -58,9 +62,9 @@ export function createApp({ copy, routes, limits, readPerson = async () => null,
     const caller = callerOf(req);
     if (route.limit && !limits.allow(route.limit, { caller, edge: edgeOf(req) })) throw new Refusal(429, 'slow-down');
 
-    const text = await readBody(req, MAX_BODY_BYTES);
-    // Whatever a provider's route is sent as a body is read, within the same limit, and dropped.
-    const body = route.who === 'provider' ? {} : jsonObject(text);
+    const raw = await readBytes(req, route.maxBytes ?? MAX_BODY_BYTES);
+    // A provider's body is left as it came, for the route that checks a signature over it.
+    const body = route.who === 'provider' ? {} : jsonObject(raw.toString('utf8'));
 
     let found = null;
     // Never for a provider or a machine: a planted cookie must not stop Google's return.
@@ -70,16 +74,20 @@ export function createApp({ copy, routes, limits, readPerson = async () => null,
         found = await readPerson(req, path, { again: body.again === true });
       } catch (error) {
         // Someone whose session has ended must still be able to sign in again.
-        if (route.signedIn || !(error instanceof Refusal) || error.status !== 401) throw error;
+        if (route.signedIn || route.strict || !(error instanceof Refusal) || error.status !== 401) throw error;
       }
     }
-    if (route.signedIn && !found) throw new Refusal(401, 'signed-out');
+    if (route.signedIn === true && !found?.person) throw new Refusal(401, 'signed-out');
+    if (route.signedIn === 'either' && !found) throw new Refusal(401, 'signed-out');
 
     return route.run({
       body,
+      ...(route.who === 'provider' && { raw }),
       query: new URLSearchParams(query),
       person: found?.person ?? null,
       session: found?.session ?? null,
+      // As orders.mjs takes it.
+      viewer: { number: found?.person?.number ?? null, holds: found?.session?.holds ?? [] },
       caller,
       headers: req.headers,
       path,

@@ -1,18 +1,34 @@
 /**
- * account.js: the script that every title loads from the account site, as /v1/account.js. So far it has two calls.
+ * account.js: the script that every title loads from the account site, as /v1/account.js. accounts/CONTRACT.md says
+ * what each call does.
+ *
  * `mark` draws the circle that says whether somebody is signed in here, with a menu at it that leads to the account
  * pages in a new tab and signs out. `mark` and `note` tell the activity record what was opened, for how long and how
- * far somebody got, while the cookie says that their record is on. It all goes by that cookie, so the script asks a
- * server nothing but to sign out, when somebody says so, and it stores nothing. The build makes one file of it and
- * pages/client/mark.js, and fills in the copy that it is of.
+ * far somebody got, while the cookie says that their record is on. `open` says whether a title is owned and gives
+ * the pass to its paid files, `buy` and `signIn` lead to the account pages and watch for what comes of it.
+ *
+ * It runs inside every title, so none of its calls throws, nothing it waits for is waited for without end, and it
+ * does nothing on its own as the title loads but draw and note. What it keeps in the browser's storage starts with
+ * the copy's prefix. The build makes one file of it and pages/client/mark.js, and fills in the copy that it is of.
  */
 
 import { draw, drawing, isSomebody, markIn, moved, shape } from '../pages/client/mark.js';
 
-const { origin, hintCookie } = __COPY__;
+const { origin, hintCookie, prefix, cents, zones } = __COPY__;
+// Milliseconds: what a question to the service may take, which is under the 8 seconds of `open` and `start`, and
+// for how long a paid file may bring nothing.
+const SOON = 7500;
+const STALL = 30_000;
+const HOUR = 3_600_000;
+// The seconds that a kept ticket must have left to be given out without asking.
+const SPARE = 6 * 3600;
+// Which phones use the same tab from the start: a pattern over the browser's name for itself, once
+// accounts/test/phones.md names a kind. Until then every browser is tried with a new tab.
+const SAME_TAB = null;
 const MOST_MINUTES = 24 * 60;
 // The no-break space has the line break between its two sentences.
 const FAILED = "That didn't work. Try\xa0again in a moment.";
+const ASK = 'Sign out in your profile.';
 // Every event of a press. None of them on the menu's layer is the title's.
 const PRESSES = 'click auxclick dblclick contextmenu pointerdown pointermove pointerup pointercancel mousedown '
   + 'mousemove mouseup touchstart touchmove touchend touchcancel';
@@ -221,12 +237,13 @@ function place({ button, layer, box }) {
     x = circle.x - 6 - width < 8 ? fit(circle.right + 6, width, all.width) : circle.x - 6 - width;
   }
   // It grows from the corner that is at the circle.
-  box.style.cssText = `left:${(x - all.x) / k}px;top:${(y - all.y) / k}px;`
-    + `transform-origin:${x < circle.x ? 'right' : 'left'} ${y < circle.y ? 'bottom' : 'top'}`;
+  box.style.cssText = `left:${(x - all.x) / k}px;top:${(y - all.y) / k}px;
+transform-origin:${x < circle.x ? 'right' : 'left'} ${y < circle.y ? 'bottom' : 'top'}`;
 }
 
 // Ends this browser's session at the service. Every circle on the page then goes by the cookie. Where another site has
-// put a second session cookie in the way, the service clears it and answers 409, and one more call does it.
+// put a second session cookie in the way, the service clears it and answers 409, and one more call does it. A 409 to
+// that call too is "unconfirmed": the account pages have a question to ask first, and nothing has ended.
 async function signOut() {
   if (leaving) return;
   leaving = true;
@@ -235,16 +252,16 @@ async function signOut() {
   if (shown.line.textContent === FAILED) shown.line.textContent = '';
   const call = (again) => fetch(`${origin}/api/out`, {
     method: 'POST', credentials: 'include', body: '{}', signal: AbortSignal.timeout?.(10_000),
-  }).then((answer) => (again && answer.status === 409 ? call() : answer.ok), () => false);
+  }).then((answer) => (answer.status !== 409 ? answer.ok : again ? call() : ASK), () => false);
   const done = await call(1);
   leaving = false;
-  if (done) {
+  if (done === true) {
     // The circle has its new name before it is given the focus.
     look();
     close();
   } else if (shown?.out.isConnected) {
     shown.out.ariaDisabled = null;
-    shown.line.textContent = FAILED;
+    shown.line.textContent = done || FAILED;
     place(shown);
   }
 }
@@ -355,7 +372,7 @@ function markFor(title) {
   const button = make('button', { type: 'button', className: 'c', ariaExpanded: 'false' });
   button.setAttribute('aria-controls', 'm');
   root.append(button);
-  const open = menuOf(root, button, title);
+  const opens = menuOf(root, button, title);
   // A press on the mark is the mark's alone: a title may start on any press, or cancel touches.
   on(button, 'click pointerdown mousedown touchstart touchend', stop, { passive: true });
   keepFocus(button);
@@ -365,7 +382,7 @@ function markFor(title) {
   // A click with no press counted comes from the keyboard, or from a screen reader.
   on(button, 'click', (event) => {
     if (shown?.button === button) close();
-    else open(event.detail === 0);
+    else opens(event.detail === 0);
   });
   return element;
 }
@@ -393,6 +410,361 @@ export function note(title, chapter) {
   }
   look();
   if (visit) tell(chapter === 'finished' ? { title, kind: 'finished' } : { title, kind: 'chapter', chapter });
+}
+
+// The paid files. A pass is kept in storage as `{ files, ticket, ends, letter, n }`, by the letter and counter of
+// the mark that it was given under.
+const keptAt = (title) => `${prefix}pass.${title}`;
+// What the names of a title's caches start with. A release, the first folder of a file's name, has one of its own.
+const shelves = (title) => `${prefix}files.${title}.`;
+// Of each title: the pass in hand, the renewal under way, the last state heard and the number of the question
+// that it answered.
+const held = new Map();
+const renewing = new Map();
+const known = new Map();
+const heard = new Map();
+let asks = 0;
+
+function keptPass(title) {
+  try {
+    return JSON.parse(localStorage.getItem(keptAt(title)));
+  } catch {
+    // Storage is refused, or what is there is no pass.
+  }
+}
+
+function keepPass(title, pass) {
+  try {
+    // To remove takes the name alone, and passes over what else it is given.
+    localStorage[pass ? 'setItem' : 'removeItem'](keptAt(title), JSON.stringify(pass));
+  } catch {
+    // Storage is refused: it asks each time.
+  }
+}
+
+async function removeFiles(title, but) {
+  try {
+    for (const name of await caches.keys()) {
+      if (name.startsWith(shelves(title)) && name !== but) await caches.delete(name);
+    }
+  } catch {
+    // There is no Cache Storage here.
+  }
+}
+
+// One call of a title to the service: its answer, or the number of a refusal, or 0 where none came in time. A 401,
+// and the 409 for a second session cookie, are asked once more with `again` before they count.
+async function call(path, body) {
+  const halt = new AbortController();
+  const timer = setTimeout(() => halt.abort(), SOON);
+  const send = async (more) => {
+    const answer = await fetch(`${origin}${path}`, {
+      method: 'POST', credentials: 'include', body: JSON.stringify({ ...body, ...more }), signal: halt.signal,
+    });
+    return answer.ok ? await answer.json() : answer.status;
+  };
+  try {
+    const first = await send();
+    return first === 401 || first === 409 ? await send({ again: true }) : first;
+  } catch {
+    return 0;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// What the service says of a title now, as `{ state, started }`, with the pass in hand and in storage set by it.
+// Where it says nothing, a kept ticket still counts for as long as it lasts. `start: true` starts the purchase.
+async function ask(title, more) {
+  const turn = ++asks;
+  const mark = read();
+  const got = mark ? await call('/api/open', { title, ...more }) : 401;
+  // An answer to a question from before the newest answer changes nothing. That of pass.start() always counts,
+  // and what was asked before it came does not.
+  if (turn <= heard.get(title) && !more.start) return { state: known.get(title), started: held.has(title) };
+  if (got === 401 || got?.state) heard.set(title, more.start ? asks : turn);
+  let state = 'down';
+  let started = false;
+  if (got === 401 || got?.state === 'not-owned' || (got?.state === 'owned' && !got.started)) {
+    // No pass: signed out, not owned, or owned and not started. Only the last keeps the files on the device.
+    state = got === 401 ? 'signed-out' : got.state;
+    held.delete(title);
+    keepPass(title);
+    if (state !== 'owned') removeFiles(title);
+  } else {
+    let pass = null;
+    if (got?.ticket) {
+      pass = { files: got.files, ticket: got.ticket, ends: got.ends, letter: mark.letter, n: mark.n };
+      keepPass(title, pass);
+    } else {
+      const kept = keptPass(title);
+      if (kept?.letter === mark.letter && kept.ends > Date.now() / 1000) pass = kept;
+    }
+    if (pass) {
+      held.set(title, pass);
+      state = 'owned';
+      started = true;
+    }
+  }
+  known.set(title, state);
+  return { state, started };
+}
+
+// One new ticket for all who wait for one, unless a newer one than `sent` is in hand already.
+function renew(title, sent) {
+  if (held.get(title) !== sent) return null;
+  let one = renewing.get(title);
+  if (!one) {
+    one = ask(title, {}).finally(() => renewing.delete(title));
+    renewing.set(title, one);
+  }
+  return one;
+}
+
+const addressOf = (pass, name) => pass.files + encodeURI(name).replace(/[?#]/g, encodeURIComponent);
+const failed = (name, status) => Object.assign(new Error(`${name}: ${status}`), { status });
+const responseOf = (file) => new Response(file, {
+  headers: { 'content-type': file.type || 'application/octet-stream', 'content-length': file.size },
+});
+
+// One request for a paid file: `{ file }` with all of it, or `{ status, broke }`, where 0 is that nothing whole
+// came and `broke` that the body stopped half way.
+async function bring(url, cache, tell) {
+  const halt = new AbortController();
+  let timer;
+  let broke = false;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => halt.abort(), STALL);
+  };
+  try {
+    wait();
+    const answer = await fetch(url, { cache, signal: halt.signal });
+    if (!answer.ok) return { status: answer.status };
+    broke = true;
+    const parts = [];
+    let total = 0;
+    for (const reader = answer.body.getReader(); ;) {
+      wait();
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      total += value.length;
+      tell(total);
+    }
+    return { file: new Blob(parts, { type: answer.headers.get('content-type') ?? '' }) };
+  } catch {
+    return { status: 0, broke };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Beside the title, which does not wait for it. The first file of a release takes those of the one before.
+async function keep(title, shelf, cache, key, file) {
+  try {
+    await removeFiles(title, shelf);
+    await cache.put(key, responseOf(file));
+  } catch {
+    // No room: it is fetched again.
+  }
+}
+
+// A paid file of the title, from the device where it has come before. It is asked for twice at most.
+async function paidFile(title, name, tell) {
+  const shelf = shelves(title) + (name.includes('/') ? name.split('/')[0] : '');
+  const key = addressOf(held.get(title), name);
+  let cache = null;
+  try {
+    cache = await caches.open(shelf);
+    const hit = await cache.match(key);
+    if (hit) {
+      tell(Number(hit.headers.get('content-length')));
+      return hit;
+    }
+  } catch {
+    // There is no Cache Storage here.
+  }
+  let status = 0;
+  for (let second = false; ; second = true) {
+    const pass = held.get(title);
+    if (!pass) throw failed(name, status);
+    if (second) tell(0);
+    // Where it is kept here, the browser's own cache is left out, or every file would lie there twice.
+    const got = await bring(`${addressOf(pass, name)}?${pass.ticket}`, cache ? 'no-store' : 'default', tell);
+    if (got.file) {
+      if (cache) keep(title, shelf, cache, key, got.file);
+      return responseOf(got.file);
+    }
+    status = got.status;
+    if (status === 404 || second) throw failed(name, status);
+    if (!got.broke) await renew(title, pass);
+  }
+}
+
+function passOf(title, { state, started }) {
+  let starting = null;
+  const has = () => (pass.state === 'owned' && pass.started ? held.get(title) : null);
+  const pass = {
+    state,
+    started,
+    url(name) {
+      const now = has();
+      return now ? `${addressOf(now, name)}?${now.ticket}` : null;
+    },
+    // The person goes into the paid part now.
+    start() {
+      // What was opened as not owned has nothing to start, and nothing is asked.
+      if (state !== 'owned') return Promise.resolve('not-owned');
+      if (pass.started && held.has(title)) return Promise.resolve(pass.state);
+      starting ??= ask(title, { start: true }).then((said) => {
+        pass.started = said.started;
+        pass.state = said.state === 'owned' && !said.started ? 'down' : said.state;
+        return pass.state;
+      }).catch(() => 'down').finally(() => { starting = null; });
+      return starting;
+    },
+    async fetch(name, how) {
+      if (!has()) throw failed(name, 0);
+      return paidFile(title, name, (bytes) => {
+        try {
+          how?.progress?.(bytes);
+        } catch {
+          // The title's own mistake is not a file that did not come.
+        }
+      });
+    },
+  };
+  return pass;
+}
+
+/** Whether this browser owns `title`, with the pass to its paid files. `fresh` asks past what is kept. */
+export async function open(title, how) {
+  try {
+    const mark = read();
+    const kept = keptPass(title);
+    if (!how?.fresh && mark && kept?.letter === mark.letter && kept.n === mark.n
+      && kept.ends - Date.now() / 1000 >= SPARE) {
+      held.set(title, kept);
+      known.set(title, 'owned');
+      return passOf(title, { state: 'owned', started: true });
+    }
+    return passOf(title, await ask(title, how?.fresh ? { fresh: true } : {}));
+  } catch {
+    return passOf(title, { state: 'down', started: false });
+  }
+}
+
+/** The ids of the titles that are owned here, for the front pages. */
+export async function owned() {
+  const got = read() ? await call('/api/owned', {}) : null;
+  return got?.titles ?? [];
+}
+
+/** What the title costs, as it is shown to this browser, or '' for a title without a price. No server is asked. */
+export function price(title) {
+  if (!cents[title]) return '';
+  let us = false;
+  try {
+    // Without the city, for the states that are listed as a whole.
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone.replace('America/', '').replace(/^(Indiana|Kentucky|North_Dakota)\/.*/, '$1');
+    us = new Intl.Locale(navigator.language).region === 'US' && zones.split(' ').includes(zone);
+  } catch {
+    // A browser that does not say where it is gets the longer form.
+  }
+  return `${us ? '$' : 'US$'}${(cents[title] / 100).toFixed(2)}`;
+}
+
+// What is waited for after `buy` or `signIn`, for each title: what `changed` was last told and the mark as it was
+// at the last look. The tab that was opened is never asked anything.
+const waiting = new Map();
+let ticking = null;
+let listening = false;
+
+const markNow = () => JSON.stringify(read());
+// What counts as a change: the purchase, and who is signed in. A browser that is only paying is nobody yet.
+function sightOf(state) {
+  const mark = read();
+  if (state === 'owned') return state;
+  return isSomebody(mark) ? `${mark.letter} ${state}` : '';
+}
+
+async function check(title) {
+  const wait = waiting.get(title);
+  if (!wait) return;
+  wait.due = true;
+  if (wait.busy) return;
+  wait.busy = true;
+  while (wait.due && waiting.get(title) === wait) {
+    wait.due = false;
+    wait.mark = markNow();
+    const said = await ask(title, {});
+    const sight = sightOf(said.state);
+    if (waiting.get(title) !== wait || said.state === 'down' || sight === wait.was) continue;
+    wait.was = sight;
+    if (said.state === 'owned') waiting.delete(title);
+    try {
+      wait.changed?.(passOf(title, said));
+    } catch {
+      // The title's own mistake.
+    }
+  }
+  wait.busy = false;
+}
+
+// The mark is looked at once a second, for an hour at most.
+function tick() {
+  let more = false;
+  for (const [title, wait] of waiting) {
+    if (Date.now() >= wait.until) continue;
+    more = true;
+    if (markNow() !== wait.mark) check(title);
+  }
+  if (more) return;
+  clearInterval(ticking);
+  ticking = null;
+}
+
+// Somebody who closes the other tab right after paying has changed no cookie, so coming back asks the service,
+// also after the cookie is watched no longer.
+function cameBack() {
+  if (document.visibilityState === 'hidden') return;
+  for (const title of waiting.keys()) check(title);
+}
+
+// To an account page: in a new tab beside the title, or else this page goes there.
+function goTo(title, path, changed) {
+  // A browser that did not count the press as a click opens nothing.
+  if (navigator.userActivation?.isActive === false) return 'blocked';
+  waiting.set(title, {
+    changed, was: sightOf(known.get(title) ?? 'not-owned'), mark: markNow(), until: Date.now() + HOUR,
+  });
+  ticking ??= setInterval(tick, 1000);
+  if (!listening) {
+    listening = true;
+    on(window, 'focus pageshow', cameBack);
+    on(document, 'visibilitychange', cameBack);
+  }
+  const url = origin + path;
+  try {
+    if (!SAME_TAB?.test(navigator.userAgent) && window.open(url, '_blank')) return 'tab';
+  } catch {
+    // No tab can be opened here.
+  }
+  location.assign(url);
+  return 'here';
+}
+
+/** Starts buying. To be called inside the click. `host` is left alone. */
+export function buy(title, how) {
+  const chapter = how?.chapter ? `?chapter=${encodeURIComponent(how.chapter)}` : '';
+  return goTo(title, `/buy/${encodeURIComponent(title)}${chapter}`, how?.changed);
+}
+
+/** The same for somebody who has bought it already. */
+export function signIn(title, how) {
+  const chapter = how?.chapter ? `&chapter=${encodeURIComponent(how.chapter)}` : '';
+  return goTo(title, `/signin?title=${encodeURIComponent(title)}${chapter}&have=1`, how?.changed);
 }
 
 if (!apart()) {

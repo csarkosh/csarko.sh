@@ -90,12 +90,12 @@ says('privacy', [
   /correct it: .* delete it: .* complain, to me and to an authority/,
   // For when a title is for sale.
   'It goes to Stripe for the payment and to Amazon for the codes',
-  'Who opened a payment page, paid, refunded or asked for a code is counted for a day, by address and by internet '
-    + 'connection, under scrambled names.',
-  'It can have an activity record of its own, if you chose that on its form. You see it and switch it off in that '
-    + 'browser on your account. From another browser you can only delete it.',
+  'Who opened a payment page, paid, refunded or asked for a code is counted for a day, by account, address or '
+    + "internet connection, under scrambled names and with Stripe's reference.",
+  'It can have an activity record of its own, if that was switched on in its form. You see it and switch it off '
+    + 'in that browser on your account, for as long as nobody signs in or out there.',
   'the order also keeps when, and from which account to which',
-  'The files of a title you bought can stay in that browser, for the title to start at once.',
+  'The files of a title you bought can stay in each browser you play it in, for the title to start at once.',
 ]);
 
 test('privacy: a table names both cookies, what they hold and how long', () => {
@@ -146,7 +146,7 @@ says('refunds', [
   'The paid part counts as started once you go into it for the first time, on any device. Paying alone does not',
   'If you live in another country than that, the country where you live counts',
   'Cancel this purchase and get your money back',
-  'Confirm withdrawal and refund',
+  'Confirm cancellation and refund',
   'until the end of the fifteenth day after the day your payment unlocked the title',
   'because the last day is a Saturday, a Sunday or a public holiday, the button stays that long too',
   'shows the date and the time, and I email you what you sent, with both',
@@ -233,4 +233,15 @@ test('the version that people agree to is the date in the terms', () => {
   assert.throws(make('2027-01-04', '2027-01-05'), /TERMS_VERSION/);
   assert.throws(make('2027-01-04', 'soon'), /terms\.md/);
   assert.throws(make('2027-02-31', '2027-02-31'), /terms\.md/);
+});
+
+// What the refunds page says of the other pages. The text is the owner's to change.
+test('refunds: the button that step 3 names is the one on the refund screen', async () => {
+  const home = await readFile(new URL('../pages/home.mjs', import.meta.url), 'utf8');
+  const [, button] = /id="refund-now" type="button">([^<]+)</.exec(home);
+  assert.ok(read('refunds').includes(`Press ${button}`), button);
+});
+test('refunds: what the buy page is said to say before paying, it says', async () => {
+  const buy = await readFile(new URL('../pages/buy.mjs', import.meta.url), 'utf8');
+  assert.ok(!read('refunds').includes('The page where you buy says this too') || buy.includes('Paying alone does not'));
 });

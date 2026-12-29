@@ -22,6 +22,8 @@ export function readAddress(text) {
   const [local, host, ...rest] = text.split('@');
   // Asked before anything is made small: a Kelvin sign would become a k.
   if (host === undefined || rest.length > 0 || !LOCAL.test(local) || NOT_IN_A_DOMAIN.test(host)) return null;
+  // Mail takes a dot only between two other characters.
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return null;
 
   const domain = domainToASCII(host);
   const parts = domain.split('.');

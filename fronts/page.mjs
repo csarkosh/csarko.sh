@@ -63,6 +63,11 @@ const CSS = `
     footer { padding-block: 8px 20px; }
     .legal { display: flex; flex-wrap: wrap; gap: 0 20px; }
     .price { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: var(--text); }
+    /* As tall as the price line it takes the place of, so that nothing below moves. */
+    .yours { display: inline-block; padding: 0 10px; border: 1px solid var(--accent-border); border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); font-size: 13px; line-height: 1.5;
+      animation: yours var(--md-duration-short4) var(--md-easing-emphasized-decelerate); }
+    @keyframes yours { from { opacity: 0; } }
     @media (max-width: 640px) {
       /* The parts of a card are ordered by hand here (PROJECTS_CSS): the price stands before the link. */
       .project-card .price { order: 6; }
@@ -79,13 +84,16 @@ function card(project, copy, picture) {
     .replace(/(-->\n)[\s\S]*(\n\s*<!-- \/generated:)/, (_, open, close) => `${open}${picture}${close}`) : '';
   const title = project.account === undefined ? null : titleOf(project.account, copy.name);
   const link = cardLink(project);
-  return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}">
+  const price = priceLine(title, copy);
+  // front.js goes by this, for a card with a price.
+  const paid = price === 'Free' ? '' : ` data-paid="${title.id}"`;
+  return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}"${paid}>
 ${media ? `${media}\n` : ''}        <div class="project-body">
 ${project.status === 'in-development' ? `          <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}          <h2 class="project-title">${project.titleHtml}</h2>
 ${film ? `          <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}          <div class="project-desc prose">
             <p>${escapeHtml(project.description)}</p>
           </div>
-          <p class="price">${escapeHtml(priceLine(title, copy))}</p>
+          <p class="price">${escapeHtml(price)}</p>
 ${link ? `          <div class="card-links">${link}</div>\n` : ''}        </div>
       </li>`;
 }
