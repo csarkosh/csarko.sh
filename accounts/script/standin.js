@@ -27,9 +27,9 @@ function store(key, value) {
 function passFor(state) {
   const url = (name) => (pass.started ? new URL(`paid/${name}`, document.baseURI).href : null);
 
-  const failed = (name, status, why = status) => Object.assign(new Error(`paid/${name}: ${why}`), { status });
+  const failed = (name, status, why) => Object.assign(new Error(`paid/${name}: ${why}`), { status });
 
-  // The whole file, as the real pass gives it. `status` is that of the answer, or 0 when nothing whole came.
+  // The whole file, as the real pass gives it. A failure has the status 0, as online, and says why in its message.
   async function ask(name, progress) {
     // The title's own mistake is not a file that did not come.
     const tell = (bytes) => {
@@ -54,7 +54,7 @@ function passFor(state) {
     } catch (error) {
       throw failed(name, 0, error.message);
     }
-    if (!response.ok) throw failed(name, response.status);
+    if (!response.ok) throw failed(name, 0, response.status);
     return new Response(new Blob(parts), { headers: response.headers });
   }
 
@@ -80,8 +80,7 @@ function passFor(state) {
     async fetch(name, { progress } = {}) {
       if (pass.state !== 'owned') throw failed(name, 0, `the pass is ${pass.state}`);
       if (!pass.started) throw failed(name, 0, 'pass.start() comes first');
-      return ask(name, progress).catch((error) => {
-        if (error.status === 404) throw error;
+      return ask(name, progress).catch(() => {
         try {
           progress?.(0);
         } catch {

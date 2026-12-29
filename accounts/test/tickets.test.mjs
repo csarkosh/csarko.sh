@@ -139,17 +139,18 @@ test('without a ticket, with a changed one, another key\'s or one that has ended
   await refused(urlOf('r1/one.txt'), { method: 'OPTIONS' });
 });
 
-test('a name that is not there is a 404 that a page can read, and nothing outside the folder is served', async () => {
+test('a name that is not there is a 404 that a page on another site cannot read, and nothing outside the folder is served', async () => {
   for (const name of ['r1/none.txt', 'r3/one.txt', 'r1', 'r1/..%2fsecret.txt', 'r1/%00', 'r1/%zz']) {
     const answer = await get(urlOf(name));
     assert.equal(answer.status, 404, name);
-    assert.equal(cors(answer), '*', name);
+    assert.equal(cors(answer), undefined, name);
   }
 });
 
-test('the header for another site comes only when the request has an Origin', async () => {
-  for (const name of ['r1/one.txt', 'r1/none.txt']) assert.equal(cors(await send(urlOf(name))), undefined);
-  assert.equal(cors(await send(urlOf('r1/one.txt'), { headers: { origin: PAGE, range: 'bytes=0-1' } })), '*');
+test('the header for another site comes with every file, whatever the request says of itself', async () => {
+  for (const headers of [{}, { origin: PAGE, range: 'bytes=0-1' }, { origin: PAGE, priority: 'u=1, i' }]) {
+    assert.equal(cors(await send(urlOf('r1/one.txt'), { headers })), '*');
+  }
 });
 
 test('a range is a 206 with those bytes', async () => {

@@ -138,7 +138,7 @@ test('its exports are the stand-in\'s and owned; a title that runs against one r
   const stood = await tab.eval(`(async () => (${run})(await import(URL.createObjectURL(
     new Blob([${JSON.stringify(fake)}], { type: 'text/javascript' })))))()`);
   assert.deepEqual(real, ['owned', false, null, ['failed', 0], 'owned', true, 'string', [200, 'two of r1'], 9,
-    ['failed', 404], '$2.99']);
+    ['failed', 0], '$2.99']);
   assert.deepEqual(stood, real);
   quiet(tab);
 });
@@ -232,7 +232,7 @@ test('storage refused: open still works, asking each time', LIMIT, async () => {
   assert.deepEqual(await tab.eval("read('r1/two.txt')"), [200, 'two of r1']);
 });
 
-test('pass.fetch gives a whole Response and calls progress on the way; a 403, no answer at all and a body that breaks off are each tried once more and succeed; a second failure rejects with status; a 404 rejects at once; never a third request', LIMIT, async () => {
+test('pass.fetch gives a whole Response and calls progress on the way; a 403, no answer at all and a body that breaks off are each tried once more and succeed; a second failure rejects with status, a file that is not there with 0; never a third request', LIMIT, async () => {
   const tab = await page({ as: await owner(), first: 'Object.defineProperty(window, "caches", { value: undefined });' });
   await opening(tab);
   const fetched = (ill, name = 'r1/two.txt') => tab.eval(`(async () => {
@@ -251,7 +251,7 @@ test('pass.fetch gives a whole Response and calls progress on the way; a 403, no
   assert.deepEqual((await fetched(['none', 'none'])).got, ['failed', 0]);
   assert.deepEqual((await fetched(['broken', 'broken'])).got, ['failed', 0]);
   assert.equal((await fetched(['refused', 'refused'])).asked, 2);
-  assert.deepEqual(await fetched([], 'r1/nothing.txt'), { got: ['failed', 404], asked: 1, counted: [] });
+  assert.deepEqual(await fetched([], 'r1/nothing.txt'), { got: ['failed', 0], asked: 2, counted: [0] });
   assert.deepEqual((await fetched([], 'r1/a @B.txt')).got, [200, 'a name kept letter for letter']);
   // A title's own mistake in progress is not a file that failed.
   assert.deepEqual(await tab.eval("read('r1/two.txt', { progress: () => { throw new Error('the title'); } })"), [200, 'two of r1']);

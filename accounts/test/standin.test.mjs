@@ -123,21 +123,21 @@ test('an owned pass reads from paid/ beside the page', async () => {
   assert.deepEqual(asked, [`${PAID}r1/a.webm`]);
 });
 
-test('a refused file is tried once more, then fails', async () => {
+test('a refused file is tried once more, then fails with 0, as online, and the message says why', async () => {
   localStorage['cs.fake'] = 'owned';
   localStorage['cs.fake.started'] = '1';
   const pass = await open('noisefloor');
   answer = async () => new Response('', { status: 403 });
-  await assert.rejects(pass.fetch('kept.bin'), { status: 403 });
+  await assert.rejects(pass.fetch('kept.bin'), { status: 0, message: /403/ });
   assert.deepEqual(asked, [`${PAID}kept.bin`, `${PAID}kept.bin`]);
 });
 
-test('a file that is not there fails at once, with 404', async () => {
+test('a file that is not there fails the same way: online the two cannot be told apart', async () => {
   localStorage['cs.fake'] = 'owned';
   localStorage['cs.fake.started'] = '1';
   const pass = await open('noisefloor');
-  await assert.rejects(pass.fetch('missing.bin'), { status: 404 });
-  assert.deepEqual(asked, [`${PAID}missing.bin`]);
+  await assert.rejects(pass.fetch('missing.bin'), { status: 0, message: /404/ });
+  assert.deepEqual(asked, [`${PAID}missing.bin`, `${PAID}missing.bin`]);
 });
 
 test('a file comes whole, with progress from 0 again on the second try', async () => {

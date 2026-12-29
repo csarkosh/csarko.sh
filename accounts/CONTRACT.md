@@ -35,7 +35,7 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 | `a.mark(title, slot)` | Draws the mark, which has a menu of its own. If the person's activity record is on, it also notes that the title was opened and how long it was on screen |
 | `a.open(title)` | Answers within 8 seconds and never throws. `pass.state` is `owned`, `not-owned`, `signed-out` or `down`. `{ fresh: true }` asks again, for **Check again**; a purchase that was read in the last 30 seconds answers as it was read. `pass.started` says whether somebody has gone into the paid part with this purchase before, on any device |
 | `pass.start()` | The person goes into the paid part now. Call it on that press and at no other time. Answers with a state like `open`'s, within 8 seconds, and never throws: `"owned"` once the paid files can be had, and at once if they could already. On a pass that `open` did not give as `owned` it asks nothing and answers `"not-owned"`. Anything else is shown as after `open` |
-| `pass.fetch(name, { progress })` | Fetches a paid file, and gives a `Response` whose body has come in full. `progress(bytes)` runs while it comes, with the total so far, and from 0 again on the second try. A file that is refused or does not arrive is tried once more, after a new ticket. When it fails, the error has a `status`: the last answer's, 404 for a name that is not there (which is not tried again), 0 when nothing came. Before the start, and for a pass that is not `owned`, it fails at once with 0 |
+| `pass.fetch(name, { progress })` | Fetches a paid file, and gives a `Response` whose body has come in full. `progress(bytes)` runs while it comes, with the total so far, and from 0 again on the second try. A file that is refused or does not arrive is tried once more, after a new ticket. When it fails, the error's `status` is 0, whether nothing came, the file was refused or the name is not there: the browser does not let a page see which, but its console says it. Before the start, and for a pass that is not `owned`, it fails at once with 0 |
 | `pass.url(name)` | The address of a paid file, for a video. `null` before the start |
 | `a.price(title)` | `"$2.99"`, or `"US$2.99"` outside the US, without asking a server. `""` for a title that has no price |
 | `a.buy(title, { chapter, host, changed })` | Starts buying. Call it directly inside the click, after saving |
@@ -102,7 +102,7 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
    paid part is loaded ahead until `pass.started` is true; from then on it may be.
 2. Paid files go in a folder of their own per release (`r7/…`), uploaded to the private storage. They are
    never in a public repository and never in the public build. A release check fails if one is.
-3. Do not retry a paid file. `pass.fetch` has already tried twice, or the file is not there.
+3. Do not retry a paid file. `pass.fetch` has already tried twice.
 4. Pause, mute and let go of the mouse before calling `buy` or `signIn`.
 5. A film always has `crossorigin="anonymous"`, and no paid address is ever asked for once with it and once without.
    A film that meets an error asks for a new address, once, with `a.open(title, { fresh: true })` and `pass.url`, and

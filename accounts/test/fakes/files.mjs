@@ -1,7 +1,7 @@
 /**
  * files.mjs: a stand-in for the delivery of the paid files on this computer, for the tests and the
- * local copy. It checks a ticket as CloudFront does and answers as CloudFront may at worst: a refusal
- * has no header that lets another site's page read it, so that the page sees no answer at all.
+ * local copy. It checks a ticket as CloudFront does and answers as CloudFront does: a file has the header
+ * that lets another site's page read it, a refusal and a 404 have not, so that the page sees no answer at all.
  *
  * Every title's folder, test/ too, is served from `root`: the sample's paid files unless told otherwise.
  * `mood` is 'ok', 'slow' (`delay` holds each answer back) or 'cut' (a file breaks off in the middle).
@@ -50,15 +50,14 @@ export function createFakeFiles({ origin, publicKey, root = PAID, now = Date.now
   async function answer(req, res) {
     const url = new URL(`${origin}${req.url}`);
     if (!['GET', 'HEAD'].includes(req.method) || !opens(url)) return res.writeHead(403).end();
-    const cors = req.headers.origin === undefined ? {} : { 'access-control-allow-origin': '*' };
     const file = await fileAt(url.pathname);
-    if (!file) return res.writeHead(404, cors).end();
-    send(req, res, cors, file);
+    if (!file) return res.writeHead(404).end();
+    send(req, res, file);
   }
 
-  function send(req, res, cors, { content, name }) {
+  function send(req, res, { content, name }) {
     const headers = {
-      ...cors,
+      'access-control-allow-origin': '*',
       'content-type': TYPES[path.extname(name).slice(1)] ?? 'application/octet-stream',
       'cache-control': 'public, max-age=31536000, immutable',
       'accept-ranges': 'bytes',
@@ -69,7 +68,7 @@ export function createFakeFiles({ origin, publicKey, root = PAID, now = Date.now
     if (first || last) {
       const from = first ? Number(first) : Math.max(content.length - Number(last), 0);
       const to = first && last ? Math.min(Number(last), content.length - 1) : content.length - 1;
-      if (from > to) return res.writeHead(416, { ...cors, 'content-range': `bytes */${content.length}` }).end();
+      if (from > to) return res.writeHead(416, { 'content-range': `bytes */${content.length}` }).end();
       status = 206;
       body = content.subarray(from, to + 1);
       headers['content-range'] = `bytes ${from}-${to}/${content.length}`;

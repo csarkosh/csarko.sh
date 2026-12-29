@@ -597,7 +597,7 @@ async function paidFile(title, name, tell) {
       return responseOf(got.file);
     }
     status = got.status;
-    if (status === 404 || second) throw failed(name, status);
+    if (second) throw failed(name, status);
     if (!got.broke) await renew(title, pass);
   }
 }
