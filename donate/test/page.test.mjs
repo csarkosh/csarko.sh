@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { doorPage, thanksPage, DONATE_CSS } from '../page.mjs';
 import { doorByKey } from '../../admin/api/src/donate/doors.mjs';
+import { BAR_CSS } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
 
 const THEME = ':root { --bg: #0a0b0e; }\n    @media (prefers-color-scheme: light) { :root { --bg: #f6f7f9; } }';
 const PICTURE = { sets: { light: { avif: ['arkos-640.abc.avif 640w', 'arkos-1280.abc.avif 1280w'], webp: ['arkos-640.abc.webp 640w'], jpg: ['arkos-640.abc.jpg 640w', 'arkos-1280.abc.jpg 1280w'] } }, width: 1280, height: 720 };
@@ -74,3 +75,25 @@ test('the visits scripts the build gives go last in the body of a door and of th
   assert.ok(thanks.indexOf('src="/app.js"') < thanks.indexOf('visits.0123abcd.js'), 'app.js first, so it sends the tip on load, once the visits script is in');
 });
 
+
+test('a still city stands behind the words of a door and of the thanks page', () => {
+  const door = doorByKey('arkos');
+  const scene = '/assets/scene-city.0123abcd.js';
+  for (const html of [doorPage({ door, prices: PRICES, picture: PICTURE, theme: THEME, scene }), thanksPage({ theme: THEME, doors: {}, scene })]) {
+    const at = (s) => { const i = html.indexOf(s); assert.ok(i >= 0, s); return i; };
+    assert.ok(at('<div class="scene" data-scene="still" aria-hidden="true"></div>') < at('<div class="words" data-calm>'));
+    assert.ok(at('<div class="words" data-calm>') < at('<h1>') && at('<h1>') < at('class="lead"'));
+    assert.ok(at('src="/app.js"') < at(`<script type="module" src="${scene}"></script>`));
+    assert.ok(html.includes('content="#22343c" media="(prefers-color-scheme: dark)"'), 'the browser bar is the sky');
+    assert.ok(!html.includes('class="logo"'), 'no logo, so the script draws no hat');
+  }
+  const html = doorPage({ door, prices: PRICES, picture: PICTURE, theme: THEME, scene });
+  assert.ok(html.indexOf('class="lead"') < html.indexOf('</header>\n    <div class="wrap">') && html.indexOf('</header>\n    <div class="wrap">') < html.indexOf('<picture'), 'the picture and what follows stand below the header');
+});
+
+test('the CSS wears the site’s bar and lettering', () => {
+  assert.ok(DONATE_CSS.includes(BAR_CSS), 'the shared bar, not a copy');
+  assert.ok(!/var\(--mono\)|uppercase|box-shadow/.test(DONATE_CSS), 'no monospace, no capitals, no glow');
+  assert.ok(!/font-size:\s*[\d.]+px/.test(DONATE_CSS.replace(BAR_CSS, '')), 'type in rem');
+  assert.ok(DONATE_CSS.indexOf('@media print') > DONATE_CSS.indexOf('@media (max-width: 759px)'), 'print comes after the phone rules it overrides');
+});

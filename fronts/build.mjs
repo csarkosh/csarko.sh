@@ -6,17 +6,20 @@
  *
  * The cards come from docs/games and docs/films, what a title costs from accounts/titles.mjs, and the
  * pictures, fonts, colours, icons and visit scripts from the site's own public/ folder, as it is committed
- * (generate-assets.sh). The page of games. and all its files but the icons stand under /home/, since that
- * host is shared with the games themselves. Its root gets a copy of the page, the page for unknown addresses
- * (stray.mjs) and robots.txt. films. has a robots.txt and a sitemap.xml.
+ * (generate-assets.sh). The script of the landscape behind the heading comes from look/. The page of games.
+ * and all its files but the icons stand under /home/, since that host is shared with the games themselves. Its
+ * root gets a copy of the page, the page for unknown addresses (stray.mjs) and robots.txt. films. has a
+ * robots.txt and a sitemap.xml.
  */
 
+import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { escapeHtml, loadFilm, loadGame, logoSvg, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../accounts/copies.mjs';
 import { titleOf } from '../accounts/titles.mjs';
-import { frontPage, PAGES } from './page.mjs';
+import { sceneScript } from '../look/build.mjs';
+import { fitPicture, frontPage, PAGES } from './page.mjs';
 import { strayPage } from './stray.mjs';
 
 const from = (file) => new URL(file, import.meta.url);
@@ -41,11 +44,11 @@ const ACCOUNT_PLACE = '__ACCOUNT_JS__';
 const DANCE = readdirSync(from('dance/')).filter((name) => name.endsWith('.js'));
 
 // What differs between the two builds: `under` is the page's path below the root, `beacon` where visits go
-// (the games' host is another project's Hosting, with no rewrite of its own) and `marker` what /projects
-// calls the pictures of the kind.
+// (the games' host is another project's Hosting, with no rewrite of its own), `marker` what /projects
+// calls the pictures of the kind and `place` the landscape of look/.
 const BUILDS = {
-  games: { load: loadGame, under: 'home/', beacon: 'https://csarko.sh/v', marker: 'app-preview' },
-  films: { load: loadFilm, under: '', beacon: '/v', marker: 'film-poster' },
+  games: { load: loadGame, under: 'home/', beacon: 'https://csarko.sh/v', marker: 'app-preview', place: 'harbor' },
+  films: { load: loadFilm, under: '', beacon: '/v', marker: 'film-poster', place: 'drivein' },
 };
 
 // What is wrong with the title a project names, or nothing. A game without its own title would show "Free"
@@ -76,8 +79,8 @@ function loadProjects(which, copy, docs) {
 }
 
 /**
- * Each project's finished <picture> as /projects has it, its files named under `assets`, and the names of
- * those files. A film without a source picture has no finished one, and stops the build.
+ * Each project's finished <picture> as /projects has it, fitted to a card here, its files named under
+ * `assets`, and the names of those files. A film without a source picture has no finished one, and stops the build.
  */
 function pictures(which, projects, assets) {
   const { marker } = BUILDS[which];
@@ -93,7 +96,7 @@ function pictures(which, projects, assets) {
     if (/<img\b[^>]*?\salt="([^"]*)"/.exec(block[1])?.[1] !== escapeHtml(alt)) {
       throw new Error(`public/projects/index.html has another alt for the picture of ${slug} than its file (run generate-assets.sh)`);
     }
-    found.set(slug, block[1].replace(/(?<=["\s])\/assets\/([\w.-]+)/g, (_, name) => {
+    found.set(slug, fitPicture(block[1], kind).replace(/(?<=["\s])\/assets\/([\w.-]+)/g, (_, name) => {
       files.add(name);
       return `${assets}${name}`;
     }));
@@ -129,7 +132,7 @@ function notFoundPage(name) {
  * folder that holds public/, and `docs` the one that holds games/ and films/, both file: addresses.
  */
 export async function build(which, copy, base = from('./'), docs = from('../docs/')) {
-  const { under, beacon } = BUILDS[which];
+  const { under, beacon, place } = BUILDS[which];
   const assets = `/${under}assets/`;
   const projects = loadProjects(which, copy, docs);
   const site = siteHead(readFileSync(new URL('index.html', SITE_PUBLIC), 'utf8'), { assets });
@@ -140,7 +143,9 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   const vitals = siteAssets.find((name) => /^vitals\.[0-9a-f]{8}\.js$/.test(name));
   if (!visits || !vitals) throw new Error('public/assets has no hashed visits.js and vitals.js (run generate-assets.sh)');
   const analytics = `  <script defer src="${assets}${visits}" data-visits="${beacon}"></script>\n  <script defer src="${assets}${vitals}"></script>\n`;
-  const html = site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, analytics }));
+  const scene = sceneScript(place);
+  const sceneFile = `scene-${place}.${createHash('sha256').update(scene).digest('hex').slice(0, 8)}.js`;
+  const html = site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, scene: `${assets}${sceneFile}`, analytics }));
   const script = frontScript(copy);
   const logo = logoSvg(readFileSync(new URL('favicon.svg', SITE_PUBLIC), 'utf8'));
   const notFound = which === 'films' ? notFoundPage(PAGES[which].name) : null;
@@ -150,6 +155,7 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   for (const part of ['assets/', 'dance/']) mkdirSync(new URL(under + part, folder), { recursive: true });
   writeFileSync(new URL(`${under}index.html`, folder), html);
   writeFileSync(new URL(`${under}front.js`, folder), script);
+  writeFileSync(new URL(`${under}assets/${sceneFile}`, folder), scene);
   writeFileSync(new URL(`${under}logo.svg`, folder), logo);
   for (const name of DANCE) copyFileSync(from(`dance/${name}`), new URL(`${under}dance/${name}`, folder));
   // The 404 page names the site's fonts where the films page has them.
@@ -160,7 +166,9 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   }
   if (which === 'games') {
     writeFileSync(new URL('index.html', folder), html);
-    writeFileSync(new URL('stray.html', folder), strayPage(site.theme));
+    // The page's own font rules, whose files stand under /home/.
+    const fonts = /\/\* generated:fonts \*\/[\s\S]*?\/\* \/generated:fonts \*\//.exec(html)[0];
+    writeFileSync(new URL('stray.html', folder), strayPage(site.theme, fonts));
     writeFileSync(new URL('robots.txt', folder), ROBOTS);
   }
   for (const name of new Set([...site.fontFiles, ...files, visits, vitals])) {

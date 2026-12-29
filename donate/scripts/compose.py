@@ -29,10 +29,10 @@ WIDTH, HEIGHT = 1920, 1080
 SCALE = 2
 
 # The site's palette (public/index.html, dark theme).
-BG = (10, 11, 14)          # --bg #0a0b0e
-SURFACE = (17, 19, 24)     # --surface #111318, under a transparent screenshot
-BORDER = (31, 36, 48)      # the border colour #1f2430
-ACCENT = (125, 211, 192)   # --accent #7dd3c0
+BG = (22, 35, 31)          # --bg #16231f
+SURFACE = (32, 48, 43)     # --surface #20302b, under a transparent screenshot
+BORDER = (47, 57, 53)      # --border on --bg, #2f3935
+ACCENT = (245, 170, 148)   # --accent #f5aa94
 
 # The accent's glow behind the fan: its centre, its radii (an ellipse), its peak opacity and
 # the spacing of the grid it is worked out on.

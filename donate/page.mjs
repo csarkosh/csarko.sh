@@ -3,12 +3,13 @@
  * theme in, HTML out; build.mjs does the file work. Each page is a standalone page in the apps
  * pages' shell (standaloneShell: the site's head, tokens and fonts, no nav or trail), holding one
  * centred tip card: kicker, headline, lead, the picture, the bill sentence, three tiers and the free
- * row, the button and the Stripe line. The prices this door was built with are baked into the page
- * as JSON so it never shows an empty card; /app.js swaps in the live ones when they load.
+ * row, the button and the Stripe line. The first three stand on the sky of a still city (look/),
+ * the rest lies over it. The prices this door was built with are baked into the page as JSON so it
+ * never shows an empty card; /app.js swaps in the live ones when they load.
  */
 
 import { CUSTOM, DONATE_URL, TIERS } from '../admin/api/src/donate/doors.mjs';
-import { escapeHtml, standaloneShell } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { BAR_CSS, escapeHtml, standaloneShell } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { ICON_CSS, iconSvg } from './icon.mjs';
 import { DEFAULT_TIER, PROJECTS_BACK, billParts, buttonLabel } from './view.mjs';
 
@@ -39,6 +40,7 @@ function shell({ title, description, canonical, main, noindex = false, analytics
     name: BRAND,
     links: [],
     main,
+    sky: true,
   });
   // The bar's name is the site's: it links to the bare door, not to the page it is on.
   const name = `<a class="app-name" href="${escapeHtml(canonical)}">${BRAND}</a>`;
@@ -71,12 +73,24 @@ function pictureHtml(picture, alt) {
       </picture>`;
 }
 
+// The city, as a still picture, and the words on its sky. `scene` is the address of the script that draws
+// it; without one the CSS sky stands there.
+const sky = (words, { alone = false } = {}) => `<header class="sky${alone ? ' alone' : ''}">
+      <div class="scene" data-scene="still" aria-hidden="true"></div>
+      <div class="wrap">
+        <div class="words" data-calm>
+${words}
+        </div>
+      </div>
+    </header>`;
+const sceneTag = (scene) => (scene ? `\n    <script type="module" src="${escapeHtml(scene)}"></script>` : '');
+
 /**
  * A door's page. `door` is the DOORS entry, `prices` this door's prices ({ period, pool, tiers:
  * [{ tier, usd, label, ... }], links: { <tier>: url } }), `picture` pictures.py's output (srcset
  * entries as the page should request them, plus an optional `alt`), `theme` themeBlocks().
  */
-export function doorPage({ door, prices, picture, theme, analytics = '' }) {
+export function doorPage({ door, prices, picture, theme, analytics = '', scene = '' }) {
   const title = door.door === 'all' ? BRAND : `${BRAND} · ${door.name}`;
   const canonical = `${DONATE_URL}${door.path}`;
   const tierOf = (key) => {
@@ -102,22 +116,24 @@ export function doorPage({ door, prices, picture, theme, analytics = '' }) {
     links: Object.fromEntries([...TIERS, CUSTOM].map((t) => [t.key, linkOf(t.key)])),
   };
   const bill = billParts(prices);
-  const main = `  <main id="top" class="wrap" tabindex="-1">
-    <article class="tip">
-      <p class="kicker">${escapeHtml(title)}</p>
-      <h1>${escapeHtml(door.headline)}</h1>
-      <p class="lead">${escapeHtml(door.lead)}</p>
-      ${pictureHtml(picture, picture.alt)}
-      <p class="bill">${escapeHtml(bill.before)}<b>${escapeHtml(bill.figure)}</b>${escapeHtml(bill.after)}</p>
-      <fieldset class="tiers">
-        <legend class="sr-only">Pick a tier</legend>
+  const main = `  <main id="top" class="land" tabindex="-1">
+    ${sky(`          <p class="kicker">${escapeHtml(title)}</p>
+          <h1>${escapeHtml(door.headline)}</h1>
+          <p class="lead">${escapeHtml(door.lead)}</p>`)}
+    <div class="wrap">
+      <div class="tip">
+        ${pictureHtml(picture, picture.alt)}
+        <p class="bill">${escapeHtml(bill.before)}<b>${escapeHtml(bill.figure)}</b>${escapeHtml(bill.after)}</p>
+        <fieldset class="tiers">
+          <legend class="sr-only">Pick a tier</legend>
 ${rows.join('\n')}
-      </fieldset>
-      <a id="pay" class="btn" href="${escapeHtml(linkOf(DEFAULT_TIER))}" data-visits-event="pay-${escapeHtml(door.door)}">${escapeHtml(buttonLabel(DEFAULT_TIER, prices))}</a>
-      <p class="foot">Payments by Stripe · no account needed</p>
-    </article>
+        </fieldset>
+        <a id="pay" class="btn" href="${escapeHtml(linkOf(DEFAULT_TIER))}" data-visits-event="pay-${escapeHtml(door.door)}">${escapeHtml(buttonLabel(DEFAULT_TIER, prices))}</a>
+        <p class="foot">Payments by Stripe · no account needed</p>
+      </div>
+    </div>
     ${jsonBlock('prices', baked)}
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="/app.js"></script>${sceneTag(scene)}
   </main>`;
   return withTheme(shell({ title, description: door.lead, canonical, main, analytics }), theme);
 }
@@ -127,47 +143,61 @@ ${rows.join('\n')}
  * { back, thanks }; without a script (or for a door it does not know) the page thanks plainly and
  * links to the projects page, and /app.js puts in the door's own line and link.
  */
-export function thanksPage({ theme, doors, analytics = '' }) {
+export function thanksPage({ theme, doors, analytics = '', scene = '' }) {
   const canonical = `${DONATE_URL}/thanks`;
-  const main = `  <main id="top" class="wrap" tabindex="-1">
-    <article class="tip thanks">
-      <p class="kicker">${BRAND}</p>
-      <h1>Thank you</h1>
-      <p class="lead" id="line">Tokens received.</p>
-      <p class="back"><a id="back" href="${escapeHtml(PROJECTS_BACK.href)}" data-visits-event="back">${escapeHtml(PROJECTS_BACK.label)}</a></p>
-    </article>
+  const main = `  <main id="top" class="land" tabindex="-1">
+    ${sky(`          <p class="kicker">${BRAND}</p>
+          <h1>Thank you</h1>
+          <p class="lead" id="line">Tokens received.</p>
+          <p class="back"><a id="back" href="${escapeHtml(PROJECTS_BACK.href)}" data-visits-event="back">${escapeHtml(PROJECTS_BACK.label)}</a></p>`, { alone: true })}
     ${jsonBlock('doors', doors)}
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="/app.js"></script>${sceneTag(scene)}
   </main>`;
   return withTheme(shell({ title: `${BRAND} · Thank you`, description: 'Tokens received.', canonical, main, noindex: true, analytics }), theme);
 }
 
 // The tip card, from the Oct 30 mockup's "Middle" layout, on the site's tokens and type. One
 // centred column, 560px at most; the page's gutters are 16px on a phone. Every colour is a token.
-export const DONATE_CSS = `
-    .app-bar { border-bottom: 1px solid var(--border); }
-    .app-bar .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 16px; }
-    .app-name { display: inline-flex; align-items: center; font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: -0.01em; color: var(--text); }
-    .app-bar ul { display: flex; list-style: none; margin: 0; padding: 0; }
+//
+// The city (look/) lays its sky, moon and towers out from the height of its own box, and words may
+// stand on the sky alone. From 760px its box is 740px high whatever the words are: they start under
+// the moon, end above the roofs, and the picture lies over the middle. Below 760px the moon is higher
+// and the city is drawn for a narrow box, so the header keeps a strip of its own under the words.
+export const DONATE_CSS = `${BAR_CSS}
+    .app-name { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 1.0625rem; color: var(--text); }
     ${ICON_CSS}
     .app-name .tokens-icon { vertical-align: 0; }
+    footer { border-top: 0; }
     footer .maker { color: var(--muted); transition: color var(--md-duration-short3) var(--md-easing-standard); }
     footer .maker:hover { color: var(--text); }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-    .tip { max-width: 560px; margin: 0 auto; padding-block: 56px 72px; }
-    .tip .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
-    .tip h1 { font-size: clamp(1.9rem, 6vw, 2.4rem); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 14px; }
-    .tip .lead { font-size: 1.05rem; color: var(--prose); margin: 0 0 24px; }
+    .land { position: relative; margin-top: -68px; }
+    .sky { position: relative; padding-top: 208px; text-align: center; }
+    /* The stops follow the drawn sky, so that the words read the same before the script and without it. */
+    .sky .scene { bottom: auto; height: 740px; background: linear-gradient(var(--sky-1), var(--sky-2) 62%, var(--sky-3) 79%, var(--bg) 96%); }
+    .sky.alone { min-height: 740px; }
+    .sky .wrap { position: relative; z-index: 1; }
+    .words { max-width: 560px; margin: 0 auto; }
+    .words .kicker { margin: 0 0 8px; font-size: .9375rem; font-weight: 700; color: var(--text); }
+    .words h1 { font-size: clamp(1.9rem, 6vw, 2.4rem); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 14px; }
+    /* Half the screen at most: the tallest tower stands just right of it on a tablet. */
+    .words .lead { max-width: min(30em, 50vw); margin: 0 auto; font-size: 1.125rem; line-height: 1.5; color: var(--text); }
+    .back { margin: 20px 0 0; }
+    .back a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--text); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; transition: text-decoration-color var(--md-duration-short3) var(--md-easing-standard); }
+    .back a:hover { text-decoration-color: var(--text); }
+
+    /* On the page's own colour, so that nothing after the lead is read against the city. */
+    .tip { position: relative; z-index: 1; max-width: 592px; margin: 24px auto 0; padding: 16px 16px 72px; background: var(--bg); border-radius: var(--radius) var(--radius) 0 0; }
     .shot { display: block; margin: 0 0 22px; }
     /* The picture keeps its own shape: a hero is as wide as it was made, a poster arrives cropped to 16:9. */
     .shot img { display: block; width: 100%; height: auto; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
     .bill { margin: 0 0 18px; color: var(--text); text-wrap: pretty; }
-    .bill b { font-family: var(--mono); font-weight: 600; color: var(--accent); }
-    .note { margin: -10px 0 18px; font-size: 13.5px; color: var(--muted); }
+    .bill b { font-weight: 700; font-variant-numeric: lining-nums tabular-nums; color: var(--accent); }
+    .note { margin: -10px 0 18px; font-size: .84375rem; color: var(--muted); }
 
     .tiers { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
-    .tier { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer; line-height: 1.4;
+    .tier { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; line-height: 1.4;
       transition: border-color var(--md-duration-short3) var(--md-easing-standard), background-color var(--md-duration-short3) var(--md-easing-standard); }
     .tier:hover { border-color: var(--border-strong); }
     .tier input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -175,25 +205,31 @@ export const DONATE_CSS = `
     .tier:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     .tier.own { border-style: dashed; }
     .tier .what { min-width: 0; }
-    .tier b { display: block; font-weight: 600; color: var(--text); }
-    .tier .what small { display: block; font-size: 13.5px; color: var(--muted); }
-    .price { flex: none; text-align: right; font-family: var(--mono); font-size: 16px; font-weight: 600; color: var(--accent); }
-    .price small { display: block; font-family: var(--sans); font-size: 12.5px; font-weight: 400; color: var(--muted); }
+    .tier b { display: block; font-weight: 700; color: var(--text); }
+    .tier .what small { display: block; font-size: .84375rem; color: var(--muted); }
+    .price { flex: none; text-align: right; font-variant-numeric: lining-nums tabular-nums; font-size: 1rem; font-weight: 700; color: var(--accent); }
+    .price small { display: block; font-size: .78125rem; font-weight: 400; color: var(--muted); }
 
-    .btn { display: block; padding: 13px 16px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 600; text-align: center;
+    .btn { display: block; padding: 13px 16px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 700; text-align: center;
       transition: background-color var(--md-duration-short3) var(--md-easing-standard); }
     .btn:hover { background: var(--accent-hover); }
-    .foot { margin: 12px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
+    .foot { margin: 12px 0 0; font-size: .8125rem; color: var(--muted); text-align: center; }
 
-    .thanks .back { margin: 28px 0 0; }
-    .thanks .back a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-underline); text-underline-offset: 3px; transition: text-decoration-color var(--md-duration-short3) var(--md-easing-standard); }
-    .thanks .back a:hover { text-decoration-color: var(--accent); }
-
+    @media (max-width: 759px) {
+      .sky { padding: 152px 0 350px; }
+      .sky .scene { bottom: 0; height: auto; }
+      .sky.alone { min-height: 0; }
+      .words .lead { max-width: 30em; }
+      .tip { max-width: 560px; margin-top: 0; padding: 0 0 56px; }
+    }
     @media (max-width: 640px) {
       .wrap { padding-inline: 16px; }
-      .tip { padding-block: 32px 56px; }
       .tier { padding: 11px 14px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .tier, .btn, footer .maker, .thanks .back a { transition: none; }
+      .tier, .btn, footer .maker, .back a { transition: none; }
+    }
+    /* Paper has no city, so the room kept for it would print as blank. */
+    @media print {
+      .sky, .sky.alone { min-height: 0; padding: 92px 0 0; }
     }`;

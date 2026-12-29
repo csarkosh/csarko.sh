@@ -40,7 +40,7 @@ export const CLOSE = 'Close this tab to go back to your game, or <a id="play">pl
 
 const CSS = `
     .price { font-size: 1.15rem; }
-    .licence { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 10px;
+    .licence { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 12px;
       color: var(--text); }
     .refund { margin-bottom: 16px; }
     #buttons { margin-bottom: 20px; }
@@ -49,7 +49,7 @@ const CSS = `
     #ways > .btn, #ways > .google { margin-bottom: 0; }
     #ways + #have-line { margin-top: 12px; }
     #mail input[type="email"] { width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 1px solid var(--faint);
-      border-radius: 10px; background: none; }
+      border-radius: 12px; background: var(--surface); }
     #mail .fine { margin: 8px 0 0; }
     #near p { margin-bottom: 8px; }
     #near .btn, #paid-address { overflow-wrap: anywhere; }

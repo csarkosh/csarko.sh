@@ -75,7 +75,7 @@ OUT="fronts/public/$WHICH"
 node fronts/build.mjs "$WHICH"
 
 # The site's own guards: no email address or phone number, no em-dash, no script but JSON data, the
-# module front.js and the two visit scripts.
+# modules front.js and the landscape's, and the two visit scripts.
 PAGES=()
 while IFS= read -r page; do PAGES+=("$page"); done < <(find "$OUT" -name '*.html' | sort)
 [[ ${#PAGES[@]} -gt 0 ]] || die "the build produced no $WHICH pages"
@@ -91,9 +91,10 @@ SCRIPTED=()
 for page in "${PAGES[@]}"; do [[ $page == "$OUT/stray.html" ]] || SCRIPTED+=("$page"); done
 ALLOWED='<script type="application/(ld\+)?json"[^>]*>$'
 ALLOWED+="|<script type=\"module\" src=\"${UNDER}front\.js\">\$"
+ALLOWED+="|<script type=\"module\" src=\"${UNDER}assets/scene-(harbor|drivein)\.[0-9a-f]{8}\.js\">\$"
 ALLOWED+="|<script defer src=\"${UNDER}assets/(visits|vitals)\.[0-9a-f]{8}\.js\"( data-visits=\"$BEACON\")?>\$"
 if grep -noE '<script\b[^>]*>?' "${SCRIPTED[@]}" | grep -vE "$ALLOWED"; then
-  die "a $WHICH page carries a script other than a JSON type (application/json, application/ld+json), src=\"${UNDER}front.js\" or the two visit scripts; refusing to deploy"
+  die "a $WHICH page carries a script other than a JSON type (application/json, application/ld+json), src=\"${UNDER}front.js\", the landscape's or the two visit scripts; refusing to deploy"
 fi
 if [[ $WHICH == games && $(grep -oE '<script\b[^>]*>?' "$OUT/stray.html") != '<script>' ]]; then
   die "stray.html carries a script other than its one inline one; refusing to deploy"
@@ -125,7 +126,7 @@ serves_local() { # serves_local <base url> <path> <local file>
   got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' "$1$2" | shasum -a 256 | cut -d' ' -f1)" || return 1
   [[ "$got" == "$want" ]]
 }
-PROVE=("$OUT/index.html" "$OUT${UNDER}front.js" "$OUT${UNDER}dance/"*.js)
+PROVE=("$OUT/index.html" "$OUT${UNDER}front.js" "$OUT${UNDER}assets/scene-"*.js "$OUT${UNDER}dance/"*.js)
 PROVE+=("$OUT/robots.txt")
 [[ $WHICH == games ]] || PROVE+=("$OUT/sitemap.xml")
 verify() {

@@ -2,7 +2,7 @@
 // with them. The site is shared with the games, so a rule for every address must change nothing of theirs.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,7 +31,12 @@ test('robots.txt leads to Day Hike\'s sitemap', () => {
 
 test('stray.html is the forwarding page in the site\'s colours', () => {
   const theme = themeBlocks(readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8'));
-  assert.equal(read('stray.html'), strayPage(theme));
+  // And in the page's own faces, whose files stand under /home/.
+  const [fonts] = /\/\* generated:fonts \*\/[\s\S]*?\/\* \/generated:fonts \*\//.exec(read('index.html'));
+  assert.equal(read('stray.html'), strayPage(theme, fonts));
+  const files = [...fonts.matchAll(/url\("\/([^"]+)"\)/g)].map((match) => match[1]);
+  assert.ok(files.length > 0 && files.every((file) => file.startsWith('home/assets/') && existsSync(path.join(games, file))), String(files));
+  assert.ok(!/font-family:[^;]*mono/.test(read('stray.html')), 'only code is monospaced');
 });
 
 const rules = () => json('../site.rules.json');

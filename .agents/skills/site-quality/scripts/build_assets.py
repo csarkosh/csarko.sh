@@ -71,7 +71,7 @@ OUT = PUBLIC / "assets"
 
 WIDTHS = (240, 360, 480, 720)
 # Rendered size: 230px wide on desktop, a 120px circle at <=640px viewports.
-SIZES = "(max-width: 640px) 120px, 230px"
+SIZES = "(max-width: 640px) 92px, 112px"
 FALLBACK_WIDTH = 480
 # A film poster is 240px wide in its card, and the card's full width (a 16 / 9 crop) once it stacks
 # on a phone, so these are the 240px and its 2x, and 720 for a 390px phone at 2x. PROJECTS_DIR mirrors docs_lib.mjs, which builds the page: a film's

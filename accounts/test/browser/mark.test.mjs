@@ -1734,8 +1734,8 @@ test('the circle eases in and out: right after it comes, and right after it goes
 test('the ring of the keyboard is round at the circle', LIMIT, async () => {
   const tab = await accountPageAt('/terms', { value: 'C.0.5' });
   await visible(tab, '#me');
-  // The skip link, the name and then the circle.
-  for (let press = 0; press < 3; press += 1) await tab.press('Tab');
+  // The skip link, the logo, Games, Films and then the circle.
+  for (let press = 0; press < 5; press += 1) await tab.press('Tab');
   assert.deepEqual(await at(tab, `{
     const { outlineStyle, borderRadius } = getComputedStyle(document.activeElement);
     return [document.activeElement.id, outlineStyle, borderRadius];

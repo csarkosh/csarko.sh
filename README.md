@@ -15,6 +15,7 @@ docs/superpowers/  internal design specs and plans, never published
 docs/substack/     the log of Substack posts made from the docs
 admin/             the private dashboard: admin/public is the site admin.csarko.sh, admin/api its Cloud Run service
 accounts/          one account for games.csarko.sh and films.csarko.sh: its service, pages and tests
+look/              the landscapes behind the headers and their seasons, drawn by a small script
 fronts/            the front pages of games.csarko.sh and films.csarko.sh: their build, deploy and tests
 _infra/            Terraform for hosting (Firebase, GCP), the admin site and API, and DNS (Route53, AWS)
 .agents/skills/    preview, deploy, site-quality, publish-doc and substack-post skills for AI agents (and humans)

@@ -9,9 +9,9 @@
 <!-- One page with a free part and a paid one, written from accounts/CONTRACT.md. A title of its own copies the
 script at the foot and puts its own screens around it. -->
 <style>
-:root { --bg: #0a0b0e; --text: #e8eaf0; --prose: #c9ced9; --faint: #7d8597; --accent: #7dd3c0; --on-accent: #06231d; }
-@media (prefers-color-scheme: light) {
-  :root { --bg: #f6f7f9; --text: #12151c; --prose: #2b3240; --faint: #5f677a; --accent: #0a735f; --on-accent: #fff; }
+:root { --bg: #16231f; --text: #f6eee5; --prose: #ddddd1; --faint: #a3b0a5; --accent: #f5aa94; --on-accent: #2b100a; }
+@media (prefers-color-scheme: light), print {
+  :root { --bg: #dbe5dc; --text: #12302a; --prose: #234039; --faint: #46605a; --accent: #96372f; --on-accent: #fff; }
 }
 body { margin: 0; background: var(--bg); color: var(--prose); font: 16px/1.6 system-ui, sans-serif; }
 main { box-sizing: border-box; max-width: 440px; margin: 0 auto; padding: 48px 20px; }
@@ -27,8 +27,8 @@ video { display: block; width: 100%; margin: 0 0 20px; border-radius: 10px; back
 /* The mark takes the text colour of its slot, and its menu the colours given on the slot. */
 .mark { width: 44px; height: 44px; margin: 24px 0 0; color: var(--text); }
 @media (prefers-color-scheme: light) {
-  .mark { --acct-menu-ground: #fff; --acct-menu-edge: #0a0b0e29; --acct-menu-ink: #12151c; --acct-menu-muted: #4a5263;
-    --acct-menu-lit: #0a735f1a; --acct-menu-shadow: #0a0b0e33; }
+  .mark { --acct-menu-ground: #ecf2ea; --acct-menu-edge: #12302a29; --acct-menu-ink: #12302a; --acct-menu-muted: #3a524b;
+    --acct-menu-lit: #96372f1a; --acct-menu-shadow: #12302a33; }
 }
 </style>
 <main>

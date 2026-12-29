@@ -798,14 +798,17 @@ test('standaloneShell: each option arrives where it should, and nowhere else', (
   };
   assert.deepEqual(added({ nameHref: 'https://csarko.sh/' }), ['<a class="app-name" href="https://csarko.sh/">x</a>']);
   assert.deepEqual(added({ name: 'x & y', logo: '/a.svg' }).slice(0, 1),
-    ['<a class="app-name" href="https://donate.csarko.sh/x"><img src="/a.svg" alt="x &amp; y" width="32" height="32" /></a>'],
+    ['<a class="app-name" href="https://donate.csarko.sh/x"><span class="logo"><img src="/a.svg" alt="x &amp; y" width="34" height="34" /></span></a>'],
     'a picture in the place of the name, which is what it says');
   assert.deepEqual(added({ name: 'x & y', nameAction: 'x & y: make it dance', logo: '/a.svg', nameHref: 'https://csarko.sh/' }).slice(0, 1),
-    ['<button type="button" class="app-name" aria-label="x &amp; y: make it dance"><img src="/a.svg" alt="" width="32" height="32" /></button>'],
+    ['<button type="button" class="app-name" aria-label="x &amp; y: make it dance"><span class="logo"><img src="/a.svg" alt="" width="34" height="34" /></span></button>'],
     'a button in the place of the link, named for what it does');
   assert.deepEqual(added({ links: [['Download', '#setup'], ['Here', '/here', false, '', true]] }),
     ['<li><a href="/here" aria-current="page">Here</a></li>'], 'the link to the page itself');
   assert.deepEqual(added({ extraMeta: '  <meta name="robots" content="noindex" />\n' }), ['<meta name="robots" content="noindex" />']);
+
+  assert.ok(!plain.includes('.scene') && standaloneShell({ ...SHELL, sky: true }).includes('.scene'), 'the landscape and its rules');
+  assert.notDeepEqual(added({ sky: true }).filter((line) => line.includes('name="theme-color"')), [], 'whose sky the browser takes its colour from');
 
   const card = standaloneShell({ ...SHELL, ogImage: { url: 'https://csarko.sh/a.png', width: 10, height: 20, alt: 'A "card"' } });
   assert.equal(card.split('https://csarko.sh/a.png').length, 3, 'the share card and the Twitter one');

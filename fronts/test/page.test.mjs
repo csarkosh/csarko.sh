@@ -2,6 +2,7 @@
 // from docs/, so one added there does not break these tests.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,8 +11,9 @@ import { gzipSync } from 'node:zlib';
 import { cardLink, escapeHtml, FILM_NOTICE, loadFilm, loadGame, sortProjects } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../../accounts/copies.mjs';
 import { titleOf } from '../../accounts/titles.mjs';
+import { sceneScript } from '../../look/build.mjs';
 import { build } from '../build.mjs';
-import { priceLine } from '../page.mjs';
+import { fitPicture, priceLine } from '../page.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const out = mkdtempSync(path.join(tmpdir(), 'fronts-pages-'));
@@ -19,8 +21,8 @@ const folder = (copy) => pathToFileURL(`${out}/${copy}/`);
 
 // `under` is the path below the site's root that holds the page's files.
 const PAGES = {
-  games: { docs: 'games', load: loadGame, under: 'home/', marker: 'app-preview', other: 'films' },
-  films: { docs: 'films', load: loadFilm, under: '', marker: 'film-poster', other: 'games' },
+  games: { docs: 'games', load: loadGame, under: 'home/', marker: 'app-preview', kind: 'game', place: 'harbor', other: 'films' },
+  films: { docs: 'films', load: loadFilm, under: '', marker: 'film-poster', kind: 'film', place: 'drivein', other: 'games' },
 };
 
 before(async () => {
@@ -43,6 +45,7 @@ const projectsOf = (which) => {
 const slugs = (html) => [...html.matchAll(/<li class="card[^"]*" id="([^"]+)"/g)].map((match) => match[1]);
 const cardOf = (html, slug) => new RegExp(`<li class="card[^"]*" id="${slug}"[\\s\\S]*?\\n      </li>`).exec(html)[0];
 const between = (html, marker, slug) => new RegExp(`<!-- generated:${marker}:${slug} -->([\\s\\S]*?)<!-- /generated:${marker}:${slug} -->`).exec(html)[1].trim();
+const PROJECTS = readFileSync(path.join(ROOT, 'public/projects/index.html'), 'utf8');
 
 test('games. lists the games of docs/games and films. the films of docs/films, in their order', () => {
   for (const which of Object.keys(PAGES)) {
@@ -57,25 +60,27 @@ test('games. lists the games of docs/games and films. the films of docs/films, i
 // A card has a link only if its file says where to play or watch, and a picture only if it has an `alt`
 // (a game may have neither yet).
 function assertCard(html, which, project) {
-  const { marker, under } = PAGES[which];
+  const { marker, under, kind } = PAGES[which];
   const card = cardOf(html, project.slug);
   const title = project.account === undefined ? null : titleOf(project.account, 'live');
-  assert.ok(card.includes(`<h2 class="project-title">${project.titleHtml}</h2>`), project.slug);
+  assert.ok(card.includes(`<h2 class="project-title" id="${project.slug}-title">${project.titleHtml}</h2>`), project.slug);
   assert.ok(card.includes(`<p>${escapeHtml(project.description)}</p>`), project.slug);
   assert.ok(card.includes(`<p class="price">${escapeHtml(priceLine(title, copyOf('live')))}</p>`), project.slug);
   assert.equal(card.includes(FILM_NOTICE), which === 'films', project.slug);
   const address = project.play ?? project.watch;
   if (address) {
-    assert.ok(card.includes(cardLink(project)), project.slug);
+    const named = `<a id="${project.slug}-link" aria-labelledby="${project.slug}-link ${project.slug}-title" `;
+    assert.ok(card.includes(cardLink(project).replace('<a ', named)), project.slug);
     assert.ok(card.includes(`href="${escapeHtml(address)}"`), project.slug);
     assert.match(card, which === 'games' ? />Play in your browser <svg/ : />Watch on YouTube <svg/);
   } else {
     assert.ok(!card.includes('<a '), `${project.slug} has no link`);
   }
   if (project.alt) {
-    // The picture is the one of /projects, with its files where this page has them.
-    const projectsHtml = readFileSync(path.join(ROOT, 'public/projects/index.html'), 'utf8');
-    const finished = between(projectsHtml, marker, project.slug).replaceAll('/assets/', `/${under}assets/`);
+    // The picture is the one of /projects, fitted to a card, with its files where this page has them. The
+    // first card's is near the first screen.
+    let finished = fitPicture(between(PROJECTS, marker, project.slug), kind).replaceAll('/assets/', `/${under}assets/`);
+    if (slugs(html)[0] === project.slug) finished = finished.replace(' loading="lazy"', '');
     assert.ok(finished.startsWith('<picture'), project.slug);
     assert.equal(between(card, marker, project.slug), finished, project.slug);
   } else {
@@ -86,6 +91,55 @@ function assertCard(html, which, project) {
 test('a card has its picture, title, description, price line and link', () => {
   for (const which of Object.keys(PAGES)) {
     for (const project of projectsOf(which)) assertCard(page(which), which, project);
+  }
+});
+
+test('a card of games. is tall at every width, a phone too, and no wide picture is copied for it', () => {
+  const html = page('games');
+  for (const project of projectsOf('games')) {
+    const picture = between(cardOf(html, project.slug), 'app-preview', project.slug);
+    if (!between(PROJECTS, 'app-preview', project.slug).startsWith('<picture class="portrait">')) continue;
+    assert.ok(!picture.includes('max-width: 640px)"'), `${project.slug}: no source for a phone alone`);
+    const shown = [...picture.matchAll(/\/assets\/([\w-]+?)(?:-\d+)?\.[0-9a-f]{8}\./g)].map((match) => match[1]);
+    assert.ok(shown.length > 0 && shown.every((name) => name.includes('portrait')), `${project.slug}: ${shown}`);
+    // The browser picks the file by how wide the card is: two to a row on a phone, four on a desktop.
+    for (const [, sizes] of picture.matchAll(/sizes="([^"]*)"/g)) {
+      assert.match(sizes, /^\(max-width: 640px\) calc\(50vw - 32px\), .*, 249px$/, project.slug);
+    }
+  }
+  const files = readdirSync(path.join(site('games'), 'home/assets')).filter((name) => /\.(avif|webp|jpg)$/.test(name));
+  assert.ok(files.length > 0 && files.every((name) => html.includes(`/home/assets/${name}`)), 'every picture file is named by the page');
+});
+
+test('a picture of /projects is fitted to its card: a tall one for every game, a poster beside the words', () => {
+  const tall = '<picture class="portrait">\n<source media="(max-width: 640px)" type="image/avif" srcset="/wide.avif 480w" sizes="calc(100vw - 94px)" />\n'
+    + '<source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="/wide-dark.avif 480w" />\n'
+    + '<source media="(prefers-color-scheme: dark)" srcset="/tall-dark.avif 240w" sizes="240px" />\n<img src="/tall.jpg" alt="x" />\n</picture>';
+  const fitted = fitPicture(tall, 'game');
+  assert.ok(!fitted.includes('wide'), fitted);
+  assert.ok(fitted.includes('<source media="(prefers-color-scheme: dark)" srcset="/tall-dark.avif 240w" sizes="(max-width: 640px)'), fitted);
+  // A game with no tall picture keeps its own, which the card crops.
+  const wide = '<picture>\n<source srcset="/wide.avif 480w" sizes="calc(100vw - 94px)" />\n<img src="/wide.jpg" alt="x" />\n</picture>';
+  assert.equal(fitPicture(wide, 'game'), wide);
+  assert.ok(fitPicture(wide, 'film').includes('sizes="(max-width: 640px) 120px, 240px"'));
+});
+
+test('the first card\'s picture is not lazy, and the others are', () => {
+  for (const which of Object.keys(PAGES)) {
+    const [first, ...others] = [...page(which).matchAll(/<img\b[^>]*decoding="async"[^>]*>/g)].map((match) => match[0]);
+    assert.ok(!first.includes('loading="lazy"'), which);
+    assert.ok(others.every((img) => img.includes('loading="lazy"')), which);
+    assert.ok([first, ...others].every((img) => /width="\d+" height="\d+"/.test(img)), `${which}: nothing shifts`);
+  }
+});
+
+test('links that say the same words have different names for a screen reader', () => {
+  for (const which of Object.keys(PAGES)) {
+    const html = page(which);
+    const textOf = (id) => new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</(?:a|h2)>`).exec(html)[1].replace(/<[^>]*>/g, '').trim();
+    const names = [...html.matchAll(/aria-labelledby="([^"]*)"/g)].map((match) => match[1].split(' ').map(textOf).join(' '));
+    assert.ok(names.length > 1, which);
+    assert.equal(new Set(names).size, names.length, `${which}: ${names}`);
   }
 });
 
@@ -225,6 +279,7 @@ test('the games page counts visits through https://csarko.sh/v, the films page t
       .replace(/\.[0-9a-f]{8}\.js/, '.js'));
     assert.deepEqual(scripts, [
       `type="module" src="/${under}front.js"`,
+      `type="module" src="/${under}assets/scene-${PAGES[which].place}.js"`,
       `defer src="/${under}assets/visits.js" data-visits="${beacon}"`,
       `defer src="/${under}assets/vitals.js"`,
     ], which);
@@ -272,8 +327,8 @@ test('each page has its heading and lead, and a bar with the logo, both pages, i
   const { games, films } = copyOf('live');
   for (const [which, [heading, lead]] of Object.entries(words)) {
     const html = page(which);
-    assert.ok(html.includes(`<h1>${heading}</h1>`), which);
-    assert.ok(html.includes(`<p class="lead">${lead}</p>`), which);
+    assert.ok(html.includes(`<h1 data-calm>${heading}</h1>`), which);
+    assert.ok(html.includes(`<p class="lead" data-calm>${lead}</p>`), which);
     const bar = /<header class="app-bar">[\s\S]*?<\/header>/.exec(html)[0];
     // Both pages carry the same links in the same order, so a link stays where it is.
     assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"([^>]*)>(?:<img [^>]*alt="([^"]*)"[^>]*>|([^<]*))<\/a>/g)]
@@ -283,7 +338,7 @@ test('each page has its heading and lead, and a bar with the logo, both pages, i
     ], which);
     // The logo leads nowhere: it dances. It is the site's with its two colours in each other's place.
     const logo = `${which === 'games' ? 'home/' : ''}logo.svg`;
-    assert.ok(bar.includes(`<button type="button" class="app-name" aria-label="csarko.sh: make the logo dance"><img src="/${logo}" alt="" width="32" height="32" /></button>`), which);
+    assert.ok(bar.includes(`<button type="button" class="app-name" aria-label="csarko.sh: make the logo dance"><span class="logo"><img src="/${logo}" alt="" width="34" height="34" /></span></button>`), which);
     const [tile, letters] = [/<rect [^>]*fill="([^"]*)"/, /<text [^>]*fill="([^"]*)"/];
     const [favicon, own] = ['favicon.svg', logo].map((file) => readFileSync(path.join(site(which), file), 'utf8'));
     assert.deepEqual([tile.exec(own)[1], letters.exec(own)[1]], ['#7dd3c0', '#0a0b0e'], which);
@@ -320,6 +375,39 @@ test('each page gives the menu of the mark the colours of the site, dark and lig
         assert.ok(found >= 4.5, `${which}, ${theme}: --${ink} on ${ground}: ${found}`);
       }
     }
+  }
+});
+
+test('each page has its landscape: the scene first in the hero, under the bar, and its script beside the page', () => {
+  for (const [which, { under, place }] of Object.entries(PAGES)) {
+    const html = page(which);
+    assert.match(html, /<header class="hero">\s*<div class="scene" data-scene aria-hidden="true"><\/div>/, which);
+    assert.match(html, /\.hero\s*\{[^}]*margin-top:\s*-68px/, which);
+    const [name, hash] = new RegExp(`scene-${place}\\.([0-9a-f]{8})\\.js`).exec(html);
+    const code = readFileSync(path.join(site(which), under, 'assets', name), 'utf8');
+    assert.equal(code, sceneScript(place), which);
+    assert.equal(hash, createHash('sha256').update(code).digest('hex').slice(0, 8), which);
+    // The colour of the sky behind the bar, in each theme.
+    assert.deepEqual([...html.matchAll(/<meta name="theme-color" content="([^"]*)"/g)].map((match) => match[1]), ['#22343c', '#c0d4dc'], which);
+  }
+});
+
+test('paper gets no landscape and no room for one', () => {
+  for (const which of Object.keys(PAGES)) {
+    const html = page(which);
+    assert.match(html, /@media print\s*\{\s*\.scene\s*\{\s*display:\s*none/, which);
+    assert.match(html, /@media print\s*\{[^@]*\.hero\s*\{\s*min-height:\s*0;\s*margin-top:\s*0;\s*padding-bottom:\s*0/, which);
+  }
+});
+
+test('the dancer has a teal of his own in each theme, whatever the accent is', () => {
+  for (const which of Object.keys(PAGES)) {
+    const html = page(which);
+    const dark = /(?<![\w-]):root\s*\{([^}]*)\}/.exec(html)[1];
+    const lightBlock = /prefers-color-scheme:\s*light\),\s*print\s*\{\s*:root\s*\{([^}]*)\}/.exec(html)[1];
+    assert.match(dark, /--dancer:\s*#7dd3c0;/, which);
+    assert.match(lightBlock, /--dancer:\s*#0a735f;/, which);
+    assert.match(html, /\.app-name:active img\s*\{[^}]*var\(--dancer\)/, which);
   }
 });
 

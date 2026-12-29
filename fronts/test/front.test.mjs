@@ -154,7 +154,8 @@ test('the bar has the logo, Games and Films on its left, and only the page you a
   const look = `(() => [...document.querySelectorAll('.app-bar .app-name, .app-bar a')].map((a) => {
     const lit = getComputedStyle(a, '::before');
     const { left, right, height } = a.getBoundingClientRect();
-    return { left, right, height, colour: getComputedStyle(a).color, lit: lit.content !== 'none' && lit.borderTopWidth === '1px' ? lit.backgroundColor : null };
+    const painted = lit.content !== 'none' && lit.backgroundColor !== 'rgba(0, 0, 0, 0)';
+    return { left, right, height, colour: getComputedStyle(a).color, lit: painted ? lit.backgroundColor : null };
   }))()`;
   for (const which of Object.keys(PAGES)) {
     for (const width of [320, 1280]) {
@@ -295,5 +296,92 @@ test('the front page shows "Yours" on an owned title, and US$2.99 outside the US
     assert.equal(await tab.eval('window.same'), true);
     assert.deepEqual(tab.problems.filter((problem) => !beacon(problem)), []);
     await tab.close();
+  }
+});
+
+// What a card and the hero measure, from 320 to 1440 px.
+const LAID = `(() => {
+  const rect = (element) => element.getBoundingClientRect();
+  const cards = [...document.querySelectorAll('main li.card')];
+  const media = cards.map((li) => li.querySelector('.project-media')).filter(Boolean);
+  return {
+    wide: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+    columns: getComputedStyle(document.querySelector('.project-list')).gridTemplateColumns.split(' ').length,
+    shapes: media.map((box) => Math.round(rect(box).width / rect(box).height * 100)),
+    poster: media.map((box) => Math.round(rect(box).width)),
+    hero: rect(document.querySelector('.hero')).toJSON(),
+    words: rect(document.querySelector('.hero .lead')).bottom,
+    links: [...document.querySelectorAll('.card-link, footer a')].map((a) => rect(a).right),
+  };
+})()`;
+
+test('the cards stand in their columns, their pictures in their shape, and nothing runs off the side', async () => {
+  const columns = { games: [[320, 2], [640, 2], [900, 2], [901, 4], [1440, 4]], films: [[320, 1], [640, 1], [900, 1], [901, 2], [1440, 2]] };
+  for (const [which, widths] of Object.entries(columns)) {
+    for (const [width, expected] of widths) {
+      const at = `${which} at ${width}`;
+      const tab = await chrome.open(locals.up.url(which), { width, scripts: false });
+      const found = await tab.eval(LAID);
+      assert.equal(found.wide[0], found.wide[1], `${at}: no horizontal scroll`);
+      assert.equal(found.columns, expected, at);
+      assert.deepEqual([...new Set(found.shapes)], [which === 'games' ? 67 : 75], at);
+      if (which === 'films') assert.deepEqual([...new Set(found.poster)], [width > 640 ? 240 : 120], at);
+      assert.ok(found.links.every((right) => right <= found.wide[1]), at);
+      // The hero starts under the bar. On a phone the landscape has its own room below the words.
+      assert.equal(found.hero.top, 0, at);
+      if (width <= 640) assert.ok(found.hero.bottom - found.words >= 330, at);
+      else assert.ok(found.hero.height >= 560 && found.hero.height <= 720, `${at}: ${found.hero.height}`);
+      await tab.close();
+    }
+  }
+});
+
+test('a card under the pointer or in focus lifts its picture alone, and nothing moves under less motion', async () => {
+  const at = `(() => {
+    const card = document.querySelector('main li.card');
+    return ['.project-media', '.project-title', '.card-link'].map((part) => Math.round(card.querySelector(part).getBoundingClientRect().top));
+  })()`;
+  for (const which of Object.keys(PAGES)) {
+    for (const reducedMotion of [false, true]) {
+      const tab = await chrome.open(locals.up.url(which), { width: 1280, reducedMotion });
+      const [media, title, link] = await tab.eval(at);
+      await tab.eval("document.querySelector('main li.card .card-link').focus({ preventScroll: true })");
+      // Longer than the lift takes.
+      await tab.eval('new Promise((done) => setTimeout(done, 600))');
+      assert.deepEqual(await tab.eval(at), [media - (reducedMotion ? 0 : 6), title, link], `${which}, less motion ${reducedMotion}`);
+      await tab.close();
+    }
+  }
+});
+
+// The sky of the style sheet, which stands there without the script and before it: its colour where the lead
+// ends, against the lead's own. The window is wide and low, where the words reach furthest down the sky.
+const ON_SKY = `(() => {
+  const scene = document.querySelector('.scene');
+  const lead = document.querySelector('.hero .lead');
+  const image = getComputedStyle(scene).backgroundImage;
+  const stops = [...image.matchAll(/rgb\\(([^)]*)\\)(?: ([\\d.]+)%)?/g)]
+    .map(([, rgb, at], i, all) => [at === undefined ? i / (all.length - 1) : at / 100, rgb.split(',').map(Number)]);
+  const box = scene.getBoundingClientRect();
+  const at = (lead.getBoundingClientRect().bottom - box.top) / box.height;
+  const next = stops.findIndex(([stop]) => stop >= at);
+  const [[from, one], [to, two]] = [stops[next - 1], stops[next]];
+  const light = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0.05);
+  const sky = light(one.map((v, i) => v + (two[i] - v) * (at - from) / (to - from)));
+  const words = light(getComputedStyle(lead).color.match(/\\d+/g).map(Number));
+  return Math.max(sky, words) / Math.min(sky, words);
+})()`;
+
+test('the words over the sky are 4.5:1 without the script too, in both themes', async () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const dark of [true, false]) {
+      for (const [width, height] of [[1440, 640], [1024, 600], [901, 700], [390, 844], [320, 568]]) {
+        const tab = await chrome.open(locals.up.url(which), { width, height, dark, scripts: false });
+        const ratio = await tab.eval(ON_SKY);
+        assert.ok(ratio >= 4.5, `${which}, ${width}x${height}, ${dark ? 'dark' : 'light'}: ${ratio}`);
+        await tab.close();
+      }
+    }
   }
 });

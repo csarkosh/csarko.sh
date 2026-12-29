@@ -7,6 +7,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { logoSvg } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { sceneScript } from '../../look/build.mjs';
 import { build, withoutComments } from '../build.mjs';
 import { copyOf } from '../copies.mjs';
 import { allCountries } from '../countries.mjs';
@@ -708,6 +711,51 @@ test('every account page has the circle in its bar, and loads what draws it, and
     if (onlyRead) assert.deepEqual(own, ['/client/bar.js'], at);
     assert.ok(loadedFrom(page).includes(onlyRead ? '/client/mark.js' : '/client/bar.js'), at);
     assert.ok(!page.includes('/v1/account.js'), at);
+  }
+});
+
+test('the bar of every page has the logo, leading to csarko.sh, and then the games and films of its copy', () => {
+  const logo = logoSvg(readFileSync(source('../public/favicon.svg'), 'utf8'));
+  for (const { copy, page, at } of everyPage()) {
+    const [bar] = elements(page, 'header');
+    const [name, ...links] = elements(bar.inside, 'a');
+    assert.ok(name.attributes.includes('href="https://csarko.sh/"'), at);
+    const picture = tags(name.inside).find((tag) => tag.name === 'img').attributes;
+    assert.deepEqual([picture.src, picture.alt], ['/logo.svg', 'csarko.sh'], at);
+    assert.deepEqual(links.slice(0, 2).map((link) => [/href="([^"]*)"/.exec(link.attributes)[1], link.words]), [
+      [copyOf(copy).games, 'Games'], [copyOf(copy).films, 'Films'],
+    ], at);
+    assert.equal(read(copy, 'logo.svg'), logo, at);
+  }
+});
+
+// The landscape's script is a budget of its own, beside those of the page's own scripts (check.py, BUDGET_SCENE).
+const BUDGET_SCENE = 9_000;
+
+test('/signin alone has the cabin behind it, with its script of look/ under a name that is its hash', () => {
+  const built = sceneScript('cabin');
+  const file = `assets/scene-cabin.${createHash('sha256').update(built).digest('hex').slice(0, 8)}.js`;
+  assert.ok(gzipSync(built).length <= BUDGET_SCENE, `${gzipSync(built).length} B compressed`);
+  for (const { copy, address, page, at } of everyPage()) {
+    const all = tags(page);
+    const scenes = all.filter((tag) => 'data-scene' in tag.attributes);
+    const scripts = all.filter((tag) => tag.name === 'script' && tag.attributes.src?.startsWith('/assets/'));
+    const theme = all.filter((tag) => tag.attributes.name === 'theme-color').map((tag) => tag.attributes.content);
+    if (address !== '/signin') {
+      assert.deepEqual([scenes, scripts], [[], []], at);
+      assert.deepEqual(theme, ['#16231f', '#dbe5dc'], at);
+      continue;
+    }
+    assert.equal(read(copy, file), built, at);
+    assert.deepEqual(scripts.map((tag) => tag.attributes.src), [`/${file}`], at);
+    assert.deepEqual(theme, ['#22343c', '#c0d4dc'], at);
+    assert.deepEqual(scenes.map((tag) => tag.attributes), [
+      { class: 'scene', 'data-scene': '', 'aria-hidden': 'true' },
+    ], at);
+    // The scene keeps quiet around the heading and around the block that holds the form.
+    const calm = under(tree(page)).filter((each) => 'data-calm' in each.attributes);
+    assert.deepEqual(calm.map((each) => [each.name, each.attributes['data-calm']]), [['h1', ''], ['div', 'box']], at);
+    assert.ok(under(calm[1]).some((each) => each.attributes.id === 'ready'), at);
   }
 });
 

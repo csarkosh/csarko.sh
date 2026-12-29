@@ -21,10 +21,10 @@ export function strayTarget({ host, pathname, search }) {
 }
 
 /**
- * The page as it is shipped. `theme` is the site's colour blocks. Without scripts its refresh leads to the
+ * The page as it is shipped. `theme` is the site's colour blocks and `fonts` its font rules. Without scripts its refresh leads to the
  * front page, and so it does for an unknown address under /home/, where the page's headers forbid the script.
  */
-export function strayPage(theme) {
+export function strayPage(theme, fonts = '') {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -35,8 +35,9 @@ export function strayPage(theme) {
     <title>Games · csarko.sh</title>
     <meta http-equiv="refresh" content="0;url=${FRONT}" />
     <style>
+    ${fonts}
     ${theme}
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: ui-monospace, monospace; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-variant-numeric: lining-nums; }
     body { display: flex; align-items: center; justify-content: center; text-align: center; }
     p { margin: 0; padding: 20px; }
     a { color: var(--accent); }

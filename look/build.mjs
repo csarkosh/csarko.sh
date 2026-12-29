@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 export const PLACES = ['city', 'harbor', 'drivein', 'cabin'];
 
-export const SCENE_CSS = `.scene { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; background: linear-gradient(var(--sky-1), var(--sky-2), var(--sky-3), var(--bg)); }
+// The sky's stops stand as low as the drawn sky has them, or lower: before the script and without it, words keep
+// their contrast.
+export const SCENE_CSS = `.scene { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; background: linear-gradient(var(--sky-1), var(--sky-2) 63%, var(--sky-3) 79%, var(--bg)); }
 .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--md-duration-medium2) var(--md-easing-standard); }
 .scene.on canvas { opacity: 1; }
 .logo { position: relative; }

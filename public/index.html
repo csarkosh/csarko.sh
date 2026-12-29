@@ -205,156 +205,130 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      font-size: 1rem;
-      line-height: 1.65;
       font-variant-numeric: lining-nums;
+      font-size: 1rem;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
     ::selection { background: var(--accent); color: var(--on-accent); }
 
     /* One width for the nav, content and footer on every page of the site (see docs_lib.mjs). */
     .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
 
-    /* Nav */
-    .nav {
-      position: sticky; top: 0; z-index: 10;
-      backdrop-filter: saturate(140%) blur(12px);
-      -webkit-backdrop-filter: saturate(140%) blur(12px);
-      background: var(--nav-bg);
-      border-bottom: 1px solid var(--border);
-    }
-    .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    /* Nav: clear, over the sky of the hero. */
+    .nav { position: relative; z-index: 3; }
+    .nav .wrap { display: flex; align-items: center; gap: 18px; height: 68px; }
     .skip-link {
       position: absolute; left: 16px; top: -60px; z-index: 100;
       padding: 8px 14px; border-radius: 8px;
-      background: var(--accent); color: var(--on-accent); font-size: .875rem; font-weight: 600;
+      background: var(--accent); color: var(--on-accent); font-size: 0.875rem; font-weight: 700;
     }
     .skip-link:focus { top: 12px; }
     main:focus { outline: none; }
-    .wordmark { font-family: var(--mono); font-weight: 500; font-size: .9375rem; letter-spacing: -0.01em; }
-    .wordmark span { color: var(--accent); }
-    .nav ul { display: flex; align-items: center; gap: 20px; list-style: none; margin: 0; padding: 0; }
-    .nav ul a { color: var(--muted); font-size: .875rem; transition: color var(--md-duration-short3) var(--md-easing-standard); }
-    .nav ul a:hover { color: var(--text); }
-    /* Heading links jump inside this page, so they sit in front and read dimmer than the page links. */
-    .nav .heading-link a { color: var(--faint); }
-    .nav .heading-link a:hover { color: var(--text); }
-    .nav .nav-divider { width: 1px; height: 16px; background: var(--border-strong); }
+    .logo { flex: none; display: block; width: 34px; height: 34px; }
+    .logo img { display: block; border-radius: 9px; }
+    .nav ul { display: flex; flex: 1; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }
+    .nav .page-link { margin-left: auto; }
+    .nav .page-link ~ .page-link { margin-left: 0; }
+    .nav ul a { display: block; padding: 8px 12px; border-radius: 999px; font-size: 0.9375rem; transition: background-color var(--md-duration-short3) var(--md-easing-standard); }
+    .nav ul a:hover { background: var(--accent-soft); }
 
-    /* Hero */
-    .hero { padding-block: 88px 56px; display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; }
-    .portrait {
-      margin: 0; width: 230px; aspect-ratio: 4 / 5; border-radius: 20px; overflow: hidden; position: relative;
-      border: 1px solid var(--border-strong);
-      box-shadow: 0 0 0 6px var(--portrait-ring), 0 24px 60px -20px var(--portrait-shadow);
-    }
+    /* Hero: the city at last light, or in the morning (look/). */
+    .hero { position: relative; margin-top: -68px; min-height: clamp(680px, 92vh, 800px); }
+    .scene { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; background: linear-gradient(var(--sky-1), var(--sky-2) 63%, var(--sky-3) 79%, var(--bg)); }
+    .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity var(--md-duration-medium2) var(--md-easing-standard); }
+    .scene.on canvas { opacity: 1; }
+    .logo { position: relative; }
+    .hat { position: absolute; left: 50%; bottom: 74%; width: 31px; height: 24px; transform: translateX(-44%) rotate(8deg); overflow: visible; pointer-events: none; }
+    @media print { .scene { display: none; } }
+    .hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: auto 1fr; column-gap: 22px; align-items: center; padding-top: 100px; }
+    .portrait { margin: 0; width: 112px; height: 112px; border-radius: 50%; overflow: hidden; border: 3px solid var(--text); }
     .portrait picture { display: block; width: 100%; height: 100%; }
-    .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
-    .eyebrow {
-      font-family: var(--mono); font-size: .75rem; letter-spacing: 0.12em; text-transform: uppercase;
-      color: var(--accent); margin: 0 0 20px;
-      display: inline-flex; align-items: center; gap: 10px;
-    }
-    .eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
-    h1 {
-      font-size: clamp(2.6rem, 7vw, 4.25rem); line-height: 1.02; letter-spacing: -0.035em;
-      font-weight: 700; margin: 0 0 24px;
-    }
-    .lead { font-size: clamp(1.08rem, 2.2vw, 1.25rem); color: var(--muted); max-width: 60ch; margin: 0 0 36px; }
-    .lead strong { color: var(--text); font-weight: 500; }
-    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+    .eyebrow { margin: 0 0 6px; font-weight: 700; }
+    h1 { font-size: clamp(2.35rem, 4.9vw, 4.05rem); line-height: 0.95; letter-spacing: -0.02em; font-weight: 900; margin: 0; }
+    .lead { grid-column: 1 / -1; font-size: 1.125rem; line-height: 1.5; max-width: 31em; margin: 18px 0 0; }
+    .lead strong { font-weight: 700; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .hero .actions { grid-column: 1 / -1; margin-top: 24px; }
     .btn {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 10px 18px; border-radius: 999px; font-size: .875rem; font-weight: 500;
-      border: 1px solid var(--border-strong); color: var(--text); background: var(--surface);
-      transition: border-color var(--md-duration-short3) var(--md-easing-standard), transform var(--md-duration-short3) var(--md-easing-standard), background var(--md-duration-short3) var(--md-easing-standard);
+      padding: 10px 18px; border-radius: 999px; font-size: 0.9375rem; font-weight: 700;
+      color: var(--text); background: var(--surface);
+      transition: background-color var(--md-duration-short3) var(--md-easing-standard);
     }
-    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
-    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-    .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn:hover { background: var(--surface-2); }
+    .btn.primary { background: var(--accent); color: var(--on-accent); }
+    .btn.primary:hover { background: var(--accent-hover); }
     .btn svg { width: 16px; height: 16px; flex: none; }
 
     /* Values */
-    .values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 40px; }
-    .value { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; }
-    .value .icon {
-      width: 34px; height: 34px; border-radius: 10px; margin-bottom: 14px;
-      display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
-    }
-    .value .icon svg { width: 18px; height: 18px; }
-    .value .label { margin: 0 0 6px; font-family: var(--mono); font-size: .71875rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
-    .value p { margin: 0; font-size: .90625rem; line-height: 1.5; color: var(--text); }
+    .values { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin: 20px 0 0; padding: 0; list-style: none; }
+    .value .label { margin: 0 0 4px; font-size: 1.25rem; line-height: 1.2; font-weight: 900; color: var(--accent); }
+    .value p { margin: 0; line-height: 1.45; }
     .inline-link { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-underline); text-underline-offset: 3px; transition: text-decoration-color var(--md-duration-short3) var(--md-easing-standard); }
     .inline-link:hover { text-decoration-color: var(--accent); }
 
     /* Sections */
-    section { padding-block: 56px; border-top: 1px solid var(--border); }
-    .section-label { font-family: var(--mono); font-size: .75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
-    h2 { font-size: 1.75rem; letter-spacing: -0.025em; margin: 0 0 32px; font-weight: 600; }
+    section { padding-block: 64px 0; }
+    .section-label { font-size: 0.9375rem; font-weight: 700; color: var(--faint); margin: 0 0 4px; }
+    h2 { font-size: 1.875rem; line-height: 1.1; letter-spacing: -0.01em; margin: 0 0 20px; font-weight: 900; }
 
     /* Experience */
-    .company { margin-bottom: 44px; }
-    .company:last-child { margin-bottom: 0; }
-    .company-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 18px; }
-    .company-head h3 { margin: 0; font-size: 1.25rem; letter-spacing: -0.015em; }
-    .company-head h3 small { font-weight: 400; color: var(--faint); font-size: 0.95rem; margin-left: 6px; }
-    .dates { font-family: var(--mono); font-size: .78125rem; color: var(--faint); white-space: nowrap; }
-    .roles { border-left: 1px solid var(--border-strong); margin-left: 4px; padding-left: 24px; display: grid; gap: 30px; }
-    .role { position: relative; }
-    .role::before {
-      content: ""; position: absolute; left: -29px; top: 9px;
-      width: 9px; height: 9px; border-radius: 50%;
-      background: var(--bg); border: 2px solid var(--accent);
-    }
+    .company { display: grid; grid-template-columns: 200px 1fr; gap: 12px 32px; padding: 26px 28px; border-radius: var(--radius); background: var(--surface); }
+    .company + .company { margin-top: 16px; }
+    .company-head h3 { margin: 0; font-size: 1.375rem; line-height: 1.2; font-weight: 900; }
+    .company-head h3 small { display: block; margin-top: 4px; font-weight: 500; font-size: 0.9375rem; color: var(--muted); }
+    .dates { font-size: 0.9375rem; font-variant-numeric: lining-nums tabular-nums; color: var(--muted); white-space: nowrap; }
+    .roles { display: grid; gap: 30px; }
     .role-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; }
-    .role h4 { margin: 0; font-size: 1.02rem; font-weight: 600; }
-    .role p { margin: 8px 0 0; color: var(--muted); max-width: 78ch; }
+    .role h4 { margin: 0; font-size: 1.125rem; line-height: 1.3; font-weight: 700; }
+    .role p { margin: 6px 0 0; color: var(--prose); max-width: 74ch; }
 
-    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding: 0; list-style: none; }
-    .tags li {
-      font-family: var(--mono); font-size: .75rem; color: var(--muted);
-      background: var(--surface-2); border: 1px solid var(--border);
-      padding: 3px 9px; border-radius: 999px; line-height: 1.5;
-    }
-
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding: 0; list-style: none; }
+    .tags li { font-size: 0.8125rem; line-height: 1.5; color: var(--muted); background: var(--surface-2); padding: 2px 10px; border-radius: 999px; }
 
     /* Education */
-    .edu { padding: 18px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
-    .edu b { font-weight: 600; }
+    .edu { padding: 22px 28px; background: var(--surface); border-radius: var(--radius); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+    .edu b { font-weight: 700; }
     .edu span { color: var(--muted); }
 
     /* Contact */
-    .contact { text-align: left; }
-    .contact h2 { font-size: clamp(2rem, 5vw, 2.75rem); margin-bottom: 14px; letter-spacing: -0.03em; }
-    .contact p { color: var(--muted); margin: 0 0 28px; max-width: 52ch; }
+    .contact p { margin: 0 0 24px; max-width: 52ch; }
+    .contact .section-label { margin-bottom: 4px; }
+    .contact .btn { background: var(--surface); }
+    .contact .btn:hover { background: var(--surface-2); }
+    .contact .btn.primary { background: var(--accent); }
+    .contact .btn.primary:hover { background: var(--accent-hover); }
 
-    footer { border-top: 1px solid var(--border); padding-block: 28px 40px; color: var(--faint); font-size: .8125rem; }
+    footer { margin-top: 72px; padding-block: 24px 40px; color: var(--faint); font-size: 0.875rem; }
     footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-    footer .mono { font-family: var(--mono); }
 
-    @media (max-width: 640px) {
-      .nav ul { gap: 14px; }
-      .nav ul a { font-size: .84375rem; }
-      /* The collapse: heading links and their divider go, leaving the page links alone. */
-      .nav .heading-link, .nav .nav-divider { display: none; }
-      .hero { padding-block: 48px 40px; grid-template-columns: 1fr; gap: 28px; }
-      .portrait { order: -1; width: 120px; aspect-ratio: 1; border-radius: 50%; }
-      .portrait img { object-position: 50% 22%; }
-      .values { grid-template-columns: 1fr; gap: 10px; }
-      .value { display: grid; grid-template-columns: 34px 1fr; column-gap: 14px; padding: 16px; }
-      .value .icon { margin-bottom: 0; grid-row: span 2; }
-      section { padding-block: 44px; }
+    @media (max-width: 900px) {
+      .values { grid-template-columns: repeat(2, 1fr); }
+      .company { grid-template-columns: 1fr; }
+      .company-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; }
+      .company-head h3 small { display: inline; margin-left: 6px; }
     }
 
-    @media (max-width: 360px) {
-      .nav ul { gap: 11px; }
+    @media (max-width: 640px) {
+      .wrap { padding-inline: 20px; }
+      /* The collapse: heading links go, leaving the page links alone. */
+      .nav .heading-link { display: none; }
+      /* The city stands below the words here, never behind them. */
+      .hero { min-height: 0; padding-bottom: 320px; }
+      .hero .wrap { display: block; padding-top: 86px; }
+      .portrait { width: 92px; height: 92px; margin-bottom: 12px; }
+      .lead { font-size: 1.0625rem; margin-top: 12px; }
+      .values { gap: 20px 18px; }
+      .company, .edu { padding: 20px; }
+      section { padding-block: 52px 0; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      .btn, .card, .all-docs svg, .doc-list .doc-title a { transition: none; }
     }
   </style>
 </head>
@@ -362,28 +336,39 @@
   <a class="skip-link" href="#top">Skip to content</a>
   <nav class="nav" aria-label="Primary">
     <div class="wrap">
-      <a class="wordmark" href="#top">csarko<span>.sh</span></a>
+      <a class="logo" href="#top" aria-label="csarko.sh"><img src="logo.svg" width="34" height="34" alt="" /></a>
       <ul>
         <li class="heading-link"><a href="#work" data-collapsible="true">Work</a></li>
         <li class="heading-link"><a href="#education" data-collapsible="true">Education</a></li>
         <li class="heading-link"><a href="#contact" data-collapsible="true">Contact</a></li>
-        <li class="nav-divider" aria-hidden="true"></li>
-        <li><a href="/projects" data-visits-event="nav-projects">Projects</a></li>
-        <li><a href="/research" data-visits-event="nav-research">Research</a></li>
+        <li class="page-link"><a href="/projects" data-visits-event="nav-projects">Projects</a></li>
+        <li class="page-link"><a href="/research" data-visits-event="nav-research">Research</a></li>
       </ul>
     </div>
   </nav>
 
-  <main id="top" class="wrap" tabindex="-1">
+  <main id="top" tabindex="-1">
     <header class="hero">
-      <div class="hero-text">
+      <div class="scene" data-scene aria-hidden="true"></div>
+      <div class="wrap">
+      <figure class="portrait">
+        <!-- generated:portrait -->
+        <picture>
+          <source type="image/avif" srcset="assets/portrait-240.062f7f52.avif 240w, assets/portrait-360.d2e0d4af.avif 360w, assets/portrait-480.62f5881c.avif 480w, assets/portrait-720.46137073.avif 720w" sizes="(max-width: 640px) 92px, 112px" />
+          <source type="image/webp" srcset="assets/portrait-240.9ace0433.webp 240w, assets/portrait-360.b4d9d33a.webp 360w, assets/portrait-480.d9666929.webp 480w, assets/portrait-720.2b1220c9.webp 720w" sizes="(max-width: 640px) 92px, 112px" />
+          <img src="assets/portrait-480.b67c4705.jpg" srcset="assets/portrait-240.9248becb.jpg 240w, assets/portrait-360.af2e4626.jpg 360w, assets/portrait-480.b67c4705.jpg 480w, assets/portrait-720.457a3240.jpg 720w" sizes="(max-width: 640px) 92px, 112px" width="480" height="640" alt="Portrait of Cyrus Sarkosh" fetchpriority="high" />
+        </picture>
+        <!-- /generated:portrait -->
+      </figure>
+      <div data-calm>
       <p class="eyebrow">Senior Software Engineer · New York</p>
       <h1>Cyrus Sarkosh</h1>
-      <p class="lead">
+      </div>
+      <p class="lead" data-calm>
         Engineering lead with 9+ years across distributed systems, product engineering, and AI products, owning them from design through launch.
         I've shipped <strong>production LLM pipelines with evals</strong> and AI agents adopted team-wide; on the side, I explore generative AI for film and games.
       </p>
-      <div class="actions">
+      <div class="actions" data-calm="box">
         <a class="btn primary" href="https://www.linkedin.com/in/csarkosh" target="_blank" rel="noopener" data-visits-event="out-linkedin">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.36V9h3.41v1.56h.05c.47-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"/></svg>
           Connect on LinkedIn
@@ -398,35 +383,23 @@
         </a>
       </div>
       </div>
-      <figure class="portrait">
-        <!-- generated:portrait -->
-        <picture>
-          <source type="image/avif" srcset="assets/portrait-240.062f7f52.avif 240w, assets/portrait-360.d2e0d4af.avif 360w, assets/portrait-480.62f5881c.avif 480w, assets/portrait-720.46137073.avif 720w" sizes="(max-width: 640px) 120px, 230px" />
-          <source type="image/webp" srcset="assets/portrait-240.9ace0433.webp 240w, assets/portrait-360.b4d9d33a.webp 360w, assets/portrait-480.d9666929.webp 480w, assets/portrait-720.2b1220c9.webp 720w" sizes="(max-width: 640px) 120px, 230px" />
-          <img src="assets/portrait-480.b67c4705.jpg" srcset="assets/portrait-240.9248becb.jpg 240w, assets/portrait-360.af2e4626.jpg 360w, assets/portrait-480.b67c4705.jpg 480w, assets/portrait-720.457a3240.jpg 720w" sizes="(max-width: 640px) 120px, 230px" width="480" height="640" alt="Portrait of Cyrus Sarkosh" fetchpriority="high" />
-        </picture>
-        <!-- /generated:portrait -->
-      </figure>
     </header>
 
-    <ul class="values" role="list" style="list-style:none;padding:0">
+    <div class="wrap">
+    <ul class="values" role="list">
       <li class="value">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1Z"/><path d="M4 22v-7"/></svg></div>
         <p class="label">Leading</p>
         <p>Zero-to-one AI products, hands-on from the first prototype to launch, 100x scale, and beyond.</p>
       </li>
       <li class="value">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg></div>
         <p class="label">Working</p>
         <p>AI-first. Claude Code is my IDE.</p>
       </li>
       <li class="value">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 10v4M5 12h4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="18" cy="13" r=".6"/></svg></div>
         <p class="label">Building</p>
         <p><a class="inline-link" href="https://games.csarko.sh/dayhike/" target="_blank" rel="noopener">Day Hike</a>, a realtime co-op survival horror game for the browser.</p>
       </li>
       <li class="value">
-        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg></div>
         <p class="label">Filming</p>
         <p><a class="inline-link" href="https://www.youtube.com/@csarkosh" target="_blank" rel="noopener" data-visits-event="out-youtube">@csarkosh</a>, short horror films made with generative AI.</p>
       </li>
@@ -524,16 +497,17 @@
         <a class="btn" href="https://www.youtube.com/@csarkosh" target="_blank" rel="noopener" data-visits-event="out-youtube">YouTube</a>
       </div>
     </section>
+    </div>
   </main>
 
   <footer>
     <div class="wrap">
       <span>© 2026 Cyrus Sarkosh</span>
-      <span class="mono">csarko.sh</span>
+      <span>csarko.sh</span>
     </div>
   </footer>
   <!-- generated:scene -->
-  <script type="module" src="assets/scene-city.04f62e51.js"></script>
+  <script type="module" src="assets/scene-city.ae9812f0.js"></script>
   <!-- /generated:scene -->
   <!-- generated:analytics -->
   <script defer src="assets/visits.4378bd36.js" data-visits="/v"></script>

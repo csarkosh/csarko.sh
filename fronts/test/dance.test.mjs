@@ -6,7 +6,7 @@ import { BACK, BOX, DANCES, HOME, OUT, bodyAt as standing, homeward, shuffled } 
 
 const STEP = 1 / 120;
 // The logo as it stands to the floor on a wide window, on a phone, and on the narrower of the two pages.
-const LOGOS = [[-3.2, 1.68], [-3, 1.72], [-2.5, 1.68]];
+const LOGOS = [[-3.23, 1.72], [-3.21, 1.34], [-3.06, 1.91], [-2.59, 1.91]];
 const ALL = [...DANCES, ...OUT, ...BACK, HOME];
 const times = (part, step = STEP) => Array.from({ length: Math.ceil(part.length / step) + 1 }, (_, i) => Math.min(i * step, part.length));
 const bodyAt = (part, t, logo = LOGOS[0]) => standing(part, t, logo);

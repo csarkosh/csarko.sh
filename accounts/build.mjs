@@ -5,7 +5,8 @@
  *   node accounts/build.mjs [local|test|live]     without a name, all three
  *
  * The words and the markup are in pages/, the legal texts in legal/, the scripts in pages/client/ and, for
- * titles, in script/. The colours, the fonts and the icons come from the site's own public/ folder, as it is committed.
+ * titles, in script/. The colours, the fonts and the icons come from the site's own public/ folder, as it is committed,
+ * and the landscape behind /signin from look/.
  *
  * The pages are tested with `npm run test:pages`, and by the site-quality skill's `check.py --pages
  * accounts/public/<copy>`.
@@ -15,7 +16,8 @@ import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { siteHead } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { logoSvg, siteHead } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { sceneScript } from '../look/build.mjs';
 import { COPIES, copyOf } from './copies.mjs';
 import { US_ZONES } from './countries.mjs';
 import { boughtPage } from './pages/bought.mjs';
@@ -258,11 +260,14 @@ function loadedBy(files, name) {
 }
 
 // Named by their own bytes, because a browser may keep whatever is in /assets/ for a year.
+const hashed = (name, type, bytes) => (
+  `/assets/${name}.${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.${type}`
+);
+
 async function googleLogos() {
   const logos = await Promise.all(['dark', 'light'].map(async (scheme) => {
     const bytes = await readFile(from(`pages/google/${scheme}.png`));
-    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 8);
-    return [scheme, { address: `/assets/google-${scheme}.${hash}.png`, bytes }];
+    return [scheme, { address: hashed(`google-${scheme}`, 'png', bytes), bytes }];
   }));
   return Object.fromEntries(logos);
 }
@@ -285,10 +290,13 @@ export async function build(copy, base = from('./')) {
   const write = async (file, content) => writeFile(await place(file), content);
   const copyTo = async (source, file) => copyFile(from(source), await place(file));
 
-  const [index, client, logos, texts, titles, marks] = await Promise.all([
-    readFile(from('../public/index.html'), 'utf8'), clientFiles(), googleLogos(), legalTexts(),
-    readFile(from('script/account.js'), 'utf8'), readFile(from('pages/client/mark.js'), 'utf8'),
+  const [index, favicon, client, logos, texts, titles, marks] = await Promise.all([
+    readFile(from('../public/index.html'), 'utf8'), readFile(from('../public/favicon.svg'), 'utf8'), clientFiles(),
+    googleLogos(), legalTexts(), readFile(from('script/account.js'), 'utf8'),
+    readFile(from('pages/client/mark.js'), 'utf8'),
   ]);
+  const cabin = sceneScript('cabin');
+  const scene = hashed('scene-cabin', 'js', cabin);
   const script = accountScript(titles, marks, copy);
   const site = siteHead(index);
   const theme = withGoogle(site.theme, { dark: logos.dark.address, light: logos.light.address });
@@ -296,7 +304,7 @@ export async function build(copy, base = from('./')) {
   const bar = loadedBy(client, 'bar.js');
   const pages = {
     'index.html': homePage({ copy, theme, scripts: loadedBy(client, 'home.js') }),
-    'signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js') }),
+    'signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js'), scene }),
     'finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js') }),
     'bought/index.html': boughtPage({ copy, theme, scripts: loadedBy(client, 'bought.js') }),
     ...Object.fromEntries(TITLES.filter((title) => title.copies.includes(copy.name) && wasSold(title, copy))
@@ -309,11 +317,15 @@ export async function build(copy, base = from('./')) {
 
   await rm(folder, { recursive: true, force: true });
   await mkdir(folder, { recursive: true });
-  // The styles go without their indentation, which only weighs on a page.
-  const flush = (html) => html.replace(/<style>[\s\S]*?<\/style>/g, (css) => css.replace(/\n[ \t]+/g, '\n'));
+  // The styles go without their comments and indentation, which only weigh on a page.
+  const flush = (html) => html.replace(/<style>[\s\S]*?<\/style>/g, (css) => (
+    css.replace(/\/\*[\s\S]*?\*\/\n?/g, '').replace(/\n[ \t]+/g, '\n')
+  ));
   for (const [file, html] of Object.entries(pages)) await write(file, flush(site.fill(html)));
   for (const [name, code] of client) await write(`client/${name}`, code);
   await write('v1/account.js', script);
+  await write(scene.slice(1), cabin);
+  await write('logo.svg', logoSvg(favicon));
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);
   for (const file of site.fontFiles) await copyTo(`../public/assets/${file}`, `assets/${file}`);
   for (const file of ICONS) await copyTo(`../public/${file}`, file);

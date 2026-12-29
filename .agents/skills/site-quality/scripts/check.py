@@ -674,10 +674,10 @@ def performance_checks(page, html, name, public=PUBLIC):
         return
 
     # The hero portrait is the Largest Contentful Paint element.
-    if page.pictures < 1 or not page.imgs:
+    img = next((i for i in page.imgs if "/portrait-" in (i.get("src") or "")), None)
+    if page.pictures < 1 or img is None:
         fail("the hero portrait must be a <picture> — run generate-assets.sh")
         return
-    img = page.imgs[0]
     types = {s.get("type") for s in page.sources}
     check({"image/avif", "image/webp"} <= types, f"portrait offers AVIF and WebP ({sorted(t for t in types if t)})")
     lacking = [a for a in ("srcset", "sizes", "width", "height") if not img.get(a)]
@@ -1362,9 +1362,10 @@ def public_motion_pages(public=PUBLIC):
         # Review Focus 3: a link's ?filter= applies at load without a glide.
         # Watched from its first frame: a 150 ms chip fade would be over by the load event. First,
         # so the page loads cold, as from a link: the chips may be styled before filters.js runs.
+        # The landscape behind the header fades in over its sky, as designed (look/scene.js).
         ("/projects?filter=film opens filtered, with nothing animating", """{ run: async (_, t) => {
           const seen = new Set();
-          const f = await t.open('/projects?filter=film', 1280, (d) => d.getAnimations().forEach((a) => seen.add(`${a.effect.target.className || a.effect.target.tagName} ${a.transitionProperty || 'animation'}`)));
+          const f = await t.open('/projects?filter=film', 1280, (d) => d.getAnimations().filter((a) => !a.effect.target.closest('.scene')).forEach((a) => seen.add(`${a.effect.target.className || a.effect.target.tagName} ${a.transitionProperty || 'animation'}`)));
           const d = f.contentDocument, p = [];
           if (seen.size) p.push(`animated while loading: ${[...seen].join(', ')}`);
           if (!d.getElementById('kind-film').checked) p.push('Film is not checked');

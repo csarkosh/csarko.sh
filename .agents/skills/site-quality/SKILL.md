@@ -61,7 +61,8 @@ Same inputs, same outputs (two builds produce identical hashes).
 | `public/assets/filters.<hash>.js` | `assets/filters.js` | `/projects`' and `/research`'s own script *(2026-10-29)*, in the same block: a link's `?filter=a,b` (the chips' values) checks those chips on load, and each chip change writes the checked ones back into the address bar, keeping other parameters such as `?ref=`. **It also makes the list glide** (Material 3 motion, 2026-10-29): leaving cards fade out where they were, staying cards move to their new places, arriving ones fade in and rise, and the list's height eases, all on the `--md-*` tokens, so under reduced motion the filter is instant; a link's filter applies with no motion at all. The chips still filter through CSS alone; without the script a filter link just opens unfiltered and a click is instant. All (the form's reset) is done by hand, so its glide starts in the click's own task. 4,997 B served (2026-10-30), which takes the list pages to 8,989 B of the 10,000 B script budget. |
 | `public/sitemap.xml` | `docs/published/`, `docs/games/` and `docs/films/` via `build_docs.mjs` | `/`, `/film`, `/games`, `/research` (no `lastmod` on any of the four), then each doc with its own. Each section's URL appears only while it has content. |
 | `public/assets/portrait-{240,360,480,720}.<hash>.{avif,webp,jpg}` | `assets/portrait-source.jpg` | Responsive LCP image. Desktop 2x loads a ~15 KB AVIF instead of a 100 KB JPEG. |
-| `public/assets/<font>.<hash>.woff2` | `assets/fonts/*.woff2` | Inter + JetBrains Mono variable, latin subset. License: `public/licenses/fonts-OFL.txt`. |
+| `public/assets/<font>.<hash>.woff2` | `assets/fonts/*.woff2` | Alegreya Sans 500, 700 and 900, and JetBrains Mono variable, latin subset. License: `public/licenses/fonts-OFL.txt`. |
+| `public/assets/scene-city.<hash>.js`, `public/logo.svg` | `look/` (`node look/build.mjs city`), `assets/favicon.svg` | The landscape behind the header of the home page and of `/projects`, written into their `generated:scene` block as a module script. The other sites' builds take their own place the same way. The logo is the icon with its two colours changed over. |
 | `public/portrait.jpg` | same | Stable URL for JSON-LD `Person.image`. |
 | `public/assets/visits.<hash>.js`, `public/assets/vitals.<hash>.js` | `assets/vendor/visits.min.js`, `assets/vendor/vitals.min.js` (unmodified, provenance line stripped before hashing) | The lib-visits client, only while `site.json` has a `provider`. Both go on every page; see "Analytics (in place)". |
 | `<!-- generated:head -->`, `/* generated:fonts */`, `<!-- generated:portrait -->` blocks in `public/*.html` | the above | `index.html` gets relative paths (the file:// preview works); `404.html` gets root-relative paths (it's served at any depth). |
@@ -96,7 +97,8 @@ portrait is a `<picture>` with AVIF + WebP, `srcset`/`sizes`/`width`/`height`,
 `fetchpriority="high"`, never lazy; 480w AVIF ≤ 25 KB and no variant > 90 KB;
 **no animation on the hero** (it once delayed LCP by ~0.7s); **no third-party
 resources** except origins in `THIRD_PARTY` in `check.py`; scripts must be
-`async`/`defer`; JavaScript ≤ 10 KB (third-party measured with `--live`). Doc
+`async`/`defer`; JavaScript ≤ 10 KB (third-party measured with `--live`), and beside it one
+landscape at most, `scene-*`, ≤ 9,000 B compressed (`BUDGET_SCENE`; AGENTS.md, `look/`). Doc
 pages get a 225 KB HTML budget.
 
 **Motion** — `motion_checks()` serves `public/` on a free localhost port with serve.py's routing and
@@ -114,10 +116,11 @@ load, so what goes wrong later is not seen. What is only written to the console 
 **Accessibility** — the first element in `<body>` is the skip link, and its
 target has `tabindex="-1"`; alt on every image; in-page links resolve; new-tab
 links have `rel="noopener"`. Contrast is enforced by Lighthouse = 100:
-`--faint` `#7d8597` is the dimmest text that clears 4.5:1 — don't darken it.
+`--faint` is the dimmest text that clears 4.5:1 — don't darken it. What stands on a
+landscape is `--text`: no check sees the picture behind a word, so look at it.
 
 **Theme** — the page follows the system color scheme: dark tokens on `:root`,
-light overrides in `@media (prefers-color-scheme: light) { :root { … } }`, with
+light overrides in `@media (prefers-color-scheme: light), print { :root { … } }`, with
 `<meta name="color-scheme" content="dark light">` and a `theme-color` meta per
 scheme. Lighthouse sees one theme per run, and headless Chrome otherwise
 inherits the machine's setting, so `--lighthouse` audits both
@@ -125,8 +128,7 @@ inherits the machine's setting, so `--lighthouse` audits both
 every run: no color literal outside the two token blocks, the light block
 overrides every color token, and `--text`/`--muted`/`--faint`/`--accent` clear
 4.5:1 on `--bg`/`--surface`/`--surface-2` (and `--on-accent` on the accent) in
-each theme. In light mode `--faint` is `#5f677a` and the accent is the deep
-`#0a735f`; the mint `#7dd3c0` fails on white.
+each theme. The values are in AGENTS.md, "Theme tokens".
 
 **Security** (`firebase.json`, source `**`) — `Content-Security-Policy` with
 `default-src 'none'`, `frame-ancestors 'none'`, `base-uri 'none'`,
@@ -144,25 +146,21 @@ prints the exact hash); JSON-LD data blocks are exempt. `style-src` keeps
 and uses only root-relative paths.
 
 **Layout** — at 320, 360, 390, 768 and 1440px: every nav link visible on one
-line, ≥ 8px from the wordmark, no horizontal scroll, no button off-screen, skip
+line, ≥ 8px from the logo, no horizontal scroll, no button off-screen, skip
 link hidden until focused. At ≤ 360px the nav gap tightens to 11px. The same
 checks run on `/film`, `/games`, `/research` and the newest doc.
 
 **One bar, one width, every page** — `.wrap` is `max-width: 1120px` in both
 `public/index.html` and `DOCS_CSS` in `docs_lib.mjs`; change them together or
-the nav jumps width between the home page and a generated page. The bar reads
-`heading links │ page links`: heading links jump inside the current page, sit in
-front and take `--faint`; page links go to another page, sit after the hairline
-`.nav-divider` and take `--muted`. The home page's is
-`Work · Education · Contact │ Apps · Film · Games · Research` (`Research` goes to `/research`); every generated page (a doc, `/research`,
-`/apps`, `/games`, `/film`, and an app's page on apps.csarko.sh, whose links are absolute) has page links only (`Apps · Film · Games · Research`, from `PAGE_LINKS` in
-`docs_lib.mjs`) and no divider, with `aria-current="page"` on the index page you
-are on. Nothing links home by name: the wordmark does that on every page. Heading links are `li.heading-link` whose anchor
-carries `data-collapsible="true"`: at ≤ 640px they and the divider hide, leaving
-the page links alone. **Film is the first page link to collapse** *(Cyrus, 2026-10-15)*: its `li` is
-`.collapse-first` and its anchor carries `data-collapsible="true"`, hidden below 360px on every page,
-where the four page links no longer fit; the heading links still go first, at 640px. Below 360px
-the bar reads `Apps · Games · Research`. That attribute is also what lets the layout check accept a
+the nav jumps width between the home page and a generated page. The bar is 68px high: the logo,
+then heading links, which jump inside the current page and which only the home page has
+(`Work · Education · Contact`), and at the far right the page links (`Projects · Research`, from
+`PAGE_LINKS` in `docs_lib.mjs`), the one you are on lit with `aria-current="page"`. On the home page
+and `/projects` it lies clear over the landscape and scrolls away with it; on the research pages it
+stays at the top. Nothing links home by name: the logo does that on every page. The front pages'
+and the account pages' bar is `BAR_CSS`, the same height and the same lit link. Heading links are
+`li.heading-link` whose anchor carries `data-collapsible="true"`: at ≤ 640px they hide, leaving
+the page links alone. That attribute is also what lets the layout check accept a
 hidden link (every link without it must stay visible at every width), so a new
 nav link needs it only if it is a heading link. Long text is bounded by its own measure, not by the
 shell: `78ch` on role and doc-list copy, `72ch` on a doc's `main`.
@@ -199,7 +197,7 @@ rename one without a reason the dashboard can absorb. Click events are
 |---|---|
 | `out-linkedin`, `out-github`, `out-youtube` (`out-substack` until 2026-11-05) | the home page's hero chips, its Contact buttons, and the Filming tile's `@csarkosh` link (`public/index.html`) |
 | `nav-film`, `nav-games`, `nav-research` | the page links of every nav: the home page's by hand, the generated pages' from `PAGE_LINKS` in `docs_lib.mjs`; the link to the page you are on carries none, since a reload is not a navigation |
-| `nav-home` | the nav's wordmark on every generated page *(2026-11-13)*, on the same rule: the home page's own, which only jumps to its top, carries none |
+| `nav-home` | the nav's logo on every generated page *(2026-11-13)*, on the same rule: the home page's own, which only jumps to its top, carries none |
 | `play-<slug>` | a game card's "Play in your browser" (`gameList`) |
 | `watch-<slug>` | a film card's "Watch on YouTube" (`filmCard`) |
 | `read-<slug>` | derived, not sent: a doc page whose reader's last leave reached the end (`leave.re`) |
@@ -256,7 +254,7 @@ This is the change most likely to regress everything above. In order:
 4. New image? `alt`, `width`, `height`; above the fold, never lazy or animated.
 5. New section? Sequential headings, one h1. New nav item? Decide whether it is
    a heading link (in-page jump: `li.heading-link` plus
-   `data-collapsible="true"`, in front of the divider) or a page link (after it),
+   `data-collapsible="true"`, beside the logo) or a page link (at the right),
    add it to both navs (`public/index.html` and `PAGE_LINKS` in `docs_lib.mjs`)
    if it belongs site-wide, and re-run the layout check.
 6. New color? Make it a token with a value in both the dark and light blocks;

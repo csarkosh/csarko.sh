@@ -16,6 +16,10 @@ import { build } from '../build.mjs';
 const folder = mkdtempSync(path.join(tmpdir(), 'fronts-logo-'));
 const PAGES = { games: '/home', films: '/' };
 const LOGO = '.app-name';
+// What dances in the bar: the logo with whatever hat the day has given it.
+const PICTURE = '.app-name .logo';
+// His own canvas; the landscape has two of its own, inside its header.
+const CANVAS = 'body > canvas';
 // A way out, a dance, a way back and the logo's settling take no longer.
 const ALL = 6.1;
 let local;
@@ -50,7 +54,7 @@ const CLOCK = `{
       asked = [];
       due.forEach((frame) => frame(now));
     }
-    return document.querySelectorAll('canvas').length === 1;
+    return document.querySelectorAll('${CANVAS}').length === 1;
   };
 }`;
 const open = async (which = 'games', options = {}) => {
@@ -58,10 +62,10 @@ const open = async (which = 'games', options = {}) => {
   await tab.wait("document.querySelector('#mark > *') && document.fonts.status === 'loaded'");
   return tab;
 };
-const OUT = "document.querySelectorAll('canvas').length === 1";
+const OUT = `document.querySelectorAll('${CANVAS}').length === 1`;
 const fetched = "performance.getEntriesByType('resource').map(({ name }) => new URL(name)).filter(({ pathname }) => pathname.includes('/dance/')).map(({ pathname }) => pathname.split('/').at(-1)).sort()";
 const inked = `(() => {
-  const canvas = document.querySelector('canvas');
+  const canvas = document.querySelector('${CANVAS}');
   const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
   let sum = 0;
   let last = 0;
@@ -104,12 +108,12 @@ test('a press leads nowhere: he comes out, is drawn, and is gone again, and noth
       assert.equal(await tab.eval(boxes), before, which);
     }
     assert.deepEqual(await tab.eval(`(() => {
-      const { pointerEvents, position } = getComputedStyle(document.querySelector('canvas'));
-      return [pointerEvents, position, document.querySelector('canvas').getAttribute('aria-hidden')];
+      const { pointerEvents, position } = getComputedStyle(document.querySelector('${CANVAS}'));
+      return [pointerEvents, position, document.querySelector('${CANVAS}').getAttribute('aria-hidden')];
     })()`), ['none', 'absolute', 'true']);
     assert.equal(await tab.eval(`play(${ALL - 3.2})`), false, `${which}: he is back in`);
     assert.equal(await tab.eval(boxes), before, which);
-    assert.equal(await tab.eval(`document.querySelector('${LOGO} img').style.length`), 0, 'the logo is as it was');
+    assert.equal(await tab.eval(`document.querySelector('${PICTURE}').style.length`), 0, 'the logo is as it was');
     assert.equal(await tab.eval(place), here);
     assert.equal(await tab.eval(asked), requests, 'he asks for nothing');
     assert.deepEqual(await tab.eval('[localStorage.length, sessionStorage.length, document.cookie]'), [0, 0, '']);
@@ -177,7 +181,7 @@ test('with reduced motion he only stands in a pose, another at each press', asyn
   assert.ok(pose);
   await tab.eval('play(1.5)');
   assert.equal(await tab.eval(inked), pose, 'he does not move');
-  assert.equal(await tab.eval(`document.querySelector('${LOGO} img').style.transform`), '', 'nor does the logo');
+  assert.equal(await tab.eval(`document.querySelector('${PICTURE}').style.transform`), '', 'nor does the logo');
   await tab.click(LOGO);
   assert.equal(await tab.eval('play(1.5)'), true, 'two seconds from the last press');
   assert.notEqual(await tab.eval(inked), pose);
@@ -195,26 +199,27 @@ test('asked for less motion while he dances, he is gone at once', async () => {
   assert.equal(await tab.eval('play(2)'), true);
   await tab.eval("window.calm.matches = true; window.calm.dispatchEvent(new Event('change'))");
   assert.equal(await tab.eval(OUT), false);
-  assert.equal(await tab.eval(`document.querySelector('${LOGO} img').style.length`), 0);
+  assert.equal(await tab.eval(`document.querySelector('${PICTURE}').style.length`), 0);
   await tab.close();
 });
 
 test('he crosses neither the links of the bar nor the word, and is not printed', async () => {
-  // What of the canvas is drawn on inside the text of the bar's links, or the heading's word where he is beside it.
+  // What of the canvas is drawn on inside the text of the bar's links, or the heading's word.
   const covered = `(() => {
-    const canvas = document.querySelector('canvas');
+    const canvas = document.querySelector('${CANVAS}');
     if (!canvas) return 0;
     const from = canvas.getBoundingClientRect();
     const scale = canvas.width / from.width;
     let most = 0;
-    for (const element of [...document.querySelectorAll('.app-bar ul a'), ...(innerWidth > 1000 ? [document.querySelector('h1')] : [])]) {
+    for (const element of [...document.querySelectorAll('.app-bar ul a'), document.querySelector('h1')]) {
       const range = document.createRange();
       range.selectNodeContents(element);
       let { left, top, width, height } = range.getBoundingClientRect();
       if (element.localName === 'h1') {
         // The letters themselves: the line is taller.
         const ctx = document.createElement('canvas').getContext('2d');
-        ctx.font = getComputedStyle(element).font;
+        const { fontWeight, fontSize, fontFamily } = getComputedStyle(element);
+        ctx.font = [fontWeight, fontSize, fontFamily].join(' ');
         const letters = ctx.measureText('H');
         top += height - letters.fontBoundingBoxDescent - letters.actualBoundingBoxAscent;
         height = letters.actualBoundingBoxAscent;
@@ -228,7 +233,7 @@ test('he crosses neither the links of the bar nor the word, and is not printed',
     return most;
   })()`;
   for (const which of Object.keys(PAGES)) {
-    for (const width of [1280, 390, 320]) {
+    for (const width of [1440, 1280, 1024, 900, 700, 390, 320]) {
       const tab = await open(which, { width });
       for (const way of [0, 1, 2]) {
         await tab.eval(chosen(way, way));
@@ -244,6 +249,60 @@ test('he crosses neither the links of the bar nor the word, and is not printed',
     .filter(({ media }) => media?.mediaText === 'print').flatMap(({ cssRules }) => [...cssRules])
     .find(({ selectorText }) => selectorText === 'canvas')?.style.display`), 'none');
   await tab.close();
+});
+
+// Where he stands is where the pose he holds with less motion is drawn, in the page's own pixels.
+const standing = `(() => {
+  const canvas = document.querySelector('${CANVAS}');
+  const { data, width, height } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  const from = canvas.getBoundingClientRect();
+  const scale = canvas.width / from.width;
+  const box = { left: width, top: height, right: 0, bottom: 0 };
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] <= 40) continue;
+    const [x, y] = [(i >> 2) % width, Math.floor((i >> 2) / width)];
+    Object.assign(box, { left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) });
+  }
+  const word = document.createRange();
+  word.selectNodeContents(document.querySelector('h1'));
+  const { right, top, bottom } = word.getBoundingClientRect();
+  return {
+    left: from.left + box.left / scale, top: from.top + box.top / scale, right: from.left + box.right / scale,
+    bottom: from.top + box.bottom / scale, word: { right, top, bottom },
+    page: document.documentElement.clientWidth,
+    front: Number(getComputedStyle(canvas).zIndex), scene: Number(getComputedStyle(document.querySelector('.scene')).zIndex),
+  };
+})()`;
+
+test('he stands in front of the landscape, beside the heading and inside the page, from 320 to 1440 px', async () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const width of [320, 390, 640, 900, 1024, 1440]) {
+      const at = `${which}, ${width} px`;
+      const tab = await open(which, { width, reducedMotion: true });
+      await tab.eval(chosen());
+      await tab.eval('play(0.1)');
+      const found = await tab.eval(standing);
+      assert.ok(found.front > found.scene, at);
+      assert.ok(found.left > found.word.right && found.right < found.page, `${at}: ${JSON.stringify(found)}`);
+      assert.ok(found.bottom > found.word.top && found.bottom <= found.word.bottom + 5, `${at}: ${JSON.stringify(found)}`);
+      await tab.close();
+    }
+  }
+});
+
+test('the hat of the day ducks with the logo, and he keeps his teal in both themes', async () => {
+  for (const [dark, teal] of [[true, '#7dd3c0'], [false, '#0a735f']]) {
+    // New Year's Eve has a hat, whatever day the test runs.
+    const day = `const Real = Date; window.Date = class extends Real { constructor(...parts) { super(...(parts.length ? parts : [2026, 11, 31, 12])); } };`;
+    const tab = await open('games', { dark, first: `${CLOCK} ${day}` });
+    await tab.wait(`document.querySelector('${PICTURE} .hat') !== null`);
+    await tab.eval(chosen());
+    await tab.eval('play(0.11)');
+    assert.match(await tab.eval(`document.querySelector('${PICTURE}').style.transform`), /scale/);
+    const colour = await tab.eval(`getComputedStyle(document.querySelector('${CANVAS}')).color`);
+    assert.equal(colour, `rgb(${teal.match(/\w\w/g).map((pair) => parseInt(pair, 16)).join(', ')})`, teal);
+    await tab.close();
+  }
 });
 
 test('he dances in a browser that cannot draw a rounded box', async () => {
@@ -276,7 +335,7 @@ test('the page gets no wider, and he stays with the word when it moves', async (
   const tab = await open();
   await tab.eval(chosen());
   await tab.eval('play(2)');
-  const right = "document.querySelector('canvas').getBoundingClientRect().right";
+  const right = `document.querySelector('${CANVAS}').getBoundingClientRect().right`;
   const before = await tab.eval(right);
   await tab.eval("document.querySelector('h1').style.marginLeft = '100px'; play(0.05)");
   assert.equal(await tab.eval(right), before + 100);
@@ -307,7 +366,7 @@ test('if anything goes wrong he is taken away, and the logo works at the next pr
   await tab.eval('play(1.5)');
   await tab.eval('window.kept = CanvasRenderingContext2D.prototype.stroke; CanvasRenderingContext2D.prototype.stroke = () => { throw new Error("no"); }; 1');
   assert.equal(await tab.eval('play(0.1)'), false);
-  assert.equal(await tab.eval(`document.querySelector('${LOGO} img').style.length`), 0);
+  assert.equal(await tab.eval(`document.querySelector('${PICTURE}').style.length`), 0);
   await tab.eval('CanvasRenderingContext2D.prototype.stroke = window.kept; 1');
   await tab.click(LOGO);
   await tab.wait(OUT);

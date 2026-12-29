@@ -19,6 +19,7 @@
  *   assets/visits.*.js, vitals.*.js  the site's hashed lib-visits scripts (public/assets/), so a
  *                                 visit here joins the one on csarko.sh; the beacon goes to this
  *                                 host's /v, a Hosting rewrite (2026-11-01)
+ *   assets/scene-city.*.js        the site's script of the city behind each page's head (look/), copied too
  *   icon.svg                      the Buy Me Tokens icon, for READMEs to embed as an <img>
  *   assets/*.woff2                the site's hashed font files, copied from public/assets/
  *   favicon.*, apple-touch-icon   the site's icons
@@ -196,7 +197,10 @@ async function main() {
   const visitsJs = siteAssets.find((f) => /^visits\.[0-9a-f]{8}\.js$/.test(f));
   const vitalsJs = siteAssets.find((f) => /^vitals\.[0-9a-f]{8}\.js$/.test(f));
   if (!visitsJs || !vitalsJs) fail('public/assets has no hashed visits.js and vitals.js (run generate-assets.sh)');
-  for (const f of [visitsJs, vitalsJs]) copyFileSync(path.join(SITE_PUBLIC, 'assets', f), path.join(OUT, 'assets', f));
+  const cityJs = siteAssets.find((f) => /^scene-city\.[0-9a-f]{8}\.js$/.test(f));
+  if (!cityJs) fail('public/assets has no hashed scene-city.js (run generate-assets.sh)');
+  const scene = `/assets/${cityJs}`;
+  for (const f of [visitsJs, vitalsJs, cityJs]) copyFileSync(path.join(SITE_PUBLIC, 'assets', f), path.join(OUT, 'assets', f));
   const analytics = `  <script defer src="/assets/${visitsJs}" data-visits="/v"></script>\n  <script defer src="/assets/${vitalsJs}"></script>\n`;
   for (const icon of ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png']) {
     copyFileSync(path.join(SITE_PUBLIC, icon), path.join(OUT, icon));
@@ -208,7 +212,7 @@ async function main() {
   if (failed) throw failed.reason;
   const pictures = made.map((r) => r.value);
   doors.forEach((door, i) => {
-    const html = fill(doorPage({ door, prices: prices.get(door.door), picture: pictures[i], theme, analytics }));
+    const html = fill(doorPage({ door, prices: prices.get(door.door), picture: pictures[i], theme, analytics, scene }));
     const dir = door.door === 'all' ? OUT : path.join(OUT, door.door);
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, 'index.html'), html);
@@ -217,7 +221,7 @@ async function main() {
 
   const thanks = Object.fromEntries(doors.map((d) => [d.door, { back: d.back, thanks: d.thanks }]));
   mkdirSync(path.join(OUT, 'thanks'), { recursive: true });
-  writeFileSync(path.join(OUT, 'thanks', 'index.html'), fill(thanksPage({ theme, doors: thanks, analytics })));
+  writeFileSync(path.join(OUT, 'thanks', 'index.html'), fill(thanksPage({ theme, doors: thanks, analytics, scene })));
 
   writeFileSync(path.join(OUT, 'app.js'), app);
   copyFileSync(path.join(DONATE, 'view.mjs'), path.join(OUT, 'view.js'));

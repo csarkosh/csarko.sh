@@ -11,7 +11,7 @@ the data shapes: [`CONTRACT.md`](./CONTRACT.md); the API that serves them: [`api
 
 Everything under `admin/` is a csarko.sh page, held to the site's bar except SEO and
 indexing: the site's theme tokens (both blocks, copied from `public/index.html` at build
-time, exactly as `docs_lib.mjs`'s `themeBlocks()` copies them for a doc page), Inter and
+time, exactly as `docs_lib.mjs`'s `themeBlocks()` copies them for a doc page), Alegreya Sans and
 JetBrains Mono self-hosted from the same hashed files, the 1120px `.wrap` and the nav bar,
 dark and light by the system setting with no toggle, a layout that holds from 320px to
 1440px, every colour a token (or a `color-mix()` of tokens) with 4.5:1 text contrast in
@@ -55,8 +55,8 @@ there is no sitemap, JSON-LD, Open Graph card or canonical.
 | File | Block | From |
 |---|---|---|
 | `public/theme.css` | `/* generated:theme */` | the `:root { … }` and `@media (prefers-color-scheme: light) { :root { … } }` token blocks of `public/index.html` |
-| `public/theme.css` | `/* generated:fonts */` | the `@font-face` rules of `public/index.html` (Inter, JetBrains Mono, and their metric-matched fallbacks), with root-relative URLs |
-| `public/index.html`, `public/csarko.sh/index.html` | `<!-- generated:head -->` | the Inter preload with the current hash |
+| `public/theme.css` | `/* generated:fonts */` | the `@font-face` rules of `public/index.html` (Alegreya Sans, JetBrains Mono, and their metric-matched fallbacks), with root-relative URLs |
+| `public/index.html`, `public/csarko.sh/index.html` | `<!-- generated:head -->` | the Alegreya Sans preloads with the current hashes |
 | same | `<!-- generated:nav -->` | one link per app in `apps.json`, `aria-current="page"` on the page's own |
 | `public/assets/*.woff2`, `favicon.*` | | copied; stale font files are removed |
 | `public/auth.js` | `// generated:vendor` | the hashed path of the vendor bundle, which `auth.js` imports lazily |

@@ -93,7 +93,7 @@ function faults() {
       if (cut) found.push(`cut off: ${name(element)}`);
     }
     // A link inside a sentence is as high as its line. A box, a switch or a choice is pressed by its label too.
-    if (element.matches('footer a, .app-name, a.btn, button, input, select')) {
+    if (element.matches('footer a, .app-name, .app-bar a, a.btn, button, input, select')) {
       const ticked = element.matches('[type="checkbox"], [type="radio"]');
       const pressed = ticked ? element.closest('label') ?? element : element;
       const { height } = pressed.getBoundingClientRect();
@@ -273,3 +273,161 @@ test('an unticked box is empty with a line round it, 3:1 against the page, in bo
       assert.notEqual((await box()).fill, off.fill, theme);
     }
   });
+
+// Sizes of the screens that the landscape of /signin is looked at on.
+const SCREENS = [[320, 700], [390, 844], [768, 1024], [1280, 720], [1440, 900]];
+
+/** /signin with its picture drawn for the day `date`, and nothing in it moving. */
+async function landscape(date, options) {
+  const tab = await open('/signin', {
+    reducedMotion: true,
+    first: `document.addEventListener('readystatechange', () => {
+      document.querySelector('[data-scene]')?.setAttribute('data-date', '${date}');
+    });`,
+    ...options,
+  });
+  await tab.wait("document.querySelector('.scene.on canvas') && document.querySelector('#ready').checkVisibility()");
+  return tab;
+}
+
+test('/signin: the landscape is behind the bar, the form in a column at its left, or above it on a phone', async () => {
+  for (const [width, height] of SCREENS) {
+    const tab = await landscape('2026-12-29', { width, height });
+    const at = `${width} x ${height}`;
+    const places = await tab.eval(`(() => {
+      const box = (selector) => document.querySelector(selector).getBoundingClientRect().toJSON();
+      return {
+        scene: box('.scene'), bar: box('.app-bar'), form: box('[data-calm="box"]'), footer: box('footer'),
+        hats: document.querySelectorAll('.app-bar .hat').length,
+        wide: document.documentElement.scrollWidth,
+      };
+    })()`);
+    const { scene, bar, form, footer } = places;
+    assert.equal(places.wide, width, at);
+    assert.deepEqual([scene.top, scene.left, scene.width, bar.height], [0, 0, width, 68], at);
+    // The landscape is behind the bar, not over it.
+    assert.ok(await tab.eval(`(() => {
+      const logo = document.querySelector('.app-name');
+      const { x, y } = logo.getBoundingClientRect();
+      return logo.contains(document.elementFromPoint(x + 22, y + 22));
+    })()`), at);
+    if (width <= 640) {
+      assert.equal(form.width, width - 40, at);
+      // The houses and the trees have the room under the words to themselves.
+      assert.ok(scene.bottom - form.bottom >= 330, `${at}: ${scene.bottom - form.bottom}`);
+    } else {
+      assert.equal(form.width, 400, at);
+      assert.ok(scene.height >= 620 && footer.top >= scene.bottom, `${at}: ${scene.height}`);
+    }
+    await tab.close();
+  }
+});
+
+test('/signin: the page is as tall before its script shows the form as after, so nothing jumps', async () => {
+  const jumps = [];
+  for (const [width, height] of [...SCREENS, [360, 640], [641, 600], [1280, 600]]) {
+    const [plain, ready] = [await still('/signin', { width, height }), await landscape('2026-12-29', { width, height })];
+    const tall = (tab) => tab.eval("Math.round(document.querySelector('.scene').getBoundingClientRect().height)");
+    const [before, after] = [await tall(plain), await tall(ready)];
+    if (before !== after) jumps.push({ width, height, before, after });
+    await plain.close();
+    await ready.close();
+  }
+  assert.deepEqual(jumps, []);
+});
+
+test('/signin: if its script never comes, that is said where the form would stand', async () => {
+  for (const [width, left, right] of [[320, 20, 300], [390, 20, 370], [1280, 104, 504]]) {
+    const tab = await still('/signin', { width, height: 700 });
+    const [stuck, form] = await tab.eval(`['#stuck', '[data-calm="box"]']
+      .map((selector) => document.querySelector(selector).getBoundingClientRect().toJSON())`);
+    assert.deepEqual([stuck.top, stuck.left], [form.top, left], `${width}`);
+    assert.ok(stuck.right <= right, `${width}: ${stuck.right}`);
+    await tab.close();
+  }
+});
+
+// Runs in the page: puts /signin into one of the states that its script has, with all that it can say there.
+function state(name) {
+  const at = (id) => document.getElementById(id);
+  for (const id of ['ways', 'email-way', 'no-google']) at(id).hidden = name !== 'ways';
+  at('code-block').hidden = name !== 'code';
+  at('elsewhere').hidden = name !== 'elsewhere';
+  at('here').hidden = false;
+  // The longest sentence of each place.
+  for (const place of document.querySelectorAll('main .say')) {
+    const said = [...place.children].sort((a, b) => b.textContent.length - a.textContent.length);
+    said.forEach((each, i) => { each.hidden = i > 0; });
+  }
+}
+
+// Runs in the page: each run of words with the worst contrast of its colour against what is behind it: the ground
+// of an element that has one, or else the picture, of which the worst hundredth of the pixels is passed over, which
+// is a star or the like.
+function contrasts() {
+  const light = ([r, g, b]) => [r, g, b].map((v) => v / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const picture = document.querySelector('.scene canvas');
+  const origin = picture.getBoundingClientRect();
+  const ratio = picture.width / origin.width;
+  const context = picture.getContext('2d');
+  const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+  const found = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const element = node.parentElement;
+    if (!node.textContent.trim() || element.localName === 'option'
+      || !element.checkVisibility({ visibilityProperty: true })) continue;
+    const numbers = (colour) => colour.match(/[\d.]+/g).map(Number);
+    const ink = light(numbers(getComputedStyle(element).color).slice(0, 3));
+    const ratioTo = (behind) => {
+      const [a, b] = [ink, light(behind)].sort();
+      return (b + 0.05) / (a + 0.05);
+    };
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    let holder = element;
+    // A colour with no alpha of its own has three numbers.
+    const solid = (each) => (numbers(getComputedStyle(each).backgroundColor)[3] ?? 1) === 1;
+    while (holder.localName !== 'main' && !solid(holder)) holder = holder.parentElement;
+    const against = holder.localName !== 'main'
+      ? [ratioTo(numbers(getComputedStyle(holder).backgroundColor))]
+      : [...range.getClientRects()].flatMap((rect) => {
+        const { data } = context.getImageData((rect.x - origin.x) * ratio, (rect.y - origin.y) * ratio,
+          rect.width * ratio, rect.height * ratio);
+        return Array.from({ length: data.length / 4 }, (_, i) => ratioTo(data.slice(i * 4, i * 4 + 3)));
+      }).sort((a, b) => a - b);
+    found.push({
+      words: node.textContent.trim().slice(0, 30),
+      contrast: Math.round(against[Math.floor(against.length / 100)] * 100) / 100,
+      at: Math.round(range.getBoundingClientRect().bottom),
+    });
+  }
+  return found;
+}
+
+// A day of each sky of look/draw.js.
+const DAYS = ['2026-12-29', '2026-04-15', '2026-07-15', '2026-10-10', '2026-10-31', '2026-06-21', '2026-01-20'];
+
+test('/signin: every word is 4.5:1 against what it stands on, in both themes and on each sky', async () => {
+  const faint = [];
+  for (const [width, height] of SCREENS) {
+    for (const date of DAYS) {
+      for (const dark of [true, false]) {
+        const tab = await landscape(date, { width, height, dark });
+        for (const name of ['as it is', 'ways', 'code', 'elsewhere']) {
+          if (name !== 'as it is') {
+            await tab.eval(`(${state})('${name}')`);
+            // The picture is drawn again once the page has its new height.
+            await tab.eval('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+          }
+          const words = await tab.eval(`(${contrasts})()`);
+          faint.push(...words.filter((each) => each.contrast < 4.5)
+            .map((each) => ({ ...each, screen: `${width}x${height}`, name, date, dark })));
+        }
+        await tab.close();
+      }
+    }
+  }
+  assert.deepEqual(faint, []);
+});

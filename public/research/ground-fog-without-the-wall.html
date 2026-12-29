@@ -235,10 +235,6 @@
     .nav ul a { display: block; padding: 4px 12px; border-radius: 999px; color: var(--muted); font-size: .875rem; font-weight: 500; transition: color var(--md-duration-short3) var(--md-easing-standard); }
     .nav ul a:hover { color: var(--text); }
     .nav ul a[aria-current="page"] { background: var(--text); color: var(--bg); }
-    /* Same bar as the home page: heading links (dimmer, in front), a divider, then page links.
-       Docs pages carry only page links, so these two rules are here to keep the copies in step. */
-    .nav .heading-link a { color: var(--faint); }
-    .nav .nav-divider { width: 1px; height: 16px; background: var(--border-strong); }
 
     /* The trail sits under the nav and scrolls away with the page: only the nav is sticky, so
        scroll-padding-top above stays the nav's own height. Its .wrap is the site's, so the first
@@ -254,7 +250,7 @@
     .crumbs li:last-child { flex: 0 1 auto; }
     .crumbs [aria-current] { min-width: 0; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    .eyebrow { font-size: .75rem; font-weight: 700; color: var(--accent); margin: 0 0 20px; }
+    .eyebrow { font-size: .9375rem; font-weight: 700; color: var(--accent); margin: 0 0 8px; }
     .section-label { font-size: .75rem; font-weight: 700; color: var(--faint); margin: 0 0 8px; }
     .doc-header { padding-bottom: 36px; }
     h1 { font-size: clamp(2.2rem, 5.5vw, 3.4rem); line-height: 1.02; letter-spacing: -0.02em; font-weight: 900; margin: 0 0 24px; text-wrap: balance; overflow-wrap: anywhere; }

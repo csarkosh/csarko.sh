@@ -76,7 +76,7 @@ export function ago(when, now = Date.now()) {
 
 /**
  * The change from `prev` to `value`: +12% when prev is large enough for a share to mean
- * something, otherwise the absolute change (+3, −1). Up takes the accent and down the
+ * something, otherwise the absolute change (+3, −1). Up takes --good and down the
  * warning, unless `good` is "down" (position, errors). Arrow plus text plus aria-label,
  * so the direction is never colour alone.
  */

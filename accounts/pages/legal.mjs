@@ -25,13 +25,13 @@ const DAY = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: 'UTC
 
 const CSS = `
     main > .fine { margin-bottom: 20px; }
-    main h2 { margin: 48px 0 12px; font-size: 1.35rem; line-height: 1.25; letter-spacing: -0.02em; }
-    main h3 { margin: 32px 0 8px; font-size: 1.05rem; line-height: 1.4; font-weight: 600; }
+    main h2 { margin: 48px 0 12px; font-size: 1.45rem; line-height: 1.2; }
+    main h3 { margin: 32px 0 8px; font-size: 1.15rem; line-height: 1.3; }
     main :is(h2, h3) { scroll-margin-top: 20px; text-wrap: balance; }
     main :is(ul, ol) { margin: 0 0 16px; padding-left: 22px; }
     main li { margin: 0 0 10px; color: var(--prose); text-wrap: pretty; overflow-wrap: anywhere; }
     main li::marker { color: var(--muted); }
-    strong { font-weight: 600; color: var(--text); }
+    strong { font-weight: 700; color: var(--text); }
     main code { font-family: var(--mono); font-size: .9em; color: var(--text); white-space: nowrap; }
     /* The arrow stands in room of its own behind the link, or a line could break before it. */
     main a.external { padding-right: .8em; }
@@ -40,7 +40,7 @@ const CSS = `
     .contents { margin: 24px 0 0; border: 1px solid var(--border-strong); border-radius: var(--radius);
       background: var(--surface); }
     .contents summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px;
-      padding: 0 16px; border-radius: inherit; font-weight: 600; cursor: pointer; }
+      padding: 0 16px; border-radius: inherit; font-weight: 700; cursor: pointer; }
     .contents summary::-webkit-details-marker { display: none; }
     .contents summary::after { content: ""; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--muted);
       border-width: 0 2px 2px 0; transform: rotate(45deg);
@@ -52,9 +52,10 @@ const CSS = `
     .contents a { display: flex; align-items: center; min-height: 44px; }
     .scroll { margin: 0 0 16px; border: 1px solid var(--border-strong); border-radius: var(--radius);
       background: var(--surface); overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.5; }
+    table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.5;
+      font-variant-numeric: lining-nums tabular-nums; }
     th, td { padding: 12px 14px; text-align: left; vertical-align: top; color: var(--prose); }
-    th { font-size: 14px; font-weight: 600; color: var(--text); }
+    th { font-size: .875rem; font-weight: 700; color: var(--text); }
     td { border-top: 1px solid var(--border); }
     blockquote { margin: 0; padding: 20px 20px 4px; border: 1px solid var(--border-strong);
       border-radius: var(--radius); background: var(--surface); }
@@ -66,7 +67,7 @@ const CSS = `
       tr { padding: 12px 14px; }
       td { padding: 0; border: 0; }
       td + td { margin-top: 6px; }
-      td:first-child { color: var(--text); font-weight: 600; }
+      td:first-child { color: var(--text); font-weight: 700; }
     }`;
 
 /** The day a text came into force, as it is written, or "draft". */

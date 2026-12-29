@@ -217,7 +217,7 @@ const REFUNDED = view('refunded', 'Purchase cancelled', `<p>We received this on 
 
 const PURCHASE_CSS = `
     .purchase + .purchase { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
-    .purchase h3 { font-size: 1rem; font-weight: 600; margin: 0 0 4px; }
+    .purchase h3 { font-size: 1.05rem; font-weight: 800; margin: 0 0 4px; }
     .purchase h3:focus-visible { outline: none; }
     .purchase p { margin-bottom: 8px; }
     .purchase [data-part="open"] { margin: 12px 0; }

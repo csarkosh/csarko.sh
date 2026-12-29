@@ -1,11 +1,11 @@
 /**
- * shell.mjs: what every page of the account site wears: the site's head, colours and type, the name
- * csarko.sh in the bar, the legal links at the foot and the look of the controls; and the words that more
+ * shell.mjs: what every page of the account site wears: the site's head, colours and type, the bar with
+ * the site's logo, the legal links at the foot and the look of the controls; and the words that more
  * than one page says. All words stand in the pages, hidden until they hold: a script picks among them and
  * writes none of its own.
  */
 
-import { standaloneShell } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { BAR_CSS, standaloneShell } from '../../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { allCountries } from '../countries.mjs';
 import { isOnSale } from '../titles.mjs';
 
@@ -119,7 +119,7 @@ export const CODE_BLOCK_ALONE = codeBlock(CODE_SENT);
 /** The look of the fields that a code needs, for the pages that have them. */
 export const CODE_CSS = `
     #code, input[type="email"] { width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 1px solid var(--faint);
-      border-radius: 10px; background: none; font-size: 16px; }
+      border-radius: 12px; background: var(--surface); font-size: 1rem; }
     #code-address { overflow-wrap: anywhere; }`;
 
 export const GOOGLE_BUTTON = '<button class="google" id="google" type="button"><span class="google-logo"></span>'
@@ -155,17 +155,17 @@ export function withGoogle(theme, logos) {
 }
 
 // What every page wears.
-const CSS = `
+const CSS = `${BAR_CSS}
     [hidden] { display: none !important; }
     /* The footer stays at the bottom, so that it does not jump when a script shows a state. */
     body { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); min-height: 100vh; min-height: 100svh; }
-    .wrap { width: 100%; max-width: 560px; }
-    .app-bar { border-bottom: 1px solid var(--border); }
-    .app-bar .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
-    .app-name { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--mono); font-weight: 500;
-      font-size: 15px; letter-spacing: -0.01em; }
+    /* The bar is as wide as on the other sites, the column of a page is not. */
+    main.wrap, footer .wrap { width: 100%; max-width: 560px; }
+    /* As large as a finger needs, with the logo still at the edge of the column. */
+    .app-name { display: inline-grid; flex: none; place-items: center; width: 44px; height: 44px; margin-inline: -5px;
+      border-radius: 9px; }
     /* Always there, or the bar would move: hidden until client/bar.js finds somebody signed in. */
-    .me { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; color: var(--text);
+    .me { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -8px 0 auto; color: var(--text);
       visibility: hidden; opacity: 0; transition: opacity var(--md-duration-short4) var(--md-easing-standard),
       visibility var(--md-duration-short4) var(--md-easing-standard); }
     .me.on { visibility: visible; opacity: 1; }
@@ -184,21 +184,58 @@ const CSS = `
       transition: color var(--md-duration-short3) var(--md-easing-standard); }
     .legal a:hover { color: var(--text); }
 
-    h1 { font-size: clamp(1.9rem, 6vw, 2.4rem); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 20px; }
+    h1 { font-size: clamp(2.1rem, 6vw, 2.7rem); line-height: 1.02; letter-spacing: -0.02em; font-weight: 900;
+      margin: 0 0 20px; }
     h1:focus-visible, h2:focus-visible, .group:focus-visible { outline: none; }
-    h2 { font-size: 1.05rem; line-height: 1.4; letter-spacing: -0.01em; font-weight: 600; margin: 0 0 8px; }
+    h2 { font-size: 1.15rem; line-height: 1.3; font-weight: 800; margin: 0 0 8px; }
     p { margin: 0 0 16px; color: var(--prose); text-wrap: pretty; overflow-wrap: anywhere; }
-    b { font-weight: 600; color: var(--text); }
+    b { font-weight: 700; color: var(--text); }
     .lead { margin: 0 0 24px; font-size: inherit; color: var(--prose); }
-    .fine { font-size: 14px; line-height: 1.6; color: var(--muted); }
+    .fine { font-size: .875rem; line-height: 1.6; color: var(--muted); }
     main :is(p, li, td, label) a { color: var(--accent); text-decoration: underline;
       text-decoration-color: var(--accent-underline); text-underline-offset: 3px;
       transition: text-decoration-color var(--md-duration-short3) var(--md-easing-standard); }
     main :is(p, li, td, label) a:hover { text-decoration-color: var(--accent); }
 
-    @media (max-width: 480px) {
+    @media (max-width: 640px) {
       .wrap { padding-inline: 20px; }
+    }
+    @media (max-width: 480px) {
       main { padding-block: 28px 48px; }
+    }`;
+
+// What a page with a landscape wears besides. The scene is behind all of it, from the top of the bar, and the page's
+// words stand in a column at its left. Only the heading stands on the picture itself: the far hills are light after
+// sunset and reach up behind the rest, which therefore has a ground of its own.
+const SCENE_PAGE_CSS = `
+    .hero { position: relative; align-self: start; margin-top: -68px;
+      min-height: clamp(620px, 100svh - 72px, 860px); }
+    .hero main.wrap { position: relative; z-index: 1; max-width: 1120px; padding-block: 84px 8px; }
+    .hero main > * { max-width: 400px; }
+    .hero h1 { font-size: clamp(2.5rem, 6.1vw, 5rem); line-height: .95; margin-bottom: 20px; }
+    .hero :is(#ready, #loading, #stuck, noscript p) { padding: 20px 24px; border-radius: var(--radius);
+      background: var(--surface); }
+    .hero noscript p { margin: 0; }
+    /* The form's room is kept before its script shows it, or a low window would grow as it comes. */
+    .hero [data-calm="box"]:has(#email-way) { min-height: 29.25rem; }
+    /* It waits unseen for ten seconds and takes no height meanwhile, or the landscape would jump as it goes. It comes
+       where the form would be, so it goes back up over the room kept for that. */
+    .hero #stuck { position: absolute; }
+    .hero [data-calm="box"]:has(#email-way) ~ #stuck { margin-top: -29.25rem; }
+    /* Room at the top only for what is said there. */
+    .hero .first:not(:has([data-say]:not([hidden]))) { margin: 0; }
+    .scened footer { border: 0; }
+    .scened footer .wrap { max-width: 1120px; }
+    /* On a phone the words take the width, and the landscape has room of its own under them. */
+    @media (max-width: 640px) {
+      .hero { min-height: 0; padding-bottom: 330px; }
+      .hero main > * { max-width: none; }
+      .hero main > #stuck { max-width: calc(100% - 40px); }
+      .hero :is(#ready, #loading, #stuck, noscript p) { padding: 16px; }
+      .hero [data-calm="box"] { min-height: 19rem; }
+      .hero [data-calm="box"] ~ #stuck { margin-top: -19rem; }
+      .hero [data-calm="box"]:has(#email-way) { min-height: 30.5rem; }
+      .hero [data-calm="box"]:has(#email-way) ~ #stuck { margin-top: -30.5rem; }
     }`;
 
 // And what a page with states or controls wears besides.
@@ -222,8 +259,8 @@ const CONTROLS = `
     ::view-transition-new(*):only-child { animation-delay: var(--md-duration-short2);
       animation-timing-function: var(--md-easing-emphasized-decelerate); }
     /* Room for one line, so that most of what is said moves nothing. */
-    .say { min-height: 26px; margin: 12px 0 0; }
-    .say p { margin: 0; color: var(--text); font-size: 15px; line-height: 26px; }
+    .say { min-height: 1.625rem; margin: 12px 0 0; }
+    .say p { margin: 0; color: var(--text); font-size: .9375rem; line-height: 1.625rem; }
     .first { min-height: 0; margin: 0 0 20px; }
 
     button, input, select { font: inherit; color: inherit; }
@@ -233,8 +270,8 @@ const CONTROLS = `
     button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent);
       outline-offset: 3px; }
     .btn { display: block; width: 100%; min-height: 48px; margin: 0; padding: 11px 16px; border: 1px solid transparent;
-      border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 600;
-      line-height: 24px; text-align: center;
+      border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 700;
+      line-height: 1.5rem; text-align: center;
       transition: background-color var(--md-duration-short3) var(--md-easing-standard),
         border-color var(--md-duration-short3) var(--md-easing-standard),
         opacity var(--md-duration-short3) var(--md-easing-standard); }
@@ -243,24 +280,24 @@ const CONTROLS = `
     .btn.quiet:hover:not(:disabled) { border-color: var(--text); background: var(--accent-tint); }
     .btn + .btn { margin-top: 10px; }
     .choices .btn { margin: 0; }
-    .text { min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font-size: 15px;
+    .text { min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--text); font-size: .9375rem;
       text-align: left; text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 4px;
       transition: text-decoration-color var(--md-duration-short3) var(--md-easing-standard),
         opacity var(--md-duration-short3) var(--md-easing-standard); }
     .text:hover:not(:disabled) { text-decoration-color: var(--text); }
     .google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 48px;
-      padding: 0 12px; border: 1px solid var(--google-line); border-radius: 10px; background: var(--google-fill);
-      color: var(--google-text); font: 500 14px/20px "Google Sans", Roboto, var(--sans);
+      padding: 0 12px; border: 1px solid var(--google-line); border-radius: 12px; background: var(--google-fill);
+      color: var(--google-text); font: 500 .875rem/1.25rem "Google Sans", Roboto, var(--sans);
       transition: opacity var(--md-duration-short3) var(--md-easing-standard); }
     .google-logo { flex: none; width: 20px; height: 20px; background: var(--google-logo) center / 40px 40px no-repeat; }
 
-    .field { display: block; margin: 0 0 8px; font-weight: 600; }
+    .field { display: block; margin: 0 0 8px; font-weight: 700; }
     .select { position: relative; display: block; }
     .select::after { content: ""; position: absolute; right: 18px; top: 50%; width: 8px; height: 8px;
       border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg);
       pointer-events: none; }
     select, input[readonly] { width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 1px solid var(--faint);
-      border-radius: 10px; background: var(--surface); font-size: 16px; }
+      border-radius: 12px; background: var(--surface); font-size: 1rem; }
     select { appearance: none; -webkit-appearance: none; padding-right: 40px; text-overflow: ellipsis; cursor: pointer;
       }
     option { background: var(--surface); color: var(--text); }
@@ -277,7 +314,7 @@ const CONTROLS = `
     legend { padding: 0; }
     .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
     .choice { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px;
-      border: 1px solid var(--faint); border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--faint); border-radius: 12px; cursor: pointer;
       transition: border-color var(--md-duration-short3) var(--md-easing-standard),
       background-color var(--md-duration-short3) var(--md-easing-standard); }
     .choice:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
@@ -321,7 +358,7 @@ const CONTROLS = `
     @keyframes stuck { to { visibility: visible; } }
 
     @media (max-width: 480px) {
-      .row dt, .row label { flex-basis: 100%; font-size: 14px; }
+      .row dt, .row label { flex-basis: 100%; font-size: .875rem; }
       .row label { margin-bottom: 6px; }
       .pair { flex-basis: 100%; }
     }
@@ -337,11 +374,11 @@ const CONTROLS = `
  * A page. `path` is null for the one that answers a missing address. `scripts` holds the page's own script
  * and then every file that one loads, each as its address. `controls` is false for a page that is only read,
  * `waits` for one that lacks nothing but the circle in its bar without its scripts, and `css` is what this page
- * alone needs.
+ * alone needs. `scene` is the address of the script that draws a landscape behind the page, for a page that has one.
  */
 export function accountPage({
   title, description, path, noindex = false, copy, theme, main, scripts = [], head = '', controls = true,
-  waits = controls, css = '',
+  waits = controls, css = '', scene = null,
 }) {
   const canonical = path === null ? null : `${copy.origin}${path}`;
   const hiddenFromSearch = noindex || copy.name === 'test';
@@ -352,16 +389,24 @@ export function accountPage({
     hiddenFromSearch && '<meta name="robots" content="noindex" />',
     ...loaded.map((file) => `<link rel="modulepreload" href="${file}" />`),
     own && `<script type="module" src="${own}"></script>`,
+    scene && `<script type="module" src="${scene}"></script>`,
     stuck && '<noscript><style>#stuck { display: none; }</style></noscript>',
     head,
   ].filter(Boolean);
+  const column = `  <main id="top" class="wrap" tabindex="-1" data-copy="${copy.name}">
+${main}${stuck ? STUCK : ''}
+  </main>`;
+  const landscape = `  <div class="hero">
+  <div class="scene" data-scene aria-hidden="true"></div>
+${column}
+  </div>`;
   return standaloneShell({
     title: `${title} · csarko.sh`,
     ogTitle: title,
     description,
     canonical,
     extraMeta: lines.map((line) => `  ${line}\n`).join(''),
-    extraCss: CSS + (controls ? CONTROLS : '') + css,
+    extraCss: CSS + (controls ? CONTROLS : '') + css + (scene ? SCENE_PAGE_CSS : ''),
     graph: hiddenFromSearch ? null : [{
       '@type': 'WebPage', '@id': canonical, url: canonical, name: title, description, inLanguage: 'en',
       isPartOf: { '@type': 'WebSite', '@id': `${SITE}#website`, name: 'csarko.sh', url: SITE },
@@ -369,11 +414,12 @@ export function accountPage({
     theme,
     name: 'csarko.sh',
     nameHref: SITE,
-    links: null,
+    logo: '/logo.svg',
+    links: [['Games', copy.games], ['Films', copy.films]],
     barEnd: `<a class="me" id="me" href="/" aria-label="Your account" title="Your account"${current}></a>`,
     footer: FOOTER,
-    main: `  <main id="top" class="wrap" tabindex="-1" data-copy="${copy.name}">
-${main}${stuck ? STUCK : ''}
-  </main>`,
+    main: scene ? landscape : column,
+    bodyClass: scene ? 'scened' : '',
+    sky: Boolean(scene),
   });
 }

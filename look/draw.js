@@ -27,7 +27,8 @@ const SKY = {
 export const RED = '#ff5c4a';
 
 // `box` is [left, top, right, bottom] around the words; what drifts fades behind them.
-export const calm = (box, x, y) => (box && x > box[0] && x < box[2] && y > box[1] && y < box[3] ? 0.1 : 1);
+export const calm = (box, x, y, reach = 0) =>
+  box ? Math.max(0.1, Math.min(1, 1 - (Math.min(x - box[0], box[2] - x, y - box[1], box[3] - y) + reach) / 24)) : 1;
 
 export function poly(s, colour, points) {
   const { ctx } = s;
@@ -131,10 +132,13 @@ export function house(s, x, y, width, height, colour, windows = 2) {
 /** The top of the near ground. */
 export const nearY = (s, x) => s.h * 0.965 - s.h * 0.022 * Math.sin(x / s.w * 4 + 1) - s.h * 0.01 * Math.sin(x / s.w * 11);
 
+/** What trees are measured by: a phone's scene may be far taller than what is seen of it below the words. */
+export const tall = (s) => (s.small ? Math.min(s.h, 600) : s.h);
+
 /** The firs at both edges, in front of everything. */
 export function frontFirs(s) {
   const at = s.small ? [[0.02, 0.3], [0.96, 0.34], [0.86, 0.2]] : [[0.965, 0.52], [0.905, 0.34], [0.995, 0.4], [0.86, 0.22], [0.015, 0.2], [0.05, 0.13]];
-  for (const [x, size] of at) fir(s, s.w * x, nearY(s, s.w * x) + 4, s.h * size, s.obj);
+  for (const [x, size] of at) fir(s, s.w * x, nearY(s, s.w * x) + 4, tall(s) * size, s.obj);
 }
 
 function sky(s, place, box) {
@@ -159,7 +163,12 @@ function sky(s, place, box) {
   }
   if (m.base === 'henge') return;
   // The moon after sunset, the pale sun in the morning.
-  const [x, y, R] = small ? [w * 0.82, place.moonY, 17] : [w * 0.57, h * 0.24, h * 0.034];
+  let [x, y, R] = small ? [w * 0.82, place.moonY, 17] : [w * 0.57, h * 0.24, h * 0.034];
+  // Beside the words, never behind them, or not at all.
+  if (!small && calm(box, x, y, R) < 1) {
+    x = box[2] + R + 26;
+    if (x + R > w) return;
+  }
   ctx.fillStyle = mix(hor, '#ffffff', dark ? 0.72 : 0.55);
   ctx.save();
   ctx.translate(x, y);

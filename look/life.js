@@ -96,7 +96,7 @@ function fireworks({ ctx, w, h, t, id, dark, box }) {
     const out = 1 - (1 - v) ** 3;
     ctx.strokeStyle = dark ? sparks[(k + n) % 3] : ['#c4483f', '#3a5f8f', '#a4761d'][(k + n) % 3];
     ctx.lineWidth = 1.7;
-    ctx.globalAlpha = (1 - v) ** 1.2 * 0.85;
+    ctx.globalAlpha = Math.min(1, v * 6) ** 2 * (1 - v) ** 1.2 * 0.85;
     for (const [count, f] of [[22, 1], [12, 0.55]]) {
       for (let i = 0; i < count; i++) {
         const angle = i / count * 6.283 + n;
@@ -190,13 +190,13 @@ function meteors({ ctx, w, h, t, dark }) {
 }
 
 // Valentine's: paper lanterns in the shape of hearts, rising.
-function lanterns({ ctx, w, h, t, dark, many, flock }) {
+function lanterns({ ctx, w, h, t, dark, many, box, flock }) {
   flock(Math.round(20 * many), (i, p, q, s) => {
     const z = 0.5 + s;
     const x = (w < 760 ? p : 0.38 + p * 0.62) * w + Math.sin(t * 0.35 + i) * 12;
     const y = loop(q * h - t * 9 * z, h * 0.86);
     const k = 4 + z * 5;
-    ctx.globalAlpha = Math.min(1, (h * 0.86 - y) / (h * 0.12)) * Math.max(0, Math.min(1, (y - h * 0.1) / (h * 0.08)));
+    ctx.globalAlpha = Math.min(1, (h * 0.86 - y) / (h * 0.12)) * Math.max(0, Math.min(1, (y - h * 0.1) / (h * 0.08))) * calm(box, x, y, k);
     ctx.fillStyle = dark ? '#ffa9b8' : '#cf5871';
     ctx.beginPath();
     ctx.moveTo(x - k * 0.6, y + k * 1.1);
@@ -228,14 +228,14 @@ export function firEyes({ ctx, t }, trees) {
   }
 }
 
-function bats({ ctx, w, h, t, dark, many, flock }) {
+function bats({ ctx, w, h, t, dark, many, box, flock }) {
   flock(Math.round(9 * many), (i, p, q, s) => {
     const from = w < 760 ? 0 : w * 0.42;
     const x = from + loop(p * w - t * (14 + s * 16), w - from + 80) - 40;
     const y = h * ((w < 760 ? 0.5 : 0.1) + q * (w < 760 ? 0.2 : 0.38)) + Math.sin(t * 0.9 + i) * 14;
     const k = 6 + s * 9;
     const f = Math.sin(t * 7 + i * 2) * k * 0.5;
-    ctx.globalAlpha = Math.min(1, (x - from + 40) / 90);
+    ctx.globalAlpha = Math.min(1, (x - from + 40) / 90) * calm(box, x, y, k * 1.5);
     ctx.fillStyle = dark ? '#0b0f10' : '#2c3a37';
     ctx.beginPath();
     ctx.moveTo(x, y + k * 0.3);

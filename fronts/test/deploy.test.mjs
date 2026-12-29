@@ -37,7 +37,7 @@ test(`an engine checkout without commit ${COMMIT} is refused before anything is 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FRONTS = path.join(folder, 'repo/fronts');
 cpSync(path.join(ROOT, 'fronts'), FRONTS, { recursive: true, filter: (file) => !/fronts\/(public|\.site-tool)$/.test(file) });
-for (const name of ['.agents', 'accounts', 'docs', 'public', 'firebase.json']) symlinkSync(path.join(ROOT, name), path.join(folder, 'repo', name));
+for (const name of ['.agents', 'accounts', 'docs', 'look', 'public', 'firebase.json']) symlinkSync(path.join(ROOT, name), path.join(folder, 'repo', name));
 
 /**
  * Runs deploy.sh with stand-ins that let it through to the end. git hands over a made-up site tool, node is
@@ -99,9 +99,9 @@ test('a channel named live is refused: it would publish the live site and prove 
   assert.deepEqual(run.tool, [], 'the site tool was not run');
 });
 
-test('a deploy of films. proves its page, script, robots.txt and sitemap on both addresses', () => {
+test('a deploy of films. proves its page, scripts, robots.txt and sitemap on both addresses', () => {
   const run = deploy('films', ['films']);
   assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
-  assert.deepEqual(run.asked, ['default', 'films'].flatMap((host) =>
-    ['/', '/front.js', '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js', '/robots.txt', '/sitemap.xml'].map((file) => `https://${host}.example.com${file}`)));
+  assert.deepEqual(run.asked.map((url) => url.replace(/\.[0-9a-f]{8}\.js$/, '.js')), ['default', 'films'].flatMap((host) =>
+    ['/', '/front.js', '/assets/scene-drivein.js', '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js', '/robots.txt', '/sitemap.xml'].map((file) => `https://${host}.example.com${file}`)));
 });

@@ -30,7 +30,7 @@ const WHY = Object.entries(sentences('cancelled', 'late', 'down', 'refused'))
   .map(([why, words]) => `  <p data-say="${why}" hidden>${words}</p>`)
   .join('\n');
 
-export function signinPage({ copy, theme, scripts }) {
+export function signinPage({ copy, theme, scripts, scene }) {
   const sells = TITLES.some((title) => isOnSale(title, copy));
   // A code goes only to who has bought something, so a copy that never sold anything asks for no address.
   const byEmail = TITLES.some((title) => wasSold(title, copy));
@@ -42,9 +42,12 @@ export function signinPage({ copy, theme, scripts }) {
     copy,
     theme,
     scripts,
+    scene,
     css: `${CODE_CSS}
     #email-way { margin-top: 20px; }`,
-    main: `<h1>Sign in</h1>
+    // The words that the landscape keeps quiet around: data-calm.
+    main: `<h1 data-calm>Sign in</h1>
+<div data-calm="box">
 <noscript><p>Signing in needs JavaScript.</p></noscript>
 <p id="loading" hidden>One moment.</p>
 <div id="ready" class="swap" hidden>
@@ -62,6 +65,7 @@ ${says('start-says', {
   })}
 <p class="fine group" id="no-google">No Google account?${sells ? ' Your first purchase makes your account.' : ''} The free parts need
 none.</p>
+</div>
 </div>`,
   });
 }

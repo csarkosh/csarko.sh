@@ -3,6 +3,7 @@
 // sources always produce the same bytes. Tests: ../tests/docs_lib.test.mjs (node --test).
 import { Marked } from './vendor/marked.esm.mjs';
 import { ICON_CSS } from '../../../../donate/icon.mjs';
+import { SCENE_CSS } from '../../../../look/build.mjs';
 
 export const SITE = 'https://csarko.sh';
 // Where the docs are served: /research/<slug> and the /research index, built into public/research/.
@@ -953,56 +954,8 @@ const GITHUB_DEF = '<svg width="0" height="0" aria-hidden="true" hidden><defs><p
 export const WARNING_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>';
 const EXTERNAL_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 
-const DOCS_CSS = `
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; scroll-padding-top: 92px; -webkit-text-size-adjust: 100%; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 1rem; line-height: 1.7; font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased; }
-    a { color: inherit; text-decoration: none; }
-    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-    ::selection { background: var(--accent); color: var(--on-accent); }
-
-    /* One width for the nav, content and footer on every page of the site (see public/index.html). */
-    .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
-
-    .nav { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(140%) blur(12px); -webkit-backdrop-filter: saturate(140%) blur(12px); background: var(--nav-bg); border-bottom: 1px solid var(--border); }
-    .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; }
-    .skip-link { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: .875rem; font-weight: 600; }
-    .skip-link:focus { top: 12px; }
-    main:focus { outline: none; }
-    .logo { display: flex; flex: none; border-radius: 9px; }
-    .logo img { width: 34px; height: 34px; border-radius: 9px; }
-    .nav ul { display: flex; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; }
-    .nav ul a { display: block; padding: 4px 12px; border-radius: 999px; color: var(--muted); font-size: .875rem; font-weight: 500; transition: color var(--md-duration-short3) var(--md-easing-standard); }
-    .nav ul a:hover { color: var(--text); }
-    .nav ul a[aria-current="page"] { background: var(--text); color: var(--bg); }
-    /* Same bar as the home page: heading links (dimmer, in front), a divider, then page links.
-       Docs pages carry only page links, so these two rules are here to keep the copies in step. */
-    .nav .heading-link a { color: var(--faint); }
-    .nav .nav-divider { width: 1px; height: 16px; background: var(--border-strong); }
-
-    /* The trail sits under the nav and scrolls away with the page: only the nav is sticky, so
-       scroll-padding-top above stays the nav's own height. Its .wrap is the site's, so the first
-       crumb starts at the same left edge as the logo at every width. */
-    .crumbs { border-bottom: 1px solid var(--border); }
-    .crumbs ol { display: flex; align-items: center; list-style: none; margin: 0; padding: 11px 0; font-size: .78125rem; line-height: 1.5; }
-    .crumbs li { display: flex; align-items: center; min-width: 0; flex: none; }
-    .crumbs li + li::before { content: "›"; color: var(--faint); margin: 0 8px; flex: none; }
-    .crumbs a { color: var(--muted); transition: color var(--md-duration-short3) var(--md-easing-standard); }
-    .crumbs a:hover { color: var(--text); }
-    /* The page you are on is the one crumb long enough to overflow a phone, so it is the one that
-       shrinks and truncates; the full title stays in the DOM for assistive tech and for search. */
-    .crumbs li:last-child { flex: 0 1 auto; }
-    .crumbs [aria-current] { min-width: 0; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    .eyebrow { font-size: .75rem; font-weight: 700; color: var(--accent); margin: 0 0 20px; }
-    .section-label { font-size: .75rem; font-weight: 700; color: var(--faint); margin: 0 0 8px; }
-    .doc-header { padding-bottom: 36px; }
-    h1 { font-size: clamp(2.2rem, 5.5vw, 3.4rem); line-height: 1.02; letter-spacing: -0.02em; font-weight: 900; margin: 0 0 24px; text-wrap: balance; overflow-wrap: anywhere; }
-    .lead { font-size: clamp(1.05rem, 2.2vw, 1.2rem); color: var(--muted); max-width: 60ch; margin: 0; }
-    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-    .tags li { font-size: .75rem; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; line-height: 1.5; }
-
-    .shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding-block: 72px 96px; }
+// A doc's text and its contents rail: every page has them but the project list, which is close to its HTML budget.
+const PROSE_CSS = `    .shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding-block: 72px 96px; }
     .rail { display: none; }
     /* The reading measure, not the shell, bounds the text: the rail and the article then start at
        the same left edge as the nav's logo, at every width. */
@@ -1049,7 +1002,53 @@ const DOCS_CSS = `
     .author .author-name a { color: var(--text); text-decoration: none; }
     .author .author-links { margin-top: 12px; font-size: .875rem; }
 
-    .docs-index { padding-block: 72px 96px; }
+`;
+const docsCss = (prose) => `
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 92px; -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 1rem; line-height: 1.7; font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    ::selection { background: var(--accent); color: var(--on-accent); }
+
+    /* One width for the nav, content and footer on every page of the site (see public/index.html). */
+    .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
+
+    .nav { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(140%) blur(12px); -webkit-backdrop-filter: saturate(140%) blur(12px); background: var(--nav-bg); border-bottom: 1px solid var(--border); }
+    .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; }
+    .skip-link { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: .875rem; font-weight: 600; }
+    .skip-link:focus { top: 12px; }
+    main:focus { outline: none; }
+    .logo { display: flex; flex: none; border-radius: 9px; }
+    .logo img { width: 34px; height: 34px; border-radius: 9px; }
+    .nav ul { display: flex; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; }
+    .nav ul a { display: block; padding: 4px 12px; border-radius: 999px; color: var(--muted); font-size: .875rem; font-weight: 500; transition: color var(--md-duration-short3) var(--md-easing-standard); }
+    .nav ul a:hover { color: var(--text); }
+    .nav ul a[aria-current="page"] { background: var(--text); color: var(--bg); }
+
+    /* The trail sits under the nav and scrolls away with the page: only the nav is sticky, so
+       scroll-padding-top above stays the nav's own height. Its .wrap is the site's, so the first
+       crumb starts at the same left edge as the logo at every width. */
+    .crumbs { border-bottom: 1px solid var(--border); }
+    .crumbs ol { display: flex; align-items: center; list-style: none; margin: 0; padding: 11px 0; font-size: .78125rem; line-height: 1.5; }
+    .crumbs li { display: flex; align-items: center; min-width: 0; flex: none; }
+    .crumbs li + li::before { content: "›"; color: var(--faint); margin: 0 8px; flex: none; }
+    .crumbs a { color: var(--muted); transition: color var(--md-duration-short3) var(--md-easing-standard); }
+    .crumbs a:hover { color: var(--text); }
+    /* The page you are on is the one crumb long enough to overflow a phone, so it is the one that
+       shrinks and truncates; the full title stays in the DOM for assistive tech and for search. */
+    .crumbs li:last-child { flex: 0 1 auto; }
+    .crumbs [aria-current] { min-width: 0; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .eyebrow { font-size: .9375rem; font-weight: 700; color: var(--accent); margin: 0 0 8px; }
+    .section-label { font-size: .75rem; font-weight: 700; color: var(--faint); margin: 0 0 8px; }
+    .doc-header { padding-bottom: 36px; }
+    h1 { font-size: clamp(2.2rem, 5.5vw, 3.4rem); line-height: 1.02; letter-spacing: -0.02em; font-weight: 900; margin: 0 0 24px; text-wrap: balance; overflow-wrap: anywhere; }
+    .lead { font-size: clamp(1.05rem, 2.2vw, 1.2rem); color: var(--muted); max-width: 60ch; margin: 0; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .tags li { font-size: .75rem; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; line-height: 1.5; }
+
+${prose}    .docs-index { padding-block: 72px 96px; }
 
     /* A .stretch link covers its whole card, so the card is the click target; anything
        else that has to stay clickable is lifted above that overlay. */
@@ -1083,6 +1082,7 @@ const DOCS_CSS = `
       html { scroll-behavior: auto; }
       .nav ul a, .crumbs a, .rail a, .rail .num, .prose a, .author a, .tags a, .doc-list .doc-title a, .card, .card-link svg, .card-source { transition: none; }
     }`;
+const DOCS_CSS = docsCss(PROSE_CSS);
 
 // Only the research index carries the filter's rules (it is the one page with the chips, and
 // the longest doc page sits close to its HTML budget). Chips that are radios (single select, as on
@@ -1115,6 +1115,21 @@ const FILTER_CSS = filterCss('.all-docs', 'cat', 'categories', CATEGORIES.map(ca
 // display:contents there, so its parts can be ordered around the picture, and the markup order
 // stays picture-then-text. A preview with a portrait version (build_assets.py marks its <picture>)
 // shows that beside the text in a 240px frame, and the landscape one under the title on a phone.
+// The city stands behind the head of the page, as a still picture, and the bar lies over it.
+const SKY_CSS = `
+    ${SCENE_CSS}
+    .nav { position: relative; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .nav ul a { color: inherit; }
+    .crumbs { position: relative; z-index: 1; border: 0; }
+    .crumbs a, .crumbs [aria-current] { color: inherit; }
+    .crumbs li + li::before { color: inherit; }
+    .sky { position: relative; margin-top: -110px; padding: 150px 0 250px; }
+    .sky .wrap { position: relative; z-index: 1; }
+    .sky .eyebrow, .sky .lead { color: inherit; }
+    .docs-index { padding-top: 12px; }
+    .docs-index > svg { position: absolute; }
+    @media (max-width: 640px) { .sky { padding: 130px 0 320px; } }`;
+
 export const PROJECTS_CSS = `
     .project-card { flex-direction: row; align-items: flex-start; gap: 24px; }
     .project-media { flex: none; width: 360px; max-width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); line-height: 0; }
@@ -1122,7 +1137,7 @@ export const PROJECTS_CSS = `
     .project-media.film-poster { width: 240px; }
     @media (min-width: 641px) { .project-card:has(.portrait) .project-media { width: 240px; } }
     .project-body { display: flex; flex-direction: column; min-width: 0; }
-    .project-kicker { margin: 0 0 10px; font-size: .71875rem; font-weight: 700; color: var(--accent); }
+    .project-kicker { margin: 0 0 6px; font-size: .8125rem; font-weight: 700; color: var(--accent); }
     .project-title { margin: 0 0 10px; font-size: 1.4rem; line-height: 1.3; letter-spacing: -0.02em; font-weight: 800; }
     .project-desc { max-width: 78ch; }
     .project-desc p { margin: 0 0 12px; }
@@ -1183,7 +1198,8 @@ function compactProjectCss(css) {
 function head({ title, ogTitle, description, canonical, ogType, ogImage = null, extraMeta = '', extraCss = '', graph, theme, compact = false, sky = false }) {
   const card = ogImage ?? { url: OG_IMAGE, width: 1200, height: 630, alt: OG_IMAGE_ALT };
   // For a page that grows with each card: /projects, and one that asks.
-  const small = compact || canonical === `${SITE}/${PROJECTS_DIR}`;
+  const listed = canonical === `${SITE}/${PROJECTS_DIR}`;
+  const small = compact || listed;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1225,7 +1241,7 @@ ${jsonLd(graph, small ? 0 : 2)}
     /* generated:fonts */
     /* /generated:fonts */
 
-    ${small ? compactProjectCss(theme + DOCS_CSS + extraCss) : `${theme}
+    ${small ? compactProjectCss(theme + (listed ? docsCss('') : DOCS_CSS) + extraCss) : `${theme}
 ${DOCS_CSS}${extraCss}`}
   </style>
 </head>`;
@@ -1811,26 +1827,48 @@ export function projectsPage(projects, theme) {
     },
     breadcrumbs(trail),
   ];
-  return `${head({ title: `${PROJECTS_HEADING} · Cyrus Sarkosh`, ogTitle: PROJECTS_TITLE, description: PROJECTS_DESCRIPTION, canonical: url, ogType: 'website', extraCss: filterCss('.project-list', 'kind', 'kind', PROJECT_KINDS.map(([v]) => v)) + PROJECTS_CSS, graph, theme, sky: true })}
+  return `${head({ title: `${PROJECTS_HEADING} · Cyrus Sarkosh`, ogTitle: PROJECTS_TITLE, description: PROJECTS_DESCRIPTION, canonical: url, ogType: 'website', extraCss: filterCss('.project-list', 'kind', 'kind', PROJECT_KINDS.map(([v]) => v)) + PROJECTS_CSS + SKY_CSS, graph, theme, sky: true })}
 <body>
 ${nav(`/${PROJECTS_DIR}`)}
 ${crumbs(trail)}
 
-  <main id="top" class="wrap docs-index" tabindex="-1">
-    <header class="doc-header">
+  <main id="top" tabindex="-1">
+    <header class="sky">
+      <div class="scene" data-scene="still" aria-hidden="true"></div>
+      <div class="wrap" data-calm>
       <p class="eyebrow">${PROJECTS_TITLE}</p>
       <h1>${escapeHtml(PROJECTS_HEADING)}</h1>
       <p class="lead">${escapeHtml(PROJECTS_LEAD)}</p>
+      </div>
     </header>
+    <div class="wrap docs-index">
 ${projectFilters(projects, '    ')}
     ${GITHUB_DEF}
     <ul class="project-list" role="list">
 ${projects.map((project) => projectCard(project, '')).join('\n')}
     </ul>
+    </div>
   </main>
 
 ${FOOTER.replace('  <!-- generated:analytics -->', `${SCENE_SLOT}$&`)}`;
 }
+
+/**
+ * The bar of the pages that carry the logo in it: clear, so that a landscape may stand behind it (the header
+ * under it then starts with `margin-top: -68px`), with the page you are on lit as in the site's own nav.
+ */
+export const BAR_CSS = `
+    .app-bar { position: relative; z-index: 3; }
+    .app-bar .wrap { display: flex; align-items: center; gap: 12px; height: 68px; }
+    .app-bar .logo { display: block; flex: none; width: 34px; height: 34px; }
+    .app-bar .logo img { display: block; width: 34px; height: 34px; border-radius: 9px; }
+    .app-bar ul { display: flex; margin: 0; padding: 0; list-style: none; }
+    /* The link is as tall as a finger needs, what lights up behind its word is smaller. */
+    .app-bar ul a { position: relative; isolation: isolate; display: inline-flex; align-items: center; min-height: 44px; padding: 0 13px; font-size: .9375rem; font-weight: 500; }
+    .app-bar ul a::before { content: ""; position: absolute; inset: 5px 0; z-index: -1; border-radius: 999px; transition: background-color var(--md-duration-short3) var(--md-easing-standard); }
+    .app-bar ul a:hover::before { background: var(--accent-soft); }
+    .app-bar ul a[aria-current] { color: var(--bg); }
+    .app-bar ul a[aria-current]::before { background: var(--text); }`;
 
 /**
  * A standalone page on another host (donate.csarko.sh's doors; apps.csarko.sh's pages wore it
@@ -1844,19 +1882,20 @@ ${FOOTER.replace('  <!-- generated:analytics -->', `${SCENE_SLOT}$&`)}`;
  * What another host may ask for besides, each without any effect unless it is used:
  *   nameHref   where the name in the bar leads, if not to the page's own address
  *   nameAction what the name in the bar does, in words, for one that is a button of the page's script: it leads nowhere
- *   logo       a square picture's address: drawn at 32 px in the place of the name, which it then says
+ *   logo       a square picture's address: drawn at 34 px in the place of the name, which it then says (BAR_CSS)
+ *   sky        true for a page with a landscape at its top (look/): its rules, and the browser's bar in its colour
  *   links      null for a bar without the list; true as a link's fifth value marks the page itself
  *   barEnd     HTML that stands last in the bar
  *   footer     HTML in place of the two lines of the footer
  *   extraMeta, ogImage   as head() takes them
  *   canonical, graph     null for a page without an address of its own, or without data
  */
-export function standaloneShell({ title, ogTitle, description, canonical, ogType = 'website', ogImage = null, extraMeta = '', extraCss = '', graph, theme, name, nameHref = null, nameAction = null, logo = null, links = [], barEnd = '', licence = '', main, footer = null, bodyClass = '', analytics = '', compact = false }) {
+export function standaloneShell({ title, ogTitle, description, canonical, ogType = 'website', ogImage = null, extraMeta = '', extraCss = '', graph, theme, name, nameHref = null, nameAction = null, logo = null, links = [], barEnd = '', licence = '', main, footer = null, bodyClass = '', analytics = '', compact = false, sky = false }) {
   const bar = links?.map(([label, href, external, icon = '', current = false]) =>
     `        <li><a href="${escapeHtml(href)}"${external ? ' class="external" target="_blank" rel="noopener"' : ''}${current ? ' aria-current="page"' : ''}>${icon}${escapeHtml(label)}</a></li>`).join('\n');
   // A button says what it does, so its picture has nothing to add.
-  const shown = logo === null ? escapeHtml(name) : `<img src="${escapeHtml(logo)}" alt="${nameAction === null ? escapeHtml(name) : ''}" width="32" height="32" />`;
-  return `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta, extraCss: `${extraCss}\n    ${ICON_CSS}`, graph, theme, compact })}
+  const shown = logo === null ? escapeHtml(name) : `<span class="logo"><img src="${escapeHtml(logo)}" alt="${nameAction === null ? escapeHtml(name) : ''}" width="34" height="34" /></span>`;
+  return `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta, extraCss: `${sky ? SCENE_CSS : ''}${extraCss}\n    ${ICON_CSS}`, graph, theme, compact, sky })}
 <body${bodyClass ? ` class="${bodyClass}"` : ''}>
   <a class="skip-link" href="#top">Skip to content</a>
   <header class="app-bar">

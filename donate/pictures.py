@@ -35,7 +35,7 @@ WIDTHS = (640, 1280)
 FRAME = (16, 9)
 FORMATS = ("avif", "webp", "jpg")
 # The JPEG's ground: --surface-2 in the dark and the light theme (public/index.html).
-GROUND = {"dark": "#161922", "light": "#eef0f4"}
+GROUND = {"dark": "#2a3c36", "light": "#d0dcd2"}
 
 
 class PictureError(Exception):

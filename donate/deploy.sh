@@ -38,7 +38,8 @@ echo "→ prices   gs://$BUCKET/prices.json"
 # Never --prices: the live object is the only source a deploy may use.
 node donate/build.mjs
 
-# The site's own guards: no email address or phone number, no em-dash, no script but JSON data and the module app.js.
+# The site's own guards: no email address or phone number, no em-dash, no script but JSON data, the module app.js,
+# the city's scene and the visits scripts.
 PAGES=()
 while IFS= read -r page; do PAGES+=("$page"); done < <(find donate/public -name '*.html' | sort)
 [[ ${#PAGES[@]} -gt 0 ]] || die "the build produced no donate pages"
@@ -49,8 +50,8 @@ if grep -nE '\+?1?[ .-]?\(?[0-9]{3}\)?[ .-][0-9]{3}[ .-][0-9]{4}' "${PAGES[@]}";
   die "a donate page contains a phone number; refusing to deploy"
 fi
 if grep -n $'\xe2\x80\x94' "${PAGES[@]}"; then die "a donate page contains an em-dash; refusing to deploy"; fi
-if grep -noE '<script\b[^>]*>?' "${PAGES[@]}" | grep -vE '<script type="application/(ld\+)?json"[^>]*>$|<script type="module" src="/app\.js">$|<script defer src="/assets/(visits|vitals)\.[0-9a-f]{8}\.js"( data-visits="/v")?>$'; then
-  die "a donate page carries a script other than a JSON type (application/json, application/ld+json) or src=\"/app.js\"; refusing to deploy"
+if grep -noE '<script\b[^>]*>?' "${PAGES[@]}" | grep -vE '<script type="application/(ld\+)?json"[^>]*>$|<script type="module" src="/app\.js">$|<script type="module" src="/assets/scene-city\.[0-9a-f]{8}\.js">$|<script defer src="/assets/(visits|vitals)\.[0-9a-f]{8}\.js"( data-visits="/v")?>$'; then
+  die "a donate page carries a script other than a JSON type (application/json, application/ld+json), src=\"/app.js\", the city's scene or the visits scripts; refusing to deploy"
 fi
 echo
 
@@ -64,7 +65,7 @@ serves_local() { # serves_local <base url> <path> <local file>
 }
 verify() {
   local url="$1" file rel path i
-  for file in donate/public/index.html donate/public/*/index.html donate/public/icon.svg donate/public/app.js; do
+  for file in donate/public/index.html donate/public/*/index.html donate/public/icon.svg donate/public/app.js donate/public/assets/scene-city.*.js; do
     rel="${file#donate/public/}"
     case "$rel" in
       index.html) path="/" ;;

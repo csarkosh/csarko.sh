@@ -123,17 +123,18 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 let trees = 0;
 
 // What the build reads of the repository, outside accounts/.
-const READ_ONLY = ['.agents', 'donate', 'public'];
+const READ_ONLY = ['.agents', 'donate', 'look', 'public'];
 
 // What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
 const BUILT = [
   '404.html', 'apple-touch-icon.png', 'assets/alegreya-sans-latin-500.#.woff2', 'assets/alegreya-sans-latin-700.#.woff2',
   'assets/alegreya-sans-latin-900.#.woff2', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/jetbrains-mono-latin-var.#.woff2', 'bought/index.html', 'client/back.js', 'client/bar.js', 'client/bought.js',
+  'assets/jetbrains-mono-latin-var.#.woff2', 'assets/scene-cabin.#.js', 'bought/index.html', 'client/back.js', 'client/bar.js', 'client/bought.js',
   'client/buy.js', 'client/call.js',
   'client/code.js', 'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/form.js', 'client/home.js', 'client/mark.js', 'client/near.js', 'client/page.js', 'client/place.js', 'client/purchases.js',
   'client/signin.js', 'client/start.js',
-  'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'privacy/index.html',
+  'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'logo.svg',
+  'privacy/index.html',
   'refunds/index.html', 'signin/index.html', 'terms/index.html', 'v1/account.js',
 ];
 // The page for the first tries on phones, which live does not have.
@@ -144,12 +145,13 @@ const SOLD = ['buy/noisefloor/index.html', 'buy/sample/index.html'];
 const ADDRESSES = [
   '404', 'apple-touch-icon.png', 'assets/alegreya-sans-latin-500.#.woff2', 'assets/alegreya-sans-latin-700.#.woff2',
   'assets/alegreya-sans-latin-900.#.woff2', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/jetbrains-mono-latin-var.#.woff2', 'bought', 'buy/noisefloor',
+  'assets/jetbrains-mono-latin-var.#.woff2', 'assets/scene-cabin.#.js', 'bought', 'buy/noisefloor',
   'buy/sample', 'client/back.js', 'client/bar.js', 'client/bought.js',
   'client/buy.js', 'client/call.js',
   'client/code.js', 'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/form.js', 'client/home.js', 'client/mark.js', 'client/near.js', 'client/page.js', 'client/place.js', 'client/purchases.js',
   'client/signin.js', 'client/start.js',
-  'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'privacy', 'refunds', 'signin', 'terms',
+  'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'logo.svg', 'privacy', 'refunds',
+  'signin', 'terms',
   'try', 'try/try.js', 'v1/account.js',
 ];
 const unhashed = (name) => name.replace(/\.[0-9a-f]{8}\./, '.#.');

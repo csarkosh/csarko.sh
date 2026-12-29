@@ -167,8 +167,6 @@ main:focus{outline:none;}
 .nav ul a{display:block;padding:4px 12px;border-radius:999px;color:var(--muted);font-size:.875rem;font-weight:500;transition:color var(--md-duration-short3) var(--md-easing-standard);}
 .nav ul a:hover{color:var(--text);}
 .nav ul a[aria-current="page"]{background:var(--text);color:var(--bg);}
-.nav .heading-link a{color:var(--faint);}
-.nav .nav-divider{width:1px;height:16px;background:var(--border-strong);}
 .crumbs{border-bottom:1px solid var(--border);}
 .crumbs ol{display:flex;align-items:center;list-style:none;margin:0;padding:11px 0;font-size:.78125rem;line-height:1.5;}
 .crumbs li{display:flex;align-items:center;min-width:0;flex:none;}
@@ -177,55 +175,13 @@ main:focus{outline:none;}
 .crumbs a:hover{color:var(--text);}
 .crumbs li:last-child{flex:0 1 auto;}
 .crumbs [aria-current]{min-width:0;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.eyebrow{font-size:.75rem;font-weight:700;color:var(--accent);margin:0 0 20px;}
+.eyebrow{font-size:.9375rem;font-weight:700;color:var(--accent);margin:0 0 8px;}
 .section-label{font-size:.75rem;font-weight:700;color:var(--faint);margin:0 0 8px;}
 .doc-header{padding-bottom:36px;}
 h1{font-size:clamp(2.2rem,5.5vw,3.4rem);line-height:1.02;letter-spacing:-0.02em;font-weight:900;margin:0 0 24px;text-wrap:balance;overflow-wrap:anywhere;}
 .lead{font-size:clamp(1.05rem,2.2vw,1.2rem);color:var(--muted);max-width:60ch;margin:0;}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;}
 .tags li{font-size:.75rem;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:3px 9px;border-radius:999px;line-height:1.5;}
-.shell{display:grid;grid-template-columns:minmax(0,1fr);gap:64px;padding-block:72px 96px;}
-.rail{display:none;}
-.doc-page main{max-width:72ch;}
-@media (min-width:1060px){
-.shell{grid-template-columns:230px minmax(0,1fr);}
-.shell.no-rail{grid-template-columns:minmax(0,1fr);}
-.rail{display:block;position:sticky;top:116px;align-self:start;max-height:calc(100vh - 148px);overflow-y:auto;}
-}
-.rail ol{list-style:none;margin:16px 0 0;padding:0 0 0 16px;border-left:1px solid var(--border-strong);display:grid;gap:4px;}
-.rail a{display:flex;gap:10px;padding:4px 0;color:var(--muted);font-size:.84375rem;line-height:1.45;transition:color var(--md-duration-short3) var(--md-easing-standard);}
-.rail a:hover{color:var(--text);}
-.rail .num{font-variant-numeric:lining-nums tabular-nums;font-size:.75rem;line-height:1.6;color:var(--faint);flex:none;transition:color var(--md-duration-short3) var(--md-easing-standard);}
-.section-head{border-top:1px solid var(--border);padding-top:48px;margin-top:56px;}
-.prose h2,.prose h3,.prose h4{color:var(--text);text-wrap:balance;}
-.prose h2{font-size:1.75rem;line-height:1.2;letter-spacing:-0.025em;font-weight:800;margin:0 0 24px;}
-.prose h3{font-size:1.2rem;letter-spacing:-0.015em;font-weight:800;margin:36px 0 12px;}
-.prose p,.prose li{color:var(--muted);text-wrap:pretty;overflow-wrap:anywhere;}
-.prose > p:first-child{margin-top:0;}
-.prose strong{color:var(--text);font-weight:600;}
-.prose ul,.prose ol{padding-left:1.25em;}
-.prose li{margin:12px 0;}
-.prose li::marker{color:var(--accent);}
-.prose a:not(.anchor),.author a,.tags a{color:var(--accent);text-decoration:underline;text-decoration-color:var(--accent-underline);text-underline-offset:3px;transition:text-decoration-color var(--md-duration-short3) var(--md-easing-standard);}
-.prose a:not(.anchor):hover,.author a:hover,.tags a:hover{text-decoration-color:var(--accent);}
-a.external::after{content:"↗";font-size:.72em;margin-left:2px;vertical-align:.3em;display:inline-block;}
-.prose code{font-family:var(--mono);font-size:.86em;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere;}
-.scroll{overflow-x:auto;margin:24px 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);}
-.scroll:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
-.prose pre{margin:0;padding:18px 20px;font-family:var(--mono);font-size:.84375rem;line-height:1.6;}
-.prose pre code{background:none;border:0;padding:0;overflow-wrap:normal;}
-.prose table{border-collapse:collapse;width:100%;font-size:.90625rem;font-variant-numeric:lining-nums tabular-nums;}
-.prose th{font-weight:700;font-size:.71875rem;color:var(--faint);background:var(--surface-2);}
-.prose th,.prose td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--border);vertical-align:top;color:var(--muted);}
-.prose tr:last-child td{border-bottom:0;}
-.prose blockquote{margin:28px 0;padding:18px 22px;border:1px solid var(--border);border-radius:var(--radius);background:linear-gradient(135deg,var(--accent-tint),transparent 55%),var(--surface);}
-.prose blockquote p{margin:0;}
-.prose hr{border:0;border-top:1px solid var(--border);margin:48px 0;}
-.author{margin-top:72px;padding:22px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);}
-.author p{margin:0;color:var(--muted);}
-.author .author-name{color:var(--text);font-weight:600;font-size:1.05rem;margin-bottom:4px;}
-.author .author-name a{color:var(--text);text-decoration:none;}
-.author .author-links{margin-top:12px;font-size:.875rem;}
 .docs-index{padding-block:72px 96px;}
 .card{
 position:relative;display:flex;flex-direction:column;
@@ -272,7 +228,7 @@ html{scroll-behavior:auto;}
 .project-media.film-poster{width:240px;}
 @media (min-width:641px){.project-card:has(.portrait) .project-media{width:240px;}}
 .project-body{display:flex;flex-direction:column;min-width:0;}
-.project-kicker{margin:0 0 10px;font-size:.71875rem;font-weight:700;color:var(--accent);}
+.project-kicker{margin:0 0 6px;font-size:.8125rem;font-weight:700;color:var(--accent);}
 .project-title{margin:0 0 10px;font-size:1.4rem;line-height:1.3;letter-spacing:-0.02em;font-weight:800;}
 .project-desc{max-width:78ch;}
 .project-desc p{margin:0 0 12px;}
@@ -302,6 +258,23 @@ html{scroll-behavior:auto;}
 .project-card .tags{order:6;}
 .project-card .card-links{order:7;}
 }
+.scene{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none;background:linear-gradient(var(--sky-1),var(--sky-2) 63%,var(--sky-3) 79%,var(--bg));}
+.scene canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity var(--md-duration-medium2) var(--md-easing-standard);}
+.scene.on canvas{opacity:1;}
+.logo{position:relative;}
+.hat{position:absolute;left:50%;bottom:74%;width:31px;height:24px;transform:translateX(-44%) rotate(8deg);overflow:visible;pointer-events:none;}
+@media print{.scene{display:none;}}
+.nav{position:relative;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;}
+.nav ul a{color:inherit;}
+.crumbs{position:relative;z-index:1;border:0;}
+.crumbs a,.crumbs [aria-current]{color:inherit;}
+.crumbs li + li::before{color:inherit;}
+.sky{position:relative;margin-top:-110px;padding:150px 0 250px;}
+.sky .wrap{position:relative;z-index:1;}
+.sky .eyebrow,.sky .lead{color:inherit;}
+.docs-index{padding-top:12px;}
+.docs-index > svg{position:absolute;}
+@media (max-width:640px){.sky{padding:130px 0 320px;}}
   </style>
 </head>
 <body>
@@ -324,12 +297,16 @@ html{scroll-behavior:auto;}
     </div>
   </nav>
 
-  <main id="top" class="wrap docs-index" tabindex="-1">
-    <header class="doc-header">
+  <main id="top" tabindex="-1">
+    <header class="sky">
+      <div class="scene" data-scene="still" aria-hidden="true"></div>
+      <div class="wrap" data-calm>
       <p class="eyebrow">Projects</p>
       <h1>Games, apps and films, built with AI</h1>
       <p class="lead">What I have built with AI, the work I am proudest of first. Nearly all of it was written with Claude Code, and each card says how AI shaped it.</p>
+      </div>
     </header>
+    <div class="wrap docs-index">
     <form class="filters" aria-label="Filter by kind">
       <button type="reset" class="chip all" data-visits-event="filter-all">All <small>9</small></button>
       <label class="chip"><input type="radio" name="kind" value="apps" id="kind-apps" data-visits-event="filter-apps" />Apps <small>3</small></label>
@@ -597,6 +574,7 @@ took the panel screenshots in its README.</p>
   </div>
 </li>
     </ul>
+    </div>
   </main>
 
   <footer>
@@ -606,7 +584,7 @@ took the panel screenshots in its README.</p>
     </div>
   </footer>
   <!-- generated:scene -->
-  <script type="module" src="/assets/scene-city.04f62e51.js"></script>
+  <script type="module" src="/assets/scene-city.ae9812f0.js"></script>
   <!-- /generated:scene -->
   <!-- generated:analytics -->
   <script defer src="/assets/visits.4378bd36.js" data-visits="/v"></script>

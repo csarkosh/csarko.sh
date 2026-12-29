@@ -7,32 +7,41 @@ const BEAT = 60 / 110;
 const CLOSING = 0.3; // seconds the logo takes to settle once he is in
 const STILL = 2; // seconds of a pose where the visitor wants no motion
 const TRAIL = 0.01;
+// His height in pixels: with less room than the least beside the word, he stands on it.
+const [LEAST, MOST] = [52, 104];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const next = { out: shuffled(OUT), dance: shuffled(DANCES), back: shuffled(BACK) };
 let show = null;
 calm.addEventListener('change', () => { if (calm.matches) show?.end(); });
 
 // Where he dances, in the page's own pixels: on the baseline of the heading as if he were one more letter, or
-// on top of the word where a narrow window has no room beside it.
+// on top of the word where a narrow window has no room beside it. The dances were made for a logo at most some
+// three and a half of his heights away, so beside a long way from the logo he has to be tall.
 function stage(button, ctx) {
   const { scrollX, scrollY } = window;
   const heading = document.querySelector('h1');
   const range = document.createRange();
   range.selectNodeContents(heading);
   const word = range.getBoundingClientRect();
-  const { font, fontSize } = getComputedStyle(heading);
-  ctx.font = font;
+  // Part by part: the computed `font` is empty where the page sets the shape of its numbers.
+  const { fontWeight, fontSize, fontFamily } = getComputedStyle(heading);
+  ctx.font = `${fontWeight} ${fontSize} ${fontFamily}`;
   const letters = ctx.measureText('H');
   const em = parseFloat(fontSize);
   const width = document.documentElement.clientWidth;
-  const sky = button.closest('header').getBoundingClientRect().bottom;
-  let floor = word.bottom - letters.fontBoundingBoxDescent;
-  const size = (room, wide = Infinity) => Math.min(90, (room - 4) / 1.12, wide / (2 * BOX.half));
-  let high = size(floor - sky, width - word.right - 0.1 * em);
-  let x = word.right + 0.1 * em + BOX.half * high;
-  if (high < 56) {
-    floor -= letters.actualBoundingBoxAscent + 2;
-    high = Math.max(56, size(floor - sky));
+  const bar = button.closest('header');
+  const sky = bar.getBoundingClientRect().bottom;
+  const beside = word.right + 0.1 * em;
+  // Beside the links of the bar nothing is over him. Under them his floor is low enough for him to stand.
+  const links = Math.max(0, ...[...bar.querySelectorAll('a')].map((a) => a.getBoundingClientRect().right));
+  const over = beside > links ? 0 : sky;
+  let floor = Math.max(word.bottom - letters.fontBoundingBoxDescent, sky + 1.12 * LEAST + 4);
+  const size = (room, wide = Infinity) => Math.min(MOST, (room - 4) / 1.12, wide / (2 * BOX.half));
+  let high = size(floor - over, width - beside);
+  let x = beside + BOX.half * high;
+  if (high < LEAST) {
+    floor = word.bottom - letters.fontBoundingBoxDescent - letters.actualBoundingBoxAscent - 2;
+    high = Math.max(LEAST, size(floor - sky));
     x = Math.max(BOX.half * high, Math.min(width - BOX.half * high, (word.left + word.right) / 2));
   }
   const box = button.getBoundingClientRect();
@@ -60,7 +69,7 @@ function flat(act, t) {
 function begin(button, choose) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position: absolute; z-index: 5; pointer-events: none; color: var(--accent)';
+  canvas.style.cssText = 'position: absolute; z-index: 5; pointer-events: none; color: var(--dancer)';
   const ctx = canvas.getContext('2d');
   const look = getComputedStyle(canvas);
   const picture = button.firstElementChild;
@@ -114,7 +123,7 @@ function begin(button, choose) {
       ctx.globalCompositeOperation = 'destination-out';
       ctx.beginPath();
       const box = [logo.x - logo.half, logo.y - logo.half, 2 * logo.half, 2 * logo.half];
-      if (ctx.roundRect) ctx.roundRect(...box, 7);
+      if (ctx.roundRect) ctx.roundRect(...box, 9);
       else ctx.rect(...box);
       ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
