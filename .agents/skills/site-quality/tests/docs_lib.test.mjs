@@ -1,7 +1,8 @@
 // Tests for docs_lib.mjs. Run: node --test .agents/skills/site-quality/tests/docs_lib.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectsPage, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks } from '../scripts/docs_lib.mjs';
+import { readFileSync } from 'node:fs';
+import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectsPage, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks, fontPreloads, logoSvg } from '../scripts/docs_lib.mjs';
 import * as docsLib from '../scripts/docs_lib.mjs';
 
 const FILE = 'docs/published/2026-09-14-example.md';
@@ -250,7 +251,7 @@ const INDEX = `<style>
       --md-duration-short3: 150ms;
       --md-duration-medium4: 400ms;
     }
-    @media (prefers-color-scheme: light) {
+    @media (prefers-color-scheme: light), print {
       :root {
         color-scheme: light;
         --bg: #f6f7f9;
@@ -274,7 +275,7 @@ const jsonLd = (html) => JSON.parse(/<script type="application\/ld\+json">([\s\S
 
 test('themeBlocks copies both token blocks and the reduced-motion block verbatim', () => {
   assert.equal(themeBlocks(INDEX),
-    ':root {\n      color-scheme: dark;\n      --bg: #0a0b0e;\n      --md-easing-standard: cubic-bezier(0.2, 0, 0, 1);\n      --md-duration-short3: 150ms;\n      --md-duration-medium4: 400ms;\n    }\n    @media (prefers-color-scheme: light) {\n      :root {\n        color-scheme: light;\n        --bg: #f6f7f9;\n      }\n    }\n    @media (prefers-reduced-motion: reduce) {\n      :root {\n        --md-duration-short3: 0ms;\n        --md-duration-medium4: 0ms;\n      }\n    }');
+    ':root {\n      color-scheme: dark;\n      --bg: #0a0b0e;\n      --md-easing-standard: cubic-bezier(0.2, 0, 0, 1);\n      --md-duration-short3: 150ms;\n      --md-duration-medium4: 400ms;\n    }\n    @media (prefers-color-scheme: light), print {\n      :root {\n        color-scheme: light;\n        --bg: #f6f7f9;\n      }\n    }\n    @media (prefers-reduced-motion: reduce) {\n      :root {\n        --md-duration-short3: 0ms;\n        --md-duration-medium4: 0ms;\n      }\n    }');
   assert.throws(() => themeBlocks('<style></style>'), /theme token blocks not found/);
 });
 
@@ -768,7 +769,7 @@ test('standaloneShell wears none of the site\'s chrome: its own bar, its own foo
   assert.ok(html.includes('<li><a href="https://github.com/o/r" class="external" target="_blank" rel="noopener">GitHub</a></li>'));
   assert.ok(html.includes('<span>x · MIT</span>'));
   assert.ok(html.includes('Made by <a class="maker" href="https://csarko.sh/">Cyrus Sarkosh</a>'));
-  assert.ok(!html.includes('<nav class="nav"') && !html.includes('<a class="wordmark"') && !html.includes('<nav class="crumbs"'), 'no site nav, wordmark or trail in the markup');
+  assert.ok(!html.includes('<nav class="nav"') && !html.includes('<a class="logo"') && !html.includes('<nav class="crumbs"'), 'no site nav, logo or trail in the markup');
   assert.ok(!html.includes('BreadcrumbList'));
   assert.ok(!html.includes('<title>x: a thing · Cyrus Sarkosh</title>'), 'the title is the app\'s alone');
   const tagged = standaloneShell({ title: 'x', ogTitle: 'x', description: 'd', canonical: 'https://donate.csarko.sh/x', graph: [], theme: themeBlocks(INDEX), name: 'x', main: '<main id="top"></main>', analytics: '  <script defer src="/assets/visits.0123abcd.js" data-visits="/v"></script>\n' });
@@ -827,30 +828,52 @@ test('standaloneShell: a page can do without the list, the address of its own an
 
 test('siteHead: the colours, and the fonts written into a page that the shell made', () => {
   const index = INDEX.replace('</style>', `/* generated:fonts */
-    @font-face { font-family: "Inter"; src: url("assets/inter-latin-var.0123abcd.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 400 500; src: url("assets/alegreya-sans-latin-500.0123abcd.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 600 700; src: url("assets/alegreya-sans-latin-700.4567cdef.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 800 900; src: url("assets/alegreya-sans-latin-900.fedc3210.woff2") format("woff2"); }
     @font-face { font-family: "JetBrains Mono"; src: url("assets/jetbrains.89abcdef.woff2") format("woff2"); }
     /* /generated:fonts */</style>`);
   const { theme, fontFiles, fill } = siteHead(index);
   assert.equal(theme, themeBlocks(INDEX));
-  assert.deepEqual(fontFiles, ['inter-latin-var.0123abcd.woff2', 'jetbrains.89abcdef.woff2']);
+  assert.deepEqual(fontFiles, ['alegreya-sans-latin-500.0123abcd.woff2', 'alegreya-sans-latin-700.4567cdef.woff2', 'alegreya-sans-latin-900.fedc3210.woff2', 'jetbrains.89abcdef.woff2']);
   const html = fill(standaloneShell(SHELL));
-  assert.ok(html.includes('<link rel="preload" href="/assets/inter-latin-var.0123abcd.woff2" as="font" type="font/woff2" crossorigin />'));
-  assert.equal(html.split('url("/assets/').length, 3, 'with addresses from the root');
+  for (const file of ['alegreya-sans-latin-500.0123abcd.woff2', 'alegreya-sans-latin-900.fedc3210.woff2']) {
+    assert.ok(html.includes(`<link rel="preload" href="/assets/${file}" as="font" type="font/woff2" crossorigin />`), file);
+  }
+  assert.equal(html.split('rel="preload"').length, 3, 'two files are preloaded');
+  assert.equal(html.split('url("/assets/').length, 5, 'with addresses from the root');
   assert.throws(() => siteHead(INDEX), /generated:fonts/);
   assert.throws(() => fill('<p>no such blocks</p>'), /generated/);
 });
 
 test('siteHead: the fonts and their preload of a page that keeps its files under a path of its own', () => {
   const index = INDEX.replace('</style>', `/* generated:fonts */
-    @font-face { font-family: "Inter"; src: url("assets/inter-latin-var.0123abcd.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 400 500; src: url("assets/alegreya-sans-latin-500.0123abcd.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 600 700; src: url("assets/alegreya-sans-latin-700.4567cdef.woff2") format("woff2"); }
+    @font-face { font-family: "Alegreya Sans"; font-weight: 800 900; src: url("assets/alegreya-sans-latin-900.fedc3210.woff2") format("woff2"); }
     @font-face { font-family: "JetBrains Mono"; src: url("assets/jetbrains.89abcdef.woff2") format("woff2"); }
     /* /generated:fonts */</style>`);
   const { fontFiles, fill } = siteHead(index, { assets: '/home/assets/' });
-  assert.deepEqual(fontFiles, ['inter-latin-var.0123abcd.woff2', 'jetbrains.89abcdef.woff2']);
+  assert.deepEqual(fontFiles, ['alegreya-sans-latin-500.0123abcd.woff2', 'alegreya-sans-latin-700.4567cdef.woff2', 'alegreya-sans-latin-900.fedc3210.woff2', 'jetbrains.89abcdef.woff2']);
   const html = fill(standaloneShell(SHELL));
-  assert.ok(html.includes('<link rel="preload" href="/home/assets/inter-latin-var.0123abcd.woff2" as="font" type="font/woff2" crossorigin />'));
-  assert.equal(html.split('url("/home/assets/').length, 3);
+  for (const file of ['alegreya-sans-latin-500.0123abcd.woff2', 'alegreya-sans-latin-900.fedc3210.woff2']) {
+    assert.ok(html.includes(`<link rel="preload" href="/home/assets/${file}" as="font" type="font/woff2" crossorigin />`), file);
+  }
+  assert.equal(html.split('url("/home/assets/').length, 5);
   assert.ok(!html.includes('"/assets/'), 'no address of the root\'s own assets/');
+});
+
+test('fontPreloads: the text face\'s medium and heaviest cuts, or the build stops; logoSvg swaps the favicon\'s two colours', () => {
+  assert.throws(() => fontPreloads('@font-face { font-family: "Alegreya Sans"; font-weight: 400 500; src: url("a.woff2"); }'), /no Alegreya Sans 800 900/);
+  assert.equal(logoSvg('<rect fill="#000000"/><text fill="#ffffff">cs</text>'), '<rect fill="#ffffff"/><text fill="#000000">cs</text>');
+  assert.throws(() => logoSvg('<rect fill="#000000"/>'), /made of two/);
+});
+
+test('404.html draws the bar\'s logo, as logoSvg makes it from the favicon', () => {
+  const read = (path) => readFileSync(new URL(`../../../../${path}`, import.meta.url), 'utf8');
+  const shapes = (svg) => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')).replace(/>\s+</g, '><').trim();
+  const drawn = /<svg class="logo"[\s\S]*?<\/svg>/.exec(read('public/404.html'))[0];
+  assert.equal(shapes(drawn), shapes(logoSvg(read('.agents/skills/site-quality/assets/favicon.svg'))));
 });
 
 test('an app with an alt gets a preview the asset build fills; one without gets a plain card', () => {
@@ -899,7 +922,7 @@ test('projectsPage: one page for every kind, in the order given, marked current 
   assert.deepEqual(page.mainEntity.itemListElement.map((i) => [i.position, i.item['@type']]), [[1, 'VideoGame'], [2, 'SoftwareApplication'], [3, 'VideoObject']]);
   assert.equal(jsonLd(html).find((n) => n['@type'] === 'BreadcrumbList').itemListElement.at(-1).item, 'https://csarko.sh/projects');
   // A card's copy can link to research; the link is lifted above the card's stretched link.
-  assert.match(html, /\.card \.tags, \.card \.project-desc a\s*\{\s*position: relative;\s*z-index: 1;\s*\}/);
+  assert.match(html, /\.card \.tags,\s*\.card \.project-desc a\s*\{\s*position:\s*relative;\s*z-index:\s*1;\s*\}/);
 });
 
 test('sitemap carries /projects before /research, neither with a lastmod', () => {
@@ -1025,9 +1048,9 @@ test('/projects carries Apps, Film and Games chips with counts, All as a reset, 
   assert.ok(html.includes('<button type="reset" class="chip all" data-visits-event="filter-all">All <small>4</small></button>'));
   for (const [value, label, count] of [['apps', 'Apps', 1], ['film', 'Film', 2], ['games', 'Games', 1]]) {
     assert.ok(html.includes(`<label class="chip"><input type="radio" name="kind" value="${value}" id="kind-${value}" data-visits-event="filter-${value}" />${label} <small>${count}</small></label>`), label);
-    assert.ok(html.includes(`.docs-index:has(#kind-${value}:checked) .project-list > li[data-kind~="${value}"]{display: flex;}`), label);
+    assert.ok(html.includes(`.docs-index:has(#kind-${value}:checked) .project-list > li[data-kind~="${value}"]{display:flex;}`), label);
   }
-  assert.match(html, /\.docs-index:has\(\.filters input:checked\) \.project-list > li\s*\{\s*display: none;\s*\}/);
+  assert.match(html, /\.docs-index:has\(\.filters input:checked\) \.project-list > li\s*\{\s*display:\s*none;\s*\}/);
   assert.ok(html.includes('id="day-hike" data-kind="games"'));
   assert.ok(html.includes('id="lib-visits" data-kind="apps"'));
   assert.ok(html.includes('id="a" data-kind="film"'));
@@ -1054,10 +1077,10 @@ test('a film card sets --focus inline from focus, and no style without it', () =
 
 test('on a phone a film poster is a 16 / 9 crop around its focus point', () => {
   const html = projectsPage([film('hallway')], themeBlocks(INDEX));
-  const phone = html.slice(html.search(/@media \(max-width: 640px\)\s*\{\s*\.project-card/));
-  assert.match(phone, /aspect-ratio: 16 \/ 9/);
-  assert.match(phone, /object-position: center var\(--focus, 50%\)/);
-  assert.match(phone, /object-fit: cover/);
+  const phone = html.slice(html.search(/@media \(max-width:\s*640px\)\s*\{\s*\.project-card/));
+  assert.match(phone, /aspect-ratio:\s*16 \/ 9/);
+  assert.match(phone, /object-position:\s*center var\(--focus,\s*50%\)/);
+  assert.match(phone, /object-fit:\s*cover/);
 });
 
 // ---------------------------------------------------------------- 2026-11-13: the doc page and its project
@@ -1337,16 +1360,16 @@ test('a link to one of the site\'s own hosts opens in the same tab, unmarked; a 
   assert.ok(game('x', [], 'See [the app](https://apps.csarko.sh/ide-arkos) and a [term](#term "Its meaning.").').html.includes('<a class="external" href="https://apps.csarko.sh/ide-arkos" target="_blank" rel="noopener">the app</a> and a <button type="button" class="term" popovertarget="term-1">term</button>'));
 });
 
-test('a doc page names the ways home and a tapped definition; the nav\'s wordmark counts nav-home off the home page', () => {
+test('a doc page names the ways home and a tapped definition; the nav\'s logo counts nav-home off the home page', () => {
   const html = page(longDoc('fog', '2026-10-07', '', 'A [froxel](#term "A frustum-aligned voxel.") holds fog.'));
   assert.ok(html.includes('<li><a href="/" data-visits-event="crumb-home">Home</a></li>'));
   assert.ok(html.includes('<li><a href="/research">Research</a></li>'), 'the Research crumb stays unnamed');
   assert.ok(html.includes('<p class="author-name"><a href="/" data-visits-event="author-home">Cyrus Sarkosh</a></p>'));
   assert.ok(html.includes('<a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh"'));
   assert.ok(html.includes('popovertarget="term-1" data-visits-event="term">froxel</button>'));
-  const wordmark = '<a class="wordmark" href="/" data-visits-event="nav-home">csarko<span>.sh</span></a>';
+  const logo = '<a class="logo" href="/" data-visits-event="nav-home"><img src="/logo.svg" alt="csarko.sh" width="34" height="34" /></a>';
   const lists = [indexPage([doc('a', '2026-01-01')], themeBlocks(INDEX)), projectsPage(projects(), themeBlocks(INDEX))];
-  for (const p of [html, ...lists]) assert.ok(p.includes(wordmark), 'one bar on every generated page');
+  for (const p of [html, ...lists]) assert.ok(p.includes(logo), 'one bar on every generated page');
   for (const p of lists) assert.ok(!p.includes('crumb-home') && !p.includes('author-home'), 'the crumb and author names are a doc page\'s');
 });
 
@@ -1478,7 +1501,7 @@ test('the series line and the feed sentence in What next are muted: their rule o
 test('a phone gets a tighter header and a series line without arrows, and wider screens keep theirs', () => {
   const css = /<style>([\s\S]*?)<\/style>/.exec(page(longDoc('fog', '2026-10-07')))[1];
   const phone = /@media \(max-width: 640px\) \{\n\s+\.doc-page \.shell([\s\S]*?)\n    \}/.exec(css)[0];
-  for (const rule of ['.doc-page .shell { padding-top: 16px; }', '.doc-page h1 { margin-bottom: 10px; font-size: 2rem; }', '.doc-page .doc-header { padding-bottom: 12px; }', '.series-line { gap: 6px; margin-top: 8px; font-size: 13px; }']) assert.ok(phone.includes(rule), rule);
+  for (const rule of ['.doc-page .shell { padding-top: 16px; }', '.doc-page h1 { margin-bottom: 10px; font-size: 2rem; }', '.doc-page .doc-header { padding-bottom: 12px; }', '.series-line { gap: 6px; margin-top: 8px; font-size: .8125rem; }']) assert.ok(phone.includes(rule), rule);
   // The arrows are decoration (aria-hidden); below 440px the series name needs their room.
   assert.ok(css.includes('@media (max-width: 439px) { .series-line a span { display: none; } }'));
   assert.ok(!/\.series-line[^{}]*\{[^}]*flex-wrap/.test(css), 'still one line at every width');

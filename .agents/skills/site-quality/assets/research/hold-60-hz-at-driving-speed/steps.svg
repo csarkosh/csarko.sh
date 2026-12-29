@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 578" width="440" height="578" role="img" aria-labelledby="t">
   <title id="t">Percent of frames over 33 ms in a 2 km drive at a constant 30 m/s, after each of nine steps, on a four-core test machine at a 60 Hz pace. A started job finishes: 2.6. A late job gets 12 ms a frame: 1.2 to 1.4. Rock faces built in a worker: 1.7 to 2.3, more than before. Then the game grew and the same drive measured 9.6 to 10.2. Terrain rings built in the worker: 7.7 to 8.2. A view is fast by its real speed: 1.6 to 1.7. Clutter looked up in a second worker: 2.2 to 2.6, more than before. The town's ground functions cheaper: 1.5 to 2.1. Cheaper samples and clutter asked ahead: 1.0. Work the frame did not need removed: 0.1. The bar is 1 percent.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .good { fill: #7dd3c0; }
-    .small { fill: #a0a8b8; }
-    .base { stroke: #e8eaf0; stroke-width: 1.5; stroke-dasharray: 3 2; }
+    .small { fill: #bcc6ba; }
+    .base { stroke: #f6eee5; stroke-width: 1.5; stroke-dasharray: 3 2; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
       .good { fill: #0a735f; }
-      .small { fill: #4a5263; }
-      .base { stroke: #12151c; }
+      .small { fill: #3a524b; }
+      .base { stroke: #12302a; }
     }
   </style>
   <text class="title" x="16" y="28">Frames over 33 ms at 30 m/s, percent</text>

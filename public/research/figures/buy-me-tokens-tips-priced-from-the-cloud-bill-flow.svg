@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" width="760" height="540" role="img" aria-labelledby="t">
   <title id="t">How the tip prices are made. Five billing sources, AWS Cost Explorer, the Google Cloud billing export in BigQuery, GitHub's usage API, two GPU and model services, and the Claude subscription, feed one daily snapshot at 06:00 New York time, which Cloud Scheduler starts on the admin API in Cloud Run. The snapshot keeps every cost as daily rows in Firestore. Every 7 days the donate step sums the last 30 days into the pool and prices three tiers at 1, 3 and 10 percent. It makes Stripe prices and 28 payment links, then writes one prices.json to a public Cloud Storage bucket. The donate.csarko.sh pages read that file on every visit and send a visitor to Stripe's hosted checkout.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 13px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 13px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; font-size: 12px; }
+    .sec { fill: #bcc6ba; font-size: 12px; }
     .label { font-weight: 600; }
-    .box { fill: #1a1e28; stroke: #3a3f4b; stroke-width: 1.5; }
-    .hub { fill: #1a1e28; stroke: #7dd3c0; stroke-width: 1.5; }
-    .pub { fill: #1a1e28; stroke: #f5c451; stroke-width: 1.5; }
+    .box { fill: #20302b; stroke: #4b5d55; stroke-width: 1.5; }
+    .hub { fill: #20302b; stroke: #7dd3c0; stroke-width: 1.5; }
+    .pub { fill: #20302b; stroke: #f5c451; stroke-width: 1.5; }
     .in { stroke: #7dd3c0; stroke-width: 2; fill: none; marker-end: url(#ain); }
     .out { stroke: #f5c451; stroke-width: 2; fill: none; marker-end: url(#aout); }
     .inl { fill: #7dd3c0; font-size: 12px; font-weight: 600; }
     .outl { fill: #f5c451; font-size: 12px; font-weight: 600; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
       .box, .hub, .pub { fill: #ffffff; }
-      .box { stroke: #c9ced6; }
+      .box { stroke: #adbdb1; }
       .hub { stroke: #0a735f; }
       .pub { stroke: #8a6100; }
       .in { stroke: #0a735f; }
-      .inl { fill: #0a735f; }
+      .inl { fill: #07604f; }
       .out { stroke: #8a6100; }
-      .outl { fill: #8a6100; }
+      .outl { fill: #6f4700; }
     }
   </style>
   <defs>

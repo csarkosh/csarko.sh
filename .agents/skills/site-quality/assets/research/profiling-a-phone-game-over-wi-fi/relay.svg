@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 470" width="440" height="470" role="img" aria-labelledby="t">
   <title id="t">The path from the Mac to the phone's Chrome over Wi-Fi. Refused: adb straight to the phone at port 5555 fails with No route to host. Works: adb connects to 127.0.0.1 port 5560 on the Mac; a relay run by macOS's own /usr/bin/python3 carries it to the phone's adb daemon at port 5555 over Wi-Fi; adb forward then maps the Mac's port 9222 to Chrome's chrome_devtools_remote socket on the phone, which the harness drives.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .bad { fill: #f5c451; }
-    .box { fill: none; stroke: #a0a8b8; stroke-width: 1.5; }
+    .box { fill: none; stroke: #bcc6ba; stroke-width: 1.5; }
     .good { fill: none; stroke: #7dd3c0; stroke-width: 2; }
     .line { stroke: #7dd3c0; stroke-width: 2; }
     .badline { stroke: #f5c451; stroke-width: 2; stroke-dasharray: 5 4; }
     .head { fill: #7dd3c0; }
     .badhead { fill: #f5c451; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
-      .bad { fill: #8a6100; }
-      .box { stroke: #4a5263; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
+      .bad { fill: #6f4700; }
+      .box { stroke: #3a524b; }
       .good { stroke: #0a735f; }
       .line { stroke: #0a735f; }
       .badline { stroke: #8a6100; }

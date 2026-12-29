@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 440" width="440" height="440" role="img" aria-labelledby="t">
   <title id="t">The 45 second short as six segments: establishing 0.0 to 2.2 s, window 2.4 to 12.8 s, courtyard 12.9 to 18.4 s, hallway to peephole 19.3 to 32.2 s, room 33.7 to 41.9 s, title card 42 to 45 s</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 15px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 15px; fill: #f6eee5; }
     .title { font-size: 17px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .slow { fill: #7dd3c0; }
-    .native { fill: #a0a8b8; }
-    .still { fill: none; stroke: #a0a8b8; stroke-width: 1.5; }
-    .track { fill: none; stroke: #3a3f4b; stroke-width: 1; }
-    .axis { stroke: #3a3f4b; stroke-width: 1.5; }
+    .native { fill: #bcc6ba; }
+    .still { fill: none; stroke: #bcc6ba; stroke-width: 1.5; }
+    .track { fill: none; stroke: #4b5d55; stroke-width: 1; }
+    .axis { stroke: #4b5d55; stroke-width: 1.5; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
       .slow { fill: #0a735f; }
-      .native { fill: #4a5263; }
-      .still { stroke: #4a5263; }
-      .track, .axis { stroke: #c9ced6; }
+      .native { fill: #3a524b; }
+      .still { stroke: #3a524b; }
+      .track, .axis { stroke: #adbdb1; }
     }
   </style>
   <text class="title" x="16" y="28">Five generated clips and a title card</text>

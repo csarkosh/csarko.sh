@@ -5,8 +5,8 @@
 # 1. build_docs.mjs: docs/published/*.md → public/research/*.html, docs/games/ → /games,
 #    docs/films/ → /film, and public/sitemap.xml (needs Node 18+).
 # 2. build_assets.py: hashed portraits (AVIF/WebP/JPEG × 4 widths), hashed fonts,
-#    public/portrait.jpg, and the other <!-- generated:… --> blocks in public/*.html
-#    and public/research/*.html.
+#    the city scene's script (look/), public/portrait.jpg, and the other
+#    <!-- generated:… --> blocks in public/*.html and public/research/*.html.
 # 3. This script: favicons and the link-preview card, rendered with headless Chrome.
 #
 # Sources live in .agents/skills/site-quality/assets/; outputs land in public/:
@@ -14,7 +14,7 @@
 #   favicon.ico            48×48 (legacy browsers, and Google Search results)
 #   favicon-96x96.png      96×96 (Google Search wants a multiple of 48px)
 #   apple-touch-icon.png   180×180 (iOS home screen)
-#   og-image.jpg           1200×630 link preview for LinkedIn, Slack, X, iMessage
+#   og-image.jpg           1200×630 link preview for LinkedIn, Slack, X, iMessage, over the city of look/
 #
 # Re-run after changing a doc in docs/published/, or the name, title, tagline, photo, fonts, or theme colors.
 # To change the photo, replace assets/portrait-source.jpg first.
@@ -32,11 +32,11 @@ trap 'rm -rf "$TMP"' EXIT
 command -v sips >/dev/null || { echo "error: sips not found (macOS only)" >&2; exit 1; }
 command -v node >/dev/null || { echo "error: node not found (Node 18+ builds the docs pages)" >&2; exit 1; }
 
-shot() { # shot <width> <height> <url> <out.png>   (transparent background, so icon corners stay clear)
+shot() { # shot <width> <height> <url> <out.png> [flag]   (transparent background, so icon corners stay clear)
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files \
     --default-background-color=00000000 \
     --force-device-scale-factor=1 --virtual-time-budget=3000 \
-    --window-size="$1,$2" --screenshot="$4" "$3" 2>/dev/null
+    --window-size="$1,$2" --screenshot="$4" ${5:-} "$3" 2>/dev/null
 }
 
 node "$ROOT/.agents/skills/site-quality/scripts/build_docs.mjs"
@@ -58,8 +58,11 @@ sips -z 96 96 "$TMP/favicon-512.png" --out "$PUBLIC/favicon-96x96.png" >/dev/nul
 sips -z 48 48 "$TMP/favicon-512.png" --out "$TMP/favicon-48.png" >/dev/null
 sips -s format ico "$TMP/favicon-48.png" --out "$PUBLIC/favicon.ico" >/dev/null
 
-# Link-preview card
-shot 1200 630 "file://$ASSETS/og-image.html" "$TMP/og-image.png"
+# Link-preview card: a copy of its page beside the city's script, in the dark theme.
+node "$ROOT/look/build.mjs" city > "$TMP/scene-city.js"
+sed -e "s|<head>|<head><base href=\"file://$ASSETS/\" />|" -e "s|scene-city\.js\"|file://$TMP/scene-city.js\"|" \
+  "$ASSETS/og-image.html" > "$TMP/og-image.html"
+shot 1200 630 "file://$TMP/og-image.html" "$TMP/og-image.png" --blink-settings=preferredColorScheme=0
 sips -s format jpeg -s formatOptions 85 "$TMP/og-image.png" --out "$PUBLIC/og-image.jpg" >/dev/null
 
 for f in favicon.svg favicon.ico favicon-96x96.png apple-touch-icon.png og-image.jpg; do

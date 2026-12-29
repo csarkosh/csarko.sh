@@ -64,6 +64,10 @@ BUDGET_FONTS = 100_000
 BUDGET_PORTRAIT_AVIF_480 = 25_000
 BUDGET_ANY_PORTRAIT = 90_000
 BUDGET_SCRIPTS = 10_000  # all JavaScript the page loads, first- and third-party (third-party measured live)
+# A place's scene (look/build.mjs), compressed as it is sent: a budget of its own beside the page's, one a page.
+BUDGET_SCENE = 9_000
+# The pages with a scene, and whose.
+SCENE_PAGES = {"index.html": "city", "projects/index.html": "city"}
 # The account pages' first page is a whole application (the account, its settings, later purchases and refunds),
 # and the lists that the account service and its pages share are 7,200 bytes of it.
 BUDGET_SCRIPTS_ACCOUNTS = 32_000
@@ -305,7 +309,7 @@ def resolve_internal(href, public=PUBLIC, where="public/"):
 
 
 _FILLED_BLOCKS = re.compile(
-    r"(<!-- generated:(head|analytics|film-poster:[a-z0-9-]+|app-preview:[a-z0-9-]+|figure:[a-z0-9-]+/[a-z0-9-]+) -->).*?(<!-- /generated:\2 -->)"
+    r"(<!-- generated:(head|analytics|scene|film-poster:[a-z0-9-]+|app-preview:[a-z0-9-]+|figure:[a-z0-9-]+/[a-z0-9-]+) -->).*?(<!-- /generated:\2 -->)"
     r"|(/\* generated:fonts \*/).*?(/\* /generated:fonts \*/)", re.S)
 
 
@@ -569,6 +573,30 @@ def script_budget(public):
     return BUDGET_SCRIPTS_ACCOUNTS if of_accounts(public) else BUDGET_SCRIPTS
 
 
+def scene_tags(page):
+    return [a for a, _ in page.scripts if a.get("src", "").rsplit("/", 1)[-1].startswith("scene-")]
+
+
+def scene_checks(pages):
+    """A scene's script is on the pages that have the scene, built from look/ as it stands, and on no other."""
+    print("scenes")
+    built = {}
+    for place in sorted(set(SCENE_PAGES.values())):
+        r = subprocess.run(["node", str(ROOT / "look/build.mjs"), place], capture_output=True, timeout=60)
+        if r.returncode != 0:
+            fail(f"look/build.mjs {place} failed: {r.stderr.decode(errors='replace').strip()}")
+            return
+        built[place] = f"scene-{place}.{hashlib.sha256(r.stdout).hexdigest()[:8]}.js"
+    for name, (page, _) in pages.items():
+        tags = scene_tags(page)
+        want = built.get(SCENE_PAGES.get(name))
+        if want:
+            check(len(tags) == 1 and tags[0]["src"].endswith(f"assets/{want}") and tags[0].get("type") == "module",
+                  f"{name}: one scene module script ({want}; else a stale build, run generate-assets.sh)")
+        elif tags:
+            fail(f"{name}: this page has no scene, so no scene script {[a['src'] for a in tags]}")
+
+
 def performance_checks(page, html, name, public=PUBLIC):
     print(f"performance ({name})")
     address = served_address(name)
@@ -600,7 +628,7 @@ def performance_checks(page, html, name, public=PUBLIC):
         fail("every web @font-face needs font-display: swap")
     # Layout shift guard: each web font needs a metric-matched fallback face,
     # listed right after it in the font stack, or the swap re-wraps text.
-    for fam in web_families:
+    for fam in dict.fromkeys(web_families):
         fb = re.search(r'@font-face\s*\{[^}]*font-family:\s*"' + re.escape(fam) + r' Fallback"[^}]*size-adjust', css)
         stack = re.search(r'"' + re.escape(fam) + r'",\s*"' + re.escape(fam) + r' Fallback"', css)
         check(fb and stack, f'"{fam}" has a metric-matched "{fam} Fallback" next in its font stack (prevents font-swap layout shift)')
@@ -625,6 +653,12 @@ def performance_checks(page, html, name, public=PUBLIC):
             sent = sum(len(gzip.compress(p.read_bytes())) for u in later if (p := local_path(u, public)) and p.is_file())
             check(sent <= BUDGET_SCRIPTS_ACCOUNTS_ASKED, f"JavaScript fetched only when asked for, {sent:,} B "
                                                          f"compressed (budget {BUDGET_SCRIPTS_ACCOUNTS_ASKED:,})")
+    scenes = [u for u in loaded if u.rsplit("/", 1)[-1].startswith("scene-")]
+    if scenes:
+        check(len(scenes) == 1, f"one scene script a page ({len(scenes)} found)")
+        sent = sum(len(gzip.compress(p.read_bytes())) for u in scenes if (p := local_path(u, public)) and p.is_file())
+        check(sent <= BUDGET_SCENE, f"scene script {sent:,} B compressed (budget {BUDGET_SCENE:,})")
+        loaded = [u for u in loaded if u not in scenes]
     js = sum(p.stat().st_size for u in loaded if (p := local_path(u, public)) and p.is_file())
     for attrs, body in page.scripts:
         if attrs.get("src"):
@@ -738,15 +772,15 @@ def motion_literals(css):
 
 def theme_checks(html, name):
     """The page follows the system theme: dark tokens on :root, light overrides in
-    @media (prefers-color-scheme: light). Every color must be a token, so neither
+    @media (prefers-color-scheme: light), print, so paper gets the light ones. Every color must be a token, so neither
     theme can miss one, and each theme's text must clear WCAG AA on its surfaces.
     Lighthouse only sees one theme per run; this covers both on every check."""
     print(f"theme ({name})")
     css = re.sub(r"/\*.*?\*/", "", css_of(html), flags=re.S)
-    light_m = re.search(r"@media\s*\(prefers-color-scheme:\s*light\)\s*\{\s*:root\s*\{(.*?)\}\s*\}", css, re.S)
+    light_m = re.search(r"@media\s*\(prefers-color-scheme:\s*light\),\s*print\s*\{\s*:root\s*\{(.*?)\}\s*\}", css, re.S)
     dark_m = re.search(r"(?<![\w-]):root\s*\{(.*?)\}", css, re.S)
     if not (dark_m and light_m):
-        fail("expected dark tokens on :root and light overrides in @media (prefers-color-scheme: light) { :root { … } }")
+        fail("expected dark tokens on :root and light overrides in @media (prefers-color-scheme: light), print { :root { … } }")
         return
     tokens = lambda block: dict(re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", block))
     dark, light = tokens(dark_m.group(1)), tokens(light_m.group(1))
@@ -857,7 +891,7 @@ def docs_build_checks():
             builds.append({p.relative_to(out).as_posix(): p.read_text(encoding="utf-8")
                            for p in Path(out).rglob("*") if p.is_file()})
     check(builds[0] == builds[1], "docs build is deterministic (two builds are byte-identical)")
-    committed = {rel: (PUBLIC / rel).read_text(encoding="utf-8") for rel in ("sitemap.xml", f"{DOCS_DIR}/feed.xml") if (PUBLIC / rel).exists()}
+    committed = {rel: (PUBLIC / rel).read_text(encoding="utf-8") for rel in ("sitemap.xml", f"{DOCS_DIR}/feed.xml", "logo.svg") if (PUBLIC / rel).exists()}
     for d in (DOCS_DIR, PROJECTS_DIR, *LEGACY_PROJECT_DIRS):
         committed |= {f"{d}/{p.name}": p.read_text(encoding="utf-8") for p in (PUBLIC / d).glob("*.html")}
     stale = sorted(rel for rel in set(builds[0]) | set(committed)
@@ -884,7 +918,7 @@ def layout_verdicts(frames, data, public=PUBLIC):
         if not r["navOneLine"]:
             problems.append("nav wraps onto two lines")
         if r["gap"] is not None and r["gap"] < 8:
-            problems.append(f"nav is only {r['gap']}px from the wordmark")
+            problems.append(f"nav is only {r['gap']}px from the logo")
         if r["overflowX"]:
             problems.append("page scrolls horizontally")
         if r["buttonsOverflow"]:
@@ -951,7 +985,7 @@ for (const {key, width: w, src} of frames) {
     setTimeout(() => {
     if (f.contentDocument !== d) return;
     const links = [...d.querySelectorAll('.nav ul a')];
-    const wm = d.querySelector('.wordmark'), skip = d.querySelector('.skip-link');
+    const wm = d.querySelector('.nav .wordmark, .nav .logo'), skip = d.querySelector('.skip-link');
     // A link marked data-collapsible may fold away on a narrow screen (the home page's section
     // jumps do, so its bar matches the docs pages); every other link has to stay visible. The
     // one-line and gap measurements only make sense for the links actually on screen.
@@ -1006,7 +1040,7 @@ def pill_checks():
     if not pages:
         return
     # Served over HTTP, not file://, so the pages' root-relative fonts load: the pill is measured
-    # in Inter, as a phone draws it, and not in a wider fallback.
+    # in the site's own face, as a phone draws it, and not in the fallback.
     import functools, http.server, threading
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args):
@@ -1730,7 +1764,10 @@ def analytics_checks(pages):
             check('<form class="filters"' in html, f"{name}: the filter chips the filters tag reads")
         else:
             check(not filters, f"{name}: filters.js is for /projects and /research only")
-        others = [a.get("src") or "(inline)" for a in scripts if a not in core and a not in vitals and a not in reading and a not in filters]
+        # scene_checks holds the scene's tag to its pages.
+        scene = scene_tags(page) if name in SCENE_PAGES else []
+        others = [a.get("src") or "(inline)" for a in scripts if a not in core and a not in vitals and a not in reading and a not in filters
+                  and a not in scene]
         check(not others, f"{name}: no scripts besides the two visits tags, a doc's reading.js and a list's filters.js {others or ''}")
         if page_kind(name) == "doc":
             check(html.count(" data-read-end") == 1, f"{name}: one data-read-end marker")
@@ -2444,6 +2481,7 @@ def main(argv):
     internal_link_checks(pages)
     security_checks(pages)
     analytics_checks(pages)
+    scene_checks(pages)
     docs_build_checks()
     layout_checks()
     pill_checks()

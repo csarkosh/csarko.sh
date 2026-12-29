@@ -6,8 +6,8 @@
   <title>Page not found · csarko.sh</title>
   <meta name="robots" content="noindex" />
   <meta name="color-scheme" content="dark light" />
-  <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#16231f" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#dbe5dc" media="(prefers-color-scheme: light)" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -15,16 +15,27 @@
     /* Paths here are root-relative: this page is served for any missing URL, at any depth. */
     /* generated:fonts */
     @font-face {
-      font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
-      src: url("/assets/inter-latin-var.c9407645.woff2") format("woff2");
+      font-family: "Alegreya Sans"; font-style: normal; font-weight: 400 500; font-display: swap;
+      size-adjust: 114%;
+      src: url("/assets/alegreya-sans-latin-500.659b1b8f.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Alegreya Sans"; font-style: normal; font-weight: 600 700; font-display: swap;
+      size-adjust: 114%;
+      src: url("/assets/alegreya-sans-latin-700.647249a8.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Alegreya Sans"; font-style: normal; font-weight: 800 900; font-display: swap;
+      size-adjust: 114%;
+      src: url("/assets/alegreya-sans-latin-900.c193efa3.woff2") format("woff2");
     }
     @font-face {
       font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 500; font-display: swap;
       src: url("/assets/jetbrains-mono-latin-var.2c32b9b3.woff2") format("woff2");
     }
     @font-face {
-      font-family: "Inter Fallback"; src: local("Arial");
-      size-adjust: 107.35%; ascent-override: 90.24%; descent-override: 22.47%; line-gap-override: 0%;
+      font-family: "Alegreya Sans Fallback"; src: local("Arial");
+      size-adjust: 99.90%; ascent-override: 102.71%; descent-override: 34.24%; line-gap-override: 0%;
     }
     @font-face {
       font-family: "JetBrains Mono Fallback"; src: local("Courier New");
@@ -35,9 +46,9 @@
     /* Same theme tokens as index.html: dark by default, light when the system asks for it. */
     :root {
       color-scheme: dark;
-      --bg: #0a0b0e; --text: #e8eaf0; --muted: #a0a8b8; --faint: #7d8597;
-      --accent: #7dd3c0; --accent-hover: #95e0cf; --on-accent: #06231d; --accent-glow: rgba(125, 211, 192, 0.10);
-      --sans: "Inter", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --bg: #16231f; --text: #f6eee5; --muted: #bcc6ba; --faint: #a3b0a5;
+      --accent: #f5aa94; --accent-hover: #ffc4b3; --on-accent: #2b100a;
+      --sans: "Alegreya Sans", "Alegreya Sans Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       --md-easing-standard: cubic-bezier(0.2, 0, 0, 1);
       --md-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
@@ -48,11 +59,11 @@
       --md-duration-medium2: 300ms;
       --md-duration-medium4: 400ms;
     }
-    @media (prefers-color-scheme: light) {
+    @media (prefers-color-scheme: light), print {
       :root {
         color-scheme: light;
-        --bg: #f6f7f9; --text: #12151c; --muted: #4a5263; --faint: #5f677a;
-        --accent: #0a735f; --accent-hover: #075a4a; --on-accent: #ffffff; --accent-glow: rgba(125, 211, 192, 0.30);
+        --bg: #dbe5dc; --text: #12302a; --muted: #3a524b; --faint: #46605a;
+        --accent: #96372f; --accent-hover: #7a2a23; --on-accent: #ffffff;
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -68,30 +79,30 @@
     html, body { height: 100%; }
     body {
       margin: 0; padding-inline: 24px; display: grid; place-items: center;
-      background: radial-gradient(ellipse at 30% 0%, var(--accent-glow), transparent 60%), var(--bg);
-      color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased;
+      background: var(--bg);
+      color: var(--text); font-family: var(--sans); font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased;
     }
     main { max-width: 34rem; }
-    .code { font-family: var(--mono); font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin: 0 0 16px; }
-    h1 { font-size: clamp(2rem, 6vw, 2.75rem); line-height: 1.1; letter-spacing: -0.03em; margin: 0 0 14px; }
+    .code { font-size: .8125rem; font-weight: 700; color: var(--accent); margin: 0 0 16px; }
+    h1 { font-size: clamp(2rem, 6vw, 2.75rem); font-weight: 900; line-height: 1.02; letter-spacing: -0.02em; margin: 0 0 14px; }
     p { color: var(--muted); line-height: 1.6; margin: 0 0 28px; }
     a.home {
       display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px;
-      background: var(--accent); color: var(--on-accent); font-weight: 500; font-size: 14px; text-decoration: none;
+      background: var(--accent); color: var(--on-accent); font-weight: 500; font-size: .875rem; text-decoration: none;
     }
     a.home:hover { background: var(--accent-hover); }
     a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-    .wordmark { font-family: var(--mono); color: var(--faint); font-size: 13px; margin-top: 40px; }
-    .wordmark span { color: var(--accent); }
+    .logo { display: block; border-radius: 9px; margin-bottom: 24px; }
   </style>
 </head>
 <body>
   <main>
+    <!-- public/logo.svg, drawn here: a host that serves a copy of this page need not serve the file. -->
+    <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="34" height="34" role="img" aria-label="csarko.sh"><rect width="64" height="64" rx="14" fill="#7dd3c0"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="28" font-weight="700" fill="#0a0b0e">cs</text></svg>
     <p class="code">404 · Page not found</p>
     <h1>This page doesn't exist.</h1>
     <p>The link may be old, or it may point at one of the demos that used to live on csarko.sh. Everything current is on the home page.</p>
     <a class="home" href="/">Go to csarko.sh</a>
-    <p class="wordmark">csarko<span>.sh</span></p>
   </main>
   <!-- generated:analytics -->
   <script defer src="/assets/visits.4378bd36.js" data-visits="/v"></script>

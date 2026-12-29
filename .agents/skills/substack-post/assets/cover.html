@@ -2,20 +2,21 @@
 <!--
   Template for a Substack post's 1456×1048 cover card. cover.py fills in the title and
   the fonts' location, renders it with headless Chrome and converts it to JPEG. The look
-  follows site-quality/assets/og-image.html: the dark tokens, the teal glow, Inter and
+  uses the site's earlier colours: a dark ground, a teal glow, Alegreya Sans and
   JetBrains Mono. Never served on csarko.sh, so the script below is fine here.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <style>
-  @font-face { font-family: "Inter"; src: url("{{FONTS}}/inter-latin-var.woff2") format("woff2"); font-weight: 400 700; }
+  @font-face { font-family: "Alegreya Sans"; src: url("{{FONTS}}/alegreya-sans-latin-500.woff2") format("woff2"); font-weight: 400 500; size-adjust: 114%; }
+  @font-face { font-family: "Alegreya Sans"; src: url("{{FONTS}}/alegreya-sans-latin-700.woff2") format("woff2"); font-weight: 600 700; size-adjust: 114%; }
   @font-face { font-family: "JetBrains Mono"; src: url("{{FONTS}}/jetbrains-mono-latin-var.woff2") format("woff2"); font-weight: 400 500; }
   html, body { margin: 0; }
   body {
     width: 1456px; height: 1048px; overflow: hidden; box-sizing: border-box; position: relative;
     background: radial-gradient(ellipse at 15% 0%, rgba(125, 211, 192, 0.16), transparent 60%), #0a0b0e;
-    color: #e8eaf0; font-family: "Inter", system-ui, sans-serif;
+    color: #e8eaf0; font-family: "Alegreya Sans", system-ui, sans-serif;
     display: flex; flex-direction: column; justify-content: center; padding: 0 128px;
   }
   .eyebrow {

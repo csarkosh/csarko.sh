@@ -13,7 +13,7 @@
 
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { escapeHtml, loadFilm, loadGame, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { escapeHtml, loadFilm, loadGame, logoSvg, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../accounts/copies.mjs';
 import { titleOf } from '../accounts/titles.mjs';
 import { frontPage, PAGES } from './page.mjs';
@@ -108,15 +108,6 @@ function frontScript(copy) {
   return parts.join(`${copy.origin}/v1/account.js`);
 }
 
-// The bar's logo: the site's, with its two colours in each other's place, so dark letters on teal.
-function barLogo() {
-  const svg = readFileSync(new URL('favicon.svg', SITE_PUBLIC), 'utf8');
-  const colour = /#[0-9a-f]{6}\b/gi;
-  const found = [...new Set(svg.match(colour))];
-  if (found.length !== 2) throw new Error(`public/favicon.svg has ${found.length} colours, and the bar's logo is made of two`);
-  return svg.replace(colour, (one) => found.find((other) => other !== one));
-}
-
 // The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to this
 // host's own page. Its sentence about csarko.sh's home page goes, its analytics tags go, and any other link
 // of it is made absolute.
@@ -151,7 +142,7 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   const analytics = `  <script defer src="${assets}${visits}" data-visits="${beacon}"></script>\n  <script defer src="${assets}${vitals}"></script>\n`;
   const html = site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, analytics }));
   const script = frontScript(copy);
-  const logo = barLogo();
+  const logo = logoSvg(readFileSync(new URL('favicon.svg', SITE_PUBLIC), 'utf8'));
   const notFound = which === 'films' ? notFoundPage(PAGES[which].name) : null;
 
   const folder = new URL(`public/${which}/`, base);

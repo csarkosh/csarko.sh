@@ -309,7 +309,7 @@ test('each page gives the menu of the mark the colours of the site, dark and lig
       assert.match(mark, new RegExp(`--acct-menu-${name}:\\s*var\\(--${token}\\)`), `${which}: ${name}`);
     }
     const dark = /(?<![\w-]):root\s*\{([^}]*)\}/.exec(html)[1];
-    const lightBlock = /prefers-color-scheme:\s*light\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(html)[1];
+    const lightBlock = /prefers-color-scheme:\s*light\),\s*print\s*\{\s*:root\s*\{([^}]*)\}/.exec(html)[1];
     for (const [theme, block] of [['dark', dark], ['light', lightBlock]]) {
       const value = (token) => new RegExp(`--${token}:\\s*([^;]+);`).exec(block)?.[1].trim();
       assert.ok(value('menu-shadow'), `${which}, ${theme}`);

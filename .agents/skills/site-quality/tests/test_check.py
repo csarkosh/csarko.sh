@@ -46,7 +46,7 @@ def page(body="", head=""):
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">{head}
 <style>:root {{ --bg: #000000; --surface: #000000; --text: #ffffff; --md-duration-short3: 150ms; }}
-@media (prefers-color-scheme: light) {{ :root {{ --bg: #ffffff; --surface: #ffffff; --text: #000000; }} }}
+@media (prefers-color-scheme: light), print {{ :root {{ --bg: #ffffff; --surface: #ffffff; --text: #000000; }} }}
 @media (prefers-reduced-motion: reduce) {{ :root {{ --md-duration-short3: 0ms; }} }}</style></head>
 <body><a class="skip-link" href="#top">Skip</a>
 <main id="top" tabindex="-1"><a href="/">Home</a>{body}</main></body></html>"""
@@ -362,6 +362,27 @@ class Budgets(Folder):
         self.assertIn("(budget 50,000)", failed[0])
 
 
+class SceneScript(Folder):
+    """A scene's script has a budget of its own, measured as sent, beside the page's own scripts."""
+
+    def failed(self, files, *srcs):
+        tags = "".join(f'<script type="module" src="/{src}"></script>' for src in srcs)
+        root = self.folder({"index.html": page(head=tags), **files})
+        return outcome(check.performance_checks, *check.parse(root / "index.html"), "index.html", root)[0]
+
+    def test_it_does_not_count_against_the_page_s_own_scripts(self):
+        files = {"scene-a.js": "//" + "s" * 40_000, "own.js": "//" + "o" * 9_000}
+        self.assertEqual(self.failed(files, "scene-a.js", "own.js"), [])
+
+    def test_it_has_a_budget_and_a_page_has_one(self):
+        noise = "//" + random.Random(1).randbytes(12_000).hex()
+        over = self.failed({"scene-a.js": noise}, "scene-a.js")
+        self.assertEqual(len(over), 1)
+        self.assertRegex(over[0], r"^scene script \d{2},\d{3} B compressed \(budget 9,000\)")
+        self.assertEqual(self.failed({"scene-a.js": "", "scene-b.js": ""}, "scene-a.js", "scene-b.js"),
+                         ["one scene script a page (2 found)"])
+
+
 class AssetRules(Folder):
     def test_a_folder_s_home_page_needs_no_portrait(self):
         root = self.folder({"index.html": page()})
@@ -448,7 +469,7 @@ class LayoutResults(unittest.TestCase):
     def test_what_is_wrong_is_said(self):
         for change, words in (({"hidden": ["Terms"]}, "nav links hidden or cut off: ['Terms']"),
                               ({"navOneLine": False}, "nav wraps onto two lines"),
-                              ({"gap": 2}, "nav is only 2px from the wordmark"),
+                              ({"gap": 2}, "nav is only 2px from the logo"),
                               ({"overflowX": True}, "page scrolls horizontally"),
                               ({"buttonsOverflow": True}, "a button runs off the screen"),
                               ({"skipLinkHidden": False}, "skip link is visible without keyboard focus")):
@@ -708,13 +729,13 @@ class Fonts(Folder):
         return [f for f in failed if "stale build" in f]
 
     def test_one_of_the_two_or_a_font_of_its_own_is_not_stale(self):
-        self.assertEqual(self.stale(self.CURRENT["inter-latin-var"]), [])
+        self.assertEqual(self.stale(self.CURRENT["alegreya-sans-latin-500"]), [])
         self.assertEqual(self.stale("own.woff2"), [])
 
     def test_another_build_of_one_is(self):
-        for name in ("inter-latin-var.00000000.woff2", "inter-latin-var.woff2"):
+        for name in ("alegreya-sans-latin-500.00000000.woff2", "alegreya-sans-latin-500.woff2"):
             self.assertEqual(self.stale(name), [
-                "index.html references a stale build of inter-latin-var.woff2 — run generate-assets.sh"], name)
+                "index.html references a stale build of alegreya-sans-latin-500.woff2 — run generate-assets.sh"], name)
 
 
 class PagesRun(Folder):

@@ -5,15 +5,15 @@
 //   node build_docs.mjs              write into public/ (generate-assets.sh runs this first)
 //   node build_docs.mjs --out <dir>  write the same files under <dir> and leave the repo alone (check.py uses this)
 //
-// Writes public/research/<slug>.html, public/research/index.html, public/projects/index.html
-// and public/sitemap.xml; public/index.html is only read, for its theme
+// Writes public/research/<slug>.html, public/research/index.html, public/projects/index.html,
+// public/logo.svg and public/sitemap.xml; public/index.html is only read, for its theme
 // tokens. Doc pages carry empty generated:head,
 // generated:fonts and generated:analytics markers, which build_assets.py fills next.
 // The logic lives in docs_lib.mjs; this file only reads and writes.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { APPS_DIR, buildSite, DocError, DOCS_DIR, PROJECTS_DIR } from './docs_lib.mjs';
+import { APPS_DIR, buildSite, DocError, DOCS_DIR, logoSvg, PROJECTS_DIR } from './docs_lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PUBLIC = join(ROOT, 'public');
@@ -68,6 +68,7 @@ const appSources = read(APPS).filter((s) => !s.name.endsWith('.install.md'));
 let files;
 try {
   files = buildSite({ sources, gameSources, filmSources, appSources, figures, indexHtml: readFileSync(join(PUBLIC, 'index.html'), 'utf8') });
+  files.set('logo.svg', logoSvg(readFileSync(join(ROOT, '.agents/skills/site-quality/assets/favicon.svg'), 'utf8')));
 } catch (e) {
   if (!(e instanceof DocError)) throw e;
   console.error(`error: ${e.message}`);

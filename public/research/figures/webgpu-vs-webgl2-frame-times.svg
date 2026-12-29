@@ -1,18 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 280" width="420" height="280" role="img" aria-labelledby="t">
   <title id="t">Frame time in Day Hike, WebGL2 against WebGPU: 24.22 ms against 22.69 ms at 1200 by 2029, 55.14 ms against 45.21 ms at 2400 by 4058</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .gain { font-weight: 600; fill: #7dd3c0; }
-    .gl { fill: #a0a8b8; }
+    .gl { fill: #bcc6ba; }
     .gpu { fill: #7dd3c0; }
-    .axis { stroke: #3a3f4b; stroke-width: 1.5; }
+    .axis { stroke: #4b5d55; stroke-width: 1.5; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec, .gl { fill: #4a5263; }
-      .gain, .gpu { fill: #0a735f; }
-      .axis { stroke: #c9ced6; }
+      text { fill: #12302a; }
+      .sec, .gl { fill: #3a524b; }
+      .gain { fill: #07604f; }
+      .gpu { fill: #0a735f; }
+      .axis { stroke: #adbdb1; }
     }
   </style>
   <text class="title" x="16" y="28">Frame time, lower is faster</text>

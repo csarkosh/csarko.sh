@@ -1,18 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 470" width="440" height="470" role="img" aria-labelledby="t">
   <title id="t">Six GPU memory savings in a browser game, in megabytes, on the medium tier at 1280 by 720. Allocated too big or kept twice, nothing lost: sign atlas 21, identical model images stored once 18, stand-in car released 2.5. Stored in a smaller form with the error measured: vertex formats and 16-bit indices 30, animation tables at two texels a bone 27, material record per vertex 17. The six add to 115.5 megabytes; the page's own count fell from 651 to 535 megabytes, 116 less.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .good { fill: #7dd3c0; }
-    .small { fill: #a0a8b8; }
-    .base { stroke: #a0a8b8; stroke-width: 1; }
+    .small { fill: #bcc6ba; }
+    .base { stroke: #bcc6ba; stroke-width: 1; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
       .good { fill: #0a735f; }
-      .small { fill: #4a5263; }
-      .base { stroke: #4a5263; }
+      .small { fill: #3a524b; }
+      .base { stroke: #3a524b; }
     }
   </style>
   <text class="title" x="16" y="28">Six savings, in MB of GPU memory</text>

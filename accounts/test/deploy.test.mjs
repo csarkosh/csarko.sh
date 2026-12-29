@@ -127,8 +127,9 @@ const READ_ONLY = ['.agents', 'donate', 'public'];
 
 // What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
 const BUILT = [
-  '404.html', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'bought/index.html', 'client/back.js', 'client/bar.js', 'client/bought.js',
+  '404.html', 'apple-touch-icon.png', 'assets/alegreya-sans-latin-500.#.woff2', 'assets/alegreya-sans-latin-700.#.woff2',
+  'assets/alegreya-sans-latin-900.#.woff2', 'assets/google-dark.#.png', 'assets/google-light.#.png',
+  'assets/jetbrains-mono-latin-var.#.woff2', 'bought/index.html', 'client/back.js', 'client/bar.js', 'client/bought.js',
   'client/buy.js', 'client/call.js',
   'client/code.js', 'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/form.js', 'client/home.js', 'client/mark.js', 'client/near.js', 'client/page.js', 'client/place.js', 'client/purchases.js',
   'client/signin.js', 'client/start.js',
@@ -141,8 +142,9 @@ const TRY = ['try/index.html', 'try/try.js'];
 const SOLD = ['buy/noisefloor/index.html', 'buy/sample/index.html'];
 // The address Hosting serves each of them on, in the order deploy.sh asks for them.
 const ADDRESSES = [
-  '404', 'apple-touch-icon.png', 'assets/google-dark.#.png', 'assets/google-light.#.png',
-  'assets/inter-latin-var.#.woff2', 'assets/jetbrains-mono-latin-var.#.woff2', 'bought', 'buy/noisefloor',
+  '404', 'apple-touch-icon.png', 'assets/alegreya-sans-latin-500.#.woff2', 'assets/alegreya-sans-latin-700.#.woff2',
+  'assets/alegreya-sans-latin-900.#.woff2', 'assets/google-dark.#.png', 'assets/google-light.#.png',
+  'assets/jetbrains-mono-latin-var.#.woff2', 'bought', 'buy/noisefloor',
   'buy/sample', 'client/back.js', 'client/bar.js', 'client/bought.js',
   'client/buy.js', 'client/call.js',
   'client/code.js', 'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/form.js', 'client/home.js', 'client/mark.js', 'client/near.js', 'client/page.js', 'client/place.js', 'client/purchases.js',

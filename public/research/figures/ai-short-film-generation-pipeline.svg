@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 570" width="440" height="570" role="img" aria-labelledby="t">
   <title id="t">Architecture C, the 3D-first episode build: character and set, shots, render in Cycles, an optional open-weight surface pass, gate, audio and cut, degrade, lock</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
     .h { font-weight: 600; }
-    .sec { fill: #a0a8b8; font-size: 13px; }
-    .box { fill: none; stroke: #3a3f4b; stroke-width: 1.5; }
+    .sec { fill: #bcc6ba; font-size: 13px; }
+    .box { fill: none; stroke: #4b5d55; stroke-width: 1.5; }
     .hot { fill: none; stroke: #7dd3c0; stroke-width: 1.5; stroke-dasharray: 6 4; }
     .hh { fill: #7dd3c0; }
-    .ln { stroke: #a0a8b8; stroke-width: 1.5; }
-    .hd { fill: #a0a8b8; }
+    .ln { stroke: #bcc6ba; stroke-width: 1.5; }
+    .hd { fill: #bcc6ba; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
-      .box { stroke: #c9ced6; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
+      .box { stroke: #adbdb1; }
       .hot { stroke: #0a735f; }
-      .hh { fill: #0a735f; }
-      .ln { stroke: #4a5263; }
-      .hd { fill: #4a5263; }
+      .hh { fill: #07604f; }
+      .ln { stroke: #3a524b; }
+      .hd { fill: #3a524b; }
     }
   </style>
   <text class="title" x="16" y="26">Architecture C: the 3D-first episode build</text>

@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 496" width="760" height="496" role="img" aria-labelledby="t">
   <title id="t">Mail flow for unlimited aliases, two numbered sequences. Receiving, the message, in teal: 1 arrives for any alias and the MX record hands it to SES; 2 is stored raw in S3; 3 triggers the Lambda; 4 is matched to its alias in DynamoDB; 5 gets From set to the alias and Reply-To to a reverse alias; 6 lands in the owner's inbox about 2 seconds after arrival. Replying, the reply, in amber: 1 leaves the owner's inbox for the reverse alias, which SES receives; 2 triggers the same Lambda; 3 passes the owner check and is rebuilt as the alias; 4 goes out through SES send; 5 reaches the stranger, from the alias.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 13px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 13px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; font-size: 12px; }
-    .key { font-size: 12px; fill: #c8cdd8; }
-    .box { fill: #1a1e28; stroke: #3a3f4b; stroke-width: 1.5; }
-    .aws { fill: #1a1e28; stroke: #7dd3c0; stroke-width: 1.5; }
+    .sec { fill: #bcc6ba; font-size: 12px; }
+    .key { font-size: 12px; fill: #ddddd1; }
+    .box { fill: #20302b; stroke: #4b5d55; stroke-width: 1.5; }
+    .aws { fill: #20302b; stroke: #7dd3c0; stroke-width: 1.5; }
     .label { font-weight: 600; }
     .in { stroke: #7dd3c0; stroke-width: 2; fill: none; marker-end: url(#ain); }
     .out { stroke: #f5c451; stroke-width: 2; fill: none; marker-end: url(#aout); }
@@ -15,18 +15,18 @@
     .dash { stroke-dasharray: 4 4; }
     .bin { fill: #7dd3c0; }
     .bout { fill: #f5c451; }
-    .bn { fill: #12151c; font-size: 11px; font-weight: 700; }
+    .bn { fill: #12302a; font-size: 11px; font-weight: 700; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
-      .key { fill: #2a3040; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
+      .key { fill: #33463f; }
       .box, .aws { fill: #ffffff; }
-      .box { stroke: #c9ced6; }
+      .box { stroke: #adbdb1; }
       .aws { stroke: #0a735f; }
       .in { stroke: #0a735f; }
-      .inl { fill: #0a735f; }
+      .inl { fill: #07604f; }
       .out { stroke: #8a6100; }
-      .outl { fill: #8a6100; }
+      .outl { fill: #6f4700; }
       .bin { fill: #0a735f; }
       .bout { fill: #8a6100; }
       .bn { fill: #ffffff; }

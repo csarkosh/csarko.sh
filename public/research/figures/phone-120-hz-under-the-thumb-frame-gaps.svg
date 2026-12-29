@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 384" width="440" height="384" role="img" aria-labelledby="t">
   <title id="t">Gaps between drawn frames on a Pixel 9 while the player steers with a thumb, display at 120 Hz. Unpaced, 1,841 gaps: 24.5% at 8.3 ms, 70.9% at 16.7 ms, 2.6% at 25 ms, 2.0% at 33 ms or more. Paced, 264 gaps: 1.1% at 8.3 ms, 97.3% at 16.7 ms, 1.1% at 25 ms, 0.4% at 33 ms.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .bad { fill: #f5c451; }
     .good { fill: #7dd3c0; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
       .bad { fill: #8a6100; }
       .good { fill: #0a735f; }
     }

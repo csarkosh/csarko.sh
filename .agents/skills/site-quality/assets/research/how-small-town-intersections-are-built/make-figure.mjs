@@ -203,50 +203,50 @@ const H = keyTop + 12 + KEY.length * 21 + 8;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="t">
   <title id="t">Plan of a small-town four-way intersection drawn to scale. A main street runs east to west with a yellow broken centre line, and a side street runs north to south with STOP signs. Each corner has a curb return of ${N.radius} feet radius, a ${N.buffer} foot verge and a ${N.walk} foot sidewalk, and two ramps, each ${N.rampW} feet wide with a ${N.dws} foot dome panel at its foot. Four crosswalks ${N.cross} feet wide have ${N.bar} foot bars. The side street's stop lines sit ${N.stopSetback} feet before the crosswalks. On the side street's south approach no parking is allowed ${N.parkCross} feet from the crosswalk and ${N.parkSign} feet before the STOP sign.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 12px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 12px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
-    .sm { font-size: 11px; fill: #a0a8b8; }
-    .pave { fill: #a0a8b8; opacity: 0.2; }
+    .sec { fill: #bcc6ba; }
+    .sm { font-size: 11px; fill: #bcc6ba; }
+    .pave { fill: #bcc6ba; opacity: 0.2; }
     .pave * { fill: inherit; }
-    .lot { fill: #a0a8b8; opacity: 0.06; }
+    .lot { fill: #bcc6ba; opacity: 0.06; }
     .verge { fill: #7dd3c0; opacity: 0.12; }
-    .walk { fill: #a0a8b8; opacity: 0.38; }
-    .curb { fill: none; stroke: #e8eaf0; stroke-width: 1.4; }
-    .bar { fill: #e8eaf0; opacity: 0.9; }
-    .stopline { fill: #e8eaf0; }
+    .walk { fill: #bcc6ba; opacity: 0.38; }
+    .curb { fill: none; stroke: #f6eee5; stroke-width: 1.4; }
+    .bar { fill: #f6eee5; opacity: 0.9; }
+    .stopline { fill: #f6eee5; }
     .cl { fill: #f5c451; }
     .ramp { fill: #7dd3c0; opacity: 0.55; stroke: #7dd3c0; stroke-width: 0.6; }
     .land { fill: #7dd3c0; opacity: 0.3; stroke: #7dd3c0; stroke-width: 0.6; }
     .dws { fill: #f5c451; }
-    .sign { fill: #e5736d; stroke: #e8eaf0; stroke-width: 1; }
+    .sign { fill: #e5736d; stroke: #f6eee5; stroke-width: 1; }
     .nopark { stroke: #f5c451; stroke-width: 3; opacity: 0.9; }
-    .dim { stroke: #a0a8b8; stroke-width: 1; }
-    .lead { stroke: #a0a8b8; stroke-width: 0.8; }
-    .ext { stroke: #a0a8b8; stroke-width: 0.5; opacity: 0.6; }
-    .cdot { fill: #a0a8b8; }
-    .num { fill: #14171f; stroke: #7dd3c0; stroke-width: 1.2; }
-    .numt { font-size: 11px; font-weight: 600; fill: #e8eaf0; }
+    .dim { stroke: #bcc6ba; stroke-width: 1; }
+    .lead { stroke: #bcc6ba; stroke-width: 0.8; }
+    .ext { stroke: #bcc6ba; stroke-width: 0.5; opacity: 0.6; }
+    .cdot { fill: #bcc6ba; }
+    .num { fill: #1b2a25; stroke: #7dd3c0; stroke-width: 1.2; }
+    .numt { font-size: 11px; font-weight: 600; fill: #f6eee5; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec, .sm { fill: #4a5263; }
-      .pave { fill: #4a5263; opacity: 0.2; }
-      .lot { fill: #4a5263; opacity: 0.06; }
+      text { fill: #12302a; }
+      .sec, .sm { fill: #3a524b; }
+      .pave { fill: #3a524b; opacity: 0.2; }
+      .lot { fill: #3a524b; opacity: 0.06; }
       .verge { fill: #0a735f; opacity: 0.14; }
-      .walk { fill: #4a5263; opacity: 0.3; }
-      .curb { stroke: #12151c; }
-      .bar { fill: #ffffff; stroke: #4a5263; stroke-width: 0.6; opacity: 1; }
-      .stopline { fill: #ffffff; stroke: #4a5263; stroke-width: 0.6; }
+      .walk { fill: #3a524b; opacity: 0.3; }
+      .curb { stroke: #12302a; }
+      .bar { fill: #ffffff; stroke: #3a524b; stroke-width: 0.6; opacity: 1; }
+      .stopline { fill: #ffffff; stroke: #3a524b; stroke-width: 0.6; }
       .cl { fill: #8a6100; }
       .ramp { fill: #0a735f; stroke: #0a735f; }
       .land { fill: #0a735f; stroke: #0a735f; }
       .dws { fill: #f0b429; stroke: #8a6100; stroke-width: 0.5; }
       .sign { fill: #b3261e; stroke: #ffffff; }
       .nopark { stroke: #8a6100; }
-      .dim, .lead, .ext { stroke: #4a5263; }
-      .cdot { fill: #4a5263; }
+      .dim, .lead, .ext { stroke: #3a524b; }
+      .cdot { fill: #3a524b; }
       .num { fill: #ffffff; stroke: #0a735f; }
-      .numt { fill: #12151c; }
+      .numt { fill: #12302a; }
     }
   </style>
 ${out.map((s) => '  ' + s).join('\n')}

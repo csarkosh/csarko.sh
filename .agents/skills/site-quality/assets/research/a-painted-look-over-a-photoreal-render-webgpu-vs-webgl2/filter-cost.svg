@@ -1,21 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 324" width="440" height="324" role="img" aria-labelledby="t">
   <title id="t">Frame time with the stroke filter, Apple M4, Chrome 157, 1200 by 675, display cap off. WebGL2: 18.1 ms with no filter, 20.2 ms with sector arrays, 20.4 ms with named sums. WebGPU: 13.0 ms with no filter, 25.5 ms with sector arrays, 15.3 ms with named sums.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .bad { font-weight: 600; fill: #f5c451; }
     .good { font-weight: 600; fill: #7dd3c0; }
-    .none { fill: #a0a8b8; }
+    .none { fill: #bcc6ba; }
     .arr { fill: #f5c451; }
     .named { fill: #7dd3c0; }
-    .axis { stroke: #3a3f4b; stroke-width: 1.5; }
+    .axis { stroke: #4b5d55; stroke-width: 1.5; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec, .none { fill: #4a5263; }
-      .bad, .arr { fill: #8a6100; }
-      .good, .named { fill: #0a735f; }
-      .axis { stroke: #c9ced6; }
+      text { fill: #12302a; }
+      .sec, .none { fill: #3a524b; }
+      .bad { fill: #6f4700; }
+      .arr { fill: #8a6100; }
+      .good { fill: #07604f; }
+      .named { fill: #0a735f; }
+      .axis { stroke: #adbdb1; }
     }
   </style>
   <text class="title" x="16" y="28">Frame time with the stroke filter, lower is faster</text>

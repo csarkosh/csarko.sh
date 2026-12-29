@@ -24,15 +24,16 @@
   <meta name="twitter:image:alt" content="Cyrus Sarkosh, Senior Software Engineer in New York, with his portrait" />
 
   <meta name="color-scheme" content="dark light" />
-  <meta name="theme-color" content="#0a0b0e" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#22343c" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#c0d4dc" media="(prefers-color-scheme: light)" />
   <link rel="icon" href="favicon.ico" sizes="48x48" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="favicon-96x96.png" type="image/png" sizes="96x96" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 
   <!-- generated:head -->
-  <link rel="preload" href="assets/inter-latin-var.c9407645.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/alegreya-sans-latin-500.659b1b8f.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/alegreya-sans-latin-900.c193efa3.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /generated:head -->
 
   <script type="application/ld+json">
@@ -84,19 +85,30 @@
 }
   </script>
   <style>
-    /* Self-hosted variable fonts (latin subset), SIL OFL 1.1: see /licenses/fonts-OFL.txt */
+    /* Self-hosted fonts (latin subset), SIL OFL 1.1: see /licenses/fonts-OFL.txt */
     /* generated:fonts */
     @font-face {
-      font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
-      src: url("assets/inter-latin-var.c9407645.woff2") format("woff2");
+      font-family: "Alegreya Sans"; font-style: normal; font-weight: 400 500; font-display: swap;
+      size-adjust: 114%;
+      src: url("assets/alegreya-sans-latin-500.659b1b8f.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Alegreya Sans"; font-style: normal; font-weight: 600 700; font-display: swap;
+      size-adjust: 114%;
+      src: url("assets/alegreya-sans-latin-700.647249a8.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: "Alegreya Sans"; font-style: normal; font-weight: 800 900; font-display: swap;
+      size-adjust: 114%;
+      src: url("assets/alegreya-sans-latin-900.c193efa3.woff2") format("woff2");
     }
     @font-face {
       font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 500; font-display: swap;
       src: url("assets/jetbrains-mono-latin-var.2c32b9b3.woff2") format("woff2");
     }
     @font-face {
-      font-family: "Inter Fallback"; src: local("Arial");
-      size-adjust: 107.35%; ascent-override: 90.24%; descent-override: 22.47%; line-gap-override: 0%;
+      font-family: "Alegreya Sans Fallback"; src: local("Arial");
+      size-adjust: 99.90%; ascent-override: 102.71%; descent-override: 34.24%; line-gap-override: 0%;
     }
     @font-face {
       font-family: "JetBrains Mono Fallback"; src: local("Courier New");
@@ -107,31 +119,34 @@
     /* Theme follows the system setting; dark is the default. Every color on the page is a token here. */
     :root {
       color-scheme: dark;
-      --bg: #0a0b0e;
-      --surface: #111318;
-      --surface-2: #161922;
-      --surface-hover: #13161c;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
-      --text: #e8eaf0;
-      --muted: #a0a8b8;
+      --bg: #16231f;
+      --surface: #20302b;
+      --surface-2: #2a3c36;
+      --surface-hover: #263832;
+      --border: rgba(246, 238, 229, 0.11);
+      --border-strong: rgba(246, 238, 229, 0.20);
+      --text: #f6eee5;
+      --muted: #bcc6ba;
       /* A doc's body text: brighter than --muted, which reads as grey at length (2026-10-23). */
-      --prose: #c9ced9;
-      --faint: #7d8597;
-      /* Content warnings only. Yellow to stand apart from the teal accent. */
-      --warning: #f5c451;
-      --accent: #7dd3c0;
-      --accent-hover: #95e0cf;
-      --on-accent: #06231d;
-      --accent-soft: rgba(125, 211, 192, 0.12);
-      --accent-tint: rgba(125, 211, 192, 0.08);
-      --accent-glow: rgba(125, 211, 192, 0.10);
-      --accent-underline: rgba(125, 211, 192, 0.35);
-      --accent-border: rgba(125, 211, 192, 0.45);
-      --portrait-ring: rgba(125, 211, 192, 0.05);
-      --portrait-shadow: rgba(125, 211, 192, 0.25);
-      --nav-bg: rgba(10, 11, 14, 0.72);
-      --sans: "Inter", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --prose: #ddddd1;
+      --faint: #a3b0a5;
+      /* Content warnings only. Yellow to stand apart from the accent. */
+      --warning: #f0c870;
+      --accent: #f5aa94;
+      --accent-hover: #ffc4b3;
+      --on-accent: #2b100a;
+      --accent-soft: rgba(245, 170, 148, 0.14);
+      --accent-tint: rgba(245, 170, 148, 0.10);
+      --accent-glow: rgba(245, 170, 148, 0.10);
+      --accent-underline: rgba(245, 170, 148, 0.40);
+      --accent-border: rgba(245, 170, 148, 0.50);
+      --portrait-ring: rgba(245, 170, 148, 0.05);
+      --portrait-shadow: rgba(245, 170, 148, 0.25);
+      --nav-bg: rgba(22, 35, 31, 0.86);
+      --sky-1: #22343c;
+      --sky-2: #56646f;
+      --sky-3: #dba59a;
+      --sans: "Alegreya Sans", "Alegreya Sans Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --mono: "JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       --radius: 14px;
       --md-easing-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -143,31 +158,34 @@
       --md-duration-medium2: 300ms;
       --md-duration-medium4: 400ms;
     }
-    @media (prefers-color-scheme: light) {
+    @media (prefers-color-scheme: light), print {
       :root {
         color-scheme: light;
-        --bg: #f6f7f9;
-        --surface: #ffffff;
-        --surface-2: #eef0f4;
-        --surface-hover: #ffffff;
-        --border: rgba(10, 11, 14, 0.09);
-        --border-strong: rgba(10, 11, 14, 0.16);
-        --text: #12151c;
-        --muted: #4a5263;
-        --prose: #2b3240;
-        --faint: #5f677a;
-        --warning: #8a6100;
-        --accent: #0a735f;
-        --accent-hover: #075a4a;
+        --bg: #dbe5dc;
+        --surface: #ecf2ea;
+        --surface-2: #d0dcd2;
+        --surface-hover: #f6faf4;
+        --border: rgba(18, 48, 42, 0.13);
+        --border-strong: rgba(18, 48, 42, 0.24);
+        --text: #12302a;
+        --muted: #3a524b;
+        --prose: #234039;
+        --faint: #46605a;
+        --warning: #6f4700;
+        --accent: #96372f;
+        --accent-hover: #7a2a23;
         --on-accent: #ffffff;
-        --accent-soft: rgba(10, 115, 95, 0.10);
-        --accent-tint: rgba(125, 211, 192, 0.20);
-        --accent-glow: rgba(125, 211, 192, 0.30);
-        --accent-underline: rgba(10, 115, 95, 0.35);
-        --accent-border: rgba(10, 115, 95, 0.45);
-        --portrait-ring: rgba(10, 115, 95, 0.06);
-        --portrait-shadow: rgba(10, 115, 95, 0.28);
-        --nav-bg: rgba(246, 247, 249, 0.78);
+        --accent-soft: rgba(150, 55, 47, 0.10);
+        --accent-tint: rgba(150, 55, 47, 0.12);
+        --accent-glow: rgba(150, 55, 47, 0.10);
+        --accent-underline: rgba(150, 55, 47, 0.40);
+        --accent-border: rgba(150, 55, 47, 0.50);
+        --portrait-ring: rgba(150, 55, 47, 0.06);
+        --portrait-shadow: rgba(150, 55, 47, 0.28);
+        --nav-bg: rgba(219, 229, 220, 0.88);
+        --sky-1: #c0d4dc;
+        --sky-2: #dae3e4;
+        --sky-3: #f7ddd0;
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -187,18 +205,10 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      font-size: 16px;
+      font-size: 1rem;
       line-height: 1.65;
+      font-variant-numeric: lining-nums;
       -webkit-font-smoothing: antialiased;
-    }
-    body::before {
-      content: "";
-      position: fixed;
-      inset: -20vh -10vw auto;
-      height: 70vh;
-      background: radial-gradient(ellipse at 30% 0%, var(--accent-glow), transparent 60%);
-      pointer-events: none;
-      z-index: -1;
     }
     a { color: inherit; text-decoration: none; }
     a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
@@ -219,14 +229,14 @@
     .skip-link {
       position: absolute; left: 16px; top: -60px; z-index: 100;
       padding: 8px 14px; border-radius: 8px;
-      background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600;
+      background: var(--accent); color: var(--on-accent); font-size: .875rem; font-weight: 600;
     }
     .skip-link:focus { top: 12px; }
     main:focus { outline: none; }
-    .wordmark { font-family: var(--mono); font-weight: 500; font-size: 15px; letter-spacing: -0.01em; }
+    .wordmark { font-family: var(--mono); font-weight: 500; font-size: .9375rem; letter-spacing: -0.01em; }
     .wordmark span { color: var(--accent); }
     .nav ul { display: flex; align-items: center; gap: 20px; list-style: none; margin: 0; padding: 0; }
-    .nav ul a { color: var(--muted); font-size: 14px; transition: color var(--md-duration-short3) var(--md-easing-standard); }
+    .nav ul a { color: var(--muted); font-size: .875rem; transition: color var(--md-duration-short3) var(--md-easing-standard); }
     .nav ul a:hover { color: var(--text); }
     /* Heading links jump inside this page, so they sit in front and read dimmer than the page links. */
     .nav .heading-link a { color: var(--faint); }
@@ -243,7 +253,7 @@
     .portrait picture { display: block; width: 100%; height: 100%; }
     .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
     .eyebrow {
-      font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+      font-family: var(--mono); font-size: .75rem; letter-spacing: 0.12em; text-transform: uppercase;
       color: var(--accent); margin: 0 0 20px;
       display: inline-flex; align-items: center; gap: 10px;
     }
@@ -257,7 +267,7 @@
     .actions { display: flex; flex-wrap: wrap; gap: 12px; }
     .btn {
       display: inline-flex; align-items: center; gap: 8px;
-      padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 500;
+      padding: 10px 18px; border-radius: 999px; font-size: .875rem; font-weight: 500;
       border: 1px solid var(--border-strong); color: var(--text); background: var(--surface);
       transition: border-color var(--md-duration-short3) var(--md-easing-standard), transform var(--md-duration-short3) var(--md-easing-standard), background var(--md-duration-short3) var(--md-easing-standard);
     }
@@ -274,14 +284,14 @@
       display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
     }
     .value .icon svg { width: 18px; height: 18px; }
-    .value .label { margin: 0 0 6px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
-    .value p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--text); }
+    .value .label { margin: 0 0 6px; font-family: var(--mono); font-size: .71875rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+    .value p { margin: 0; font-size: .90625rem; line-height: 1.5; color: var(--text); }
     .inline-link { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-underline); text-underline-offset: 3px; transition: text-decoration-color var(--md-duration-short3) var(--md-easing-standard); }
     .inline-link:hover { text-decoration-color: var(--accent); }
 
     /* Sections */
     section { padding-block: 56px; border-top: 1px solid var(--border); }
-    .section-label { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
+    .section-label { font-family: var(--mono); font-size: .75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
     h2 { font-size: 1.75rem; letter-spacing: -0.025em; margin: 0 0 32px; font-weight: 600; }
 
     /* Experience */
@@ -290,7 +300,7 @@
     .company-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; margin-bottom: 18px; }
     .company-head h3 { margin: 0; font-size: 1.25rem; letter-spacing: -0.015em; }
     .company-head h3 small { font-weight: 400; color: var(--faint); font-size: 0.95rem; margin-left: 6px; }
-    .dates { font-family: var(--mono); font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+    .dates { font-family: var(--mono); font-size: .78125rem; color: var(--faint); white-space: nowrap; }
     .roles { border-left: 1px solid var(--border-strong); margin-left: 4px; padding-left: 24px; display: grid; gap: 30px; }
     .role { position: relative; }
     .role::before {
@@ -304,7 +314,7 @@
 
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding: 0; list-style: none; }
     .tags li {
-      font-family: var(--mono); font-size: 12px; color: var(--muted);
+      font-family: var(--mono); font-size: .75rem; color: var(--muted);
       background: var(--surface-2); border: 1px solid var(--border);
       padding: 3px 9px; border-radius: 999px; line-height: 1.5;
     }
@@ -320,13 +330,13 @@
     .contact h2 { font-size: clamp(2rem, 5vw, 2.75rem); margin-bottom: 14px; letter-spacing: -0.03em; }
     .contact p { color: var(--muted); margin: 0 0 28px; max-width: 52ch; }
 
-    footer { border-top: 1px solid var(--border); padding-block: 28px 40px; color: var(--faint); font-size: 13px; }
+    footer { border-top: 1px solid var(--border); padding-block: 28px 40px; color: var(--faint); font-size: .8125rem; }
     footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
     footer .mono { font-family: var(--mono); }
 
     @media (max-width: 640px) {
       .nav ul { gap: 14px; }
-      .nav ul a { font-size: 13.5px; }
+      .nav ul a { font-size: .84375rem; }
       /* The collapse: heading links and their divider go, leaving the page links alone. */
       .nav .heading-link, .nav .nav-divider { display: none; }
       .hero { padding-block: 48px 40px; grid-template-columns: 1fr; gap: 28px; }
@@ -522,6 +532,9 @@
       <span class="mono">csarko.sh</span>
     </div>
   </footer>
+  <!-- generated:scene -->
+  <script type="module" src="assets/scene-city.04f62e51.js"></script>
+  <!-- /generated:scene -->
   <!-- generated:analytics -->
   <script defer src="assets/visits.4378bd36.js" data-visits="/v"></script>
   <script defer src="assets/vitals.75ad3d15.js"></script>

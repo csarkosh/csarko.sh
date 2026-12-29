@@ -35,7 +35,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { DONATE_URL, PRICES_URL, TIER_KEYS, TIERS, shippedDoors } from '../admin/api/src/donate/doors.mjs';
-import { themeBlocks } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { fontPreloads, themeBlocks } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { iconSvg } from './icon.mjs';
 import { doorPage, thanksPage } from './page.mjs';
 
@@ -147,13 +147,13 @@ function siteHead() {
   if (!fontsMatch) fail('public/index.html: generated:fonts block not found');
   const fonts = fontsMatch[1].replace(/url\("assets\//g, 'url("/assets/');
   const fontFiles = [...fonts.matchAll(/url\("\/assets\/([^"]+)"\)/g)].map((m) => m[1]);
-  const inter = fontFiles.find((f) => f.startsWith('inter-'));
+  const preloads = fontPreloads(fonts).map((tag) => `  ${tag}`).join('\n');
   const fill = (html) => {
     const out = html
       .replace(/\/\* generated:fonts \*\/\n\s*\/\* \/generated:fonts \*\//, `/* generated:fonts */\n${fonts}\n    /* /generated:fonts */`)
       .replace(/<!-- generated:head -->\n\s*<!-- \/generated:head -->/,
-        `<!-- generated:head -->\n  <link rel="preload" href="/assets/${inter}" as="font" type="font/woff2" crossorigin />\n  <!-- /generated:head -->`);
-    if (!out.includes(`/assets/${inter}" as="font"`) || !out.includes('@font-face')) fail('a page lacks its generated blocks');
+        `<!-- generated:head -->\n${preloads}\n  <!-- /generated:head -->`);
+    if (!out.includes(preloads) || !out.includes('@font-face')) fail('a page lacks its generated blocks');
     return out;
   };
   return { theme: themeBlocks(indexHtml), fontFiles, fill };

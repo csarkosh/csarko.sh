@@ -8,13 +8,13 @@
  * It fills the generated blocks under admin/public/:
  *   theme.css          generated:theme   the two token blocks of public/index.html, exactly as
  *                                        docs_lib.mjs's themeBlocks() copies them for a doc page
- *                      generated:fonts   the site's @font-face rules (Inter, JetBrains Mono and
+ *                      generated:fonts   the site's @font-face rules (Alegreya Sans, JetBrains Mono and
  *                                        their metric-matched fallbacks), root-relative
  *   assets/*.woff2                       the hashed font files those rules name, copied from
  *                                        public/assets/ (stale ones removed)
  *   favicon.ico, favicon.svg             the site's icons
  *   index.html, csarko.sh/index.html, film/index.html, ide-arkos/index.html, finance/index.html
- *                      generated:head    the Inter preload with the current hash
+ *                      generated:head    the preload of the text face, with the current hash
  *                      generated:nav     one link per app in apps.json, aria-current on its page
  *   apps.json                            with --api <url> or ADMIN_API_URL set, the csarko.sh
  *                                        entry's "api" is replaced (the Cloud Run URL is not
@@ -41,7 +41,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { themeBlocks } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { fontPreloads, themeBlocks } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 
 const ADMIN = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(ADMIN, '..');
@@ -145,10 +145,9 @@ if (apiUrl) {
   write(appsFile, `[\n${apps.map(line).join(',\n')}\n]\n`);
 }
 
-// 5. The pages: the Inter preload. (The nav carried one link per app until 2026-10-13;
+// 5. The pages: the text face's preload. (The nav carried one link per app until 2026-10-13;
 //    now it holds the account menu, and the trail under it is the way back to the index.)
-const inter = fontFiles.find((f) => f.startsWith('inter-'));
-const preload = inter ? `  <link rel="preload" href="/assets/${inter}" as="font" type="font/woff2" crossorigin />` : '';
+const preload = fontPreloads(fonts).map((tag) => `  ${tag}`).join('\n');
 for (const page of PAGES) {
   const file = path.join(PUBLIC, page);
   let html = readFileSync(file, 'utf8');

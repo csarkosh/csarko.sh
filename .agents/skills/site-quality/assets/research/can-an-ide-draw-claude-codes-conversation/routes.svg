@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 452" width="640" height="452" role="img" aria-labelledby="t">
   <title id="t">Four ways an IDE can show a Claude Code conversation: host the terminal UI, run the binary headless and read its events, go through the Agent SDK or an ACP adapter, or call the Claude API with an agent loop of its own</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 14px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
     .h { font-weight: 600; }
-    .sec { fill: #a0a8b8; font-size: 13px; }
-    .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; fill: #a0a8b8; }
-    .box { fill: none; stroke: #3a3f4b; stroke-width: 1.5; }
+    .sec { fill: #bcc6ba; font-size: 13px; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; fill: #bcc6ba; }
+    .box { fill: none; stroke: #4b5d55; stroke-width: 1.5; }
     .hot { fill: none; stroke: #7dd3c0; stroke-width: 1.5; }
     .hh { fill: #7dd3c0; }
-    .ln { stroke: #a0a8b8; stroke-width: 1.5; fill: none; }
-    .hd { fill: #a0a8b8; }
+    .ln { stroke: #bcc6ba; stroke-width: 1.5; fill: none; }
+    .hd { fill: #bcc6ba; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec, .mono { fill: #4a5263; }
-      .box { stroke: #c9ced6; }
+      text { fill: #12302a; }
+      .sec, .mono { fill: #3a524b; }
+      .box { stroke: #adbdb1; }
       .hot { stroke: #0a735f; }
-      .hh { fill: #0a735f; }
-      .ln { stroke: #4a5263; }
-      .hd { fill: #4a5263; }
+      .hh { fill: #07604f; }
+      .ln { stroke: #3a524b; }
+      .hd { fill: #3a524b; }
     }
   </style>
   <text class="title" x="16" y="26">Who runs the agent, and who draws the conversation</text>

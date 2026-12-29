@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 596" width="420" height="596" role="img" aria-labelledby="t">
   <title id="t">Dot chart of street grids in 21 coastal towns by bearing from true north, folded to minus 45 to plus 45 degrees, with each grid's share of street length. One grid: Astoria, Raymond, Montesano, Ilwaco, Long Beach, Ocean Shores, Oysterville, Tokeland, McCleary, Pe Ell, Forks, Naselle. Two grids: Aberdeen, Hoquiam, Port Angeles, South Bend, Cosmopolis, Elma, Westport. Three grids: Port Townsend, Port Gamble.</title>
   <style>
-    text { font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 12px; fill: #e8eaf0; }
+    text { font-family: "Alegreya Sans", ui-sans-serif, system-ui, sans-serif; font-size: 12px; fill: #f6eee5; }
     .title { font-size: 16px; font-weight: 600; }
-    .sec { fill: #a0a8b8; }
+    .sec { fill: #bcc6ba; }
     .main { fill: #7dd3c0; }
     .other { fill: #f5c451; }
-    .grid { stroke: #a0a8b8; stroke-width: 1; opacity: 0.35; }
-    .zero { stroke: #a0a8b8; stroke-width: 1.5; opacity: 0.8; }
+    .grid { stroke: #bcc6ba; stroke-width: 1; opacity: 0.35; }
+    .zero { stroke: #bcc6ba; stroke-width: 1.5; opacity: 0.8; }
     @media (prefers-color-scheme: light) {
-      text { fill: #12151c; }
-      .sec { fill: #4a5263; }
+      text { fill: #12302a; }
+      .sec { fill: #3a524b; }
       .main { fill: #0a735f; }
       .other { fill: #8a6100; }
-      .grid { stroke: #4a5263; }
-      .zero { stroke: #4a5263; }
+      .grid { stroke: #3a524b; }
+      .zero { stroke: #3a524b; }
     }
   </style>
   <text class="title" x="16" y="26">Street grids in 21 coastal towns, by bearing</text>

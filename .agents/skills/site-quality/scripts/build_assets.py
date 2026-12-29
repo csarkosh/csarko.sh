@@ -13,8 +13,9 @@ Sources (in .agents/skills/site-quality/assets/):
   research/<slug>/<name>.{png,svg}   a doc's figures (docs/published/*-<slug>.md names them)
   reading.js              a doc page's own script: the rail's current section, and section reads
   filters.js              /projects' and /research's script: a link's ?filter= checks the chips
-  fonts/*.woff2           self-hosted variable fonts (latin subset)
+  fonts/*.woff2           self-hosted fonts (latin subset): Alegreya Sans in three weights, JetBrains Mono
   vendor/visits.min.js, vendor/vitals.min.js   the lib-visits analytics scripts (see site.json)
+and look/ at the repository's root: the city scene's script, put together by `node look/build.mjs city`
 
 Outputs (in public/):
   assets/portrait-<w>.<hash>.{avif,webp,jpg}   w = 240, 360, 480, 720
@@ -32,6 +33,7 @@ Outputs (in public/):
                                                (a JPEG cut to 1200x630 from the figure's middle)
   assets/reading.<hash>.js                     on doc pages only
   assets/filters.<hash>.js                     on /projects and /research only
+  assets/scene-city.<hash>.js                  on / and /projects
 
 Every file in public/assets/ is named by the first 8 hex chars of its SHA-256, so
 firebase.json can cache that directory for a year (immutable) without ever
@@ -45,6 +47,7 @@ markers in every public/*.html and every page under public/research and /project
   <!-- generated:app-preview:<slug> --> … <!-- /… -->           a game's or an app's preview <picture>
   <!-- generated:figure:<slug>/<name> --> … <!-- /… -->         a doc figure's <picture> (or <img>, an SVG)
   <!-- generated:analytics --> … <!-- /generated:analytics -->  analytics <script>s (visits.js, vitals.js)
+  <!-- generated:scene --> … <!-- /generated:scene -->          the scene's module script
 
 It also writes the Content-Security-Policy in firebase.json from CSP below plus
 whatever analytics needs, so the page, the policy and check.py's allowlist all
@@ -57,6 +60,7 @@ deleted. Requires Pillow with WebP and AVIF support (`pip install Pillow`).
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -103,7 +107,7 @@ CONFIG = json.loads((ROOT / ".agents/skills/site-quality/site.json").read_text()
 # The site's Content-Security-Policy, before analytics. Order is preserved.
 CSP = [
     ("default-src", ["'none'"]),
-    ("script-src", []),
+    ("script-src", ["'self'"]),
     ("connect-src", ["'self'"]),  # Lighthouse's robots.txt audit fetches from inside the page
     ("img-src", ["'self'"]),
     ("font-src", ["'self'"]),
@@ -123,20 +127,22 @@ def analytics():
         return {"endpoint": a["endpoint"]}
     return None
 FONTS = {
-    # file stem: (family, weight range, preload?)
-    "inter-latin-var": ("Inter", "400 700", True),
-    "jetbrains-mono-latin-var": ("JetBrains Mono", "400 500", False),
+    # file stem: (family, weight range, preload?, size-adjust)
+    # Alegreya Sans is small for its size: at 114% it reads as large as the face it replaced.
+    "alegreya-sans-latin-500": ("Alegreya Sans", "400 500", True, "114%"),
+    "alegreya-sans-latin-700": ("Alegreya Sans", "600 700", False, "114%"),
+    "alegreya-sans-latin-900": ("Alegreya Sans", "800 900", True, "114%"),
+    "jetbrains-mono-latin-var": ("JetBrains Mono", "400 500", False, None),
 }
 
 # Metric-matched fallbacks, used while the web fonts load, so the swap doesn't
 # re-wrap text and shift the layout (it measured CLS 0.125 without these).
-# Computed 2026-09-11 with fontTools from the woff2 files against the local
-# fallback: size-adjust = letter-frequency-weighted average advance ratio;
-# ascent/descent/line-gap = the web font's hhea metrics ÷ size-adjust. Inter's
-# values match next/font's published Inter→Arial fallback. Recompute if the
-# font files change.
+# Computed with fontTools from the woff2 files against the local
+# fallback: size-adjust = letter-frequency-weighted average advance ratio (the
+# web face's own size-adjust included); ascent/descent/line-gap = the web font's
+# hhea metrics, so scaled, ÷ that size-adjust. Recompute if the font files change.
 FALLBACKS = {
-    "Inter": ('local("Arial")', "107.35%", "90.24%", "22.47%", "0%"),
+    "Alegreya Sans": ('local("Arial")', "99.90%", "102.71%", "34.24%", "0%"),
     "JetBrains Mono": ('local("Courier New")', "99.98%", "102.02%", "30.00%", "0%"),
 }
 
@@ -290,7 +296,7 @@ def main() -> int:
             # --surface-2 in that theme, since JPEG has no transparency.
             if image.mode in ("RGBA", "LA", "P"):
                 image = image.convert("RGBA")
-                ground = Image.new("RGBA", image.size, "#161922" if variant.endswith("dark") else "#eef0f4")
+                ground = Image.new("RGBA", image.size, "#2a3c36" if variant.endswith("dark") else "#d0dcd2")
                 image = Image.alpha_composite(ground, image)
             image = image.convert("RGB")
             ratio = image.height / image.width
@@ -437,16 +443,17 @@ def main() -> int:
     filters = write_hashed("filters", "js", strip_comments((SRC / "filters.js").read_bytes()), keep)
 
     # ---- fonts
-    fonts = [(write_hashed(stem, "woff2", (SRC / "fonts" / f"{stem}.woff2").read_bytes(), keep), family, weights, preload)
-             for stem, (family, weights, preload) in FONTS.items()]
+    fonts = [(write_hashed(stem, "woff2", (SRC / "fonts" / f"{stem}.woff2").read_bytes(), keep), family, weights, preload, adjust)
+             for stem, (family, weights, preload, adjust) in FONTS.items()]
 
     def font_faces(prefix):
         faces = [
             "    @font-face {\n"
             f'      font-family: "{family}"; font-style: normal; font-weight: {weights}; font-display: swap;\n'
-            f'      src: url("{prefix}assets/{name}") format("woff2");\n'
+            + (f"      size-adjust: {adjust};\n" if adjust else "")
+            + f'      src: url("{prefix}assets/{name}") format("woff2");\n'
             "    }"
-            for name, family, weights, _ in fonts
+            for name, family, weights, _, adjust in fonts
         ]
         for family, (src, size, ascent, descent, gap) in FALLBACKS.items():
             faces.append(
@@ -459,7 +466,7 @@ def main() -> int:
 
     def preloads(prefix):
         return "\n".join(f'  <link rel="preload" href="{prefix}assets/{name}" as="font" type="font/woff2" crossorigin />'
-                          for name, _, _, preload in fonts if preload)
+                          for name, _, _, preload, _ in fonts if preload)
 
     # ---- analytics: lib-visits, self-hosted, the beacon to the same origin (/v is a Hosting
     # rewrite to the collector), so the page makes no third-party request. The vendored
@@ -484,10 +491,12 @@ def main() -> int:
             f'\n  <script defer src="{prefix}assets/{vitals}"></script>{own}\n  '
         )
 
+    # ---- the city scene, on the pages with a generated:scene block
+    built_scene = subprocess.run(["node", str(ROOT / "look/build.mjs"), "city"], capture_output=True, check=True).stdout
+    scene = write_hashed("scene-city", "js", built_scene, keep)
+
     # ---- Content-Security-Policy in firebase.json
     directives = {k: list(v) for k, v in CSP}
-    if conf:
-        directives["script-src"].append("'self'")
     csp = "; ".join(k if k in VALUELESS else f"{k} {' '.join(v)}" for k, v in directives.items() if v or k in VALUELESS)
     fb_path = ROOT / "firebase.json"
     fb = json.loads(fb_path.read_text())
@@ -523,6 +532,7 @@ def main() -> int:
             (r"/\* generated:fonts \*/", r"/\* /generated:fonts \*/"): "\n" + font_faces(prefix) + "\n    ",
             (r"<!-- generated:portrait -->", r"<!-- /generated:portrait -->"): "\n        " + picture(prefix) + "\n        ",
             (r"<!-- generated:analytics -->", r"<!-- /generated:analytics -->"): analytics_block(prefix, slug, lists),
+            (r"<!-- generated:scene -->", r"<!-- /generated:scene -->"): f'\n  <script type="module" src="{prefix}assets/{scene}"></script>\n  ',
         }
         html = page.read_text(encoding="utf-8")
         before = html
