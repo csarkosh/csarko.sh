@@ -70,9 +70,12 @@ function assertCard(html, which, project) {
   const address = project.play ?? project.watch;
   if (address) {
     const named = `<a id="${project.slug}-link" aria-labelledby="${project.slug}-link ${project.slug}-title" `;
-    assert.ok(card.includes(cardLink(project).replace('<a ', named)), project.slug);
+    // The last word and the arrow stay on one line; otherwise the link is the one of /projects.
+    assert.match(card, /<span class="last">\S+ <svg[\s\S]*?<\/svg><\/span>/, project.slug);
+    const plain = card.replace(/<span class="last">([\s\S]*?<\/svg>)<\/span>/, '$1');
+    assert.ok(plain.includes(cardLink(project).replace('<a ', named)), project.slug);
     assert.ok(card.includes(`href="${escapeHtml(address)}"`), project.slug);
-    assert.match(card, which === 'games' ? />Play in your browser <svg/ : />Watch on YouTube <svg/);
+    assert.match(plain, which === 'games' ? />Play in your browser <svg/ : />Watch on YouTube <svg/);
   } else {
     assert.ok(!card.includes('<a '), `${project.slug} has no link`);
   }
