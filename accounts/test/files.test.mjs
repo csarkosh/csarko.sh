@@ -199,6 +199,7 @@ test('every file gets the year of Cache-Control and the right type', async () =>
     jpeg: 'image/jpeg', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', ogg: 'audio/ogg',
     opus: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', flac: 'audio/flac', woff2: 'font/woff2',
     wasm: 'application/wasm', glb: 'model/gltf-binary', ktx2: 'image/ktx2', bin: 'application/octet-stream',
+    nfw: 'application/octet-stream', nfm: 'application/octet-stream', nfs: 'application/octet-stream', nfa: 'application/octet-stream',
     vtt: 'text/vtt; charset=utf-8',
   };
   const storage = folderStorage();

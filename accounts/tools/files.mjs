@@ -66,6 +66,11 @@ const TYPES = {
   glb: 'model/gltf-binary',
   ktx2: 'image/ktx2',
   bin: 'application/octet-stream',
+  // Noise Floor's own binary files: floors, the things on them, skinned bodies, movements.
+  nfw: 'application/octet-stream',
+  nfm: 'application/octet-stream',
+  nfs: 'application/octet-stream',
+  nfa: 'application/octet-stream',
 };
 // Video, pictures, sound and woff2 are packed already, so brotli is not tried on them.
 const PACKED = new Set([
