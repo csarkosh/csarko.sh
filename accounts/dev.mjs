@@ -12,6 +12,7 @@ import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pickLanguage } from '../words/languages.mjs';
 import { build } from './build.mjs';
 import { copyOf } from './copies.mjs';
 import { createServer, readBody, send } from './src/http.mjs';
@@ -91,8 +92,9 @@ async function answerTool(req, res, { store, copy }) {
 
 // The file a path names in `folders`, a list of [start of the path, folder] whose last start is "/".
 // The path is made plain before it is joined to a folder, so no ".." reaches outside one. As on the
-// real host, "/signin" finds signin.html or signin/index.html.
-async function fileFor(url, folders) {
+// real host, "/signin" finds signin.html or signin/index.html, and where the site has an i18n root in `i18n`,
+// the file of the reader's language under it comes before the ordinary one.
+async function fileFor(url, folders, i18n) {
   let asked;
   try {
     asked = path.posix.normalize(decodeURIComponent(url.split('?')[0]));
@@ -100,9 +102,13 @@ async function fileFor(url, folders) {
     return null;
   }
   if (!asked.startsWith('/')) return null; // "*", or a whole address
+  return (i18n && await named(`${i18n}${asked}`, folders)) || named(asked, folders);
+}
+
+async function named(asked, folders) {
   const [start, folder] = folders.find(([each]) => asked.startsWith(each));
-  const named = path.join(folder, asked.slice(start.length));
-  const names = asked.endsWith('/') ? [path.join(named, 'index.html')] : [named, `${named}.html`, path.join(named, 'index.html')];
+  const file = path.join(folder, asked.slice(start.length));
+  const names = asked.endsWith('/') ? [path.join(file, 'index.html')] : [file, `${file}.html`, path.join(file, 'index.html')];
   for (const name of names) {
     try {
       return { name, content: await readFile(name) };
@@ -114,16 +120,18 @@ async function fileFor(url, folders) {
 }
 
 // `hosting` gives the headers of firebase.json for a path, where the site is one of its sites. There a
-// missing address gets the folder's 404.html, as on Hosting, with the headers that every page has.
-async function sendFile(req, res, folders, hosting) {
+// missing address gets the folder's 404.html, as on Hosting, with the headers that every page has. `root` is
+// the site's i18n root.
+async function sendFile(req, res, folders, root, hosting) {
   const reading = ['GET', 'HEAD'].includes(req.method);
-  let found = reading ? await fileFor(req.url, folders) : null;
+  const i18n = root && `${root}/${pickLanguage(req.headers['accept-language'])}`;
+  let found = reading ? await fileFor(req.url, folders, i18n) : null;
   let status = 200;
   let asked = req.url.split('?')[0];
   if (!found && reading && hosting) {
     status = 404;
     asked = '/404.html';
-    found = await fileFor(asked, folders);
+    found = await fileFor(asked, folders, i18n);
   }
   if (!found) {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found\n');
@@ -217,10 +225,10 @@ export async function startLocal({
     accounts: (req, res) => {
       if (req.url === '/local/tool') answerTool(req, res, { store, copy });
       else if (SERVICE_PATHS.test(req.url)) app(req, res);
-      else sendFile(req, res, own, headers);
+      else sendFile(req, res, own, '/l', headers);
     },
-    games: (req, res) => sendFile(req, res, front('games')),
-    films: (req, res) => sendFile(req, res, front('films')),
+    games: (req, res) => sendFile(req, res, front('games'), '/home/l'),
+    films: (req, res) => sendFile(req, res, front('films'), '/l'),
     google: fakes.google.handle,
     checkout: fakes.stripe.handle,
     mail: fakes.mail.handle,

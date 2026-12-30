@@ -8,6 +8,9 @@
       ],
       "cleanUrls": true,
       "trailingSlash": false,
+      "i18n": {
+        "root": "/l"
+      },
       "rewrites": [
         {
           "source": "/api/**",
@@ -132,6 +135,9 @@
       ],
       "cleanUrls": true,
       "trailingSlash": false,
+      "i18n": {
+        "root": "/l"
+      },
       "rewrites": [
         {
           "source": "/api/**",

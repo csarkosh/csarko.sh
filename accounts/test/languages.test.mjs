@@ -114,3 +114,8 @@ test('no client script writes a sentence or a date in English by itself', () => 
     assert.doesNotMatch(code, /DateTimeFormat\('en/, name);
   }
 });
+
+test('Hosting is told where the languages are, on both sites', () => {
+  const { hosting } = JSON.parse(source('firebase.json'));
+  assert.deepEqual(hosting.map((entry) => entry.i18n), [{ root: '/l' }, { root: '/l' }]);
+});

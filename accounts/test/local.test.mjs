@@ -161,6 +161,48 @@ test('a missing address of the account site is answered with its 404 page, as Ho
   await plain('accounts', 'GET');
 });
 
+test('each site answers in the language the browser asks for, as Hosting does, and in English where it has none', async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'accounts-languages-served-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const put = (file, text) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  };
+  const own = 'accounts/public/local';
+  for (const name of ['signin/index.html', 'v1/account.js', '404.html', 'terms/index.html']) put(`${own}/${name}`, `plain ${name}`);
+  for (const name of ['signin/index.html', 'v1/account.js', '404.html']) put(`${own}/l/de/${name}`, `de ${name}`);
+  put('fronts/public/films/index.html', 'films');
+  put('fronts/public/films/l/de/index.html', 'de films');
+  // games. serves its languages from under /home/.
+  put('fronts/public/games/index.html', 'games');
+  put('fronts/public/games/home/index.html', 'games home');
+  put('fronts/public/games/home/l/de/index.html', 'de games');
+  put('fronts/public/games/home/l/de/home/index.html', 'de games home');
+  const port = await freePort();
+  const local = await startLocal({ port, folder: path.join(root, 'accounts') });
+  t.after(() => local.close());
+  const get = (host, pathname, language) => send(`http://127.0.0.1:${port}${pathname}`, {
+    headers: { host: `${host}.csarko.localhost:${port}`, ...(language && { 'accept-language': language }) },
+  });
+  const said = async (host, pathname, language) => (await get(host, pathname, language)).text;
+
+  assert.equal(await said('accounts', '/signin', 'de'), 'de signin/index.html');
+  assert.equal(await said('accounts', '/signin?title=sample', 'de-AT,en;q=0.5'), 'de signin/index.html');
+  assert.equal(await said('accounts', '/signin', 'en-US,en;q=0.9,de;q=0.8'), 'plain signin/index.html');
+  assert.equal(await said('accounts', '/signin'), 'plain signin/index.html');
+  assert.equal(await said('accounts', '/terms', 'de'), 'plain terms/index.html');
+  const script = await get('accounts', '/v1/account.js', 'de');
+  // The headers go by the address asked for.
+  assert.deepEqual([script.text, script.headers['access-control-allow-origin']], ['de v1/account.js', '*']);
+  const gone = await get('accounts', '/nothing', 'de');
+  assert.deepEqual([gone.status, gone.text], [404, 'de 404.html']);
+  assert.equal((await get('accounts', '/nothing', 'fr')).text, 'plain 404.html');
+  assert.equal(await said('films', '/', 'de'), 'de films');
+  assert.equal(await said('games', '/', 'de'), 'de games');
+  assert.equal(await said('games', '/home/', 'de'), 'de games home');
+  assert.equal(await said('games', '/home/', 'fr'), 'games home');
+});
+
 test('server.mjs runs the same service, and a local one listens on 127.0.0.1 only', async () => {
   // A local copy answers to this origin whatever port it listens on.
   const { origin } = copyOf('local');
