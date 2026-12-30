@@ -37,15 +37,30 @@ export async function setLanguages({ api, site, log, dryRun = false }) {
   }
   const files = await listed(api, live.name);
   const { name: version } = await api.clone(site, live.name, []);
+  let releasing = false;
   try {
     await api.patchConfig(version, { ...live.config, i18n: { root: ROOT } });
     await api.finalize(version);
     if (await listed(api, version) !== files) throw new Error('nothing was released: the new version has other files than the live one');
     const now = await api.getLive(site);
     if (now?.name !== live.name) throw new Error('the site changed while this ran; run it again');
+    releasing = true;
     await api.releaseLive(site, version, `Set i18n root ${ROOT}`);
   } catch (error) {
     let text = error.message;
+    if (releasing) {
+      // The release may have been made and only its answer lost. A version that is live is never deleted.
+      let now;
+      try {
+        now = await api.getLive(site);
+      } catch (lookError) {
+        throw new Error(`${text}\n${version} may be live: what is live could not be read (${lookError.message}), so it was not deleted`, { cause: error });
+      }
+      if (now?.name === version) {
+        log(`released ${version} with i18n root ${ROOT} (the answer to the release was lost: ${text})`);
+        return true;
+      }
+    }
     try {
       await api.deleteVersion(version);
     } catch (deleteError) {

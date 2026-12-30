@@ -116,6 +116,27 @@ test('whatever fails before or at the release deletes the new version and releas
   }
 });
 
+test('a release whose answer is lost is looked up, and a version that is live is never deleted', async () => {
+  const lost = (api, version) => {
+    api.live = version;
+    throw new Error('the answer was lost');
+  };
+  const api = fakeApi({ faults: { release: lost } });
+  const { changed, lines } = await run(api);
+  assert.equal(changed, true);
+  assert.match(lines, /released v2/);
+  assert.equal(api.writes.at(-1), 'release');
+
+  // Not even the look is answered: the version stays, and its name is said.
+  const dark = fakeApi({ faults: { release: (of, version) => {
+    of.getLive = async () => { throw new Error('no network'); };
+    lost(of, version);
+  } } });
+  await assert.rejects(run(dark), /the answer was lost[\s\S]*v2[\s\S]*may be live/);
+  assert.equal(dark.writes.at(-1), 'release');
+  assert.ok(dark.versions.has('v2'));
+});
+
 // The real api of the site tool, over the tool's own made-up Hosting, where this computer has the engine.
 const ENGINE = process.env.ENGINE ?? path.join(homedir(), 'Projects/engine');
 const COMMIT = '715a979f3aa348abf669d387647b8713abdcb59f';
