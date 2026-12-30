@@ -247,6 +247,8 @@ test('a link in the window: its pages stay, its own title closes it, a front pag
   await heard(tab, 'ready');
   await link(tab, `${site('games')}/noisefloor/`);
   await tab.wait(`location.href === ${JSON.stringify(`${site('games')}/noisefloor/`)}`);
+  // What that page, which is not built here, still asks for has come by the time the next one is there.
+  await tab.go(title);
   pass(tab, /404|Failed to load/);
 });
 
@@ -287,6 +289,7 @@ test('Google from a front page: the page around is asked to go there, and the an
   await viewIn(tab, 'account');
   assert.equal(await path(tab), '/w?at=games&back=games');
   assert.equal(await inside(tab, `sessionStorage.getItem('${TRIP}')`), null);
+  pass(tab, /favicon\.ico/);
 });
 
 test('a sign-in from a front page that did not work out goes back to it, and the window says why', LIMIT, async () => {
@@ -304,6 +307,7 @@ test('a sign-in from a front page that did not work out goes back to it, and the
   await frame(tab, '/w/signin?at=games&back=games');
   await showing(tab, '#google');
   await saysIn(tab, 'why', '');
+  pass(tab, /favicon\.ico/);
 });
 
 test('over a title, Google is a tab of its own that goes there by itself, and closes once done', LIMIT, async () => {
