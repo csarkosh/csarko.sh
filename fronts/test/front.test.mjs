@@ -17,7 +17,7 @@ import { launch } from '../../accounts/test/browser/chrome.mjs';
 import { build } from '../build.mjs';
 import { translatePage } from '../../words/translate.mjs';
 
-// The translations are written apart from the pages; a page is built here whatever they lack.
+// The made-up games have no translations.
 process.env.WORDS_MISSING = 'mark';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'fronts-browser-'));

@@ -63,8 +63,7 @@ function deploy(name, args, more = {}) {
   *films_hosting_default_url) echo https://default.example.com ;;
   *films_site_url) echo https://films.example.com ;;
 esac`);
-  // The build marks what has no translation yet; deploy.sh itself must never be given that.
-  stub('node', `[ "$1" = fronts/build.mjs ] && WORDS_MISSING=mark exec "${process.execPath}" "$@"
+  stub('node', `[ "$1" = fronts/build.mjs ] && exec "${process.execPath}" "$@"
 [ "$1" = fronts/languages.mjs ] && { echo "$*" >> "${at}/languages"; exit 0; }
 printf '%s\\n' "$@" > "${at}/tool-args"
 while [ $# -gt 0 ]; do

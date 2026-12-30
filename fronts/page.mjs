@@ -39,7 +39,7 @@ export function factsLine({ playtime, released }, lang = 'en') {
     const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(released));
     parts.push(`Released <time datetime="${released}" translate="no">${date}</time>`);
   }
-  return parts.length ? `<p class="facts">${parts.map((part) => `<span>${part}</span>`).join('&nbsp;· ')}</p>` : '';
+  return parts.length ? `<p class="facts">${parts.map((part) => `<span>${part}</span>`).join(' ')}</p>` : '';
 }
 
 // The colours these pages have and the site has none for: the shadow under the menu of the account's mark,
@@ -105,8 +105,10 @@ const CSS = `
     .project-title { margin: 0 0 8px; line-height: 1.1; letter-spacing: -0.01em; font-weight: 800; overflow-wrap: break-word; }
     .project-desc { font-size: .93rem; line-height: 1.42; }
     .project-desc p { margin: 0; }
-    .facts { margin: 10px 0 0; font-size: .8125rem; color: var(--muted); }
-    .facts > span { white-space: nowrap; }
+    /* A dot before every fact, and the one at the start of a line cut away, so that none is left hanging. */
+    .facts { margin: 10px 0 0 -1em; clip-path: inset(0 0 0 1em); font-size: .8125rem; color: var(--muted); }
+    .facts > span { position: relative; display: inline-block; padding-left: 1em; white-space: nowrap; }
+    .facts > span::before { content: "·"; position: absolute; left: .3em; }
     .price { margin: 12px 0 0; font-size: .93rem; font-weight: 700; color: var(--text); }
     .card-links { margin-top: 8px; }
     .card-link { display: block; font-size: .93rem; font-weight: 700; color: var(--accent); }
@@ -133,9 +135,13 @@ const CSS = `
       .hero .wrap { padding-top: 88px; }
       .hero .lead { font-size: 1.04rem; }
     }
+    /* The page's own font has no Cyrillic, and the face that stands in while it loads has no real bold. */
+    :root:lang(ru) { --sans: "Alegreya Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     /* Other languages run longer: their lines may wrap, and their words break, where the English never needs to. */
     :root:not([lang="en"]) .facts > span { white-space: normal; }
     :root:not([lang="en"]) .project-body { overflow-wrap: break-word; hyphens: auto; }
+    /* Titles stay English, so another language's rules must not divide them. */
+    :root:not([lang="en"]) .project-title { hyphens: manual; }
     /* No spaces to break at, so what stays with the arrow may be the whole phrase. */
     :root:is(:lang(ja), :lang(zh), :lang(ko)) .card-link .last { white-space: normal; }
     @media (max-width: 360px) {

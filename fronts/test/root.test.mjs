@@ -11,9 +11,6 @@ import { copyOf } from '../../accounts/copies.mjs';
 import { build } from '../build.mjs';
 import { strayPage } from '../stray.mjs';
 
-// The translations are written apart from the pages; a page is built here whatever they lack.
-process.env.WORDS_MISSING = 'mark';
-
 const json = (file) => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
 const out = mkdtempSync(path.join(tmpdir(), 'fronts-root-'));
 const games = path.join(out, 'public/games');

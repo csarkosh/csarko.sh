@@ -185,6 +185,8 @@ const CSS = `${BAR_CSS}
       transition: color var(--md-duration-short3) var(--md-easing-standard); }
     .legal a:hover { color: var(--text); }
 
+    /* The page's own font has no Cyrillic, and the face that stands in while it loads has no real bold. */
+    :root:lang(ru) { --sans: "Alegreya Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     h1 { font-size: clamp(2.1rem, 6vw, 2.7rem); line-height: 1.02; letter-spacing: -0.02em; font-weight: 900;
       margin: 0 0 20px; }
     h1:focus-visible, h2:focus-visible, .group:focus-visible { outline: none; }

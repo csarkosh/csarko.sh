@@ -13,9 +13,6 @@ import { COPIES, copyOf } from '../copies.mjs';
 import { allCountries } from '../countries.mjs';
 import { SCRIPT_WORDS } from '../script/words.mjs';
 
-// Until every sentence has its translation.
-process.env.WORDS_MISSING ??= 'mark';
-
 const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-languages-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 const folder = (copy) => path.join(scratch, 'public', copy);

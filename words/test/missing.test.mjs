@@ -30,11 +30,11 @@ test('the command prints JSON, and says how it is used', () => {
   const dir = mkdtempSync(join(tmpdir(), 'words-'));
   try {
     const file = join(dir, 'a.html');
-    writeFileSync(file, page);
+    writeFileSync(file, page.replace('</h1>', '</h1><p>A made-up line</p>'));
     const run = (...args) => JSON.parse(execFileSync(process.execPath, [command, ...args], { encoding: 'utf8' }));
-    assert.deepEqual(run(file), { Games: '', 'Play now': '' });
-    assert.deepEqual(run('--lang', 'ja', file, file), { Games: '', 'Play now': '' });
-    assert.deepEqual(run('--unused', file), []);
+    assert.deepEqual(run(file), { 'A made-up line': '', 'Play now': '' });
+    assert.deepEqual(run('--lang', 'ja', file, file), { 'A made-up line': '', 'Play now': '' });
+    assert.ok(!run('--unused', file).includes('Games'));
     for (const args of [[], ['--lang', 'en', file], ['--lang'], ['--what', file]]) {
       assert.equal(spawnSync(process.execPath, [command, ...args]).status, 2, args.join(' '));
     }

@@ -186,9 +186,6 @@ function tree(t, answers = {}, { pages, approved = answers.copy === 'live' } = {
   ]) {
     copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
   }
-  // Translations come and go as the pages change, and what is deployed here never leaves this computer.
-  const build = path.join(root, 'accounts', 'build.mjs');
-  writeFileSync(build, `process.env.WORDS_MISSING = 'mark';\n${readFileSync(build, 'utf8')}`);
   for (const name of ['pages', 'legal', 'script']) {
     cpSync(path.join(accounts, name), path.join(root, 'accounts', name), { recursive: true });
   }

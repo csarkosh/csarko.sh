@@ -17,7 +17,7 @@ import { factsLine, fitPicture, frontPage, priceLine } from '../page.mjs';
 import { LANGUAGES } from '../../words/languages.mjs';
 import { segmentsOf } from '../../words/translate.mjs';
 
-// The translations are written apart from the pages; a page is built here whatever they lack.
+// The made-up projects of some tests have no translations. The real ones must: see "every language has its pages".
 process.env.WORDS_MISSING = 'mark';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -203,17 +203,17 @@ test('the price line: free, or the price of all of it when the title has one and
 // The words of a facts line, its markup aside.
 const textOf = (html) => html.replace(/<[^>]*>/g, '').replaceAll('&nbsp;', ' ').trim();
 
-test('the facts line: how long a game takes and when a project came out, either left out with its dot', () => {
+test('the facts line: how long a game takes and when a project came out, either left out', () => {
   const game = { kind: 'game', playtime: [15], released: '2026-12-16' };
-  assert.equal(textOf(factsLine(game)), 'About 15 min · Released Dec 16, 2026');
-  assert.equal(textOf(factsLine({ ...game, playtime: [5, 10] })), '5 to 10 min · Released Dec 16, 2026');
+  assert.equal(textOf(factsLine(game)), 'About 15 min Released Dec 16, 2026');
+  assert.equal(textOf(factsLine({ ...game, playtime: [5, 10] })), '5 to 10 min Released Dec 16, 2026');
   assert.equal(textOf(factsLine({ kind: 'game', released: '2026-12-16' })), 'Released Dec 16, 2026');
   assert.equal(textOf(factsLine({ kind: 'game', playtime: [15] })), 'About 15 min');
   assert.equal(factsLine({ kind: 'game' }), '');
   assert.equal(textOf(factsLine({ kind: 'film', released: '2026-10-29' })), 'Released Oct 29, 2026');
   // The numbers are marked off from the words, for a later translation.
   assert.equal(factsLine({ ...game, playtime: [5, 10] }),
-    '<p class="facts"><span><span translate="no">5</span> to <span translate="no">10</span> min</span>&nbsp;· '
+    '<p class="facts"><span><span translate="no">5</span> to <span translate="no">10</span> min</span> '
     + '<span>Released <time datetime="2026-12-16" translate="no">Dec 16, 2026</time></span></p>');
 });
 
@@ -477,6 +477,7 @@ const at = (which, name, copy) => readFileSync(path.join(site(which, copy), name
 const translated = (which, code) => (which === 'games'
   ? [[`home/l/${code}/index.html`, 'home/index.html'], [`home/l/${code}/home/index.html`, 'home/index.html']]
   : [[`l/${code}/index.html`, 'index.html'], [`l/${code}/404.html`, '404.html']]);
+const headingsOf = (html) => html.match(/<(h1|p class="lead")[^>]*>[^<]*/g).join();
 const canonicalOf = (html) => /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
 
 test('every language has its pages, and the English ones under l/ are the ordinary ones', () => {
@@ -487,7 +488,8 @@ test('every language has its pages, and the English ones under l/ are the ordina
         if (code === 'en') assert.equal(html, at(which, english), name);
         else {
           assert.ok(html.includes(`<html lang="${lang}"`), name);
-          assert.ok(html.includes(`[${code}] `), `${name} is translated`);
+          assert.ok(!html.includes(`[${code}] `), `${name} has a sentence without a translation`);
+          assert.notEqual(headingsOf(html), headingsOf(at(which, english)), name);
           // One address for every language.
           assert.equal(canonicalOf(html), canonicalOf(at(which, english)), name);
         }
@@ -513,7 +515,7 @@ test('a card\'s facts and price need one entry each, whatever their numbers, and
   await build('games', copyOf('local'), folder('words'), docs);
   const keys = segmentsOf(page('games', 'words'));
   assert.ok(keys.includes('Free to start, <1/> for all of it'), keys.join('\n'));
-  assert.ok(keys.includes('<1><2/> to <3/> min</1>\u00a0\u00b7 <4>Released <5/></4>'), keys.join('\n'));
+  assert.ok(keys.includes('<1><2/> to <3/> min</1> <4>Released <5/></4>'), keys.join('\n'));
   assert.ok(keys.includes('Yours'));
   assert.ok(page('games', 'words').includes('<template id="yours"><span class="yours">Yours</span></template>'));
 });
