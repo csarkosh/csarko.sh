@@ -118,13 +118,14 @@ function pictures(projects, assets) {
 
 /**
  * front.js as the copy's page loads it. The store's page has the code of its sections ahead of it, in the one
- * file, so that what is first there runs before the visit counter reads the address.
+ * file, so that what is first there runs before the visit counter reads the address. The lines that are only a
+ * comment are left out, for the page's budget of script.
  */
 function frontScript(which, copy) {
   const sources = which === 'store' ? ['sections.js', 'front.js'] : ['front.js'];
   const parts = sources.map((name) => readFileSync(from(name), 'utf8')).join('\n').split(ACCOUNT_PLACE);
   if (parts.length !== 2) throw new Error(`front.js needs its marked place, ${ACCOUNT_PLACE}, exactly once`);
-  return parts.join(`${copy.origin}/v1/account.js`);
+  return parts.join(`${copy.origin}/v1/account.js`).replace(/^\s*\/\/.*\n/gm, '');
 }
 
 // The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to this

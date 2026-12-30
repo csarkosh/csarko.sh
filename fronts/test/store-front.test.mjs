@@ -241,6 +241,41 @@ test('the bar stays at the top, bare there and with a ground once the page is sc
   }
 });
 
+const FOCUSED = `(() => {
+  const at = document.activeElement;
+  return at.matches('#mark > *') ? 'mark' : at.textContent.trim() || at.className;
+})()`;
+const still = (element) => `${element}.focus({ preventScroll: true })`;
+
+test('the keyboard goes about the stuck bar without the page scrolling, and a card it comes to stays clear of the bar', async () => {
+  for (const [width, height] of [[1280, 800], [390, 720]]) {
+    const tab = await open({ width, height });
+    await tab.wait("document.querySelector('#mark > *')?.shadowRoot.querySelector('button svg')");
+    await tab.eval(jump(1200));
+    await tab.eval(still("document.querySelector('.app-name')"));
+    for (const [key, on] of [['Tab', 'Games'], ['Tab', 'Films'], ['Tab', 'mark'], ['Shift+Tab', 'Films'], ['Shift+Tab', 'Games']]) {
+      await tab.press(key);
+      assert.equal(await tab.eval(FOCUSED), on);
+      assert.equal(await tab.eval(settled), 1200, `${key} to ${on} at ${width}`);
+    }
+    // From a card up into the bar, too.
+    await tab.eval(jump(0));
+    await tab.eval(jump("document.querySelector('main .card-link').getBoundingClientRect().top - 300"));
+    const at = await tab.eval(settled);
+    await tab.eval(still("document.querySelector('main .card-link')"));
+    await tab.press('Shift+Tab');
+    assert.equal(await tab.eval(FOCUSED), 'mark');
+    assert.equal(await tab.eval(settled), at, `${width}`);
+    // A card's link that the bar covers is brought out from under it.
+    await tab.eval(jump("scrollY + document.querySelectorAll('main .card-link')[1].getBoundingClientRect().top - 30"));
+    await tab.eval(still("document.querySelector('main .card-link')"));
+    await tab.press('Tab');
+    await tab.eval(settled);
+    assert.ok(await tab.eval('document.activeElement.getBoundingClientRect().top') >= 68, `${width}`);
+    await tab.close();
+  }
+});
+
 // Each change of the marked link from here on.
 const WATCH = `window.marks = [];
   new MutationObserver(() => marks.push(${MARKED}))
@@ -300,6 +335,76 @@ test('a visitor who scrolls by hand takes the mark back from the link pressed', 
   await tab.eval(frames);
   assert.equal(await tab.eval(MARKED), 'Games true');
   await tab.close();
+});
+
+// Where the bar's links are, to press them there: the bar stays, and a press on the element itself would first
+// bring it to the middle of the window, which ends a scroll.
+const places = (tab) => tab.eval(`Object.fromEntries([...document.querySelectorAll('.app-bar ul a')].map((a) => {
+  const { x, y, width, height } = a.getBoundingClientRect();
+  return [a.hash.slice(1), { x: x + width / 2, y: y + height / 2 }];
+}))`);
+const changes = 'marks.filter((mark, i) => mark !== marks[i - 1]).join()';
+const END = 'document.documentElement.scrollHeight - innerHeight';
+
+test('a press on the other link while the page still scrolls marks it at once, and nothing else after it', async () => {
+  const tab = await open({ width: 1280 });
+  const at = await places(tab);
+  for (const [from, first, moving, then, names] of [
+    [0, 'films', 'scrollY > 500', 'games', 'Films true,Games true'],
+    [END, 'games', `scrollY < ${END} - 500`, 'films', 'Games true,Films true'],
+  ]) {
+    await tab.eval(jump(from));
+    await tab.eval(settled);
+    await tab.eval(WATCH);
+    await tab.click(at[first]);
+    await tab.wait(moving);
+    await tab.click(at[then]);
+    await tab.eval(settled);
+    assert.equal(await tab.eval(changes), names);
+  }
+  // A scroll away from where the press leads, once under way, is the visitor's own.
+  await tab.eval(jump(0));
+  await tab.eval(settled);
+  await tab.click(at.films);
+  await tab.wait('scrollY > 500');
+  await tab.eval(jump(0));
+  await tab.eval(frames);
+  assert.equal(await tab.eval(MARKED), 'Games true');
+  await tab.close();
+});
+
+test('a tap on a link is no scroll by hand, and a finger that drags is one', async () => {
+  const tab = await open({ width: 390, height: 720 });
+  const at = await places(tab);
+  await tab.eval(WATCH);
+  await tab.tap(at.films);
+  await tab.wait('scrollY > 500');
+  await tab.tap(at.films);
+  await tab.eval(settled);
+  assert.equal(await tab.eval(changes), 'Films true');
+  await tab.tap(at.games);
+  await tab.eval(`dispatchEvent(new Event('touchmove'))`);
+  assert.equal(await tab.eval(MARKED), 'Films true', 'the page has not moved yet, and the finger has');
+  await tab.close();
+});
+
+test('in a window very low or very tall the link pressed stays the marked one', async () => {
+  const low = await open({ width: 320, height: 200, reducedMotion: true });
+  await low.click((await places(low)).films);
+  await low.later(300);
+  await low.eval(frames);
+  assert.equal(await low.eval(MARKED), 'Films true');
+  await low.close();
+  // Windows that the whole page fits in, so that no press scrolls them.
+  for (const [height, id, name] of [[3600, 'films', 'Films'], [4600, 'games', 'Games']]) {
+    const tab = await open({ width: 1280, height });
+    assert.equal(await tab.eval('document.documentElement.scrollHeight - innerHeight'), 0, `${height}`);
+    await tab.click((await places(tab))[id]);
+    // Longer than a press waits for its scroll to start.
+    await delay(1300);
+    assert.equal(await tab.eval(MARKED), `${name} true`, `${height}`);
+    await tab.close();
+  }
 });
 
 test('under reduced motion a press jumps, and the mark changes with no transition', async () => {
@@ -406,6 +511,22 @@ test("the account's mark sits in the bar, and its menu opens under it with the p
     assert.deepEqual(tab.problems.filter((problem) => !beacon(problem)), []);
     await tab.close();
   }
+});
+
+test('where the script of the page does not come, the browser gives the scrolled bar its ground', async () => {
+  const built = path.join(folder, 'up/fronts/public/store');
+  const whole = readFileSync(path.join(built, 'index.html'), 'utf8');
+  const bare = whole.replace(/<script type="module" src="\/front\.js"><\/script>/, '');
+  assert.notEqual(bare, whole);
+  writeFileSync(path.join(built, 'bare.html'), bare);
+  const tab = await open({ width: 1280 }, 'bare.html');
+  const ground = "getComputedStyle(document.querySelector('.app-bar'), '::before').opacity";
+  await tab.eval(frames);
+  assert.equal(await tab.eval(ground), '0');
+  await tab.eval(jump(900));
+  await tab.eval(frames);
+  assert.equal(await tab.eval(ground), '1');
+  await tab.close();
 });
 
 test('a price is shown as this browser is asked for it', async () => {

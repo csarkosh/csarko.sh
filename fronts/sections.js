@@ -13,9 +13,11 @@ if (late) {
 const bar = document.querySelector('.app-bar');
 const links = [...bar.querySelectorAll('ul a')];
 const films = document.getElementById('films');
-// The section a pressed link leads to, while the page scrolls to it, and how far off it still was.
+// The section a pressed link leads to, while the page scrolls to it, how far off it still was, and whether the
+// page has come any nearer yet.
 let pressed = null;
 let off = 0;
+let coming = false;
 let idle = 0;
 
 const mark = (id) => links.forEach((link) => {
@@ -23,20 +25,23 @@ const mark = (id) => links.forEach((link) => {
   else link.removeAttribute('aria-current');
 });
 
-// How far the page has yet to scroll to show `section` where its link puts it: below the style sheet's padding
-// for a fragment, or as near to that as the page goes.
+// The room the style sheet leaves above a section that a link leads to, for the bar.
+const room = (section) => parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
+
+// How far the page has yet to scroll to show `section` where its link puts it: below that room, or as near to
+// that as the page goes.
 function away(section) {
-  const root = document.documentElement;
-  const to = section.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0);
-  return Math.abs(Math.max(0, Math.min(to, root.scrollHeight - innerHeight)) - scrollY);
+  const to = section.getBoundingClientRect().top + scrollY - room(section);
+  return Math.abs(Math.max(0, Math.min(to, document.documentElement.scrollHeight - innerHeight)) - scrollY);
 }
 
-// Films is the section on screen once its top is above 40 % of the window, or the page is at its end.
+// Films is the section on screen once its top is above 40 % of the window, or the page is at its end. In a window
+// so low that its link leaves it further down than that, it is on screen there.
 function look() {
   bar.classList.toggle('stuck', scrollY > 0);
   if (pressed) return;
   const end = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-  mark(end || films.getBoundingClientRect().top < innerHeight * 0.4 ? 'films' : 'games');
+  mark(end || films.getBoundingClientRect().top < Math.max(innerHeight * 0.4, room(films) + 1) ? 'films' : 'games');
 }
 
 function release() {
@@ -52,9 +57,11 @@ for (const link of links) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     pressed = document.querySelector(link.hash);
     off = away(pressed);
+    coming = off < 2;
     mark(pressed.id);
     clearTimeout(idle);
-    idle = setTimeout(release, 1000);
+    // Where no scroll follows, as in a window that the whole page fits in, the mark stays on the link.
+    idle = setTimeout(() => { pressed = null; }, 1000);
   });
 }
 
@@ -62,14 +69,17 @@ addEventListener('scroll', () => {
   if (pressed) {
     const left = away(pressed);
     clearTimeout(idle);
-    // There, or further off than before, which the scroll of a press never is.
-    if (left < 2 || left > off + 2) pressed = null;
+    coming ||= left < off;
+    // There, or going away again. A press during the scroll of another one may still get a step of that one,
+    // which leads away, so going away tells nothing until the page has come nearer.
+    if (left < 2 || (coming && left > off + 2)) pressed = null;
     else idle = setTimeout(release, 1000);
     off = left;
   }
   look();
 }, { passive: true });
-for (const type of ['wheel', 'touchstart']) addEventListener(type, release, { passive: true });
+// A finger that drags scrolls, one that only taps does not.
+for (const type of ['wheel', 'touchmove']) addEventListener(type, release, { passive: true });
 // A press tells of its own new address this way too: only another one, as Back gives, ends the press.
 addEventListener('popstate', () => {
   if (location.hash !== `#${pressed?.id}`) release();
@@ -79,3 +89,5 @@ addEventListener('keydown', (event) => {
 });
 addEventListener('resize', look);
 look();
+// From here on this script says when the bar has its ground.
+bar.classList.add('ready');

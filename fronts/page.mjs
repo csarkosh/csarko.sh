@@ -207,6 +207,15 @@ const STORE_CSS = `
     .app-bar.stuck::before { opacity: 1; }
     /* Without scripts the page cannot tell whether it is scrolled, so the ground is always there. */
     @media (scripting: none) { .app-bar::before { opacity: 1; } }
+    /* Until the page's script runs, or where it never comes, a browser that can tell by itself does. */
+    @supports (animation-timeline: scroll()) {
+      .app-bar:not(.ready)::before { animation: ground var(--md-easing-standard) both; animation-timeline: scroll(); animation-range: 0 1px; }
+    }
+    @keyframes ground { to { opacity: 1; } }
+    /* The room for the bar above a place a link leads to is kept by what is under the bar. Kept by the whole page,
+       it would also scroll the page for a link of the bar that the keyboard comes to. */
+    html { scroll-padding-top: 0; }
+    :is(main, footer), :is(main, footer) * { scroll-margin-top: 92px; }
     .app-bar ul a { transition: color var(--md-duration-short3) var(--md-easing-standard); }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .hero h2 { font-weight: 900; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
