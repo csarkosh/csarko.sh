@@ -1578,11 +1578,13 @@ def fetch(url):
 
 
 def old_front_checks(base):
-    """Games and films are in the store: their old addresses lead there for good, and it answers for itself."""
+    """Games and films are in the store: their old addresses lead there for good, and it answers for itself.
+    The other two hosts are published by fronts/deploy.sh, after the site on the store's first publishing, so
+    one that does not lead there yet is a warning."""
     for d, target, host in OLD_FRONTS:
-        for url in (f"{base}/{d}", host):
+        for url, report in ((f"{base}/{d}", fail), (host, warn)):
             s, h, _ = fetch(url)
-            check(s == 301 and h.get("location") == target, f"{url} -> {s} {h.get('location', '')}")
+            (ok if s == 301 and h.get("location") == target else report)(f"{url} -> {s} {h.get('location', '')}")
     s, h, _ = fetch(STORE)
     check(s == 200 and "location" not in h, f"{STORE} -> {s} {h.get('location', '')}")
 

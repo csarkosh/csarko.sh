@@ -48,8 +48,8 @@ refuse a stale `public/`.
    `firebase.json`, hashed assets are cached immutably, the custom 404 is served,
    robots/sitemap/og-image/favicons, `/projects`, `/research` and every doc (200, same
    CSP, clean-URL redirects), the 301s from the old `/docs` URLs, from `/apps` to `/projects` and from
-   `/games` and `/film` to their front pages (which must answer 200 themselves), every
-   sitemap URL, http→https, the www redirect,
+   `/games` and `/film` to their sections of https://store.csarko.sh/ (which must answer 200 itself; a
+   warning names games. or films. if its root does not lead there too), every sitemap URL, http→https, the www redirect,
    and the size of any third-party JavaScript.
 
 ## Before deploying
@@ -82,13 +82,29 @@ npx -y firebase-tools hosting:clone csarko-sh:<version-or-channel> csarko-sh:liv
 
 Or revert the commit and redeploy.
 
-**games.csarko.sh is never put back to a version from before 2026-12-27** while `/games` here leads to
-its front page: such a version has no `/home/`, answers that address with a forward to
-`https://csarko.sh/games`, and the two would send a visitor round in a circle. First put `/games`
-back in `firebase.json` and deploy this site, see `curl -sI https://csarko.sh/games` name
-`/projects`, and only then touch games.csarko.sh.
+A version of games.csarko.sh from before the store takes its redirects away. One from before
+2026-12-27 forwards its root to `https://csarko.sh/games`, which ends at the store and goes in no
+circle. `fronts/deploy.sh games` puts them back.
 
 donate.csarko.sh deploys with `donate/deploy.sh` the way apps.csarko.sh does with `apps/deploy.sh`, after the build has the month's prices.
 
-The front pages of games.csarko.sh and films.csarko.sh deploy with `fronts/deploy.sh games` and
-`fronts/deploy.sh films`, after this one, whenever a game's or a film's card changed.
+## The store, and the old front pages
+
+https://store.csarko.sh, the one front page of games and films, deploys with `fronts/deploy.sh store`,
+whenever a game's or a film's card changed. `fronts/deploy.sh films` and `fronts/deploy.sh games`
+publish what films.csarko.sh and games.csarko.sh still hold, the redirects of their old front pages
+among it: run one when its redirects, its 404 or stray page or its `robots.txt` changed, or a deploy of
+a game took games.' redirects away. Both refuse to publish while the store does not answer.
+
+**The store's first publishing goes in this order**, since browsers keep a 301 and none may lead to
+nothing:
+
+1. `terraform -chdir=_infra plan`, then `apply`: the store's site, domain and DNS name, and its origin
+   for the visits collector.
+2. The account service, `accounts/deploy.sh test`, then `accounts/deploy.sh live`, so that it lets the
+   store's pages ask it who is signed in.
+3. `fronts/deploy.sh store`, and wait until https://store.csarko.sh/ answers.
+4. csarko.sh, whose `/games` and `/film` lead there (`deploy.sh`; its live check warns of games. and
+   films. until the next two steps).
+5. `fronts/deploy.sh films`.
+6. `fronts/deploy.sh games`.

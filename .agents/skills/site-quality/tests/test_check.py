@@ -227,6 +227,7 @@ class OldFrontPages(unittest.TestCase):
              "https://games.csarko.sh/": "https://store.csarko.sh/#games", "https://films.csarko.sh/": "https://store.csarko.sh/#films"}
 
     def checked(self, moved, store=(200, {})):
+        """What failed, what was warned of, and what was asked for."""
         asked = []
 
         def fetch(url):
@@ -237,19 +238,25 @@ class OldFrontPages(unittest.TestCase):
             return (301, {"location": to}, b"") if to else (200, {}, b"")
 
         with mock.patch.object(check, "fetch", fetch):
-            failed = outcome(check.old_front_checks, "https://csarko.sh")[0]
-        return failed, asked
+            failed, warned, _ = outcome(check.old_front_checks, "https://csarko.sh")
+        return failed, warned, asked
 
     def test_every_old_address_leads_there_for_good_and_the_store_answers_itself(self):
-        failed, asked = self.checked(self.MOVED)
-        self.assertEqual(failed, [])
+        failed, warned, asked = self.checked(self.MOVED)
+        self.assertEqual((failed, warned), ([], []))
         self.assertEqual(sorted(asked), sorted([*self.MOVED, "https://store.csarko.sh/"]))
 
-    def test_an_old_address_that_answers_itself_or_leads_elsewhere_fails(self):
-        for url in self.MOVED:
+    def test_an_old_address_of_this_site_that_answers_itself_or_leads_elsewhere_fails(self):
+        for url in ("https://csarko.sh/games", "https://csarko.sh/film"):
+            for to in (None, "https://games.csarko.sh/home/"):
+                failed, warned, _ = self.checked({**self.MOVED, url: to})
+                self.assertEqual((len(failed), warned), (1, []), (url, to))
+
+    def test_another_host_that_does_not_lead_there_is_warned_of_since_its_own_deploy_publishes_it(self):
+        for url in ("https://games.csarko.sh/", "https://films.csarko.sh/"):
             for to in (None, "https://csarko.sh/games"):
-                failed = self.checked({**self.MOVED, url: to})[0]
-                self.assertEqual(len(failed), 1, (url, to, failed))
+                failed, warned, _ = self.checked({**self.MOVED, url: to})
+                self.assertEqual((failed, len(warned)), ([], 1), (url, to))
 
     def test_a_store_that_is_not_there_or_sends_on_fails(self):
         for store in ((404, {}), (301, {"location": "https://csarko.sh/"})):
