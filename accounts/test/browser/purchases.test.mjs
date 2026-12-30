@@ -14,7 +14,7 @@ import {
 const LIMIT = { timeout: 120_000 };
 const DAY = 24 * 60 * 60 * 1000;
 const CANCEL = 'Cancel this purchase and get your money back';
-const ABROAD = { language: 'de-DE', zone: 'Europe/Berlin' };
+const ABROAD = { language: 'en-DE', zone: 'Europe/Berlin' };
 // SHOTS=1 writes pictures of each state for a look by eye.
 const SHOTS = process.env.SHOTS
   ? fileURLToPath(new URL('../../../docs/superpowers/sdd/2026-12-24-accounts-3-buying/shots/', import.meta.url)) : null;

@@ -683,8 +683,9 @@ test('the service down in the free part: nothing is noticed; at the offer: "Buyi
     }
 
     // The script itself does not come: the free part is as ever, and there is nothing to buy with.
-    const script = path.join(folder, 'public', 'local', 'v1', 'account.js');
-    renameSync(script, `${script}.away`);
+    // In both places: the ordinary one, and that of an English browser, which comes first.
+    const scripts = ['v1', 'l/en/v1'].map((each) => path.join(folder, 'public', 'local', each, 'account.js'));
+    for (const script of scripts) renameSync(script, `${script}.away`);
     try {
       const tab = await sample();
       await walk(tab);
@@ -693,7 +694,7 @@ test('the service down in the free part: nothing is noticed; at the offer: "Buyi
       await tab.wait(`document.querySelector('#says').textContent === '${OFF}'`);
       quiet(tab);
     } finally {
-      renameSync(`${script}.away`, script);
+      for (const script of scripts) renameSync(`${script}.away`, script);
     }
   });
 

@@ -94,7 +94,7 @@ test('a US browser reads "$2.99, one time. Tax is included." and nothing about i
   const tab = await open('/buy/noisefloor');
   await ready(tab);
   assert.equal(await text(tab, '.price'), '$2.99, one time. Tax is included.');
-  const other = await open('/buy/noisefloor', { language: 'de-DE', zone: 'Europe/Berlin' });
+  const other = await open('/buy/noisefloor', { language: 'en-DE', zone: 'Europe/Berlin' });
   await ready(other);
   assert.match(await text(other, '.price'), /^US\$2\.99, one time\. Tax is included\. The payment page/);
 });

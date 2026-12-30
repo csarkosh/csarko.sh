@@ -186,7 +186,7 @@ for (const [how, by, width, height] of [
 
 test('somebody from Germany finds the box empty and no record chosen, says no to it, and yes to it later', LIMIT,
   async () => {
-    const game = await onTitle({ language: 'de-DE', zone: 'Europe/Berlin' });
+    const game = await onTitle({ language: 'en-DE', zone: 'Europe/Berlin' });
     const tab = await pressMark(game);
     await visible(tab, '#ready');
     assert.equal(await ticked(tab, '#keep'), false);

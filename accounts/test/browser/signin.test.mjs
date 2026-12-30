@@ -33,10 +33,10 @@ async function go(tab, pathname) {
   await ready(tab);
 }
 
-test('the box "Keep me signed in" is ticked for en-US in America/New_York, empty for de-DE and for en-US in '
+test('the box "Keep me signed in" is ticked for en-US in America/New_York, empty for en-DE and for en-US in '
   + 'Europe/Berlin', LIMIT, async () => {
   for (const [language, zone, expected] of [
-    ['en-US', 'America/New_York', true], ['de-DE', 'Europe/Berlin', false], ['en-US', 'Europe/Berlin', false],
+    ['en-US', 'America/New_York', true], ['en-DE', 'Europe/Berlin', false], ['en-US', 'Europe/Berlin', false],
   ]) {
     const tab = await open('/signin', { language, zone });
     await ready(tab);

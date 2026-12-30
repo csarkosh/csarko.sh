@@ -125,7 +125,7 @@ test('spaces around the address are cut; "Did you mean gmail.com?" is a question
   }
 });
 
-test('the form and the box start as on /finish and /signin: for en-US in New York, for de-DE, and with '
+test('the form and the box start as on /finish and /signin: for en-US in New York, for en-DE, and with '
   + 'globalPrivacyControl', LIMIT, async () => {
   const state = (tab) => at(tab, `({
     country: document.querySelector('#country').value,
@@ -134,7 +134,7 @@ test('the form and the box start as on /finish and /signin: for en-US in New Yor
     ask: !document.querySelector('#record-ask').hidden,
     on: document.querySelector('#record').checked,
   })`);
-  for (const options of [{}, { language: 'de-DE', zone: 'Europe/Berlin' }, { first: GPC }]) {
+  for (const options of [{}, { language: 'en-DE', zone: 'Europe/Berlin' }, { first: GPC }]) {
     const tab = await buyPage(options);
     const keep = await checked(tab, '#keep');
     await tab.click('#with-email');
@@ -307,7 +307,7 @@ test('a change to an address that takes no mail is said so, and nothing changes'
 });
 
 test('the page is unloaded and opened again: the address and the form are still filled in', LIMIT, async () => {
-  const tab = await buyPage({ language: 'de-DE', zone: 'Europe/Berlin' });
+  const tab = await buyPage({ language: 'en-DE', zone: 'Europe/Berlin' });
   await fill(tab);
   await tab.click('[name="record"][value="yes"]');
   await tab.click('#keep-email');
