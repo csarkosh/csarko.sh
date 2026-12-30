@@ -44,12 +44,13 @@ test("the note counts the lines left out on a guess or a mark, not the owner's o
   assert.equal(leftOutWords(12), "12 of yours or tests left out.");
 });
 
-test("Players says that a person counts once in each game, only when more than one game is shown", () => {
+test("a browser counts once in each game, said only when more than one game is shown", () => {
   const two = [person({ id: "a" }), person({ id: "b", game: "redhunt" })];
   assert.equal(perGameWords(two, "players"), "Someone who plays two games counts once in each.");
   assert.equal(perGameWords(ofGame(two, "redhunt"), "players"), null);
   assert.equal(perGameWords([person(), person({ id: "b" })], "players"), null);
-  assert.equal(perGameWords(two, "you"), null);
+  assert.equal(perGameWords(two, "you"), "A browser used in two games counts once in each.");
+  assert.equal(perGameWords(ofGame(two, "redhunt"), "you"), null);
   assert.equal(perGameWords([], "players"), null);
 });
 

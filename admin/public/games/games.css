@@ -4,8 +4,10 @@
 /* The first card has no title of its own on screen: its heading holds only the "saved" mark, in the corner. */
 .card > h2.gm-corner { position: absolute; top: 6px; right: 14px; margin: 0; }
 
-.gm-say { font-size: clamp(1.15rem, 2.4vw, 1.4rem); line-height: 1.45; margin: 0 0 18px; max-width: 62ch; text-wrap: pretty; }
+.gm-say { font-size: clamp(1.15rem, 2.4vw, 1.4rem); line-height: 1.45; margin: 0 0 18px; max-width: 62ch; text-wrap: pretty; overflow-wrap: anywhere; }
 .gm-say b { font-weight: 900; white-space: nowrap; }
+/* A phrase too long for a line of the narrowest phone, as one with a game's name in it. */
+.gm-say b.gm-long { white-space: normal; }
 
 /* A row a game. */
 .gm-gr { display: grid; grid-template-columns: 56px minmax(150px, 1.5fr) minmax(170px, 2fr) 84px 96px 92px; gap: 0 16px; align-items: center; width: 100%; padding: 10px 8px; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums lining-nums; transition: background var(--md-duration-short3) var(--md-easing-standard); }

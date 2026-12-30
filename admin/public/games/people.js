@@ -41,9 +41,9 @@ export function gameOf(id, games = GAMES) {
 export const leftOut = (people, game) => ofGame(people, game).filter((p) => p.own !== null && p.own !== 'owner').length;
 export const leftOutWords = (n) => `${n.toLocaleString('en-US')} of yours or tests left out.`;
 
-/** The line that says people are counted a game at a time, when Players shows more than one game. */
-export const perGameWords = (shown, who) => (who === 'players' && new Set(shown.map((p) => p.game)).size > 1
-  ? 'Someone who plays two games counts once in each.' : null);
+/** The line that says people (and the map and machines) count a game at a time, when more than one is shown. */
+export const perGameWords = (shown, who) => (new Set(shown.map((p) => p.game)).size < 2 ? null
+  : who === 'you' ? 'A browser used in two games counts once in each.' : 'Someone who plays two games counts once in each.');
 
 /** The people after the reader said `mark` ("me" or "not") of the id `id`. */
 export function remarked(people, id, mark) {

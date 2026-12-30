@@ -39,8 +39,10 @@ let all = false;
 let generation = 0;
 // What the reader said of people, by id, laid over every answer: a saved or a slow one may be older.
 const marks = new Map();
-// A mark that was not saved, by the person's key, until the next try.
+// A mark that was not saved, `{ message, turn }` by the person's key, until the next choice or a
+// later mark that is saved.
 const problems = new Map();
+let turns = 0;
 
 // ---------------------------------------------------------------- what the choice leaves
 
@@ -90,7 +92,7 @@ const runsMark = (fps) => {
   return ran ? el('span', { class: `gm-ok ${ran.tone}`, title: `${Math.round(fps)} pictures a second` }, ran.word) : el('span', { class: 'gm-untold' });
 };
 
-const told = (parts) => parts.map((p) => (typeof p === 'string' ? p : el('b', {}, p.b)));
+const told = (parts) => parts.map((p) => (typeof p === 'string' ? p : el('b', { class: p.b.length > 20 ? 'gm-long' : null }, p.b)));
 
 const notConfigured = () => el('p', { class: 'empty' }, `Not configured (${answer.notConfigured?.games ?? 'GAMES_LOG'})`);
 
@@ -196,7 +198,7 @@ function fillPerson(line, p, games) {
   const name = gameOf(p.game, games).name;
   const [system, graphics] = machineWords(p);
   const why = who === 'you' ? OWN_WORDS[p.own] ?? '' : '';
-  const problem = problems.get(keyOf(p)) ?? '';
+  const problem = problems.get(keyOf(p))?.message ?? '';
   const says = JSON.stringify([p, name, game, why, problem]);
   if (line.says === says) return;
   line.says = says;
@@ -270,7 +272,7 @@ function peopleView() {
     }
     arrange(list, nodes, animate);
     const here = new Set(nodes.map((n) => n.dataset.key));
-    const lost = [...problems].filter(([key]) => !here.has(key)).at(-1)?.[1] ?? null;
+    const lost = [...problems].filter(([key]) => !here.has(key)).at(-1)?.[1].message ?? null;
     if (lost !== unseenSays) {
       unseenSays = lost;
       unseen.replaceChildren(...(lost === null ? [] : [errorLine('That could not be saved.', lost)]));
@@ -495,17 +497,22 @@ async function markAs(p, mark) {
   const { id } = p;
   const key = keyOf(p);
   const before = marks.get(id);
+  const turn = ++turns;
   problems.delete(key);
   const lines = () => views.get('people')?.lines() ?? [];
+  // For a line that left with the focus in it: the one now in its place takes it (the last, when
+  // it was the last), else the card's title.
+  const handOn = (at) => {
+    const now = lines();
+    const heir = now[Math.min(at, now.length - 1)]?.querySelector('summary') ?? document.getElementById('title-people');
+    if (!heir.matches('summary')) heir.setAttribute('tabindex', '-1');
+    heir.focus({ preventScroll: true });
+    return heir;
+  };
   const at = lines().indexOf(views.get('people')?.line(key)?.node);
   marks.set(id, mark);
   redraw();
-  // The line left with the focus in it: the one now in its place takes it (the last, when it was
-  // the last), else the card's title.
-  const after = lines();
-  const heir = after[Math.min(at, after.length - 1)]?.querySelector('summary') ?? document.getElementById('title-people');
-  if (!heir.matches('summary')) heir.setAttribute('tabindex', '-1');
-  heir.focus({ preventScroll: true });
+  const heir = handOn(at);
   said.textContent = mark === 'me' ? 'Marked as yours. It is under You now.' : 'Marked as not yours. It is with the players now.';
   try {
     await data.manual(app, 'mark', { id, mark });
@@ -514,7 +521,7 @@ async function markAs(p, mark) {
     if (marks.get(id) !== mark) return;
     if (before === undefined) marks.delete(id);
     else marks.set(id, before);
-    problems.set(key, error.message);
+    problems.set(key, { message: error.message, turn });
     said.textContent = 'That could not be saved.';
     redraw();
     const line = views.get('people')?.line(key);
@@ -525,6 +532,9 @@ async function markAs(p, mark) {
     }
     return;
   }
+  const older = [...problems].filter(([, problem]) => problem.turn < turn);
+  for (const [other] of older) problems.delete(other);
+  if (older.length) redraw();
   // The sample has nothing to read again: it would not know the mark.
   if (data.kind === 'sample') return;
   const gen = generation;
@@ -532,7 +542,11 @@ async function markAs(p, mark) {
     const got = await data.query(app, 'people', days);
     if (gen !== generation || got.people === null) return;
     answer = got;
+    // The service may now take another person for the owner's, the one with the focus too.
+    const place = lines().findIndex((n) => n.contains(document.activeElement));
+    const held = lines()[place];
     redraw();
+    if (held && !lines().includes(held)) handOn(place);
   } catch {
     // The list already shows the mark; the next load reads it.
   }
@@ -579,6 +593,7 @@ function choose(next) {
   who = next.who ?? who;
   game = next.game ?? game;
   all = false;
+  problems.clear();
   writeParam('who', who === 'players' ? null : who);
   writeParam('game', game || null);
   pressed();
