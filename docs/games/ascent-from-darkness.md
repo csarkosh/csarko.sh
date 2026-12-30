@@ -4,6 +4,7 @@ status: playable
 play: https://games.csarko.sh/ascentfromdarkness/
 repo: https://github.com/csarkosh/game-portashford
 tags: TypeScript, WebGPU, WebRTC, Codex
+genres: Psychological horror, Stealth, First-person, Single-player, Online co-op
 released: 2026-12-16
 playtime: 10
 order: 1

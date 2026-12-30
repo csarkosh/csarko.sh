@@ -4,6 +4,7 @@ status: playable
 play: https://games.csarko.sh/dayhike/
 repo: https://github.com/csarkosh/game-dayhike
 tags: TypeScript, Babylon.js, WebRTC, Claude Code
+genres: Survival horror, Exploration, First-person, Single-player, Online co-op
 released: 2026-09-11
 playtime: 5-10
 order: 5

@@ -312,16 +312,28 @@ const LAID = `(() => {
   return {
     wide: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
     columns: getComputedStyle(document.querySelector('.project-list')).gridTemplateColumns.split(' ').length,
-    shapes: media.map((box) => Math.round(rect(box).width / rect(box).height * 100)),
-    poster: media.map((box) => Math.round(rect(box).width)),
+    media: media.map((box) => Math.round(rect(box).width)),
+    // How much of a picture's width its frame leaves, in percent.
+    shown: media.map((box) => { const img = box.querySelector('img'); return Math.round(rect(img).width / (rect(img).height * img.width / img.height) * 100); }),
+    // The parts of a card stay inside it.
+    outside: cards.filter((li) => [...li.querySelectorAll('.tags li, .facts dd, .price, .card-link')]
+      .some((part) => rect(part).right > rect(li).right || rect(part).bottom > rect(li).bottom)).map((li) => li.id),
     hero: rect(document.querySelector('.hero')).toJSON(),
     words: rect(document.querySelector('.hero .lead')).bottom,
     links: [...document.querySelectorAll('.card-link, footer a')].map((a) => rect(a).right),
+    // A press on a tag is a press on the card's link. Last, since it scrolls.
+    missed: cards.filter((li) => {
+      const tag = li.querySelector('.card-link') && li.querySelector('.tags li');
+      if (!tag) return false;
+      tag.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const { x, y, width, height } = rect(tag);
+      return document.elementFromPoint(x + width / 2, y + height / 2) !== li.querySelector('.card-link');
+    }).map((li) => li.id),
   };
 })()`;
 
 test('the cards stand in their columns, their pictures in their shape, and nothing runs off the side', async () => {
-  const columns = { games: [[320, 2], [640, 2], [900, 2], [901, 4], [1440, 4]], films: [[320, 1], [640, 1], [900, 1], [901, 2], [1440, 2]] };
+  const columns = { games: [[320, 1], [640, 1], [1120, 1], [1121, 2], [1440, 2]], films: [[320, 1], [640, 1], [1120, 1], [1121, 2], [1440, 2]] };
   for (const [which, widths] of Object.entries(columns)) {
     for (const [width, expected] of widths) {
       const at = `${which} at ${width}`;
@@ -329,8 +341,10 @@ test('the cards stand in their columns, their pictures in their shape, and nothi
       const found = await tab.eval(LAID);
       assert.equal(found.wide[0], found.wide[1], `${at}: no horizontal scroll`);
       assert.equal(found.columns, expected, at);
-      assert.deepEqual([...new Set(found.shapes)], [which === 'games' ? 67 : 75], at);
-      if (which === 'films') assert.deepEqual([...new Set(found.poster)], [width > 640 ? 240 : 120], at);
+      assert.deepEqual([...new Set(found.media)], [width > 640 ? 212 : 128], at);
+      assert.deepEqual([found.outside, found.missed], [[], []], at);
+      // A game's cover has its title in it, which must stay whole.
+      if (which === 'games') assert.ok(found.shown.every((part) => part >= 93), `${at}: ${found.shown}`);
       assert.ok(found.links.every((right) => right <= found.wide[1]), at);
       // The hero starts under the bar. On a phone the landscape has its own room below the words.
       assert.equal(found.hero.top, 0, at);
@@ -341,19 +355,19 @@ test('the cards stand in their columns, their pictures in their shape, and nothi
   }
 });
 
-test('a card under the pointer or in focus lifts its picture alone, and nothing moves under less motion', async () => {
+test('a card in focus lifts a little, whole, and nothing moves under less motion', async () => {
   const at = `(() => {
     const card = document.querySelector('main li.card');
-    return ['.project-media', '.project-title', '.card-link'].map((part) => Math.round(card.querySelector(part).getBoundingClientRect().top));
+    return ['.project-media', '.project-desc', '.card-link'].map((part) => Math.round(card.querySelector(part).getBoundingClientRect().top));
   })()`;
   for (const which of Object.keys(PAGES)) {
     for (const reducedMotion of [false, true]) {
       const tab = await chrome.open(locals.up.url(which), { width: 1280, reducedMotion });
-      const [media, title, link] = await tab.eval(at);
+      const places = await tab.eval(at);
       await tab.eval("document.querySelector('main li.card .card-link').focus({ preventScroll: true })");
       // Longer than the lift takes.
       await tab.eval('new Promise((done) => setTimeout(done, 600))');
-      assert.deepEqual(await tab.eval(at), [media - (reducedMotion ? 0 : 6), title, link], `${which}, less motion ${reducedMotion}`);
+      assert.deepEqual(await tab.eval(at), places.map((top) => top - (reducedMotion ? 0 : 2)), `${which}, less motion ${reducedMotion}`);
       await tab.close();
     }
   }
