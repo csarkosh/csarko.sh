@@ -132,7 +132,8 @@ export const GOOGLE_BUTTON = '<button class="google" id="google" type="button"><
 export function countryOptions(lang = 'en') {
   const names = new Intl.DisplayNames(lang, { type: 'region' });
   return allCountries()
-    .map((code) => ({ code, name: names.of(code) }))
+    // No page has an em-dash, and one language writes a country's name with one: the shorter dash stands for it.
+    .map((code) => ({ code, name: names.of(code).replaceAll('\u2014', '\u2013') }))
     .sort((a, b) => a.name.localeCompare(b.name, lang))
     .map(({ code, name }) => `<option value="${code}">${name.replaceAll('&', '&amp;')}</option>`)
     .join('\n');

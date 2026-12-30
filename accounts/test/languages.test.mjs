@@ -55,7 +55,7 @@ test('the list of countries is in the language of its page, in its order', () =>
     .map(([, code, name]) => [code, name.replaceAll('&amp;', '&')]);
   for (const { code, html } of LANGUAGES) {
     const names = new Intl.DisplayNames(html, { type: 'region' });
-    const expected = allCountries().map((each) => [each, names.of(each)]).sort(([, a], [, b]) => a.localeCompare(b, html));
+    const expected = allCountries().map((each) => [each, names.of(each).replaceAll('\u2014', '\u2013')]).sort(([, a], [, b]) => a.localeCompare(b, html));
     for (const name of ['index.html', 'finish/index.html', 'buy/sample/index.html']) {
       assert.deepEqual(options(read('test', `l/${code}/${name}`)), expected, `${code} ${name}`);
     }

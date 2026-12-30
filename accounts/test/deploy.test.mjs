@@ -123,7 +123,7 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 let trees = 0;
 
 // What the build reads of the repository, outside accounts/.
-const READ_ONLY = ['.agents', 'donate', 'look', 'public'];
+const READ_ONLY = ['.agents', 'docs', 'donate', 'look', 'public', 'words'];
 
 // What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
 const BUILT = [
@@ -154,6 +154,15 @@ const ADDRESSES = [
   'signin', 'terms',
   'try', 'try/try.js', 'v1/account.js',
 ];
+// What is written again for each language, at the addresses of the ordinary files, to a browser that asks for it.
+const CODES = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'ru', 'zh'];
+const inLanguages = (sold) => CODES.flatMap((code) => (
+  ['404', 'bought', ...sold, 'finish', '', 'signin', 'v1/account.js'].map((page) => `${page} [${code}]`)
+));
+// Then the proof that a language is picked as it should be.
+const PROOF = ['signin', 'v1/account.js'].flatMap((page) => (
+  [`${page} [de]`, `${page} [en-US,en;q=0.9,de;q=0.8]`, page]
+));
 const unhashed = (name) => name.replace(/\.[0-9a-f]{8}\./, '.#.');
 
 /** Gives every legal text a date, as the approval does, because live takes no draft. */
@@ -177,12 +186,20 @@ function tree(t, answers = {}, { pages, approved = answers.copy === 'live' } = {
   ]) {
     copyFileSync(path.join(accounts, name), path.join(root, 'accounts', name));
   }
+  // Translations come and go as the pages change, and what is deployed here never leaves this computer.
+  const build = path.join(root, 'accounts', 'build.mjs');
+  writeFileSync(build, `process.env.WORDS_MISSING = 'mark';\n${readFileSync(build, 'utf8')}`);
   for (const name of ['pages', 'legal', 'script']) {
     cpSync(path.join(accounts, name), path.join(root, 'accounts', name), { recursive: true });
   }
   if (approved) approve(root);
   for (const name of READ_ONLY) symlinkSync(path.join(accounts, '..', name), path.join(root, name));
   if (pages !== undefined) {
+    // The files whose languages the deploy proves.
+    const proved = Object.fromEntries(['signin/index.html', 'v1/account.js'].flatMap((name) => (
+      [[name, `the file ${name}\n`], [`l/de/${name}`, `die Datei ${name}\n`]]
+    )));
+    pages = { ...proved, ...pages };
     writeFileSync(path.join(root, 'accounts', 'build.mjs'), [
       "import { mkdirSync, writeFileSync } from 'node:fs';",
       "const folder = new URL(`./public/${process.argv[2]}/`, import.meta.url);",
@@ -195,16 +212,20 @@ function tree(t, answers = {}, { pages, approved = answers.copy === 'live' } = {
   const copy = answers.copy ?? 'test';
   const shell = createShell({ site: path.join(root, 'accounts', 'public', copy), ...answers });
   t.after(() => shell.remove());
-  const deploy = (...args) => spawnSync('/bin/bash', [path.join(root, 'accounts', 'deploy.sh'), ...args], {
-    env: { ...shell.env, ACCOUNTS_DEPLOY_PAUSE: '0' }, encoding: 'utf8', timeout: 120_000,
+  const run = (env, args) => spawnSync('/bin/bash', [path.join(root, 'accounts', 'deploy.sh'), ...args], {
+    env: { ...shell.env, ACCOUNTS_DEPLOY_PAUSE: '0', ...env }, encoding: 'utf8', timeout: 120_000,
   });
-  return { root, shell, deploy };
+  const deploy = (...args) => run({}, args);
+  return { root, shell, deploy, run };
 }
 
 // Each call that reaches out, as one short line. Asking Terraform for a name and building do not.
 const reached = (shell) => shell.calls().filter(({ name }) => ['gcloud', 'npx', 'curl'].includes(name))
   .map(({ name, args }) => {
-    if (name === 'curl') return `curl ${args.find((arg) => arg.startsWith('https://'))}`;
+    if (name === 'curl') {
+      const asked = args.find((arg) => arg.startsWith('Accept-Language: '))?.slice('Accept-Language: '.length);
+      return `curl ${args.find((arg) => arg.startsWith('https://'))}${asked ? ` [${asked}]` : ''}`;
+    }
     return `${name} ${args.slice(0, 3).join(' ')}`;
   });
 
@@ -218,7 +239,11 @@ test('test deploys the service, waits for it, then the site, and compares what i
     'curl https://service-test.example.com/health',
     'curl https://service-test.example.com/health',
     'npx -y firebase-tools deploy',
-    ...['site-test', 'own-test'].flatMap((site) => ADDRESSES.map((page) => `curl https://${site}.example.com/${page}`)),
+    ...['site-test', 'own-test'].flatMap((site) => [
+      ...ADDRESSES.slice(0, ADDRESSES.indexOf('logo.svg')), ...inLanguages(['buy/noisefloor', 'buy/sample']),
+      ...ADDRESSES.slice(ADDRESSES.indexOf('logo.svg')),
+    ].map((page) => `curl https://${site}.example.com/${page}`)),
+    ...PROOF.map((page) => `curl https://site-test.example.com/${page}`),
     'curl https://site-test.example.com/api/start',
     'curl https://site-test.example.com/auth/google',
     ...Array(30).fill('curl https://site-test.example.com/api/start'),
@@ -336,15 +361,41 @@ test('the support address, JSON data and modules of this site pass', (t) => {
   assert.equal(status, 0, `${stdout}${stderr}`);
 });
 
+test('a deploy with WORDS_MISSING set is refused before anything is built or called', (t) => {
+  const { root, shell, run } = tree(t);
+  const { status, stderr } = run({ WORDS_MISSING: 'mark' }, ['test']);
+  assert.equal(status, 1);
+  assert.match(stderr, /unset WORDS_MISSING/);
+  assert.deepEqual(shell.calls(), []);
+  assert.ok(!existsSync(path.join(root, 'accounts', 'public')));
+});
+
+test('the guards cover the pages of the languages', (t) => {
+  const { shell, deploy } = tree(t, {}, { pages: { 'l/fr/signin/index.html': html('<p>one \u2014 two</p>') } });
+  const { status, stdout, stderr } = deploy('test');
+  assert.equal(status, 1);
+  assert.match(stdout, /l\/fr\/signin/);
+  assert.match(stderr, /em-dash/);
+  assert.deepEqual(reached(shell), []);
+});
+
+test('a site that does not answer in the language asked for fails the deploy', (t) => {
+  // German that is the English: the fake serves a file, and the proof compares it with the German one.
+  const { deploy } = tree(t, { deaf: true }, { pages: {} });
+  const { status, stderr } = deploy('test');
+  assert.equal(status, 1);
+  assert.match(stderr, /did not land|language/);
+});
+
 test('every built file is compared at the address Hosting serves it on', (t) => {
-  const pages = Object.fromEntries(['index.html', 'signin.html', 'terms/index.html', 'v1/account.js', '.hidden']
+  const pages = Object.fromEntries(['index.html', 'about.html', 'terms/index.html', '.hidden']
     .map((name) => [name, `the file ${name}\n`]));
   const { shell, deploy } = tree(t, {}, { pages });
   const { status, stderr } = deploy('test');
   assert.equal(status, 0, stderr);
   const asked = reached(shell).filter((each) => each.startsWith('curl https://site-test.'))
-    .map((each) => new URL(each.slice('curl '.length)).pathname);
-  assert.deepEqual([...new Set(asked)].sort(), ['/', '/api/start', '/auth/google', '/signin', '/terms', '/v1/account.js']);
+    .map((each) => new URL(each.split(' ')[1]).pathname);
+  assert.deepEqual([...new Set(asked)].sort(), ['/', '/about', '/api/start', '/auth/google', '/signin', '/terms', '/v1/account.js']);
 });
 
 test('the site is not deployed when the service never answers /health', (t) => {
@@ -439,6 +490,8 @@ test('the pages: one folder a copy, emptied and written, the try page on all but
   const built = (copy) => readdirSync(folder(copy), { recursive: true, withFileTypes: true })
     .filter((each) => each.isFile())
     .map((each) => unhashed(path.relative(folder(copy), path.join(each.parentPath, each.name))))
+    // Those of the languages, under l/, are languages.test.mjs's.
+    .filter((name) => !name.startsWith('l/'))
     .sort();
   const text = (copy, name) => readFileSync(path.join(folder(copy), name), 'utf8');
   const checkTry = (copy) => {

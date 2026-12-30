@@ -21,8 +21,11 @@ function fail(why, code = 1) {
 }
 
 // The file Hosting would send for a path, with clean addresses.
-function served(pathname) {
-  for (const file of [pathname, `${pathname}.html`, `${pathname}/index.html`]) {
+function served(pathname, language) {
+  // As with the i18n root /l: the file of the reader's language comes before the ordinary one.
+  const own = language ? `/l/${require('../../../words/languages.mjs').pickLanguage(language)}` : null;
+  const names = (each) => [each, `${each}.html`, `${each}/index.html`];
+  for (const file of [...(own ? names(`${own}${pathname}`) : []), ...names(pathname)]) {
     try {
       return readFileSync(path.join(answers.site, file.endsWith('/') ? `${file}index.html` : file));
     } catch {
@@ -114,7 +117,10 @@ const commands = {
       if (code === '000') fail('no answer', 7);
     } else if (url.pathname === '/auth/google') say(answers.wayBack);
     else if (answers.stale.includes(url.host)) say('an older page');
-    else process.stdout.write(served(url.pathname));
+    else {
+      const header = args.find((arg) => arg.startsWith('Accept-Language:')) ?? '';
+      process.stdout.write(served(url.pathname, answers.deaf ? '' : header.slice('Accept-Language:'.length).trim()));
+    }
   },
 };
 

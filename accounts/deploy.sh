@@ -15,7 +15,7 @@
 #
 # `test` goes from the tree as it is. `live` goes only from a clean tree at origin/master.
 # Exit status is non-zero if a check or a deploy fails, if a page is not served byte for byte on
-# the site's default address, if the service takes a call that no page of ours sent, if a cache may
+# the site's default address, in each language to a browser that asks for it, if the service takes a call that no page of ours sent, if a cache may
 # keep what the service answers, or if it does not slow down a caller. The custom domain is only
 # reported on: its certificate takes a while after the first deploy.
 
@@ -63,6 +63,8 @@ fi
 
 [[ $# -eq 1 && ( $1 == test || $1 == live ) ]] || die "$USAGE"
 COPY="$1"
+# What the build marks as missing a translation is for looking at, and not for anybody's page.
+[[ -z ${WORDS_MISSING:-} ]] || die "unset WORDS_MISSING and run this again: a deploy takes every sentence translated"
 PAUSE="${ACCOUNTS_DEPLOY_PAUSE:-5}" # seconds between two tries; only the tests change it
 for tool in terraform gcloud npx node git curl; do command -v "$tool" >/dev/null || die "install $tool first, then run this again"; done
 
@@ -143,32 +145,54 @@ npx -y firebase-tools deploy --config accounts/firebase.json --only "hosting:$SI
 FILES=()
 while IFS= read -r file; do FILES+=("$file"); done < <(find "$PUBLIC" -type f ! -path '*/.*' | sort)
 
-serves_local() { # serves_local <base url> <path> <local file>
+serves_local() { # serves_local <base url> <path> <local file> [Accept-Language]
   local got want
   want="$(shasum -a 256 "$3" | cut -d' ' -f1)"
-  got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' "$1$2" | shasum -a 256 | cut -d' ' -f1)" || return 1
+  # With nothing after the colon, curl sends no such header.
+  got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' -H "Accept-Language: ${4:-}" "$1$2" \
+    | shasum -a 256 | cut -d' ' -f1)" || return 1
   [[ "$got" == "$want" ]]
 }
+landed() { # landed <base url> <path> <local file> [Accept-Language]
+  local try
+  for try in 1 2 3 4 5 6; do
+    if serves_local "$@"; then echo "✓ $1$2 serves $3"; return 0; fi
+    [[ $try -eq 6 ]] || sleep "$PAUSE"
+  done
+  echo "✗ $1$2 does not serve $3 (yet)"
+  return 1
+}
 verify() { # verify <base url>
-  local file path try
+  local file path language
   for file in "${FILES[@]}"; do
     path="/${file#"$PUBLIC"/}"
+    language=''
+    # A file of a language is served on the ordinary address, to a browser that asks for the language.
+    if [[ $path == /l/*/* ]]; then
+      language="${path#/l/}"
+      language="${language%%/*}"
+      path="${path#"/l/$language"}"
+    fi
     case "$path" in
       */index.html) path="${path%/index.html}"; path="${path:-/}" ;;
       *.html) path="${path%.html}" ;;
     esac
-    for try in 1 2 3 4 5 6; do
-      if serves_local "$1" "$path" "$file"; then echo "✓ $1$path serves $file"; continue 2; fi
-      [[ $try -eq 6 ]] || sleep "$PAUSE"
-    done
-    echo "✗ $1$path does not serve $file (yet)"
-    return 1
+    landed "$1" "$path" "$file" "$language" || return 1
   done
 }
 
 echo
 verify "$DEFAULT_URL" || die "run this again, or look at the site's releases in the Firebase console: the deploy did not land on $DEFAULT_URL"
 verify "$SITE_URL" || echo "  (the custom domain may still be spreading, or its certificate still being issued; see \`terraform -chdir=accounts/_infra output custom_domain_state_$COPY\`)"
+
+# German to a browser that asks for German first, and English to one that asks for English first, or for nothing.
+for page in '/signin signin/index.html' '/v1/account.js v1/account.js'; do
+  read -r path file <<<"$page"
+  landed "$DEFAULT_URL" "$path" "$PUBLIC/l/de/$file" de \
+    && landed "$DEFAULT_URL" "$path" "$PUBLIC/$file" 'en-US,en;q=0.9,de;q=0.8' \
+    && landed "$DEFAULT_URL" "$path" "$PUBLIC/$file" \
+    || die "look at i18n in accounts/firebase.json: $DEFAULT_URL$path does not answer by the browser's language"
+done
 
 # A browser names the page a call comes from; a call that names none must be turned away.
 CODE="$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$DEFAULT_URL/api/start")" || true
