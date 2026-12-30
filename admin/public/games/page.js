@@ -5,8 +5,8 @@
  * API again; whose sessions and which game only redraw what has come. What the page counts and
  * says is people.js; this file draws it.
  *
- * A browser can be said to be the owner's ("That's me") or not ("Not me"): the person moves at
- * once, and the answer is read again.
+ * A person (a browser in one game) can be said to be the owner's ("That's me") or not ("Not me"):
+ * they move at once, and the answer is read again.
  */
 
 import { accountMenu, requireSession } from '/auth.js';
@@ -15,9 +15,9 @@ import { loadApps, preview, readParam, source, viewerZone, writeParam } from '/d
 import { accordion, easeHeight, fadeIn, fadeOut, glideList, tokens } from '/motion.js';
 import { savedAll, savedThenLive } from '/instant.js';
 import {
-  DEFAULT_DAYS, GAMES, OWN_WORDS, PEOPLE_SHOWN, PICTURES, RANGES, VISITS_SHOWN, WHOS, byDay, countries, deeper, detailWords, devices,
-  gameOf, gameRows, graphicsFamilies, howItRan, keyOf, leftOut, machineWords, minutesWords, ofGame, ofWhom, onePerBrowser, placeWords, points,
-  remarked, runs, sentence, visitWords, visitsWords,
+  DEFAULT_DAYS, GAMES, OWN_WORDS, PEOPLE_SHOWN, PICTURES, RANGES, VISITS_SHOWN, WHOS, byDay, count, countries, deeper, detailWords, devices,
+  gameOf, gameRows, graphicsFamilies, howItRan, keyOf, leftOut, leftOutWords, machineWords, minutesWords, ofGame, ofWhom, perGameWords, placeWords,
+  points, remarked, rowWords, runs, sentence, visitWords, visitsWords,
 } from '/games/people.js';
 
 const SLUG = 'games';
@@ -37,7 +37,7 @@ let answer = null;
 // Whether the People card shows everybody rather than its first lines.
 let all = false;
 let generation = 0;
-// What the reader said of browsers, by id, laid over every answer: a saved or a slow one may be older.
+// What the reader said of people, by id, laid over every answer: a saved or a slow one may be older.
 const marks = new Map();
 // A mark that was not saved, by the person's key, until the next try.
 const problems = new Map();
@@ -52,9 +52,6 @@ function chosen() {
   const whose = ofWhom(people, who);
   return { people, games, whose, shown: ofGame(whose, game) };
 }
-
-/** The same, a browser once under You: the map and the bars count browsers there, not lines. */
-const counted = (shown) => (who === 'you' ? onePerBrowser(shown) : shown);
 
 // ---------------------------------------------------------------- motion
 
@@ -127,7 +124,7 @@ function summaryView() {
 
   function update(animate) {
     const { people, games, whose, shown } = chosen();
-    const parts = sentence(shown, { who, game, days, games });
+    const parts = sentence(shown, { who, game, days, games, of: answer.capped ? answer.people.length : null });
     const text = parts.map((p) => (typeof p === 'string' ? p : p.b)).join('');
     if (say.textContent !== text) {
       eased(say, () => say.replaceChildren(...told(parts)), animate);
@@ -147,7 +144,7 @@ function summaryView() {
       }
       row.node.setAttribute('aria-pressed', String(game === r.id));
       row.name.textContent = r.name;
-      row.words.textContent = r.came ? `${r.came.toLocaleString('en-US')} came, ${r.played.toLocaleString('en-US')} played` : 'Nobody yet';
+      row.words.textContent = rowWords(r);
       row.min.textContent = r.played ? minutesWords(r.minutes) : '';
       row.fin.textContent = !r.ending ? 'no ending' : r.played ? String(r.finished) : '';
       row.minCell.firstChild.textContent = r.played ? ' Typical play ' : '';
@@ -178,7 +175,7 @@ function summaryView() {
         choose({ who: 'you' });
         rows.who.querySelector('button[aria-pressed="true"]')?.focus();
       });
-      lines.push(el('p', { class: 'note' }, `${out.toLocaleString('en-US')} browser${out === 1 ? '' : 's'} left out that ${out === 1 ? 'looks' : 'look'} like your own or a test. `, you));
+      lines.push(el('p', { class: 'note' }, `${leftOutWords(out)} `, you));
     }
     if (link) lines.push(el('p', {}, el('a', { class: 'inline-link', href: `${link.href}${preview ? '?preview' : ''}` }, link.text)));
     for (const [part, message] of errors) lines.push(errorLine(part === 'marks' ? 'Your marks could not be read.' : `${part} failed.`, String(message)));
@@ -218,7 +215,9 @@ function fillPerson(line, p, games) {
     button = el('button', { type: 'button', class: 'btn small' }, mark === 'me' ? "That's me" : 'Not me');
     button.addEventListener('click', () => markAs(p, mark));
   }
+  const held = line.det.contains(document.activeElement);
   line.det.replaceChildren(list, ...(button ? [button] : []), ...(problem ? [errorLine('That could not be saved.', problem)] : []));
+  if (held) (button ?? line.summary).focus({ preventScroll: true });
 }
 
 function personLine(key) {
@@ -231,6 +230,10 @@ function personLine(key) {
 
 function peopleView() {
   const capped = el('p', { class: 'note' });
+  const perGame = el('p', { class: 'note gm-each' });
+  // A mark that was not saved, of a person whose line the choice on screen does not show.
+  const unseen = el('div');
+  let unseenSays = null;
   const list = el('div', { class: 'gm-people' });
   const lines = new Map();
   const headings = new Map();
@@ -246,6 +249,9 @@ function peopleView() {
     const { games, shown } = chosen();
     capped.hidden = !answer.capped;
     if (answer.capped) capped.textContent = `Only the newest ${answer.people.length.toLocaleString('en-US')} of ${answer.total.toLocaleString('en-US')} people in this range are here.`;
+    const words = perGameWords(shown, who);
+    perGame.hidden = !words;
+    perGame.textContent = words ?? '';
     const nodes = [];
     for (const day of byDay(all ? shown : shown.slice(0, PEOPLE_SHOWN), viewerZone)) {
       if (!headings.has(day.day)) headings.set(day.day, el('h3', { class: 'gm-day', 'data-key': `day:${day.day}` }, day.label));
@@ -263,12 +269,20 @@ function peopleView() {
       nodes.push(more);
     }
     arrange(list, nodes, animate);
+    const here = new Set(nodes.map((n) => n.dataset.key));
+    const lost = [...problems].filter(([key]) => !here.has(key)).at(-1)?.[1] ?? null;
+    if (lost !== unseenSays) {
+      unseenSays = lost;
+      unseen.replaceChildren(...(lost === null ? [] : [errorLine('That could not be saved.', lost)]));
+    }
   }
 
   return {
-    nodes: [capped, list],
+    nodes: [capped, perGame, unseen, list],
     update,
     line: (key) => lines.get(key),
+    /** The lines on screen, in order. */
+    lines: () => [...list.querySelectorAll(':scope > details:not([data-ghost])')],
   };
 }
 
@@ -278,7 +292,8 @@ function peopleView() {
 function barList(label) {
   const node = el('div', { class: 'gm-bars', role: 'list', 'aria-label': label });
   const made = new Map();
-  const none = el('p', { class: 'empty', 'data-key': 'none' }, 'Nobody in this range.');
+  // A list's child has to be a list item, the empty words too.
+  const none = el('p', { class: 'empty', role: 'listitem', 'data-key': 'none' }, 'Nobody in this range.');
   return {
     node,
     update(entries, animate) {
@@ -325,8 +340,7 @@ function whereView() {
 
   function mark(spot, project) {
     const [x, y] = project(spot.lo, spot.la);
-    const unit = who === 'you' ? 'browser' : 'person';
-    const words = `${spot.n} ${spot.n === 1 ? unit : unit === 'person' ? 'people' : 'browsers'}`;
+    const words = who === 'you' ? `${spot.n} of yours` : count(spot.n, 'person', 'people');
     const g = svgNode('g', { class: 'gm-pt', tabindex: 0, role: 'img', 'aria-label': `${spot.name}: ${words}` });
     g.append(svgNode('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (5 + 3 * Math.sqrt(spot.n)).toFixed(1) }));
     const show = () => {
@@ -359,7 +373,7 @@ function whereView() {
   }).catch(() => box.replaceChildren(el('p', { class: 'empty' }, 'The map could not be loaded.')));
 
   function update(animate) {
-    const people = counted(chosen().shown);
+    const people = chosen().shown;
     spots = points(people);
     svg.setAttribute('aria-label', `A map of the world with ${spots.length} cit${spots.length === 1 ? 'y' : 'ies'} marked`);
     draw(animate);
@@ -376,7 +390,7 @@ function machinesView() {
   return {
     nodes: [el('div', { class: 'gm-three' }, ...lists.map(({ title, list }) => el('div', {}, el('h3', {}, title), list.node)))],
     update(animate) {
-      const people = counted(chosen().shown);
+      const people = chosen().shown;
       for (const { of, list } of lists) list.update(of(people), animate);
     },
   };
@@ -449,6 +463,12 @@ async function loadCard(def, gen, card, live, saved) {
         writeParam('game', null);
       }
       gameButtons(got.games);
+      // The live answer over a saved one: the view stays, so an open line and the focus stay.
+      const drawn = views.get(def.id);
+      if (drawn) {
+        drawn.update(false);
+        return;
+      }
       const view = def.view();
       body.replaceChildren(...view.nodes);
       view.update(false);
@@ -471,24 +491,19 @@ async function load() {
 
 // ---------------------------------------------------------------- saying whose a browser is
 
-/** The line after `key`'s in the list, for the focus to go to when `key`'s leaves. */
-function nextLine(key) {
-  const node = views.get('people')?.line(key)?.node;
-  let next = node?.nextElementSibling;
-  while (next && !next.matches('details:not([data-ghost])')) next = next.nextElementSibling;
-  return next;
-}
-
 async function markAs(p, mark) {
   const { id } = p;
   const key = keyOf(p);
   const before = marks.get(id);
   problems.delete(key);
-  const next = nextLine(key);
+  const lines = () => views.get('people')?.lines() ?? [];
+  const at = lines().indexOf(views.get('people')?.line(key)?.node);
   marks.set(id, mark);
   redraw();
-  // The line left with the focus in it: the next line takes it, else the card's title.
-  const heir = next?.isConnected ? next.querySelector('summary') : document.getElementById('title-people');
+  // The line left with the focus in it: the one now in its place takes it (the last, when it was
+  // the last), else the card's title.
+  const after = lines();
+  const heir = after[Math.min(at, after.length - 1)]?.querySelector('summary') ?? document.getElementById('title-people');
   if (!heir.matches('summary')) heir.setAttribute('tabindex', '-1');
   heir.focus({ preventScroll: true });
   said.textContent = mark === 'me' ? 'Marked as yours. It is under You now.' : 'Marked as not yours. It is with the players now.';
@@ -536,6 +551,7 @@ const rangeButtons = new Map(RANGES.map((r) => [r.days, button('range', r.label,
   if (days === r.days) return;
   days = r.days;
   all = false;
+  problems.clear();
   writeParam('range', days === DEFAULT_DAYS ? null : String(days));
   pressed();
   load();

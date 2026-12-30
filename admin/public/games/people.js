@@ -3,8 +3,9 @@
  * of whose sessions and which game leaves, the sentence over them, the row per game, the countries,
  * machines and how it ran, and each person's words. Pure, no DOM: admin/test/games.test.mjs.
  *
- * A person is one browser in one game. `own` is null for a player, else why the person is taken
- * for the owner or a test; the page shows the two apart.
+ * A person is one browser in one game: each game gives a browser its own id, so ids are not
+ * shared between games. `own` is null for a player, else why the person is taken for the owner or
+ * a test; the page shows the two apart.
  */
 
 export const RANGES = [{ days: 1, label: '24 hours' }, { days: 7, label: '7 days' }, { days: 30, label: '30 days' }];
@@ -16,7 +17,7 @@ export const GAMES = [
   { id: 'portashford', name: 'Port Ashford', short: 'Port Ashford', ending: false, page: '/game-portashford/' },
   { id: 'ascentfromdarkness', name: 'The Ascent from Darkness', short: 'Ascent', ending: true, page: null },
   { id: 'downbelow', name: "There's Something Down Below", short: 'Down Below', ending: true, page: null },
-  { id: 'redhunt', name: 'The Red Hunt', short: 'The Red Hunt', ending: true, page: null },
+  { id: 'redhunt', name: 'The Red Hunt', short: 'The Red Hunt', ending: false, page: null },
 ];
 /** The games with a picture in pictures/; any other shows its first letter. */
 export const PICTURES = new Set(GAMES.map((g) => g.id));
@@ -28,13 +29,6 @@ export const keyOf = (p) => `${p.game}:${p.id}`;
 export const ofWhom = (people, who) => people.filter((p) => (who === 'you') === (p.own !== null));
 export const ofGame = (people, game) => (game ? people.filter((p) => p.game === game) : people);
 
-/** The newest line of each browser. */
-export function onePerBrowser(people) {
-  const seen = new Set();
-  return people.filter((p) => !seen.has(p.id) && seen.add(p.id));
-}
-const browsers = (people) => onePerBrowser(people).length;
-
 /** The game's entry in `games`, or one made from an id nobody listed. */
 export function gameOf(id, games = GAMES) {
   const known = games.find((g) => g.id === id);
@@ -43,10 +37,15 @@ export function gameOf(id, games = GAMES) {
   return { id, name, short: name, ending: true, page: null };
 }
 
-/** The browsers Players leaves out on a guess or a mark, not the ones a game itself says are the owner's. */
-export const leftOut = (people, game) => browsers(ofGame(people, game).filter((p) => p.own !== null && p.own !== 'owner'));
+/** How many Players leaves out on a guess or a mark, not the ones a game itself says are the owner's. */
+export const leftOut = (people, game) => ofGame(people, game).filter((p) => p.own !== null && p.own !== 'owner').length;
+export const leftOutWords = (n) => `${n.toLocaleString('en-US')} of yours or tests left out.`;
 
-/** The people after the reader said `mark` ("me" or "not") of the browser `id`. */
+/** The line that says people are counted a game at a time, when Players shows more than one game. */
+export const perGameWords = (shown, who) => (who === 'players' && new Set(shown.map((p) => p.game)).size > 1
+  ? 'Someone who plays two games counts once in each.' : null);
+
+/** The people after the reader said `mark` ("me" or "not") of the id `id`. */
 export function remarked(people, id, mark) {
   return people.map((p) => (p.id !== id ? p : { ...p, own: mark === 'not' ? null : p.own === 'owner' ? 'owner' : 'marked' }));
 }
@@ -64,44 +63,75 @@ export function minutesWords(m) {
 export const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 const WHY = { 'no-webgpu': 'no WebGPU graphics', 'no-adapter': 'no graphics card it could use', software: 'graphics in software only', short: 'graphics card falls short' };
-export const whyWords = (why) => WHY[why] ?? "it couldn't run";
+export const whyWords = (why) => (Object.hasOwn(WHY, why) ? WHY[why] : "it couldn't run");
 
-/**
- * The line over the games, as parts: strings, and `{ b }` for what stands out. `people` are
- * already those of `who` and `game`.
- */
-export function sentence(people, { who, game, days, games = GAMES }) {
-  const to = game ? ` to ${gameOf(game, games).name}` : '';
-  const span = `in the last ${days === 1 ? 'day' : `${days} days`}`;
-  const you = who === 'you';
-  if (!people.length) return [you ? `Nothing of yours${game ? ` in ${gameOf(game, games).name}` : ''} ${span}.` : `Nobody came${to} ${span}.`];
+const times = (n) => (n === 1 ? 'once' : `${n.toLocaleString('en-US')} times`);
+const lowered = (part) => {
+  const low = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+  return typeof part === 'string' ? low(part) : { b: low(part.b) };
+};
+
+/** Why those in `list` (visits or people) could not run it, in the sentence's words. */
+const cantRun = (list, whose) => (list.every((x) => x.why === 'no-webgpu')
+  ? `${whose} browser offers no WebGPU graphics` : `${whose} browser or graphics card can't run it`);
+
+/** Under Players: who came, what was played, who could not start and who finished. */
+function playersSentence(people, { to, span, games }) {
+  if (!people.length) return [`Nobody came${to} ${span}.`];
   const played = people.filter((p) => p.kind === 'played');
   const stopped = people.filter((p) => p.kind === 'stopped');
   const finished = people.filter((p) => p.finished);
-  const size = you ? browsers : (list) => list.length;
-  const n = size(people);
-  const parts = [{ b: you ? `You came from ${count(n, 'browser')}` : count(n, 'person came', 'people came') }, `${to} ${span}.`];
+  const parts = [{ b: count(people.length, 'person came', 'people came') }, `${to} ${span}.`];
 
-  if (!played.length) parts.push(you ? ' Nothing was played.' : ' Nobody played.');
-  else if (you) {
-    const total = minutesWords(played.reduce((sum, p) => sum + p.minutes, 0));
-    if (n === 1) parts.push(' ', { b: 'You played' }, ` for ${total}.`);
-    else parts.push(' ', { b: `${browsers(played)} of them played` }, `, ${total} in all.`);
-  } else {
+  if (!played.length) parts.push(' Nobody played.');
+  else {
     const typical = median(played.map((p) => p.minutes));
     if (played.length === 1) parts.push(' ', { b: '1 played' }, `, for ${minutesWords(typical)}.`);
     else parts.push(' ', { b: `${played.length} played` }, typical < 1 ? ': half of them under 1 min.' : `: half of them ${minutesWords(typical)} or more.`);
   }
 
-  if (stopped.length) {
-    const reason = stopped.every((p) => p.why === 'no-webgpu') ? 'their browser offers no WebGPU graphics' : "their browser or graphics card can't run it";
-    parts.push(' ', { b: `${size(stopped)} couldn't start` }, `: ${reason}.`);
+  if (stopped.length) parts.push(' ', { b: `${stopped.length} couldn't start` }, `: ${cantRun(stopped, 'their')}.`);
+
+  if (finished.length) parts.push(' ', { b: `${finished.length} finished.` });
+  else if (played.some((p) => gameOf(p.game, games).ending)) parts.push(' Nobody finished.');
+  return parts;
+}
+
+/**
+ * Under You: sessions (page loads) and games. Not browsers: each game gives one its own id, so
+ * nothing says which two games were played on the same one.
+ */
+function yourSentence(people, { game, span, games }) {
+  const name = game ? gameOf(game, games).name : '';
+  if (!people.length) return [`Nothing of yours${name ? ` in ${name}` : ''} ${span}.`];
+  const sessions = people.reduce((sum, p) => sum + p.count, 0);
+  const opened = name || count(new Set(people.map((p) => p.game)).size, 'game');
+  const parts = [{ b: `You opened ${opened} ${times(sessions)}` }, ` ${span}.`];
+
+  const played = people.filter((p) => p.kind === 'played');
+  if (!played.length) parts.push(' Nothing was played.');
+  else {
+    const total = minutesWords(played.reduce((sum, p) => sum + p.minutes, 0));
+    parts.push(' ', { b: 'You played' }, ` for ${total}${sessions > 1 ? ' in all' : ''}.`);
   }
 
-  if (finished.length && you) parts.push(' ', { b: game && finished.length === 1 ? 'You finished it.' : `You finished ${count(finished.length, 'game')}.` });
-  else if (finished.length) parts.push(' ', { b: `${finished.length} finished.` });
-  else if (!you && played.some((p) => gameOf(p.game, games).ending)) parts.push(' Nobody finished.');
+  const stopped = people.flatMap((p) => p.visits).filter((v) => v.kind === 'stopped');
+  if (stopped.length) parts.push(' ', { b: `${count(stopped.length, 'time')} it couldn't start` }, `: ${cantRun(stopped, 'your')}.`);
+
+  const finished = new Set(people.filter((p) => p.finished).map((p) => p.game)).size;
+  if (finished) parts.push(' ', { b: game ? 'You finished it.' : `You finished ${count(finished, 'game')}.` });
   return parts;
+}
+
+/**
+ * The line over the games, as parts: strings, and `{ b }` for what stands out. `people` are
+ * already those of `who` and `game`; `of`, when the answer was cut, is how many people it holds.
+ */
+export function sentence(people, { who, game, days, games = GAMES, of = null }) {
+  const to = game ? ` to ${gameOf(game, games).name}` : '';
+  const span = `in the last ${days === 1 ? 'day' : `${days} days`}`;
+  const parts = who === 'you' ? yourSentence(people, { game, span, games }) : playersSentence(people, { to, span, games });
+  return of === null ? parts : [`Of the newest ${of.toLocaleString('en-US')}: `, lowered(parts[0]), ...parts.slice(1)];
 }
 
 /** A row a game, most people first (ties in the list's order). */
@@ -120,6 +150,13 @@ export function gameRows(people, games) {
       fps: median(played.map((p) => p.fps)),
     };
   }).sort((a, b) => b.came - a.came);
+}
+
+/** The words beside a game's bar. */
+export function rowWords({ came, played, stopped }) {
+  if (!came) return 'Nobody yet';
+  const n = (x) => x.toLocaleString('en-US');
+  return `${n(came)} came, ${n(played)} played${stopped ? `, ${n(stopped)} couldn't start` : ''}`;
 }
 
 /** How it ran, by pictures a second: a tone for the mark and the word, or null when not told. */
@@ -159,7 +196,8 @@ export function family(graphics) {
   if (/Radeon/.test(graphics)) return 'AMD';
   return /Mali|Adreno|Xclipse|PowerVR/.test(graphics) ? 'Phone chip' : 'Other';
 }
-export const graphicsFamilies = (people) => tally(people.filter((p) => p.graphics).map((p) => family(p.graphics)));
+// All six of family()'s names shown, so that no "Others" stands beside "Other".
+export const graphicsFamilies = (people) => tally(people.filter((p) => p.graphics).map((p) => family(p.graphics)), 6);
 export const howItRan = (people) => tally(people.filter((p) => p.kind === 'played' && runs(p.fps)).map((p) => runs(p.fps).word));
 
 export const placeWords = (place) => (!place ? 'Place unknown' : place.city ? `${place.city}, ${countryName(place.country)}` : countryName(place.country));
@@ -208,7 +246,8 @@ export function detailWords(p) {
 /** One visit of a person, after its date and time. */
 export function visitWords(v) {
   return [
-    v.kind === 'stopped' ? `turned away: ${whyWords(v.why)}` : v.pressed ? 'pressed Play' : 'looked at the title',
+    // A load can have play with no press of Play in its log: it did not only look.
+    v.kind === 'stopped' ? `turned away: ${whyWords(v.why)}` : v.pressed ? 'pressed Play' : v.kind === 'looked' ? 'looked at the title' : v.minutes ? '' : 'played',
     v.loaded ? `loaded in ${v.loaded} s` : '',
     v.minutes ? `played ${minutesWords(v.minutes)}` : '',
     v.fps !== null ? `${v.fps} pictures a second` : '',

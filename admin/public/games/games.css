@@ -12,6 +12,8 @@
 button.gm-gr:hover { background: var(--surface-2); }
 button.gm-gr[aria-pressed="true"] { background: var(--accent-soft); }
 .gm-gr b { font-weight: 700; }
+/* A game nobody listed is named from its path, which may be one long word. */
+.gm-gr b, #game button { overflow-wrap: anywhere; min-width: 0; }
 .gm-head { border-top: 0; padding-block: 0 6px; font-size: .8125rem; font-weight: 700; color: var(--faint); }
 .gm-pic { display: block; width: 56px; height: 32px; object-fit: cover; border-radius: 6px; }
 .gm-tile { display: grid; place-items: center; width: 56px; height: 32px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-weight: 700; color: var(--muted); }
@@ -38,9 +40,10 @@ button.gm-gr[aria-pressed="true"] { background: var(--accent-soft); }
 .gm-ok.bad::before { background: none; border: 2.5px solid var(--warning); border-radius: 2px; }
 
 /* The people, a line each that opens on its visits. */
-.gm-day { margin: 20px 8px 4px; font-size: .8125rem; font-weight: 700; color: var(--faint); }
-.card h3.gm-day { margin: 20px 8px 4px; }
+/* With `.card`, to stand over the theme's `.card h3`. */
+.card h3.gm-day { margin: 20px 8px 4px; font-size: .8125rem; font-weight: 700; letter-spacing: normal; color: var(--faint); }
 .card .gm-people > h3.gm-day:first-child { margin-top: 0; }
+.gm-each { margin-bottom: 14px; }
 .gm-person { border-top: 1px solid var(--border); }
 .gm-row { display: grid; grid-template-columns: 56px minmax(0, 2.3fr) minmax(0, 1.5fr) minmax(0, 1.3fr) 92px; gap: 0 16px; align-items: center; padding: 9px 8px; list-style: none; cursor: pointer; transition: background var(--md-duration-short3) var(--md-easing-standard); }
 .gm-row::-webkit-details-marker { display: none; }

@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import {
   GAMES, PEOPLE_SHOWN, PICTURES, byDay, countries, deeper, detailWords, devices, family, gameOf, gameRows, graphicsFamilies, howItRan,
-  leftOut, machineWords, median, minutesWords, ofGame, ofWhom, placeWords, points, remarked, runs, sentence, tally, visitWords, visitsWords,
+  leftOut, leftOutWords, machineWords, median, minutesWords, ofGame, ofWhom, perGameWords, placeWords, points, remarked, rowWords, runs,
+  sentence, tally, visitWords, visitsWords, whyWords,
 } from "../public/games/people.js";
 
 const root = new URL("../../", import.meta.url);
@@ -33,19 +34,29 @@ test("whose sessions and which game leave their people", () => {
   assert.equal(ofGame(people, "").length, 3);
 });
 
-test("the note counts browsers left out on a guess or a mark, not the owner's own flag", () => {
+test("the note counts the lines left out on a guess or a mark, not the owner's own flag, and names no browsers", () => {
   const people = [
-    person({ id: "a", own: "like" }), person({ id: "a", own: "like", game: "redhunt" }), person({ id: "b", own: "test" }),
+    person({ id: "a", own: "like" }), person({ id: "a2", own: "like", game: "redhunt" }), person({ id: "b", own: "test" }),
     person({ id: "c", own: "marked" }), person({ id: "d", own: "owner" }), person({ id: "e" }),
   ];
-  assert.equal(leftOut(people, ""), 3);
+  assert.equal(leftOut(people, ""), 4);
   assert.equal(leftOut(people, "redhunt"), 1);
+  assert.equal(leftOutWords(12), "12 of yours or tests left out.");
 });
 
-test("a mark moves every line of its browser at once", () => {
-  const people = [person({ id: "a" }), person({ id: "a", game: "redhunt" }), person({ id: "b" })];
-  assert.deepEqual(remarked(people, "a", "me").map((p) => p.own), ["marked", "marked", null]);
-  assert.deepEqual(remarked(remarked(people, "a", "me"), "a", "not").map((p) => p.own), [null, null, null]);
+test("Players says that a person counts once in each game, only when more than one game is shown", () => {
+  const two = [person({ id: "a" }), person({ id: "b", game: "redhunt" })];
+  assert.equal(perGameWords(two, "players"), "Someone who plays two games counts once in each.");
+  assert.equal(perGameWords(ofGame(two, "redhunt"), "players"), null);
+  assert.equal(perGameWords([person(), person({ id: "b" })], "players"), null);
+  assert.equal(perGameWords(two, "you"), null);
+  assert.equal(perGameWords([], "players"), null);
+});
+
+test("a mark moves its person at once", () => {
+  const people = [person({ id: "a" }), person({ id: "b" })];
+  assert.deepEqual(remarked(people, "a", "me").map((p) => p.own), ["marked", null]);
+  assert.deepEqual(remarked(remarked(people, "a", "me"), "a", "not").map((p) => p.own), [null, null]);
   assert.equal(remarked([person({ id: "a", own: "owner" })], "a", "me")[0].own, "owner");
 });
 
@@ -63,15 +74,28 @@ test("another reason than missing WebGPU says so, and a game with no ending has 
   assert.doesNotMatch(words([person({ game: "portashford" })], { game: "portashford" }), /finished/);
 });
 
-test("under You the sentence speaks to the reader and counts browsers", () => {
+test("under You the sentence speaks to the reader and counts sessions and games, not browsers", () => {
+  const stop = (why) => ({ kind: "stopped", why });
   const mine = [
-    person({ id: "a", own: "owner", minutes: 50 }), person({ id: "a", own: "owner", game: "redhunt", minutes: 20 }),
-    person({ id: "b", own: "test", minutes: 2 }), looked({ id: "c", own: "like" }),
+    person({ id: "a", own: "owner", minutes: 50, count: 3 }), person({ id: "b", own: "owner", game: "redhunt", minutes: 20, count: 2 }),
+    person({ id: "c", own: "test", minutes: 2 }), looked({ id: "d", own: "like", game: "downbelow" }),
+    stopped({ id: "e", own: "owner", count: 2, visits: [stop("no-webgpu"), stop("no-webgpu")] }),
   ];
-  assert.equal(words(mine, { who: "you" }), "You came from 3 browsers in the last 30 days. 2 of them played, 72 min in all.");
+  assert.equal(words(mine, { who: "you" }),
+    "You opened 3 games 9 times in the last 30 days. You played for 72 min in all. 2 times it couldn't start: your browser offers no WebGPU graphics.");
   assert.equal(words([person({ own: "owner", minutes: 22, finished: true })], { who: "you", game: "dayhike" }),
-    "You came from 1 browser to Day Hike in the last 30 days. You played for 22 min. You finished it.");
+    "You opened Day Hike once in the last 30 days. You played for 22 min. You finished it.");
+  const done = [person({ id: "a", finished: true }), person({ id: "b", finished: true }), person({ id: "c", game: "downbelow", finished: true })];
+  assert.match(words(done, { who: "you" }), / You finished 2 games\.$/, "a game finished on two computers is one game");
+  assert.equal(words([looked({ own: "owner" })], { who: "you" }), "You opened 1 game once in the last 30 days. Nothing was played.");
   assert.equal(words([], { who: "you" }), "Nothing of yours in the last 30 days.");
+  assert.doesNotMatch(words(mine, { who: "you" }), /browsers|came from/);
+});
+
+test("an answer that was cut says it is of the newest", () => {
+  assert.equal(words([person()], { of: 3000 }), "Of the newest 3,000: 1 person came in the last 30 days. 1 played, for 4 min. Nobody finished.");
+  assert.match(words([], { of: 3000, game: "redhunt" }), /^Of the newest 3,000: nobody came to The Red Hunt/);
+  assert.match(words([person({ own: "owner" })], { of: 3000, who: "you" }), /^Of the newest 3,000: you opened 1 game once/);
 });
 
 test("a row a game, the most people first, with the medians of those who played", () => {
@@ -85,6 +109,15 @@ test("a row a game, the most people first, with the medians of those who played"
     { came: 4, played: 3, looked: 1, finished: 1, minutes: 5, fps: 40 });
   assert.equal(rows[1].stopped, 1);
   assert.equal(rows[1].minutes, null);
+  assert.equal(rowWords(rows[0]), "4 came, 3 played");
+  assert.equal(rowWords(rows[1]), "1 came, 0 played, 1 couldn't start");
+  assert.equal(rowWords({ came: 11, played: 7, stopped: 2 }), "11 came, 7 played, 2 couldn't start");
+  assert.equal(rowWords({ came: 0, played: 0, stopped: 0 }), "Nobody yet");
+});
+
+test("a reason the page does not know, or one an object has anyway, is put in plain words", () => {
+  for (const why of ["constructor", "toString", "__proto__", "new-reason", null]) assert.equal(whyWords(why), "it couldn't run", String(why));
+  assert.equal(whyWords("short"), "graphics card falls short");
 });
 
 test("minutes, medians and how it ran in words", () => {
@@ -105,6 +138,8 @@ test("countries, devices, graphics and frame rates are counted, the tail summed 
   assert.deepEqual(graphicsFamilies(people), [["Apple", 1], ["NVIDIA RTX", 1]]);
   assert.deepEqual(howItRan(people), [["Smooth", 2], ["Choppy", 1]]);
   assert.deepEqual(["GTX 1060", "Radeon RX 6600", "Mali-G78", "Intel Iris Xe"].map(family), ["NVIDIA, older", "AMD", "Phone chip", "Other"]);
+  const every = ["Apple M1", "RTX 3060", "GTX 1060", "Radeon RX 6600", "Mali-G78", "Intel Iris Xe"].map((graphics) => person({ graphics }));
+  assert.deepEqual(graphicsFamilies(every).map(([name]) => name).sort(), ["AMD", "Apple", "NVIDIA RTX", "NVIDIA, older", "Other", "Phone chip"], "no Others beside Other");
 });
 
 test("places are words and dots, one dot a spot", () => {
@@ -131,6 +166,9 @@ test("a person's line and visits in words", () => {
   assert.equal(visitWords({ kind: "stopped", why: "software", fps: null }), "turned away: graphics in software only");
   assert.equal(visitWords({ kind: "played", pressed: true, loaded: 3, minutes: 5, fps: 58, deaths: 1, errors: 0, finished: true }),
     "pressed Play, loaded in 3 s, played 5 min, 58 pictures a second, died 1×, finished it");
+  const unpressed = { kind: "played", pressed: false, loaded: null, minutes: 0, fps: null, deaths: 0, errors: 0, finished: true };
+  assert.equal(visitWords(unpressed), "played, finished it");
+  assert.equal(visitWords({ ...unpressed, minutes: 3, finished: false }), "played 3 min");
 });
 
 test("a game with a page of its own has a link to it; an unlisted one gets a name from its id", () => {
@@ -173,4 +211,5 @@ test("each known game has a small picture, and the page's styles hold to the tok
   const css = read("admin/public/games/games.css").replace(/\/\*.*?\*\//gs, "");
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|rgb\(|hsl\(|uppercase|radial-gradient/i);
   assert.doesNotMatch(css, /font-size:\s*[\d.]+px/);
+  assert.match(css, /\.gm-gr b, #game button \{[^}]*overflow-wrap: anywhere/, "a long unknown name wraps");
 });

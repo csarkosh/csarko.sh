@@ -2183,6 +2183,8 @@ def admin_motion_pages():
           }
           if (d.querySelectorAll('.card').length !== 4) p.push('the page does not have its four cards');
           if (!d.querySelector('.gm-pt')) p.push('the map has no dots');
+          const day = d.defaultView.getComputedStyle(d.querySelector('h3.gm-day'));
+          if (day.fontSize !== '13px' || day.fontWeight !== '700') p.push(`a day heading is ${day.fontSize} at weight ${day.fontWeight}`);
           if (d.documentElement.scrollWidth > d.documentElement.clientWidth) p.push('the page scrolls sideways');
           return p;
         } }"""),
@@ -2282,6 +2284,36 @@ def admin_motion_pages():
           else if (!here().textContent.includes('You marked it') || !here().textContent.includes('Not me')) p.push('the line does not say why, or cannot be taken back');
           return p.concat(t.clean(list, 'the list'));
         } }"""),
+        ("/games/: marking the last line shown leaves the focus on the line in its place", """{ url: '/games/?preview', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          const list = d.querySelector('#card-people .gm-people');
+          const lines = () => [...list.querySelectorAll(':scope > details:not([data-ghost])')];
+          const markLast = async (what) => {
+            const at = lines().length - 1, line = lines()[at];
+            line.querySelector('summary').click();
+            await t.settled(d);
+            [...line.querySelectorAll('button')].find((b) => b.textContent === "That's me").click();
+            await t.settled(d);
+            const heir = lines()[Math.min(at, lines().length - 1)].querySelector('summary');
+            if (d.activeElement !== heir) p.push(`${what}: the focus is on ${d.activeElement.id || d.activeElement.localName}, not the line in its place`);
+          };
+          await markLast('the 12th of 12');
+          list.querySelector('.gm-more').click();
+          await t.settled(d);
+          await markLast('the last of all');
+          return p;
+        } }"""),
+        ("/games/: an empty bar list holds list items only", """{ url: '/games/?preview&who=you&game=ascentfromdarkness', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          if (!d.querySelector('.gm-bars .empty')) p.push('no list is empty, so this checks nothing');
+          const bare = [...d.querySelectorAll('.gm-bars > *')].filter((n) => n.getAttribute('role') !== 'listitem');
+          if (bare.length) p.push(`${bare.length} child(ren) of a list are no list item`);
+          return p;
+        } }"""),
         ("/games/: a range change fades each card to its skeleton and every card is drawn again", """{ url: '/games/?preview', run: async (f, t) => {
           const d = f.contentDocument, p = [];
           if (!await t.loaded(d)) return ['the cards did not load'];
@@ -2358,6 +2390,102 @@ def admin_motion_pages():
           return p;
         } }""" % (url, url)))
     return pages
+
+
+# What the Games page's sample cannot show: a saved answer that differs from a late live one
+# (`?stale`), a mark that fails (`?unsaved`) and a game named by one long word (`?long`). A copy of
+# the admin pages gets this in place of data.js's source().
+GAMES_STAND_IN = """
+export function source() {
+  const real = realSource(), asked = new URLSearchParams(location.search);
+  const late = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const changed = async (app, name, days, change) => {
+    const answer = structuredClone(await real.query(app, name, days));
+    change(answer.people.find((p) => p.own === null), answer);
+    return answer;
+  };
+  return {
+    ...real,
+    saved: async (app, name, days) => (asked.has('stale') ? { at: new Date().toISOString(), answer: await changed(app, name, days, (p) => { p.headline = 'As saved'; }) } : null),
+    query: async (app, name, days) => {
+      if (asked.has('stale')) await late(2500);
+      if (!asked.has('long')) return real.query(app, name, days);
+      return changed(app, name, days, (p, answer) => {
+        p.game = 'x'.repeat(60);
+        answer.games.push({ id: p.game, name: p.game, short: p.game, ending: true, page: null });
+      });
+    },
+    manual: async (...args) => {
+      if (!asked.has('unsaved')) return real.manual(...args);
+      await late(600);
+      throw new Error('made-up failure');
+    },
+  };
+}
+"""
+
+
+def games_stand_in_pages():
+    """The Games page's cases on GAMES_STAND_IN."""
+    return [
+        ("/games/: a live answer over a saved one keeps an open line and the focus", """{ url: '/games/?preview&stale', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          const saved = () => d.querySelector('#card-people details.gm-person')?.textContent.includes('As saved');
+          if (!await t.until(saved, 8000)) return ['the saved answer was not drawn'];
+          const line = d.querySelector('#card-people details.gm-person'), summary = line.querySelector('summary');
+          summary.focus();
+          summary.click();
+          if (!await t.until(() => !saved(), 8000)) return ['the live answer was not drawn'];
+          await t.loaded(d);
+          await t.settled(d);
+          if (!line.isConnected) p.push('the line was made anew');
+          if (!line.open) p.push('the line closed');
+          if (d.activeElement !== summary) p.push(`the focus went to ${d.activeElement.localName}`);
+          return p;
+        } }"""),
+        ("/games/: a mark that fails after the view changed says so above the list", """{ url: '/games/?preview&unsaved', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          const card = d.getElementById('card-people');
+          const line = card.querySelector('details.gm-person');
+          const press = (row, label) => [...d.querySelectorAll(`#${row} button`)].find((b) => b.textContent === label).click();
+          line.querySelector('summary').click();
+          await t.settled(d);
+          [...line.querySelectorAll('button')].find((b) => b.textContent === "That's me").click();
+          press('who', 'You');
+          const errors = () => [...card.querySelectorAll('.error')].filter((n) => !n.closest('[data-ghost]'));
+          if (!await t.until(() => errors().length)) return ['no error is on the page'];
+          if (errors().some((n) => n.closest('details'))) p.push('the error is inside a line');
+          if (!errors()[0].textContent.includes('could not be saved')) p.push(`it says ${errors()[0].textContent}`);
+          press('who', 'Players');
+          await t.settled(d);
+          if (errors().length !== 1 || !errors()[0].closest('details')) p.push('back with the players, the line does not hold the one error');
+          return p;
+        } }"""),
+        ("/games/: a game named by one long word wraps at 320 px", """{ url: '/games/?preview&long', width: 320, run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          if (!d.querySelector('button.gm-gr[data-game^="xxxx"]')) return ['the long game has no row'];
+          const wide = d.documentElement.clientWidth;
+          if (d.documentElement.scrollWidth > wide) p.push(`the page is ${d.documentElement.scrollWidth} px wide in ${wide} px`);
+          return p;
+        } }"""),
+    ]
+
+
+def games_stand_in_checks():
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "public"
+        shutil.copytree(ADMIN, copy)
+        data = (copy / "data.js").read_text()
+        real = "export function source() {"
+        if data.count(real) != 1:
+            fail("admin/public/data.js has one source(), which the Games stand-in replaces")
+            return
+        (copy / "data.js").write_text(data.replace(real, "function realSource() {") + GAMES_STAND_IN)
+        motion_checks(copy, games_stand_in_pages())
 
 
 def admin_checks():
@@ -2451,6 +2579,7 @@ def admin_checks():
             for src in re.findall(r'<(?:script|link)[^>]+(?:src|href)="(/[^"]+)"', html):
                 check((ADMIN / src.lstrip("/")).exists(), f"{rel}: {src} exists")
     motion_checks(ADMIN, admin_motion_pages())
+    games_stand_in_checks()
 
 
 # ---- --pages: the checks any folder of pages takes, on a folder of its own

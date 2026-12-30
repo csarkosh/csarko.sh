@@ -143,7 +143,8 @@ step). What the deploy must provide:
 under `/games` ("Games" in `CONTRACT.md`): a sentence and a row a game, each person with what
 they did and on what, a map and the countries, and the devices, graphics cards and frame rates.
 The range (24 hours, 7 days, 30 days) asks again; whose sessions (Players, You) and the game
-only redraw. "That's me" and "Not me" post a mark and move the person. The address holds the
+only redraw. "That's me" and "Not me" post a mark and move the person (one browser in one
+game: each game gives a browser its own id). The address holds the
 view: `?range=`, `?who=you`, `?game=<id>`. Day Hike's and Port Ashford's own pages are one link
 deeper, unlisted on the index. The pages of The Ascent from Darkness and Down Below are retired
 and 301 here (`firebase.json`). Preview with `admin/preview.sh --shots --page games`; the sample
