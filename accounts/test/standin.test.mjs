@@ -182,7 +182,10 @@ test('one price for every title, the same as in the list', () => {
   assert.equal(price('noisefloor'), priceText(noisefloor, false));
 });
 
-for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
+// What each answers when it has begun: the real script signs in in a window over the title.
+const BEGUN = [['buy', buy, 'tab'], ['signIn', signIn, 'panel']];
+
+for (const [name, start] of BEGUN) {
   test(`${name}: blocked and here change nothing`, () => {
     const changed = mock.fn();
     for (const how of ['blocked', 'here']) {
@@ -194,9 +197,12 @@ for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
     assert.equal(localStorage['cs.fake'], undefined);
   });
 
-  test(`${name}: a tab, and two seconds later the title is owned`, async () => {
+}
+
+for (const [name, start, begun] of BEGUN) {
+  test(`${name}: "${begun}", and two seconds later the title is owned`, async () => {
     const changed = mock.fn();
-    assert.equal(start('noisefloor', { chapter: 'live', changed }), 'tab');
+    assert.equal(start('noisefloor', { chapter: 'live', changed }), begun);
     assert.deepEqual(timers.map((timer) => timer.ms), [2000]);
     assert.equal(changed.mock.callCount(), 0);
     runTimers();
@@ -211,11 +217,11 @@ for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
   });
 }
 
-for (const [name, start] of [['buy', buy], ['signIn', signIn]]) {
-  test(`${name}: a browser that refuses storage still gets its tab and an owned pass`, async () => {
+for (const [name, start, begun] of BEGUN) {
+  test(`${name}: a browser that refuses storage still gets "${begun}" and an owned pass`, async () => {
     Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('refused'); }, configurable: true });
     const changed = mock.fn();
-    assert.equal(start('noisefloor', { changed }), 'tab');
+    assert.equal(start('noisefloor', { changed }), begun);
     assert.deepEqual(timers.map((timer) => timer.ms), [2000]);
     runTimers();
     assert.equal(changed.mock.callCount(), 1);

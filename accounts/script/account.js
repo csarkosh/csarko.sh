@@ -3,9 +3,10 @@
  * what each call does.
  *
  * `mark` draws the circle that says whether somebody is signed in here, with a menu at it that leads to the account
- * pages in a new tab and signs out. `mark` and `note` tell the activity record what was opened, for how long and how
- * far somebody got, while the cookie says that their record is on. `open` says whether a title is owned and gives
- * the pass to its paid files, `buy` and `signIn` lead to the account pages and watch for what comes of it.
+ * pages and signs out. They open in a window over the page, which is window.js, or in a new tab. `mark` and `note`
+ * tell the activity record what was opened, for how long and how far somebody got, while the cookie says that their
+ * record is on. `open` says whether a title is owned and gives the pass to its paid files, `buy` and `signIn` lead to
+ * the account pages and watch for what comes of it.
  *
  * It runs inside every title, so none of its calls throws, nothing it waits for is waited for without end, and it
  * does nothing on its own as the title loads but draw and note. What it keeps in the browser's storage starts with
@@ -14,7 +15,8 @@
 
 import { draw, drawing, isSomebody, markIn, moved, shape } from '../pages/client/mark.js';
 
-const { origin, hintCookie, prefix, cents, zones } = __COPY__;
+// The build writes here what the script knows of its copy: origin, hintCookie, prefix, cents and zones.
+__COPY__
 // Milliseconds: what a question to the service may take, which is under the 8 seconds of `open` and `start`, and
 // for how long a paid file may bring nothing.
 const SOON = 7500;
@@ -65,8 +67,7 @@ p { margin: 0; padding: 10px 12px 8px; color: var(--acct-menu-muted, #ffffffb8);
 .box:not(:hover) p + button, .box button:hover { background: var(--acct-menu-lit, #ffffff1a); }
 .box :focus-visible { outline: 2px solid; outline-offset: -2px; }
 .box [aria-disabled] { opacity: .5; }
-.box svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round;
-  stroke-linejoin: round; opacity: .6; }
+.box [aria-label]::after { content: "↗︎"; opacity: .6; }
 @keyframes in { from { opacity: 0; scale: var(--_s, 1); } }
 @keyframes out { to { opacity: 0; scale: var(--_s, 1); } }
 @media (prefers-reduced-motion) { * { animation-duration: 0s !important; transition: none !important; } }
@@ -96,6 +97,12 @@ let leaving = false;
 // The keys that are down and are the menu's.
 const taken = new Set();
 
+// window.js, once it has come from the copy. It is asked for where it may soon be wanted, and until it is there, and
+// where it cannot be, the account pages open in a new tab.
+let overlay = null;
+const fetchOverlay = () => import('./window.js').then((module) => overlay = module, () => {});
+
+const uri = encodeURIComponent;
 const make = (tag, properties) => Object.assign(document.createElement(tag), properties);
 const item = (textContent) => make('button', { type: 'button', textContent });
 function on(target, types, run, how) {
@@ -130,9 +137,7 @@ function dress(root) {
     sheet.replaceSync(STYLE);
     root.adoptedStyleSheets = [sheet];
   } catch {
-    const style = document.createElement('style');
-    style.textContent = STYLE;
-    root.append(style);
+    root.append(make('style', { textContent: STYLE }));
   }
 }
 
@@ -301,20 +306,20 @@ function keys(event) {
 
 // The menu of a mark: a layer over the window with a box on it. It gives back what opens it, with the keyboard on
 // its first line where `byKey`.
-function menuOf(root, button, title) {
+function menuOf(root, button, title, how) {
   const layer = make('div', { className: 'layer', hidden: true, popover: 'manual' });
   const box = make('div', { className: 'box', id: 'm', role: 'group', ariaLabel: __ACCOUNT__ });
   const line = make('p', { ariaLive: 'polite' });
   const go = item('');
   const out = item(__SIGN_OUT__);
-  const away = shape('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' },
-    shape('path', { d: 'M5 2.5H2.5v9h9V9M8 2.5h3.5V6M11.5 2.5 6.5 7.5' }));
   layer.append(box);
   // The title's own page stays where it is, also where no tab opens.
   on(go, 'click', () => {
     close();
-    const page = isSomebody(read()) ? '/?back=' : '/signin?title=';
-    window.open(`${origin}${page}${encodeURIComponent(title)}`, '_blank');
+    const somebody = isSomebody(read());
+    // A front page may open the window itself, to keep it in its address.
+    if (how?.window?.(somebody) || overlay?.show(title, { view: somebody }, look)) return;
+    window.open(`${origin}${somebody ? '/?back=' : '/signin?title='}${uri(title)}`, '_blank');
   });
   on(out, 'click', signOut);
   on(layer, PRESSES, stop, { passive: true });
@@ -331,8 +336,12 @@ function menuOf(root, button, title) {
     look();
     const somebody = isSomebody(read());
     const name = somebody ? __VIEW_PROFILE__ : SIGN_IN;
+    go.textContent = name;
+    // The line says that a tab opens, with an arrow, and no longer does once the window has come.
     go.ariaLabel = __AWAY__.replace('%', name);
-    go.replaceChildren(name, away);
+    fetchOverlay().then(() => {
+      if (overlay?.fits()) go.ariaLabel = null;
+    });
     line.textContent = somebody ? __SIGNED_IN__ : __SIGNED_OUT__;
     out.ariaDisabled = leaving || null;
     box.replaceChildren(line, go, somebody ? out : '');
@@ -366,14 +375,14 @@ function menuOf(root, button, title) {
   };
 }
 
-function markFor(title) {
+function markFor(title, how) {
   const element = make('span', { lang: __LANG__ });
   const root = element.attachShadow({ mode: 'open' });
   dress(root);
   const button = make('button', { type: 'button', className: 'c', ariaExpanded: 'false' });
   button.setAttribute('aria-controls', 'm');
   root.append(button);
-  const opens = menuOf(root, button, title);
+  const opens = menuOf(root, button, title, how);
   // A press on the mark is the mark's alone: a title may start on any press, or cancel touches.
   on(button, 'click pointerdown mousedown touchstart touchend', stop, { passive: true });
   keepFocus(button);
@@ -388,12 +397,16 @@ function markFor(title) {
   return element;
 }
 
-/** Puts the mark into `slot`, an empty box of 44 by 44 px on the title's screen, and notes the title as opened. */
-export function mark(title, slot) {
+/**
+ * Puts the mark into `slot`, an empty box of 44 by 44 px on the title's screen, and notes the title as opened. A
+ * front page may give `how.window`, which is asked first at a press of the menu's line, with true for the account page
+ * and false for the ways to sign in: true back says that the page has opened the window itself.
+ */
+export function mark(title, slot, how) {
   if (apart()) return;
   titles.add(title);
   if (placed.get(slot)?.parentNode !== slot) {
-    const element = markFor(title);
+    const element = markFor(title, how);
     placed.set(slot, element);
     marks.add(weakly(element));
     slot.append(element);
@@ -522,7 +535,7 @@ function renew(title, sent) {
   return one;
 }
 
-const addressOf = (pass, name) => pass.files + encodeURI(name).replace(/[?#]/g, encodeURIComponent);
+const addressOf = (pass, name) => pass.files + encodeURI(name).replace(/[?#]/g, uri);
 const failed = (name, status) => Object.assign(new Error(`${name}: ${status}`), { status });
 const responseOf = (file) => new Response(file, {
   headers: { 'content-type': file.type || 'application/octet-stream', 'content-length': file.size },
@@ -642,6 +655,8 @@ function passOf(title, { state, started }) {
 /** Whether this browser owns `title`, with the pass to its paid files. `fresh` asks past what is kept. */
 export async function open(title, how) {
   try {
+    // A title that asks may soon offer itself for sale, with a way to sign in that wants the window at the press.
+    if (!apart()) fetchOverlay();
     const mark = read();
     const kept = keptPass(title);
     if (!how?.fresh && mark && kept?.letter === mark.letter && kept.n === mark.n
@@ -703,7 +718,12 @@ async function check(title) {
     const sight = sightOf(said.state);
     if (waiting.get(title) !== wait || said.state === 'down' || sight === wait.was) continue;
     wait.was = sight;
-    if (said.state === 'owned') waiting.delete(title);
+    wait.told = true;
+    if (said.state === 'owned') {
+      waiting.delete(title);
+      // A window that was to sign in to it goes by itself: it has gone before the title hears.
+      await overlay?.closed(title);
+    }
     try {
       wait.changed?.(passOf(title, said));
     } catch {
@@ -733,18 +753,30 @@ function cameBack() {
   for (const title of waiting.keys()) check(title);
 }
 
-// To an account page: in a new tab beside the title, or else this page goes there.
-function goTo(title, path, changed) {
+// To an account page: in the window that `inWindow` opens, where it gives one, else in a new tab beside the title,
+// or else this page goes there.
+function goTo(title, path, changed, inWindow) {
   // A browser that did not count the press as a click opens nothing.
   if (navigator.userActivation?.isActive === false) return 'blocked';
-  waiting.set(title, {
+  const wait = {
     changed, was: sightOf(known.get(title) ?? 'not-owned'), mark: markNow(), until: Date.now() + HOUR,
-  });
+  };
+  waiting.set(title, wait);
   ticking ??= setInterval(tick, 1000);
   if (!listening) {
     listening = true;
     on(window, 'focus pageshow', cameBack);
     on(document, 'visibilitychange', cameBack);
+  }
+  const shut = inWindow?.();
+  if (shut) {
+    // Where nothing was told while the window was open, `changed` runs as it closes.
+    shut.then(() => {
+      if (wait.told) return;
+      wait.was = null;
+      check(title);
+    });
+    return 'panel';
   }
   const url = origin + path;
   try {
@@ -758,14 +790,15 @@ function goTo(title, path, changed) {
 
 /** Starts buying. To be called inside the click. `host` is left alone. */
 export function buy(title, how) {
-  const chapter = how?.chapter ? `?chapter=${encodeURIComponent(how.chapter)}` : '';
-  return goTo(title, `/buy/${encodeURIComponent(title)}${chapter}`, how?.changed);
+  const chapter = how?.chapter ? `?chapter=${uri(how.chapter)}` : '';
+  return goTo(title, `/buy/${uri(title)}${chapter}`, how?.changed);
 }
 
 /** The same for somebody who has bought it already. */
 export function signIn(title, how) {
-  const chapter = how?.chapter ? `&chapter=${encodeURIComponent(how.chapter)}` : '';
-  return goTo(title, `/signin?title=${encodeURIComponent(title)}${chapter}&have=1`, how?.changed);
+  const chapter = how?.chapter ? `&chapter=${uri(how.chapter)}` : '';
+  return goTo(title, `/signin?title=${uri(title)}${chapter}&have=1`, how?.changed,
+    () => overlay?.show(title, { have: true, chapter: how?.chapter }, look));
 }
 
 if (!apart()) {

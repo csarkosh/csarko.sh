@@ -1,6 +1,6 @@
 /**
- * build.mjs: writes the pages of the account sites into accounts/public/<copy>, which git ignores, and the script
- * that titles load, v1/account.js. Under l/<code>/ it writes, for each language, those that have words to
+ * build.mjs: writes the pages of the account sites into accounts/public/<copy>, which git ignores, the script
+ * that titles load, v1/account.js, and the window that it loads, v1/window.js. Under l/<code>/ it writes, for each language, those that have words to
  * translate: the legal texts stay English. words/README.md says where the words are.
  *
  *   node accounts/build.mjs [local|test|live]     without a name, all three
@@ -32,7 +32,7 @@ import { LEGAL, legalPages } from './pages/legal.mjs';
 import { notFoundPage } from './pages/notfound.mjs';
 import { countryOptions, wasSold, withGoogle } from './pages/shell.mjs';
 import { signinPage } from './pages/signin.mjs';
-import { SCRIPT_WORDS } from './script/words.mjs';
+import { SCRIPT_WORDS, WINDOW_WORDS } from './script/words.mjs';
 import { TITLES } from './titles.mjs';
 
 const from = (file) => new URL(file, import.meta.url);
@@ -68,7 +68,7 @@ async function clientFiles() {
 
 // The import that stands for the file whose code the script for titles takes into itself.
 const MARK_IMPORT = /^import \{[^}]*\} from '\.\.\/pages\/client\/mark\.js';\n/m;
-// Where that script holds what it needs to know of its copy.
+// Where the scripts for titles hold what they need to know of their copy.
 const COPY_PLACE = '__COPY__';
 
 // The script for titles has few bytes to spare, so it also loses the indentation, the spaces beside most signs, the
@@ -288,10 +288,10 @@ export function fewerWords(code) {
   return out.join('');
 }
 
-const ENGLISH = { html: 'en', words: SCRIPT_WORDS };
+const ENGLISH = { html: 'en', words: { ...SCRIPT_WORDS, ...WINDOW_WORDS } };
 
-/** The words of script/account.js in the language of `code`. */
-const scriptWords = (code) => Object.fromEntries(Object.entries(SCRIPT_WORDS).map(([name, english]) => {
+/** The words of the scripts for titles in the language of `code`. */
+const scriptWords = (code) => Object.fromEntries(Object.entries(ENGLISH.words).map(([name, english]) => {
   const said = textIn(code, english);
   // A translation that loses the place of the button's words would name no button.
   if (english.includes('%') && !said.includes('%')) throw new Error(`words/${code}.json loses the % of ${JSON.stringify(english)}`);
@@ -318,12 +318,42 @@ function spoken(source, { html, words }) {
 export function accountScript(source, marks, copy, language = ENGLISH) {
   const parts = spoken(source, language).split(COPY_PLACE);
   if (parts.length !== 2) throw new Error(`script/account.js needs its marked place, ${COPY_PLACE}, exactly once`);
-  // Its own keys need no quotes. Those of `cents` are ids, which may need them.
-  const table = JSON.stringify(tableOf(copy)).replace(/"(origin|hintCookie|prefix|cents|zones)":/g, '$1:');
-  const script = parts.join(table)
+  // Constants of their own cost fewer bytes than a table.
+  const constants = Object.entries(tableOf(copy)).map(([name, value]) => `${name} = ${JSON.stringify(value)}`);
+  const script = parts.join(`const ${constants.join(', ')};`)
     .replace(MARK_IMPORT, () => marks.replace(/^export /gm, ''));
   if (/^\s*import\b/m.test(script)) throw new Error('script/account.js has an import that the build cannot take in');
   return fewerWords(small(script));
+}
+
+// The tokens of the site that the window wears, and what dims the page behind it: its darkest ground.
+const WORN = /^(color-scheme|--(surface|surface-2|border|text|muted|accent|radius|md-[\w-]+))$/;
+
+/**
+ * The window's tokens as one style sheet, taken from the blocks of `theme`: dark, light where the browser asks for
+ * it, and the times of nothing under Reduce Motion.
+ */
+export function windowTokens(theme) {
+  const blocks = [...theme.matchAll(/:root\s*\{([^}]*)\}/g)].map(([, body]) => (
+    [...body.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([\w-]+):\s*([^;]+);/g)]
+  ));
+  const [dark, light, still] = blocks.map((found) => (
+    found.filter(([, name]) => WORN.test(name)).map(([, name, value]) => `${name}:${value.trim()}`).join(';')
+  ));
+  const ground = blocks[0]?.find(([, name]) => name === '--bg')?.[2].trim();
+  if (!still || !ground) throw new Error('the theme lacks a block or a ground that the window needs');
+  const on = ':host,dialog::backdrop';
+  return `${on}{${dark};--scrim:color-mix(in srgb,${ground} 62%,transparent)}`
+    + `@media (prefers-color-scheme:light){${on}{${light}}}@media (prefers-reduced-motion:reduce){${on}{${still}}}`;
+}
+
+/** The window's script as one file: `source` with its copy, the tokens of `theme` and the words of `language`. */
+export function windowScript(source, copy, theme, language = ENGLISH) {
+  const { origin, games, films } = copy;
+  const filled = source
+    .replace(COPY_PLACE, () => JSON.stringify({ origin, games, films }).replace(/"(origin|games|films)":/g, '$1:'))
+    .replace('__TOKENS__', () => JSON.stringify(windowTokens(theme)));
+  return fewerWords(small(spoken(filled, language)));
 }
 
 /** The addresses of a script and of all that it loads, itself first, so that a page can ask for them at once. */
@@ -367,10 +397,10 @@ export async function build(copy, base = from('./')) {
   const write = async (file, content) => writeFile(await place(file), content);
   const copyTo = async (source, file) => copyFile(from(source), await place(file));
 
-  const [index, favicon, client, logos, texts, titles, marks] = await Promise.all([
+  const [index, favicon, client, logos, texts, titles, marks, overlay] = await Promise.all([
     readFile(from('../public/index.html'), 'utf8'), readFile(from('../public/favicon.svg'), 'utf8'), clientFiles(),
     googleLogos(), legalTexts(), readFile(from('script/account.js'), 'utf8'),
-    readFile(from('pages/client/mark.js'), 'utf8'),
+    readFile(from('pages/client/mark.js'), 'utf8'), readFile(from('script/window.js'), 'utf8'),
   ]);
   // A copy that is served from other addresses than its own, as a test serves one, gives those to its scripts too.
   if (JSON.stringify(copy) !== JSON.stringify(COPIES[copy.name])) {
@@ -432,8 +462,9 @@ export async function build(copy, base = from('./')) {
     }
     const words = attempt(code, () => scriptWords(code));
     if (words) {
-      const script = accountScript(titles, marks, copy, { html: lang, words });
-      translated.push([`l/${code}/v1/account.js`, script]);
+      const language = { html: lang, words };
+      translated.push([`l/${code}/v1/account.js`, accountScript(titles, marks, copy, language)]);
+      translated.push([`l/${code}/v1/window.js`, windowScript(overlay, copy, site.theme, language)]);
     }
   }
   if (missing.size) {
@@ -447,6 +478,7 @@ export async function build(copy, base = from('./')) {
   for (const [file, html] of [...written, ...translated]) await write(file, html);
   for (const [name, code] of client) await write(`client/${name}`, code);
   await write('v1/account.js', accountScript(titles, marks, copy));
+  await write('v1/window.js', windowScript(overlay, copy, site.theme));
   await write(scene.slice(1), cabin);
   await write('logo.svg', logoSvg(favicon));
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);

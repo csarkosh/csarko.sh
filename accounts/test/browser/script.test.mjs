@@ -435,8 +435,6 @@ test('nothing but pass.start sends start: true: not open, not { fresh: true }, n
   await opening(tab, ', { fresh: true }');
   // Waiting for a purchase, and coming back.
   await tab.eval(`window.heard = []; account.signIn('noisefloor', { changed: (pass) => heard.push(pass) }); undefined`);
-  const [other] = (await tabsOf(tab)).filter((each) => each !== tab);
-  watch(other);
   const before = asks(tab).length;
   await tab.front();
   await tab.eval("window.dispatchEvent(new Event('focus'))");
@@ -519,13 +517,21 @@ async function pressed(tab) {
   return watch(other);
 }
 const owns = (tab) => tab.eval("heard.filter((state) => state === 'owned').length");
+/** A press whose signIn opens the window over the title, which has come with what open() asked. */
+async function panel(tab) {
+  await tab.wait("performance.getEntriesByType('resource').some((each) => each.name.endsWith('/v1/window.js'))");
+  await tab.click('#go');
+  await tab.wait("document.querySelector('cs-window') !== null");
+  assert.equal(await tab.eval('window.answer'), 'panel');
+  assert.equal((await tabsOf(tab)).length, 1);
+}
 
 for (const [call, address] of [
   ['buy', '/buy/noisefloor?chapter=live'], ['signIn', '/signin?title=noisefloor&chapter=live&have=1'],
 ]) {
   const name = call === 'buy'
     ? 'buy inside a click gives "tab" and opens /buy/noisefloor?chapter=live; a refused tab gives "here" and this page goes there; without a click it gives "blocked" and does nothing'
-    : 'signIn opens /signin?title=noisefloor&chapter=live&have=1 in the same ways';
+    : 'where the window has not come, signIn opens /signin?title=noisefloor&chapter=live&have=1 in the same ways';
   test(name, LIMIT, async () => {
     const tab = await page();
     await button(tab, call);
@@ -605,7 +611,7 @@ test('signed in there without buying: changed runs with not-owned', LIMIT, async
   const tab = await page();
   await opening(tab);
   await button(tab, 'signIn');
-  await pressed(tab);
+  await panel(tab);
   await give(tab, ada);
   await tab.wait("heard.includes('not-owned')");
   assert.deepEqual(await tab.eval('heard'), ['not-owned']);
@@ -661,9 +667,12 @@ test('changed runs once for each change, and no more after it has said owned', L
   const tab = await page({ first: UNWATCHED });
   await opening(tab);
   await button(tab, 'signIn');
-  await pressed(tab);
+  await panel(tab);
   await give(tab, ada);
   await tab.front();
+  // With the window closed, coming back is all that asks.
+  await tab.click('cs-window >>> button');
+  await tab.wait("!document.querySelector('cs-window') && heard.length === 1");
   const again = async () => {
     const before = asks(tab).length;
     await tab.eval(BY.focus);

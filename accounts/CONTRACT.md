@@ -18,7 +18,7 @@ sessions building each title, together with a stand-in script that only fakes th
 // ACCOUNT_JS is a build setting: "https://accounts.csarko.sh/v1/account.js", the test copy's, or the stand-in.
 // It loads beside the page. If it never arrives, the title works as before.
 const acct = import(/* @vite-ignore */ ACCOUNT_JS).catch(() => null)
-acct.then(a => a?.mark("noisefloor", slot))   // slot: an empty 44 by 44 px box on the title and pause screens
+acct.then(a => a?.mark("noisefloor", slot))   // slot: an empty 44 by 44 px box on the title screen
 ```
 
 **A title with a paid part**, before it loads the first paid chapter:
@@ -44,11 +44,18 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 
 - A press on the mark opens its menu at the mark and does nothing else. With nobody signed in it says "You're not
   signed in." and has **Sign in**; with somebody it says "You're signed in." and has **View profile** and **Sign out**.
-  Sign in and View profile open the account pages in a new tab. Sign out ends the session of this browser alone, and
+  Sign in and View profile open a window over the page, with the account site's pages in it. Where the window cannot
+  be shown they open those pages in a new tab, and the line says so. Sign out ends the session of this browser alone, and
   the mark turns to its outline; where the account pages have to ask about an email address first, it ends nothing and
   the menu says so. The title does nothing for any of it, and is not told. The menu lies over the whole
   page and closes itself, also when its slot is hidden, made inert, moved or taken out, when the page scrolls, when the
   window changes size and when the sign-in changes.
+- **The slot is on the title screen, never on the pause menu.** Play has no way to the account: somebody who wants
+  it leaves for the title screen. The one other place is the offer's **Already bought it? Sign in**.
+- The window is closed by its X, by Esc, by a phone's Back and by a press beside it, and the focus goes back to where
+  it was. While it is open the title hears no press and no key, and its page does not scroll; the script lets go of
+  the mouse if the title holds it. The window stands on the page itself, not in the slot. It takes nothing from the
+  title and needs nothing of it.
 - A press on the mark is not passed on to the title's listeners for `click`, `pointerdown`, `mousedown`, `touchstart`
   and `touchend`, nor for `keydown` and `keypress` of Enter and Space. `pointerup`, `mouseup` and `keyup` are passed
   on, and a listener in the capture phase on `window` or `document` hears every press. A press with a pointer leaves
@@ -75,6 +82,12 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 - `buy` and `signIn` answer `"tab"` when a new tab opened, `"here"` when this page is about to leave, and
   `"blocked"` when the browser did not count the press as a click, which can happen with a controller. The
   title shows its "Paused" screen for `"tab"`, and "Click, tap or press Enter to continue" for `"blocked"`.
+- `signIn` answers `"panel"` where it opened its window over the title. The title leaves its offer standing and shows
+  no "Paused" screen of its own. The window is for signing in alone and never shows the account: somebody who does not
+  own the title is told so, and may use another account or go back to the offer, where buying works as before.
+  `changed` runs as for a tab, and once when the window is closed with nothing changed. The window closes by itself
+  once the title turns out to be owned. Where it cannot be shown, `signIn` answers as `buy` does: call `open` or
+  `mark` first, as above, so that the window has come by the time of the press.
 - Where `open` answers `not-owned` or `signed-out`, the title shows its offer. A press on "Click, tap or press Enter
   to continue" calls `buy`, or `signIn`, again.
 - `changed(pass)` runs when the sign-in or the purchase changes. If `pass.state` is `owned`, the title shows
@@ -86,10 +99,8 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
   counter. A title keeps its waiting screen, and **Check again** asks with `{ fresh: true }`.
 - `buy` answers the same when the shop is closed; the page it opens says "Buying is off for the moment." and leads
   back, and the title's offer stays.
-- **`host` is the room for the panel.** It is an empty element over the paused title. The script leaves it
-  alone for now. If a panel is added later, the script draws it there and answers `"panel"`, and no title has
-  to change. If a panel is added, `changed` also runs when it is closed without buying. The work would be in the script and the service: the panel's own screens, Stripe's embedded
-  payment form, letting a title start a payment, and a test inside every title.
+- **`host` is left alone.** The window stands over the whole page, so a title may leave `host` out. Paying is on the
+  account pages, in a tab.
 
 **Rules**
 
@@ -117,7 +128,8 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
    requests (`connect-src`). Its `Referrer-Policy` is not `no-referrer` or `same-origin`: some browsers would then not
    say where a note comes from, and it would not be stored. A title with a paid part also lets in the files' host, that of
    the addresses `pass.url` gives, for requests, pictures and media: `connect-src`, `img-src` and
-   `media-src`.
+   `media-src`. For the window it lets in the accounts' address for frames (`frame-src`): without that the account
+   pages open in a new tab.
 
 Story text for the paid chapters may stay readable in the public code. The worlds, sound and video are what is
 locked.
@@ -190,7 +202,8 @@ nothing anywhere.
 | `cs.fake.us` = `0` | `price` gives the price outside the US, `"US$2.99"` |
 | `cs.fake.buy` = `blocked` or `here` | `buy` and `signIn` give that answer, and `changed` does not run |
 
-- Without `cs.fake.buy`, `buy` and `signIn` answer `"tab"`. No tab opens. Two seconds later `cs.fake`
+- Without `cs.fake.buy`, `buy` answers `"tab"` and `signIn` answers `"panel"`. No tab and no window opens. Two
+  seconds later `cs.fake`
   is `owned` and `changed` runs with an owned pass, which is not started after `buy`.
 - `pass.start()` on a pass that is not started answers with what `cs.fake` says at that moment. Set it to `down` or
   `not-owned` between `open` and `start` to see what the title shows then.

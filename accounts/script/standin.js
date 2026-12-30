@@ -127,7 +127,9 @@ export function buy(title, { changed } = {}) {
   return ownedSoon(changed, true);
 }
 
-// The fake person who signs in turns out to own the title, and may have started it on another device.
+// The fake person who signs in turns out to own the title, and may have started it on another device. The real
+// script signs them in in a window over the title, and answers "panel".
 export function signIn(title, { changed } = {}) {
-  return ownedSoon(changed, false);
+  const went = ownedSoon(changed, false);
+  return went === 'tab' ? 'panel' : went;
 }

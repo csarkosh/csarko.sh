@@ -2,15 +2,17 @@
 // step is a person's: presses, touches, keys, typed addresses, Back, a reload, closing a tab and looking at another
 // one. Nobody is signed in by a helper and nothing is put into a page or its storage. What a test does besides is to
 // let time pass, on the service's clock and on a page's, to read what is stored and what cookies there are, and, as a
-// title's own game would, to say that a chapter was reached.
+// title's own game would, to say that a chapter was reached. The first way goes through the window over the title;
+// the rest go through the account pages in a tab, as they open in a browser that cannot show the window.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
-  VIEW, address, at, becomes, choose, circle, drawn, folder, later, line, noted, onPath, open, opened, origin, outline,
-  pressDelete, ready, says, seenView, settled, shown, stored, tabsOf, ticked, title, until, visible, watch,
+  DIALOG, VIEW, address, at, becomes, choose, circle, drawn, folder, framed, later, line, menu, noted, onPath, open,
+  opened, origin, outline, pressDelete, pressIn, ready, says, seenView, settled, shown, standing, stored, tabsOf, ticked,
+  title, until, visible, watch,
   nth,
 } from './account.mjs';
 
@@ -22,6 +24,8 @@ const TROUBLE = 'Something is not working here right now. Try again in a minute.
 const PURCHASES_GO = 'Your purchases go with the account. Buying them again is the only way back.';
 const ADA = 'ada@example.com';
 const BEN = 'ben@example.com';
+// Without modal dialogs a title has no window over it.
+const NO_WINDOW = "if (location.hostname.startsWith('games.')) delete HTMLDialogElement.prototype.showModal;";
 
 // ---- what a person does ------------------------------------------------------
 
@@ -29,7 +33,7 @@ const BEN = 'ben@example.com';
 async function onTitle(options = {}, page = '') {
   await ready();
   // With the pages' own waits of a second, as a person has them, also in the tabs that the title opens.
-  const tab = await open(`${title}${page}`, { patience: true, ...options });
+  const tab = await open(`${title}${page}`, { patience: true, first: NO_WINDOW, ...options });
   await tab.wait('window.account !== undefined');
   return tab;
 }
@@ -58,6 +62,17 @@ async function pressMark(tab, by = 'click') {
   let found;
   await until(async () => (found = (await tabsOf(tab)).find((each) => !before.includes(each))), 'a new tab');
   return watch(found);
+}
+
+/** Presses the mark and the first line of its menu, and waits for the window over the title. */
+async function pressIntoWindow(tab, by = 'click') {
+  await tab.front();
+  await opened(tab, false);
+  await tab[by]('#slot');
+  await opened(tab);
+  await until(async () => (await menu(tab)).lines[0][1] === null, 'the window has come');
+  await tab[by](line());
+  await standing(tab);
 }
 
 /** On /signin: Continue with Google and her button there. Ends on the form where she is new, or on the account. */
@@ -146,41 +161,48 @@ for (const [how, by, width, height] of [
 ]) {
   test(`from the mark to a new account and back to the title, which was never loaded again, ${how}`, LIMIT,
     async () => {
-      const game = await onTitle({ width, height });
+      const game = await onTitle({ width, height, first: '' });
       assert.deepEqual(await drawn(game), outline);
       await game.eval("window.kept = 'since the first load'");
 
-      const tab = await pressMark(game, by);
-      await onPath(tab, '/signin?title=dayhike');
-      assert.equal(await at(tab, 'location.origin'), origin());
+      await pressIntoWindow(game, by);
+      await framed(game, "location.pathname + location.search === '/w/signin?at=games&title=dayhike'");
+      assert.equal((await tabsOf(game)).length, 1);
       assert.equal(await at(game, 'location.href'), title);
-      await visible(tab, '#ready');
-      assert.equal(await tab.text('#google'), 'Continue with Google');
-      await continues(tab, 'Ada', by);
-      assert.equal(await heading(tab), 'Almost there');
+
+      // Google has a tab of its own, which asks a new person what is left to ask and then closes itself.
+      const before = await tabsOf(game);
+      await pressIn(game, '#google', by);
+      let found;
+      await until(async () => (found = (await tabsOf(game)).find((each) => !before.includes(each))), 'a new tab');
+      const tab = watch(found);
+      await choose(tab, 'Ada', by);
+      await shown(tab, 'form');
       assert.equal(await tab.text('#who'), `A new account for ${ADA}`);
       assert.equal(await country(tab), 'United States');
       assert.equal(await ticked(tab, '#agreed'), false);
       await tab[by]('#agreed');
-      assert.equal(await tab.text('#make'), 'Make my account');
       await tab[by]('#make');
-      await shown(tab, 'account');
-      assert.equal(await heading(tab), 'Your account');
-      assert.equal(await email(tab), ADA);
-      assert.equal(await tab.text('#close'), 'Back to Day Hike');
+      await until(async () => (await tabsOf(game)).length === 1, 'the tab closes itself');
       const made = await theAccount();
       assert.deepEqual([made.email, made.country], [ADA, 'US']);
 
-      await tab[by]('#close');
-      await until(async () => (await tabsOf(game)).length === 1, 'the button closes the tab');
+      // The window follows to the account, and its X leads back.
+      await framed(game, `document.querySelector('#email')?.textContent === '${ADA}'`);
+      // Its X moves up as the window grows with the account: it is pressed once it stands.
+      await until(() => game.eval(`new Promise((done) => {
+        const top = () => ${DIALOG}.getBoundingClientRect().top;
+        const was = top();
+        setTimeout(() => done(top() === was && !${DIALOG}.getAnimations({ subtree: true }).length), 500);
+      })`), 'the window stands still');
+      await game[by]('cs-window >>> button');
+      await game.wait(`!${DIALOG}`);
       await becomes(game, circle('A'), '#slot', 5_000);
       assert.equal(await at(game, 'window.kept'), 'since the first load');
 
-      const again = await pressMark(game, by);
-      await shown(again, 'account');
-      assert.equal(await address(again), '/?back=dayhike');
-      assert.equal(await heading(again), 'Your account');
-      assert.equal(await email(again), ADA);
+      await pressIntoWindow(game, by);
+      await framed(game, `location.pathname === '/w' && document.querySelector('#email')?.textContent === '${ADA}'`);
+      assert.equal((await tabsOf(game)).length, 1);
     });
 }
 

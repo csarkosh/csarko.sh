@@ -11,7 +11,7 @@ import { missing } from '../../words/missing.mjs';
 import { accountScript, build } from '../build.mjs';
 import { COPIES, copyOf } from '../copies.mjs';
 import { allCountries } from '../countries.mjs';
-import { SCRIPT_WORDS } from '../script/words.mjs';
+import { SCRIPT_WORDS, WINDOW_WORDS } from '../script/words.mjs';
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-languages-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -28,7 +28,7 @@ before(async () => {
 
 const TRANSLATED = [
   '404.html', 'bought/index.html', 'finish/index.html', 'index.html', 'signin/index.html', 'v1/account.js',
-  'w/finish/index.html', 'w/index.html', 'w/signin/index.html',
+  'v1/window.js', 'w/finish/index.html', 'w/index.html', 'w/signin/index.html',
 ];
 const BUY = ['buy/noisefloor/index.html', 'buy/sample/index.html'];
 
@@ -72,6 +72,18 @@ test('the script for titles speaks the language, says which, and stays within it
         // The English sentence of two halves holds them with a no-break space.
         const quoted = JSON.stringify(english.replace('Try ', 'Try\u00a0'));
         assert.equal(script.includes(quoted), code === 'en', `${copy} ${code}: ${quoted}`);
+      }
+    }
+  }
+});
+
+test('the window speaks the language too, and says which', () => {
+  for (const copy of Object.keys(COPIES)) {
+    for (const { code, html } of LANGUAGES) {
+      const script = read(copy, `l/${code}/v1/window.js`);
+      assert.ok(script.includes(`lang:"${html}"`), `${copy} ${code}`);
+      for (const english of Object.values(WINDOW_WORDS)) {
+        assert.equal(script.includes(JSON.stringify(english)), code === 'en', `${copy} ${code}: ${english}`);
       }
     }
   }

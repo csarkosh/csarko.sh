@@ -43,9 +43,13 @@ async function reach(tab) {
 }
 
 /** window.open says that it opened nothing, and notes what it was asked for. */
-const noTab = (tab) => tab.eval(
-  'window.asked = []; window.open = (...how) => { window.asked.push(how); return null; }',
-);
+const NOTED = 'window.asked = []; window.open = (...how) => { window.asked.push(how); return null; }';
+// A browser without modal dialogs has no window over the title: the menu's line opens a tab there.
+const NO_DIALOG = 'delete HTMLDialogElement.prototype.showModal;';
+/** Such a browser, which notes the tabs that it is asked for and opens none. */
+const noTab = (tab) => tab.eval(`${NO_DIALOG} ${NOTED}`);
+/** Until the menu's line no longer says that a tab opens: the window has come. */
+const windowCame = (tab) => until(async () => (await menu(tab)).lines[0][1] === null, 'the window has come');
 
 test('a title gets an outline named "Sign in" without a mark of somebody, and with one a filled circle with the '
   + 'letter or a person, named "Your account"', LIMIT, async () => {
@@ -137,32 +141,46 @@ test("the title's name is written so that an address can carry it", LIMIT, async
   assert.deepEqual(await at(tab, 'window.asked'), [[`${origin()}/signin?title=a%26b%20c`, '_blank']]);
 });
 
-test("the menu's first line opens /signin in a new tab, and / for somebody signed in, and closes it; the title "
-  + 'stays where it is', LIMIT,
-  async () => {
-    const ada = await member();
-    for (const [as, address] of [[null, '/signin?title=dayhike'], [ada, '/?back=dayhike']]) {
-      const tab = await titlePage(undefined);
-      if (as) {
-        await give(tab, as);
-        await back(tab);
-        await becomes(tab, circle('A'));
-      }
-      await tab.click('#slot');
-      await opened(tab);
-      assert.equal((await tabsOf(tab)).length, 1, 'the circle itself opens no tab');
+test("the menu's first line opens /signin in the window over the title, and / for somebody signed in, or each in a "
+  + 'new tab in a browser that cannot show the window; either way it closes the menu and the title stays where it is',
+LIMIT, async () => {
+  const ada = await member();
+  for (const [first, as, address] of [
+    ['', null, '/w/signin?at=games&title=dayhike'], ['', ada, '/w?at=games&back=dayhike'],
+    [NO_DIALOG, null, '/signin?title=dayhike'], [NO_DIALOG, ada, '/?back=dayhike'],
+  ]) {
+    const tab = await titlePage(undefined, { first });
+    if (as) {
+      await give(tab, as);
+      await back(tab);
+      await becomes(tab, circle('A'));
+    }
+    await tab.click('#slot');
+    await opened(tab);
+    assert.equal((await tabsOf(tab)).length, 1, 'the circle itself opens no tab');
+    if (!first) await windowCame(tab);
+    // A line that opens a tab has an arrow after it.
+    assert.equal(await at(tab, `getComputedStyle(${BUTTON}.getRootNode().querySelector('[role="group"] button'),
+      '::after').content`), first ? '"\u2197\ufe0e"' : 'none');
+    if (first) {
       await tab.click(line());
       await until(async () => (await tabsOf(tab)).length === 2, 'a second tab');
       const there = (await tabsOf(tab)).find((each) => each !== tab);
       await onPath(there, address);
       assert.equal(await at(there, 'location.origin'), origin());
-      assert.equal(await at(tab, 'location.href'), title);
       assert.deepEqual(there.problems, []);
       await there.close();
       await tab.front();
-      await opened(tab, false);
+    } else {
+      await tab.click(line());
+      await tab.wait(`document.querySelector('cs-window')?.shadowRoot.querySelector('iframe').src
+        === '${origin()}${address}'`);
+      assert.equal((await tabsOf(tab)).length, 1, address);
     }
-  });
+    assert.equal(await at(tab, 'location.href'), title);
+    await opened(tab, false);
+  }
+});
 
 // Runs before the page's own scripts: what the page itself hears at its window, and what was cancelled on the way.
 const LISTEN = `window.heard = []; window.all = [];
@@ -917,7 +935,8 @@ test('where the browser cannot send a note, or does not, the mark is drawn and n
 
 // ---- the menu ----------------------------------------------------------------
 
-const SIGN_IN = ['Sign in', 'Sign in, opens in a new tab'];
+// The lines once the window has come: none says that a tab opens.
+const SIGN_IN = ['Sign in', null];
 const FAILED = "That didn't work. Try\u00a0again in a moment.";
 const shut = { open: false, expanded: 'false' };
 const isShut = async (tab, what) => {
@@ -951,25 +970,25 @@ test('a press on the circle opens its menu: with nobody signed in that line and 
     for (const [value, says, lines] of [
       [undefined, "You're not signed in.", [SIGN_IN]],
       ['_.0.5', "You're not signed in.", [SIGN_IN]],
-      ['C.0.5', "You're signed in.", [['View profile', 'View profile, opens in a new tab'], ['Sign out', null]]],
+      ['C.0.5', "You're signed in.", [['View profile', null], ['Sign out', null]]],
     ]) {
       for (const by of ['click', 'tap']) {
         const tab = await titlePage(value);
-        await noTab(tab);
+        await tab.eval(NOTED);
         assert.equal(await at(tab, `${BUTTON}.getAttribute('aria-expanded')`), 'false');
         await tab[by]('#slot');
         await opened(tab);
+        await windowCame(tab);
         assert.deepEqual(await menu(tab), { open: true, expanded: 'true', says, lines, focus: null }, `${value} ${by}`);
         assert.deepEqual(await at(tab, `{
           const button = ${BUTTON};
           const root = button.getRootNode();
           const box = root.getElementById(button.getAttribute('aria-controls'));
-          const icon = box.querySelector('button svg');
-          return [box.getAttribute('role'), box.getAttribute('aria-label'), icon.getAttribute('aria-hidden'),
+          return [box.getAttribute('role'), box.getAttribute('aria-label'), box.querySelector('button svg'),
             box.querySelector('[role="menu"], [role="menuitem"]'), box.querySelector('p').getAttribute('aria-live'),
             root.activeElement, document.activeElement === document.body,
             button.getAttribute('aria-label')];
-        }`), ['group', 'Account', 'true', null, 'polite', null, true, value === 'C.0.5' ? 'Your account' : 'Sign in']);
+        }`), ['group', 'Account', null, null, 'polite', null, true, value === 'C.0.5' ? 'Your account' : 'Sign in']);
         assert.deepEqual([await at(tab, 'window.asked'), tab.calls, (await tabsOf(tab)).length], [[], [], 1]);
       }
     }

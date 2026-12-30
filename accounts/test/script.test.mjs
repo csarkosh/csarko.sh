@@ -33,6 +33,18 @@ test('the script is one file under 16,000 bytes, without an import, that exports
   }
 });
 
+test('the window is one file under 12,000 bytes, with the words and the theme of the site in it', () => {
+  for (const copy of NAMES) {
+    const script = readFileSync(path.join(scratch, 'public', copy, 'v1', 'window.js'), 'utf8');
+    assert.ok(Buffer.byteLength(script) < 12_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
+    assert.deepEqual(script.match(/^export\b[^(]*/gm).map((line) => line.trim().split(' ').at(-1)).sort(),
+      ['closed', 'fits', 'show'], copy);
+    assert.doesNotMatch(script, /__[A-Z_]+__/, copy);
+    assert.match(script, /--scrim:color-mix/, copy);
+    assert.ok(script.includes(copyOf(copy).origin), copy);
+  }
+});
+
 test('the script calls only its four calls of the service, keeps no cookie and writes no HTML', () => {
   for (const copy of NAMES) {
     assert.equal(built(copy).match(/\bsendBeacon\b/g).length, 1, copy);

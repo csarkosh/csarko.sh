@@ -64,7 +64,6 @@ video { display: block; width: 100%; margin: 0 0 20px; border-radius: 10px; back
 <p>Paused. Finish in the other tab, then come back here.</p>
 <button id="check">Check again</button>
 <button class="quiet" data-leave>Not now</button>
-<div class="mark" id="paused-mark"></div>
 <div id="host"></div>
 </section>
 
@@ -176,6 +175,7 @@ function leave(how) {
   }
   leftFor = how;
   const went = a[how](ID, { chapter: 'two', host: $('host'), changed });
+  // "panel" is a window over the page: the offer stays under it.
   if (went === 'tab') show('paused');
   else if (went === 'blocked') show('blocked');
 }
@@ -251,7 +251,6 @@ for (const button of document.querySelectorAll('[data-leave]')) button.onclick =
 acct.then((found) => {
   a = found;
   found?.mark(ID, $('title-mark'));
-  found?.mark(ID, $('paused-mark'));
 });
 if (new URLSearchParams(location.search).get('part') === 'two') reach(true);
 else titleScreen();

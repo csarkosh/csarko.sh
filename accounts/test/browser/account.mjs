@@ -291,3 +291,39 @@ export const opened = (tab, is = true, selector = '#slot') => waitFor(tab, is ? 
 export async function becomes(tab, expected, selector = '#slot', ms = 1_000) {
   await tab.wait(`JSON.stringify((${drawnAt})('${selector}')) === ${JSON.stringify(JSON.stringify(expected))}`, ms);
 }
+
+// ---- the window over a title --------------------------------------------------
+
+export const DIALOG = "document.querySelector('cs-window')?.shadowRoot.querySelector('dialog')";
+
+/** Until the window is there, with its frame shown and nothing of it moving. */
+export async function standing(tab) {
+  await tab.front();
+  await tab.wait(`${DIALOG}?.open && ${DIALOG}.classList.contains('ready')
+    && !${DIALOG}.getAnimations({ subtree: true }).length`);
+}
+
+/** Until this holds in the page of the window's frame. */
+export const framed = (tab, expression) => until(() => tab.inFrame(expression).catch(() => false), expression);
+export const showingIn = (tab, selector) => framed(tab, `Boolean(document.querySelector('${selector}')
+  ?.checkVisibility({ visibilityProperty: true }))`);
+
+/** Presses what is in the window's frame, once nothing in it moves. */
+export async function pressIn(tab, selector, by = 'click') {
+  await showingIn(tab, selector);
+  await tab.front();
+  await framed(tab, `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(
+    () => done(document.getAnimations().length === 0))))`);
+  await standing(tab);
+  const [x, y] = await tab.inFrame(`(() => {
+    const element = document.querySelector('${selector}');
+    element.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    const box = element.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  })()`);
+  const [left, top] = await tab.eval(`(() => {
+    const box = ${DIALOG}.querySelector('iframe').getBoundingClientRect();
+    return [box.x, box.y];
+  })()`);
+  await tab[by]({ x: left + x, y: top + y });
+}

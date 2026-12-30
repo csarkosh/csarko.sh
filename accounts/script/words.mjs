@@ -16,3 +16,11 @@ export const SCRIPT_WORDS = {
   // The % is the words of the button: Sign in, or View profile.
   AWAY: '%, opens in a new tab',
 };
+
+/** What script/window.js says of its own, beside the words of the button that opened it. */
+export const WINDOW_WORDS = {
+  CLOSE: 'Close',
+  WAIT: 'One moment.',
+  SLOW: 'This is taking too long.',
+  WHOLE: 'Open it in a new tab',
+};

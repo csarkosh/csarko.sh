@@ -8,7 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { send } from '../helpers.mjs';
 import {
-  choose, folder, later, member, onHold, open, origin, ready, running, shown, stored, tabsOf, title, until, visible, watch,
+  choose, folder, later, member, onHold, open, origin, pressIn, ready, running, showingIn, shown, standing, stored,
+  tabsOf, title, until, visible, watch,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -80,12 +81,15 @@ async function press(tab, label = 'Pay') {
   await tab.eval(`[...document.querySelectorAll('button')].find((each) => each.textContent === '${label}').id = 'them'`);
   await tab.click('#them');
 }
-const put = (tab, selector, value) => tab.eval(`(() => {
+const putting = (selector, value) => `(() => {
   const field = document.querySelector('${selector}');
   field.value = ${JSON.stringify(value)};
   field.dispatchEvent(new Event('input', { bubbles: true }));
   field.dispatchEvent(new Event('change', { bubbles: true }));
-})()`);
+})()`;
+const put = (tab, selector, value) => tab.eval(putting(selector, value));
+/** The same in the frame of the window. */
+const putIn = (tab, selector, value) => tab.inFrame(putting(selector, value));
 
 /** On the buy page: as `who` at Google, with the form for somebody new, as far as Stripe's page. */
 async function toStripeByGoogle(tab, who = 'Ada') {
@@ -492,27 +496,29 @@ test('two tabs with two addresses: one payment, and it belongs to the address on
 
 /** Signs the tab of a second browser in from the sample's offer, with Google or with a code. */
 async function signInFrom(tab, how, typed = SAM) {
+  // The window over the sample, which is shut by itself once the title turns out to be theirs.
   await tab.click('#have');
-  const other = await openedBy(tab);
-  await visible(other, '#ready');
+  await standing(tab);
+  await showingIn(tab, '#ready');
   if (how === 'Google') {
-    await other.click('#google');
+    await pressIn(tab, '#google');
+    const other = await openedBy(tab);
     await choose(other, 'Ada');
   } else {
-    await put(other, '#email-address', typed);
-    await other.click('#send-code');
-    await visible(other, '#code-form');
+    await putIn(tab, '#email-address', typed);
+    await pressIn(tab, '#send-code');
+    await showingIn(tab, '#code-form');
     await running().idle();
-    await put(other, '#code', /^\d{6}/.exec(mail.mailsTo(typed).at(-1).text)[0]);
-    await other.click('#code-send');
+    await putIn(tab, '#code', /^\d{6}/.exec(mail.mailsTo(typed).at(-1).text)[0]);
+    await pressIn(tab, '#code-send');
     // An account that a payment made is asked once what a new one is asked.
-    await shown(other, 'form');
-    await put(other, '#country', 'US');
-    await other.click('#agreed');
-    await other.click('#make');
+    await showingIn(tab, '#agreed');
+    await putIn(tab, '#country', 'US');
+    await pressIn(tab, '#agreed');
+    await pressIn(tab, '#make');
   }
-  await shown(other, 'yours');
-  return other;
+  await tab.front();
+  await tab.wait("!document.querySelector('cs-window')");
 }
 
 for (const how of Object.keys(WAYS)) {
