@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createGamesQueries, parseGameMark, PEOPLE_CAP } from "../src/games-queries.mjs";
@@ -152,10 +153,13 @@ test("the store keeps marks, and past the cap the oldest go", async () => {
   assert.deepEqual(Object.keys(entries).sort(), ["one", "three"]);
 });
 
+// Given, so the test reads the query from any folder it is run in.
+const queriesDir = fileURLToPath(new URL("../queries", import.meta.url));
+
 test("the collector: one job over the last 98 days, its table rewritten, cached", async () => {
   const jobs = [];
   const bigquery = { async query(job) { jobs.push(job); return [[{ sid: "s", first_at: { value: "2026-12-30T11:00:00Z" } }]]; } };
-  const games = createGames({ bigquery, projectId: "here", config: { project: "there-project", dataset: "game_logs" }, cache: createCache(), now: () => NOW });
+  const games = createGames({ bigquery, projectId: "here", config: { project: "there-project", dataset: "game_logs" }, cache: createCache(), now: () => NOW, queriesDir });
   assert.equal(games.configured, true);
   assert.equal(GAMES_DAYS, 98);
   assert.deepEqual(await games.visits(), [{ sid: "s", first_at: "2026-12-30T11:00:00Z" }]);
