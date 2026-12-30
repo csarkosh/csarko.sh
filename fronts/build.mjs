@@ -122,10 +122,10 @@ function frontScript(copy) {
   return parts.join(`${copy.origin}/v1/account.js`).replace(/^\s*\/\/.*\n/gm, '');
 }
 
-// The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to `to`,
-// named `name`. Its sentence about csarko.sh's home page goes, its analytics tags go, and any other link
-// of it is made absolute.
-function notFoundPage(to, name) {
+// The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to this
+// host's own page, which on films. leads on to the store (firebase.json). Its sentence about csarko.sh's
+// home page goes, its analytics tags go, and any other link of it is made absolute.
+function notFoundPage(name) {
   const html = readFileSync(new URL('404.html', SITE_PUBLIC), 'utf8');
   const button = /<a class="home" href="\/">[^<]*<\/a>/;
   if (!button.test(html)) throw new Error('public/404.html has no button that leads home');
@@ -133,7 +133,7 @@ function notFoundPage(to, name) {
     .replace(/<p>The link may be old[^<]*<\/p>/, '<p>The link may be old.</p>')
     .replace(/(<!-- generated:analytics -->)[\s\S]*?(\s*<!-- \/generated:analytics -->)/, '$1$2')
     .replace(/href="\/(?!assets\/|favicon|apple-touch)/g, 'href="https://csarko.sh/')
-    .replace(/<a class="home" href="[^"]*">[^<]*<\/a>/, `<a class="home" href="${to}">${name}</a>`);
+    .replace(/<a class="home" href="[^"]*">[^<]*<\/a>/, `<a class="home" href="/">${name}</a>`);
   if (/<script\b(?![^>]*application\/ld\+json)/.test(out)) throw new Error('404.html: a script survived the copy');
   return out;
 }
@@ -179,7 +179,7 @@ function storeFiles(copy, docs) {
   const scene = scenes.map(({ file }) => `/${file}`);
   const render = (lang) => site.fill(frontPage({ projects, copy, theme: site.theme, pictures: found, scene, analytics, lang }));
   const html = render('en');
-  const notFound = notFoundPage('/', STORE.name);
+  const notFound = notFoundPage(STORE.name);
   const translated = translations((lang) => ({ 'index.html': lang === 'en' ? html : render(lang), '404.html': notFound }),
     [...TITLE_NAMES, ...projects.map((project) => project.title)]);
   const files = new Map([
@@ -196,9 +196,9 @@ function storeFiles(copy, docs) {
   return { files, taken: [...ICONS, ...[...new Set([...site.fontFiles, ...pictured, visits, vitals])].map((name) => `assets/${name}`)] };
 }
 
-/** What films. holds: the 404 page, with its way on to the store's films, in every language. */
-function filmsFiles(copy) {
-  const notFound = notFoundPage(`${copy.store}/#films`, PAGES.films.name);
+/** What films. holds: the 404 page, whose button leads on to the store's films, in every language. */
+function filmsFiles() {
+  const notFound = notFoundPage(PAGES.films.name);
   const fonts = new Set([...notFound.matchAll(/\/(assets\/[\w.-]+)/g)].map((match) => match[1]));
   const files = new Map([['404.html', notFound], ['robots.txt', OPEN_ROBOTS], ...translations(() => ({ '404.html': notFound }), TITLE_NAMES)]);
   return { files, taken: [...ICONS, ...fonts] };

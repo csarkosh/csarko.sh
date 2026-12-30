@@ -1,4 +1,4 @@
-// What is left of films.csarko.sh: the 404 page, with its way on to the store, in every language, and a
+// What is left of films.csarko.sh: the 404 page, whose button leads on to the store, in every language, and a
 // robots.txt that lets search engines see the redirects (firebase.json).
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,19 +32,23 @@ test('every file the 404 page asks for on its own host is there', () => {
   for (const name of asked) assert.ok(existsSync(path.join(films, name)), name);
 });
 
-test('the 404 page leads to the store\'s films, and has no script and no word of csarko.sh\'s home page', () => {
+test('the 404 page leads on by films.\'s own address, which redirects to the store, with no script and no word of csarko.sh\'s home page', () => {
   const html = read('404.html');
-  assert.ok(html.includes('<a class="home" href="https://store.csarko.sh/#films">Films</a>'));
+  assert.ok(html.includes('<a class="home" href="/">Films</a>'));
+  const { redirects } = JSON.parse(readFileSync(new URL('../../firebase.json', import.meta.url), 'utf8')).hosting
+    .find((entry) => entry.site === 'csarko-sh-films');
+  assert.equal(redirects.find((rule) => rule.source === '/').destination, `${copyOf('live').store}/#films`);
   assert.ok(html.includes('<p>The link may be old.</p>'));
   assert.ok(!/<script\b(?![^>]*application\/ld\+json)/.test(html));
-  assert.ok(!/href="\/(?!assets\/|favicon|apple-touch)/.test(html));
+  // The one link to a page of this host is the button's.
+  assert.deepEqual([...html.matchAll(/href="(\/(?!assets\/|favicon|apple-touch)[^"]*)"/g)].map((m) => m[1]), ['/']);
 });
 
 test('a browser that asks for another language gets the page in it, with the same way on', () => {
   for (const { code, html: lang } of LANGUAGES) {
     const page = read(`l/${code}/404.html`);
     assert.ok(page.includes(`<html lang="${lang}"`), code);
-    assert.ok(page.includes('href="https://store.csarko.sh/#films"'), code);
+    assert.ok(page.includes('<a class="home" href="/">'), code);
     if (code !== 'en') assert.ok(!page.includes('<p>The link may be old.</p>'), code);
   }
 });
