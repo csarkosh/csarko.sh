@@ -9,7 +9,10 @@
 #   deploy.sh              deploy to the live site, then verify both URLs
 #   deploy.sh --preview    deploy to a temporary preview channel (expires in 7d)
 #
-# Exit status is non-zero if a guard fails (privacy, config, site quality), the deploy
+# /games and /film lead to https://store.csarko.sh/ for good (firebase.json) and browsers keep a 301, so
+# the site is published live only once the store answers with its page.
+#
+# Exit status is non-zero if a guard fails (privacy, config, site quality, the store), the deploy
 # fails, the site's own web.app URL does not serve the exact home page, research index and
 # newest doc that were just deployed, the site's /v does not take a test beacon,
 # or the live checks fail afterwards.
@@ -76,6 +79,14 @@ if [[ "$MODE" == "preview" ]]; then
   echo "✓ preview channel deployed (the URL is printed above; it expires in 7 days)"
   exit 0
 fi
+
+# Without -L: the page has to be there itself.
+STORE=https://store.csarko.sh
+answer="$(curl -sS --compressed -m 20 -H 'Cache-Control: no-cache' -w '\n%{http_code}' "$STORE/")" \
+  || die "$STORE/ does not answer: publish the store first (fronts/deploy.sh store)"
+[[ ${answer##*$'\n'} == 200 && $answer == *"<link rel=\"canonical\" href=\"$STORE/\""* ]] \
+  || die "$STORE/ does not answer 200 with the store's page: publish the store first (fronts/deploy.sh store)"
+echo "✓ $STORE/ answers with the store's page"
 
 npx -y firebase-tools deploy --only "hosting:$SITE" --project "$PROJECT" --non-interactive
 

@@ -190,3 +190,60 @@ test('a deploy with WORDS_MISSING set is refused before anything is built', () =
     assert.deepEqual([run.tool, run.asked], [[], []]);
   }
 });
+
+/**
+ * Runs csarko.sh's own deploy.sh (the deploy skill's) in a tree of its own, with stand-ins for the site
+ * checks and every tool. What STORE_BODY and STORE_CODE say is what https://store.csarko.sh/ answers.
+ */
+function deploySite(name, args, more = {}) {
+  const at = path.join(folder, name);
+  const put = (file, text, mode = 0o644) => {
+    mkdirSync(path.dirname(path.join(at, file)), { recursive: true });
+    writeFileSync(path.join(at, file), text, { mode });
+  };
+  const script = '.agents/skills/deploy/scripts/deploy.sh';
+  put(script, readFileSync(path.join(ROOT, script)), 0o755);
+  put('.agents/skills/site-quality/scripts/check.py', '#!/bin/sh\nexit 0\n', 0o755);
+  put('public/index.html', 'home');
+  put('firebase.json', '{"hosting": [{"site": "csarko-sh"}]}');
+  put('.firebaserc', '{"projects": {"default": "made-up-project"}}');
+  put('_infra/.terraform/made-up', '');
+  const stub = (tool, text) => put(`bin/${tool}`, `#!/bin/sh\n${text}\n`, 0o755);
+  stub('npx', `echo "$*" >> "${at}/npx"`);
+  stub('sleep', 'exit 0');
+  stub('terraform', `case "$*" in
+  *gcp_project_id) echo made-up-project ;;
+  *hosting_site_id) echo csarko-sh ;;
+  *hosting_default_url) echo https://default.example.com ;;
+  *site_url) echo https://site.example.com ;;
+esac`);
+  stub('curl', `for url; do :; done
+echo "$url" >> "${at}/curl"
+[ "$url" = https://store.csarko.sh/ ] && { printf '%s\\n%s' "$STORE_BODY" "$STORE_CODE"; exit 0; }
+cat "${at}/public/index.html"`);
+  const run = spawnSync('bash', [path.join(at, script), ...args], {
+    encoding: 'utf8', env: { PATH: `${at}/bin:/usr/bin:/bin`, HOME: at, STORE_BODY: STORE_PAGE, STORE_CODE: '200', ...more },
+  });
+  const lines = (file) => (existsSync(path.join(at, file)) ? readFileSync(path.join(at, file), 'utf8').trim().split('\n') : []);
+  return { ...run, asked: lines('curl'), published: lines('npx') };
+}
+
+test('csarko.sh, whose /games and /film lead to the store for good, is not published live before the store answers', () => {
+  for (const [name, more] of [['gone', { STORE_CODE: '404' }], ['other', { STORE_BODY: '<title>Site Not Found</title>' }], ['moved', { STORE_CODE: '301' }]]) {
+    const run = deploySite(`site-${name}`, [], more);
+    assert.notEqual(run.status, 0, `${name}: ${run.stdout}`);
+    assert.match(run.stderr, /store\.csarko\.sh/);
+    assert.deepEqual([run.published, run.asked], [[], ['https://store.csarko.sh/']], name);
+  }
+  const live = deploySite('site-live', []);
+  assert.equal(live.status, 0, said(live));
+  assert.equal(live.asked[0], 'https://store.csarko.sh/');
+  assert.equal(live.published.length, 1);
+});
+
+test('a preview channel of csarko.sh does not ask the store', () => {
+  const run = deploySite('site-preview', ['--preview'], { STORE_CODE: '404' });
+  assert.equal(run.status, 0, said(run));
+  assert.equal(run.published.length, 1);
+  assert.deepEqual(run.asked, []);
+});

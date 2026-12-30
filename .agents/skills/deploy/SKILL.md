@@ -31,7 +31,9 @@ refuse a stale `public/`.
    if the **site checks** fail (`.agents/skills/site-quality/scripts/check.py`:
    SEO, performance budgets, accessibility, security headers, 404, layout), or if
    `firebase.json` / `.firebaserc` disagree with Terraform about the site or
-   project.
+   project. A live deploy also refuses while https://store.csarko.sh/ does not answer
+   with the store's page: `/games` and `/film` lead there with a 301, which browsers
+   keep. A preview does not ask.
 2. **Reads every identifier from Terraform outputs** (`_infra`), never from
    memory.
 3. Runs `npx firebase-tools deploy --only hosting`.
@@ -94,7 +96,8 @@ https://store.csarko.sh, the one front page of games and films, deploys with `fr
 whenever a game's or a film's card changed. `fronts/deploy.sh films` and `fronts/deploy.sh games`
 publish what films.csarko.sh and games.csarko.sh still hold, the redirects of their old front pages
 among it: run one when its redirects, its 404 or stray page or its `robots.txt` changed, or a deploy of
-a game took games.' redirects away. Both refuse to publish while the store does not answer.
+a game took games.' redirects away. Both refuse to publish while the store does not answer, and so does
+a live `deploy.sh` of csarko.sh.
 
 **The store's first publishing goes in this order**, since browsers keep a 301 and none may lead to
 nothing:
