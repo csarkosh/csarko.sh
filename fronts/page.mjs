@@ -36,7 +36,8 @@ export function factsLine({ playtime, released }, lang = 'en') {
     parts.push(to === undefined ? `About ${number(from)} min` : `${number(from)} to ${number(to)} min`);
   }
   if (released) {
-    const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(released));
+    const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(released))
+      .replace(/\s(?=г\.$)/, '&nbsp;'); // The Russian word for the year never stands alone on a line.
     parts.push(`Released <time datetime="${released}" translate="no">${date}</time>`);
   }
   return parts.length ? `<p class="facts">${parts.map((part) => `<span>${part}</span>`).join(' ')}</p>` : '';
@@ -142,8 +143,8 @@ const CSS = `
     :root:not([lang="en"]) .project-body { overflow-wrap: break-word; hyphens: auto; }
     /* Titles stay English, so another language's rules must not divide them. */
     :root:not([lang="en"]) .project-title { hyphens: manual; }
-    /* No spaces to break at, so what stays with the arrow may be the whole phrase. */
-    :root:is(:lang(ja), :lang(zh), :lang(ko)) .card-link .last { white-space: normal; }
+    /* Korean breaks between its words, not within them. */
+    :root:lang(ko) body { word-break: keep-all; }
     @media (max-width: 360px) {
       :root:not([lang="en"]) .app-bar .wrap { gap: 6px; }
       :root:not([lang="en"]) .app-bar ul a { padding: 0 8px; }
