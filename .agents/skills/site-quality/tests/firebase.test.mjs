@@ -28,14 +28,28 @@ test("the apps site rewrites /v to the visits collector beside Arkos's report ro
   assert.ok(csp.includes("script-src 'self';") && csp.includes("connect-src 'self';"), "the beacon is same-origin: nothing new in the CSP");
 });
 
-test("the old project pages land on /projects, or on their kind's section of the store", () => {
-  // Games and films are in the store; apps stay on /projects.
+test("every old list page leads to the store in one step: games and films to their sections", () => {
   for (const [source, destination] of [
-    ["/apps", "/projects?filter=apps"],
+    ["/projects", "https://store.csarko.sh/"],
+    ["/apps", "https://store.csarko.sh/"],
     ["/games", "https://store.csarko.sh/#games"],
+    ["/games/:file*", "https://store.csarko.sh/#games"],
     ["/film", "https://store.csarko.sh/#films"],
   ]) {
     assert.deepEqual(site.redirects.find((r) => r.source === source), { source, destination, type: 301 });
+  }
+  const apps = fb.hosting.find((h) => h.site === "csarko-sh-apps");
+  assert.deepEqual(apps.redirects, [{ source: "/", destination: "https://store.csarko.sh/", type: 301 }]);
+  // The list page is gone, so nothing may lead there: that would be a second step, or nowhere.
+  for (const r of fb.hosting.flatMap((h) => h.redirects ?? [])) {
+    assert.doesNotMatch(r.destination, /^(?:https:\/\/csarko\.sh)?\/projects\/?(?:[?#]|$)/, JSON.stringify(r));
+  }
+});
+
+test("the stable pictures under /projects/ keep answering: share cards and READMEs use them", () => {
+  for (const r of site.redirects) {
+    const source = r.source ?? "";
+    assert.ok(source === "/projects" || !source.startsWith("/projects"), JSON.stringify(r));
   }
 });
 
@@ -45,13 +59,12 @@ test("the old /contact page lands on the home page's Contact section", () => {
   assert.ok(site.redirects.some((r) => r.source === "/contact" && r.destination === "/#contact" && r.type === 301));
 });
 
-test("every other /apps address lands on the Apps filter; only the old pictures keep their files", () => {
+test("every other /apps address leads to the store; only the old pictures keep their files", () => {
   const i = (pred) => site.redirects.findIndex(pred);
   const pictures = i((r) => r.regex === "^/apps/(?P<file>[^/]+\\.(?:jpg|jpeg|png|webp|avif))$" && r.destination === "/projects/:file");
-  const rest = i((r) => r.source === "/apps/**" && r.destination === "/projects?filter=apps" && r.type === 301);
+  const rest = i((r) => r.source === "/apps/**" && r.destination === "https://store.csarko.sh/" && r.type === 301);
   assert.ok(pictures >= 0, "the old pictures still redirect to their files");
   assert.ok(rest > pictures, "the catch-all comes after the pictures (the first match wins)");
-  assert.ok(!site.redirects.some((r) => r.source === "/apps/:file*"), "no /apps page lands on a /projects/<name> that does not exist");
 });
 
 test("the donate site: its own entry, a CSP that reaches only the prices bucket, the beacon rewrite and no redirect", () => {

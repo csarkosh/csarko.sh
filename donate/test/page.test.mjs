@@ -38,10 +38,10 @@ test('the bare door says Buy Me Tokens alone and is canonical at the root', () =
 });
 
 test('the thanks page bakes every shipped door’s line and link, escaped', () => {
-  const html = thanksPage({ theme: THEME, doors: { arkos: { back: doorByKey('arkos').back, thanks: doorByKey('arkos').thanks }, all: { back: { label: 'Back to the projects', href: 'https://csarko.sh/projects' }, thanks: 'Tokens received.' } } });
+  const html = thanksPage({ theme: THEME, doors: { arkos: { back: doorByKey('arkos').back, thanks: doorByKey('arkos').thanks }, all: { back: { label: 'Back to the store', href: 'https://store.csarko.sh/' }, thanks: 'Tokens received.' } } });
   assert.ok(html.includes('<script type="application/json" id="doors">'));
   assert.ok(html.includes('Tokens received. The next agent run is on you.'));
-  assert.ok(html.includes('<a id="back" href="https://csarko.sh/projects" data-visits-event="back">Back to the projects</a>'));
+  assert.ok(html.includes('<a id="back" href="https://store.csarko.sh/" data-visits-event="back">Back to the store</a>'));
 });
 
 test('the CSS is tokens only and sizes the picture by its own shape', () => {

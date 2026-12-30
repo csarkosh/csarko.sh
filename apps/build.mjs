@@ -20,7 +20,7 @@
  *   favicon.*, apple-touch-icon   the site's icons
  *   robots.txt, sitemap.xml       this host's own, listing the app pages
  * The page's generated:fonts and generated:head blocks are filled with the store fonts' faces and
- * preload. "/" is not a page: firebase.json redirects it to https://csarko.sh/projects.
+ * preload. "/" is not a page: firebase.json redirects it to https://store.csarko.sh/.
  * A new release of an app reaches its buttons when this runs again (apps/deploy.sh).
  */
 

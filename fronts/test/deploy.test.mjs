@@ -247,3 +247,55 @@ test('a preview channel of csarko.sh does not ask the store', () => {
   assert.equal(run.published.length, 1);
   assert.deepEqual(run.asked, []);
 });
+
+/**
+ * Runs apps/deploy.sh in a tree of its own, with stand-ins for the build and every tool. The apps site's "/"
+ * answers as APPS_ROOT says.
+ */
+function deployApps(name, more = {}) {
+  const at = path.join(folder, name);
+  const put = (file, text, mode = 0o644) => {
+    mkdirSync(path.dirname(path.join(at, file)), { recursive: true });
+    writeFileSync(path.join(at, file), text, { mode });
+  };
+  put('apps/deploy.sh', readFileSync(path.join(ROOT, 'apps/deploy.sh')), 0o755);
+  put('apps/public/made-up/index.html', 'an app');
+  put('apps/public/404.html', 'gone');
+  put('firebase.json', '{"hosting": [{"site": "csarko-sh-apps"}]}');
+  put('_infra/.terraform/made-up', '');
+  const stub = (tool, text) => put(`bin/${tool}`, `#!/bin/sh\n${text}\n`, 0o755);
+  stub('node', 'exit 0');
+  stub('npx', `echo "$*" >> "${at}/npx"`);
+  stub('sleep', 'exit 0');
+  stub('terraform', `case "$*" in
+  *gcp_project_id) echo made-up-project ;;
+  *apps_hosting_site_id) echo csarko-sh-apps ;;
+  *apps_hosting_default_url) echo https://default.example.com ;;
+  *apps_site_url) echo https://apps.example.com ;;
+esac`);
+  stub('curl', `for url; do :; done
+echo "$url" >> "${at}/curl"
+[ "$url" = https://store.csarko.sh/ ] && { printf '%s\\n%s' "$STORE_BODY" "$STORE_CODE"; exit 0; }
+case "$url" in
+  */made-up) cat "${at}/apps/public/made-up/index.html" ;;
+  *) printf '%s' "$APPS_ROOT" ;;
+esac`);
+  const run = spawnSync('bash', [path.join(at, 'apps/deploy.sh')], {
+    encoding: 'utf8', env: { PATH: `${at}/bin:/usr/bin:/bin`, HOME: at, STORE_BODY: STORE_PAGE, STORE_CODE: '200', APPS_ROOT: '301 https://store.csarko.sh/', ...more },
+  });
+  const lines = (file) => (existsSync(path.join(at, file)) ? readFileSync(path.join(at, file), 'utf8').trim().split('\n') : []);
+  return { ...run, asked: lines('curl'), published: lines('npx') };
+}
+
+test('apps., whose root leads to the store for good, is not published before the store answers, and proves the root', () => {
+  const gone = deployApps('apps-gone', { STORE_CODE: '404' });
+  assert.notEqual(gone.status, 0, gone.stdout);
+  assert.match(gone.stderr, /store\.csarko\.sh/);
+  assert.deepEqual([gone.published, gone.asked], [[], ['https://store.csarko.sh/']]);
+  const live = deployApps('apps-live');
+  assert.equal(live.status, 0, said(live));
+  assert.equal(live.asked[0], 'https://store.csarko.sh/');
+  assert.equal(live.published.length, 1);
+  const old = deployApps('apps-old', { APPS_ROOT: '301 https://csarko.sh/projects' });
+  assert.notEqual(old.status, 0, said(old));
+});

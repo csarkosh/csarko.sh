@@ -9,8 +9,8 @@
 #   deploy.sh              deploy to the live site, then verify both URLs
 #   deploy.sh --preview    deploy to a temporary preview channel (expires in 7d)
 #
-# /games and /film lead to https://store.csarko.sh/ for good (firebase.json) and browsers keep a 301, so
-# the site is published live only once the store answers with its page.
+# /projects, /apps, /games and /film lead to https://store.csarko.sh/ for good (firebase.json) and browsers
+# keep a 301, so the site is published live only once the store answers with its page.
 #
 # Exit status is non-zero if a guard fails (privacy, config, site quality, the store), the deploy
 # fails, the site's own web.app URL does not serve the exact home page, research index and
@@ -39,7 +39,7 @@ command -v npx >/dev/null || die "npx not found — install Node 20 or later"
 # public site (spam). Links go to LinkedIn, GitHub and YouTube instead.
 # Docs, games, films and apps are scanned too, in their Markdown source and as built pages.
 shopt -s nullglob
-SCAN=(public/*.html public/research/*.html public/projects/*.html
+SCAN=(public/*.html public/research/*.html
       docs/published/*.md docs/games/*.md docs/films/*.md docs/apps/*.md)
 shopt -u nullglob
 if grep -nEio 'mailto:[^"]*|[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}' "${SCAN[@]}"; then
@@ -90,10 +90,9 @@ echo "✓ $STORE/ answers with the store's page"
 
 npx -y firebase-tools deploy --only "hosting:$SITE" --project "$PROJECT" --non-interactive
 
-# Pages to prove live: the home page, /projects, the research index and the newest doc, each against its local file.
+# Pages to prove live: the home page, the research index and the newest doc, each against its local file.
 NEWEST="$(.agents/skills/site-quality/scripts/check.py --newest-doc)"
 VERIFY=("/|public/index.html")
-[[ -f public/projects/index.html ]] && VERIFY+=("/projects|public/projects/index.html")
 [[ -f public/research/index.html ]] && VERIFY+=("/research|public/research/index.html")
 [[ -n "$NEWEST" ]] && VERIFY+=("/${NEWEST%.html}|public/$NEWEST")
 

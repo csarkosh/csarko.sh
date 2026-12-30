@@ -36,11 +36,11 @@ test('the button says the price, or what you like', () => {
   assert.equal(buttonLabel('nope', BAKED), 'Tip $9', 'an unknown tier falls back to the default one');
 });
 
-test('the thanks link: the door’s own, else the projects page; junk never passes through', () => {
+test('the thanks link: the door’s own, else the store; junk never passes through', () => {
   const doors = { arkos: { back: { label: 'Back to Arkos IDE', href: 'https://apps.csarko.sh/ide-arkos' }, thanks: 'Tokens received. The next agent run is on you.' } };
   assert.deepEqual(backLink('arkos', doors), doors.arkos.back);
-  assert.deepEqual(backLink('<img onerror=1>', doors), { label: 'Back to the projects', href: 'https://csarko.sh/projects' });
-  assert.deepEqual(backLink(null, doors), { label: 'Back to the projects', href: 'https://csarko.sh/projects' });
+  assert.deepEqual(backLink('<img onerror=1>', doors), { label: 'Back to the store', href: 'https://store.csarko.sh/' });
+  assert.deepEqual(backLink(null, doors), { label: 'Back to the store', href: 'https://store.csarko.sh/' });
 });
 
 test('the bill sentence is one template: the page bakes it and the script rewrites it from the same parts', () => {

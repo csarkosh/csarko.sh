@@ -5,7 +5,7 @@
 /** The tier selected when the page loads, and the one an unknown key falls back to. */
 export const DEFAULT_TIER = 'context';
 export const OWN_TIER = 'own';
-export const PROJECTS_BACK = Object.freeze({ label: 'Back to the projects', href: 'https://csarko.sh/projects' });
+export const STORE_BACK = Object.freeze({ label: 'Back to the store', href: 'https://store.csarko.sh/' });
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -88,7 +88,7 @@ export function buttonLabel(tierKey, prices) {
 export function backLink(door, doors) {
   const back = own(doors, door) ? doors[door].back : null;
   if (isObject(back) && typeof back.label === 'string' && typeof back.href === 'string' && back.href.startsWith('https://')) return back;
-  return { ...PROJECTS_BACK };
+  return { ...STORE_BACK };
 }
 
 /** The thanks page's line for a door, else the plain one. */

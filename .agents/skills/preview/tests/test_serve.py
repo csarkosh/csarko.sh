@@ -48,12 +48,16 @@ class Route(unittest.TestCase):
         # The request's query goes along to the other host, behind the fragment, as Hosting puts it there; the
         # store's page puts it right (fronts/sections.js).
         self.assertEqual(self.route("/film?ref=x"), (301, "https://store.csarko.sh/#films?ref=x"))
-        # A destination with its own query keeps the request's after it, joined with "&".
-        self.assertEqual(self.route("/apps?ref=x"), (301, "/projects?filter=apps&ref=x"))
+        self.assertEqual(self.route("/projects"), (301, "https://store.csarko.sh/"))
+        self.assertEqual(self.route("/apps?ref=x"), (301, "https://store.csarko.sh/?ref=x"))
         # "**" catches everything under /apps; the regex rule before it keeps the pictures.
-        self.assertEqual(self.route("/apps/ide-arkos"), (301, "/projects?filter=apps"))
-        self.assertEqual(self.route("/apps/x/y"), (301, "/projects?filter=apps"))
+        self.assertEqual(self.route("/apps/ide-arkos"), (301, "https://store.csarko.sh/"))
+        self.assertEqual(self.route("/apps/x/y"), (301, "https://store.csarko.sh/"))
         self.assertEqual(self.route("/apps/lib-visits.jpg"), (301, "/projects/lib-visits.jpg"))
+
+    def test_a_destination_with_its_own_query_keeps_the_requests_after_it(self):
+        made_up = [(serve.re.compile("/a"), "/b?c=1")]
+        self.assertEqual(serve.route(self.public, "/a?d=2", made_up), (301, "/b?c=1&d=2"))
 
     def test_missing_and_outside_paths_get_the_404_page(self):
         self.assertEqual(self.route("/nope"), (404, self.public / "404.html"))

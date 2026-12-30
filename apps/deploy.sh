@@ -4,11 +4,14 @@
 # site csarko-sh-apps, then prove it is live. Run it after an app's README changes or it
 # releases, so its page carries the new content and the new download buttons.
 #
+# "/" leads to https://store.csarko.sh/ for good (firebase.json) and browsers keep a 301, so it is
+# published only once the store answers with its page.
+#
 # Usage:
 #   apps/deploy.sh
 #
-# Exit status is non-zero if the build or a guard fails, the deploy fails, a page is not served
-# byte for byte, or "/" stops redirecting to https://csarko.sh/projects.
+# Exit status is non-zero if the build or a guard fails, the store does not answer, the deploy fails, a page is not served
+# byte for byte, or "/" stops redirecting to https://store.csarko.sh/.
 
 set -euo pipefail
 
@@ -47,6 +50,13 @@ if grep -n '—' "${PAGES[@]}"; then die "an apps page contains an em-dash — r
 if grep -noE '<script\b[^>]*>' "${PAGES[@]}" | grep -vE '<script type="application/ld\+json">$|<script defer src="/assets/(visits|vitals)\.[0-9a-f]{8}\.js"( data-visits="/v")?>$|<script defer src="/assets/loops\.[0-9a-f]{8}\.js">$'; then
   die "an apps page carries a script other than lib-visits' two and the loops' player — refusing to deploy"
 fi
+# Without -L: the page has to be there itself.
+STORE=https://store.csarko.sh
+answer="$(curl -sS --compressed -m 20 -H 'Cache-Control: no-cache' -w '\n%{http_code}' "$STORE/")" \
+  || die "$STORE/ does not answer: publish the store first (fronts/deploy.sh store)"
+[[ ${answer##*$'\n'} == 200 && $answer == *"<link rel=\"canonical\" href=\"$STORE/\""* ]] \
+  || die "$STORE/ does not answer 200 with the store's page: publish the store first (fronts/deploy.sh store)"
+echo "✓ $STORE/ answers with the store's page"
 echo
 
 npx -y firebase-tools deploy --only "hosting:$SITE" --project "$PROJECT" --non-interactive
@@ -70,7 +80,7 @@ verify() {
   done
   local where
   where="$(curl -s -o /dev/null -m 20 -w '%{http_code} %{redirect_url}' "$url/")"
-  [[ "$where" == "301 https://csarko.sh/projects" ]] && echo "✓ $url/ redirects to https://csarko.sh/projects" || { echo "✗ $url/ answered $where"; return 1; }
+  [[ "$where" == "301 $STORE/" ]] && echo "✓ $url/ redirects to $STORE/" || { echo "✗ $url/ answered $where"; return 1; }
 }
 
 echo

@@ -179,7 +179,7 @@ const NO_HINTS = 'No connection hints in this range: Chrome, Edge and other Chro
 const PROJECTS = { 'ascent-from-darkness': 'The Ascent from Darkness', downbelow: 'Down Below', 'down-below': 'Down Below', dayhike: 'Day Hike', 'day-hike': 'Day Hike', 'ide-arkos': 'Arkos IDE', 'lib-visits': 'lib-visits', 'app-macstats': 'MacStats', macstats: 'MacStats', 'the-last-trail': 'The Last Trail', 'who-is-standing-in-my-hallway': 'Hallway' };
 const PROFILES = { linkedin: 'LinkedIn', github: 'GitHub', youtube: 'YouTube', substack: 'Substack' };
 // The kinds that leave the page for somewhere: a profile or another site, a project (from its
-// /projects card, a doc's pill or links, or its app page's install and download), or the tip jar.
+// store card, a doc's pill or links, or its app page's install and download), or the tip jar.
 const ONWARD_KINDS = new Set(['out', 'play', 'watch', 'app', 'top', 'lead', 'close', 'after', 'get', 'download', 'tokens']);
 /**
  * Where visitors went on to, by place rather than by link: LinkedIn, GitHub, Day Hike, The Last

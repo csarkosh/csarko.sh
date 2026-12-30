@@ -11,7 +11,7 @@
 import { CUSTOM, DONATE_URL, TIERS } from '../admin/api/src/donate/doors.mjs';
 import { BAR_CSS, escapeHtml, standaloneShell } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { ICON_CSS, iconSvg } from './icon.mjs';
-import { DEFAULT_TIER, PROJECTS_BACK, billParts, buttonLabel } from './view.mjs';
+import { DEFAULT_TIER, STORE_BACK, billParts, buttonLabel } from './view.mjs';
 
 const BRAND = 'Buy Me Tokens';
 // The free row's words: its name is CUSTOM's, its price the minimum.
@@ -149,7 +149,7 @@ export function thanksPage({ theme, doors, analytics = '', scene = '' }) {
     ${sky(`          <p class="kicker">${BRAND}</p>
           <h1>Thank you</h1>
           <p class="lead" id="line">Tokens received.</p>
-          <p class="back"><a id="back" href="${escapeHtml(PROJECTS_BACK.href)}" data-visits-event="back">${escapeHtml(PROJECTS_BACK.label)}</a></p>`, { alone: true })}
+          <p class="back"><a id="back" href="${escapeHtml(STORE_BACK.href)}" data-visits-event="back">${escapeHtml(STORE_BACK.label)}</a></p>`, { alone: true })}
     ${jsonBlock('doors', doors)}
     <script type="module" src="/app.js"></script>${sceneTag(scene)}
   </main>`;

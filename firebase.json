@@ -22,8 +22,13 @@
           "type": 301
         },
         {
+          "source": "/projects",
+          "destination": "https://store.csarko.sh/",
+          "type": 301
+        },
+        {
           "source": "/apps",
-          "destination": "/projects?filter=apps",
+          "destination": "https://store.csarko.sh/",
           "type": 301
         },
         {
@@ -33,7 +38,7 @@
         },
         {
           "source": "/apps/**",
-          "destination": "/projects?filter=apps",
+          "destination": "https://store.csarko.sh/",
           "type": 301
         },
         {
@@ -53,7 +58,7 @@
         },
         {
           "source": "/games/:file*",
-          "destination": "/projects",
+          "destination": "https://store.csarko.sh/#games",
           "type": 301
         },
         {
@@ -263,7 +268,7 @@
       "redirects": [
         {
           "source": "/",
-          "destination": "https://csarko.sh/projects",
+          "destination": "https://store.csarko.sh/",
           "type": 301
         }
       ],
