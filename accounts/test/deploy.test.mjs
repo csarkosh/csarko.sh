@@ -199,7 +199,9 @@ function approve(root) {
   change('copies.mjs', /TERMS_VERSION = '.*'/, "TERMS_VERSION = '2027-01-04'");
 }
 
-// `pages` replaces the build with one that writes these files. `approved` dates the legal texts.
+// `pages` replaces the build with one that writes these files. Each page costs several programs, so a test that is
+// not about them gives `{}`: then there are only the few whose languages the deploy proves. `approved` dates the legal
+// texts.
 function tree(t, answers = {}, { pages, approved = answers.copy === 'live' } = {}) {
   const root = path.join(scratch, `${trees += 1}`);
   mkdirSync(path.join(root, 'accounts'), { recursive: true });
@@ -445,12 +447,12 @@ test('a name Terraform does not have stops it, saying what to do', (t) => {
 });
 
 test('other bytes on the default address fail it, and on the custom domain are only said', (t) => {
-  const wrong = tree(t, { stale: ['site-test.example.com'] });
+  const wrong = tree(t, { stale: ['site-test.example.com'] }, { pages: {} });
   const failed = wrong.deploy('test');
   assert.equal(failed.status, 1);
   assert.match(failed.stderr, /did not land/);
 
-  const slow = tree(t, { stale: ['own-test.example.com'] });
+  const slow = tree(t, { stale: ['own-test.example.com'] }, { pages: {} });
   const passed = slow.deploy('test');
   assert.equal(passed.status, 0, passed.stderr);
   assert.match(passed.stdout, /does not serve/);
@@ -459,7 +461,7 @@ test('other bytes on the default address fail it, and on the custom domain are o
 
 test('a start without an origin that is not refused fails the deploy', (t) => {
   for (const startCode of ['200', '000']) {
-    const { deploy } = tree(t, { startCode });
+    const { deploy } = tree(t, { startCode }, { pages: {} });
     const { status, stderr } = deploy('test');
     assert.equal(status, 1, startCode);
     assert.match(stderr, new RegExp(`answered ${startCode}, not 403`));
@@ -468,7 +470,7 @@ test('a start without an origin that is not refused fails the deploy', (t) => {
 
 test('an answer of the service that a cache may keep fails the deploy, and so does no answer of it', (t) => {
   for (const wayBack of ['303 no-cache', '404 no-store']) {
-    const { shell, deploy } = tree(t, { wayBack });
+    const { shell, deploy } = tree(t, { wayBack }, { pages: {} });
     const { status, stderr } = deploy('test');
     assert.equal(status, 1, wayBack);
     assert.match(stderr, new RegExp(`"${wayBack}", not "303 no-store"`));
@@ -487,7 +489,7 @@ test('of 30 starts in a row each running service lets ten through: one runs for 
     ['live', [...letThrough(20), '429'], true, /let 20 of 30 calls through/],
     ['live', [...letThrough(21), '429'], false, /HOSTING in accounts\/src\/http\.mjs.* let 21 of 30 /],
   ]) {
-    const { deploy } = tree(t, { copy, starts });
+    const { deploy } = tree(t, { copy, starts }, { pages: {} });
     const { status, stdout, stderr } = deploy(copy);
     assert.match(passes ? stdout : stderr, words);
     assert.equal(status, passes ? 0 : 1, `${words}`);
@@ -496,7 +498,7 @@ test('of 30 starts in a row each running service lets ten through: one runs for 
 
 test('an answer that is neither a refusal nor the limit is told as what it is', (t) => {
   for (const [starts, call, code] of [[[...letThrough(4), '500'], 5, '500'], [['000'], 1, '000']]) {
-    const { deploy } = tree(t, { starts });
+    const { deploy } = tree(t, { starts }, { pages: {} });
     const { status, stderr } = deploy('test');
     assert.equal(status, 1, code);
     assert.match(stderr, new RegExp(`call ${call} to \\S+ answered ${code}, not 400 or 429`));

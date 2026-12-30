@@ -182,6 +182,11 @@ module "gcp_admin_api" {
   billing_account_id = var.billing_account_id
   monthly_budget_usd = var.monthly_budget_usd
 
+  # The games' telemetry (project fps-csarko, the games' repositories own it): read-only, for the Games page.
+  games_project_id = "fps-csarko"
+  games_dataset    = "dayhike_telemetry"
+  games_log_bucket = "dayhike-telemetry"
+
   # The donate site's origin: the prices bucket's CORS names it, and DONATE_URL is where the
   # admin API sends a reader to look at what it published.
   donate_origin = "https://${var.donate_domain_name}"

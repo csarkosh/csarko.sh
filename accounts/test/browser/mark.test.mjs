@@ -1015,37 +1015,45 @@ async function placed(tab, where, tall) {
   else if (below && c.right - 228 < 8 && c.x >= 8 && c.x + 228 <= w - 8) assert.equal(box.x, c.x, where);
 }
 
-test('the menu is 228 px wide with lines of 44 px, 6 px under the circle with their right edges together; it is '
-  + 'turned or put above where the window has no room, and keeps 8 px from the edges of any window from 320 by 265 px',
-  { timeout: 240_000 }, async () => {
-    for (const [width, height] of [[1280, 800], [390, 844], [320, 568], [751, 265], [320, 265]]) {
-      for (const value of [undefined, 'C.0.5']) {
-        const tab = await titlePage(value, { width, height });
-        tab.answer('/api/out', 'cut');
-        const xs = [0, 8, Math.round(width / 2) - 22, width - 52, width - 44];
-        const ys = [0, 8, Math.round(height / 2) - 22, height - 52, height - 44];
-        for (const x of xs) {
-          for (const y of ys) {
-            const where = `${width} by ${height}, circle at ${x} ${y}, ${value}`;
-            await moveSlot(tab, x, y);
-            await tab.eval(`${BUTTON}.click()`);
-            await opened(tab);
-            await placed(tab, where, value ? 138 : 94);
-            // A sign-out that fails takes a second line to say so, and the menu is placed again for it.
-            if (value) {
-              const calls = outCalls(tab).length;
-              await tab.eval(`${BUTTON}.getRootNode().querySelectorAll('[role="group"] button')[1].click()`);
-              await until(async () => (await menu(tab)).says === FAILED && outCalls(tab)[calls]?.to, where);
-              await placed(tab, `${where}, after a failure`, 156);
-            }
-            await tab.eval(`${BUTTON}.click()`);
-            await opened(tab, false);
-          }
+// The menu is 228 px wide with lines of 44 px, 6 px under the circle with their right edges together; it is turned or
+// put above where the window has no room, and keeps 8 px from the edges of any window from 320 by 265 px.
+async function menuFits(width, height) {
+  for (const value of [undefined, 'C.0.5']) {
+    const tab = await titlePage(value, { width, height });
+    tab.answer('/api/out', 'cut');
+    const xs = [0, 8, Math.round(width / 2) - 22, width - 52, width - 44];
+    const ys = [0, 8, Math.round(height / 2) - 22, height - 52, height - 44];
+    for (const x of xs) {
+      for (const y of ys) {
+        const where = `${width} by ${height}, circle at ${x} ${y}, ${value}`;
+        await moveSlot(tab, x, y);
+        await tab.eval(`${BUTTON}.click()`);
+        await opened(tab);
+        await placed(tab, where, value ? 138 : 94);
+        // A sign-out that fails takes a second line to say so, and the menu is placed again for it.
+        if (value) {
+          const calls = outCalls(tab).length;
+          await tab.eval(`${BUTTON}.getRootNode().querySelectorAll('[role="group"] button')[1].click()`);
+          await until(async () => (await menu(tab)).says === FAILED && outCalls(tab)[calls]?.to, where);
+          await placed(tab, `${where}, after a failure`, 156);
         }
-        await tab.close();
+        await tab.eval(`${BUTTON}.click()`);
+        await opened(tab, false);
       }
     }
-  });
+    await tab.close();
+  }
+}
+test('in a window of 1280 by 800 px the menu has its size and its place, wherever the circle is', LIMIT,
+  () => menuFits(1280, 800));
+test('in a window of 390 by 844 px the menu has its size and its place, wherever the circle is', LIMIT,
+  () => menuFits(390, 844));
+test('in a window of 320 by 568 px the menu has its size and its place, wherever the circle is', LIMIT,
+  () => menuFits(320, 568));
+test('in a window of 751 by 265 px the menu has its size and its place, wherever the circle is', LIMIT,
+  () => menuFits(751, 265));
+test('in a window of 320 by 265 px the menu has its size and its place, wherever the circle is', LIMIT,
+  () => menuFits(320, 265));
 
 test('where a title makes its slot larger or smaller with zoom, the menu is as much larger or smaller, at the circle '
   + 'and in the window; a slot that is only drawn larger leaves the menu its size', LIMIT, async () => {

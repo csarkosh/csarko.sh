@@ -219,6 +219,8 @@ test('somebody from Germany finds the box empty and no record chosen, says no to
     // The label gives the list the keyboard, and what is typed chooses in it. Another country first, so that the
     // choice of hers is seen to be made.
     await tab.click('label[for=country]');
+    // On Linux the label opens the list too, and an open one keeps the keys to itself.
+    if (await at(tab, "document.querySelector('#country').matches(':open')")) await tab.press('Escape');
     await tab.type('france');
     assert.equal(await country(tab), 'France');
     // Longer than a list takes what is typed for one word.

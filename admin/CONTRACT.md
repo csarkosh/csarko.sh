@@ -98,7 +98,7 @@ Conventions, for every route:
 - `cache-control: no-store` on every answer; the API caches upstream calls for five
   minutes itself.
 - **Saved answers** *(2026-11-11, Cyrus: "instant, then live")*: every `kpis` and `query`
-  answer of csarko.sh (`/admin/…`) and Arkos IDE (`/arkos/admin/…`) that carries no `errors` is
+  answer of csarko.sh (`/admin/…`), Arkos IDE (`/arkos/admin/…`) and Games (`/games/admin/…`) that carries no `errors` is
   also written to Firestore as `adminViews/<id>`, `{ at, body }` (the answer as JSON text, at
   most 900 KB). The id is the request: the app's slug, the route under its prefix and the
   parameters `days`, `range`, `tz`, `who` that were sent, sorted, URI-encoded
@@ -738,6 +738,124 @@ image and commit so the offsets can be symbolicated (`atos`). `lost` is session 
 whose `end` is `lost` (crashes not reported, force quits included). `byVersion` joins
 crash reports and sessions by `ver`.
 
+## Games: `GET <api>/games/admin/kpis`, `/games/admin/query/people?days=1|7|30|90&tz=<zone>` and `POST /games/admin/manual/mark`
+
+Every game on one page (2026-12-30), served by `csarko-admin` under `/games` with the same
+sign-in, CORS and rate limit as every route. It reads the games' own telemetry, a log of
+another project (`GAMES_LOG` = `<project>.<dataset>`, read-only), through one query,
+`admin/api/queries/games-visits.sql`: a row a page load over the last 98 days, one job cached
+five minutes. Both GETs are saved answers, and a mark deletes them all; an answer whose read a
+mark crossed, in the same instance, is not saved.
+
+- **A page load is out** when any of its rows: has `build` `verify`, or `verify`, `preview` or
+  `wd` true; has `tester` true and no row has `owner` true; names a SwiftShader GPU; has a
+  robot's user agent (headlesschrome, bot, crawler, spider, webindex, lighthouse; the phone
+  maker Cubot's name does not count as `bot`); is a `cmd` row (a stills shoot); or has a
+  referrer on `localhost` or `127.0.0.1`.
+- **Its game** is the first segment of the first path it sent; with no path at all but a `page`
+  row, `dayhike` (rows before 2026-12-09 carried none); with neither, it is out.
+- **A person** is one browser in one game: the visitor id, or the page load's own id when it
+  has none, and that is the person's `id`. Each game gives a browser its own visitor id, so an
+  `id` belongs to one game: a computer that played two games is two people, and nothing in the
+  log joins them.
+- **Kind:** `played` (a match started, some minutes of play, a finish, a death or a
+  checkpoint), else `stopped` (turned away: the browser or graphics card could not run it),
+  else `looked`.
+- **Minutes** are the 30-second beats, raised for a started match to its length, by at most one
+  minute. A beat whose `fps` is 0 (nothing drawn: the tab is hidden) counts neither as play time
+  nor in the median of pictures a second.
+- **A finish**, by game: Day Hike sends `result` `won`, the Ascent a `win` event, Down Below
+  `outcome` `escaped`. Port Ashford has no ending. The live build of The Red Hunt sends no
+  finish, checkpoint or death, so it has `ending: false`; its earlier prototype sent `victory`
+  and `checkpoint`, and such a row still reads "Finished it" or "Reached checkpoint N".
+- **A headline** says how far: Down Below's `phase` `descent` is sent as every run starts, so
+  "Went down the shaft" takes `p` over 0.1 (or `stealth`), and The Ascent's "Left the dock" `p`
+  over 0.05.
+
+### Who counts as you
+
+`own` is `null` for a player, else why the page puts the person under You. The first that holds:
+
+1. marked "not" (`Not me`): `null`, whatever else says;
+2. `owner`: the `id` has a page load the game marked as the owner's;
+3. `marked`: marked "me" (`That's me`);
+4. `test`: a data-centre graphics card (Tesla, GRID or vGPU);
+5. `like`: it shares its place (country, region and city, all known) with an `owner` or `marked`
+   person, and either its browser told no system or their system and graphics are the same. A
+   `like` person never makes another one `like`.
+
+A mark names one `id`, so one browser in one game. The same computer in another game follows
+only through `like`, when its place and system match.
+
+It is decided over all 98 days, whatever range is asked for. Marks are one Firestore document,
+`gamesMarks/browsers` (at most 5,000, the oldest dropped past that), which no browser reads.
+
+### `GET <api>/games/admin/kpis`
+
+The index card (the shape above), players only, the last 7 days against the 7 before, each
+with a trend of twelve 7-day windows ending now:
+
+| key | label | |
+|---|---|---|
+| `people` | People, 7 days | |
+| `played` | Played, 7 days | |
+| `minutes` | Typical play, 7 days | the median of those who played, whole minutes, `unit` `"min"`, 0 when nobody did |
+| `stopped` | Couldn't start, 7 days | `good: "down"` |
+
+`health` is `warning` when a fifth or more of the week's people couldn't start, or a visit with
+play met an error, and `note` says which. Without `GAMES_LOG` the values are `null` with
+`notConfigured`; a failed read is `errors.games`.
+
+### `GET <api>/games/admin/query/people?days=1|7|30|90&tz=<zone>`
+
+The people of the page loads of the last `days` times 24 hours, newest first, at most 3,000
+(`total` is the real number, `capped` true when cut). `games` lists the five in the page's
+order, then any other the rows name; `page` is a game's own deeper page.
+
+```json
+{
+  "app": "games",
+  "at": "2026-12-30T13:05:00.000Z",
+  "days": 30,
+  "games": [ { "id": "dayhike", "name": "Day Hike", "short": "Day Hike", "ending": true, "page": "/game-dayhike/" } ],
+  "people": [
+    {
+      "id": "pl-05de17", "game": "dayhike", "own": null,
+      "place": { "city": "Lumiere-sur-Aube", "region": "Val Clair", "country": "FR", "la": 47, "lo": 3 },
+      "os": "Mac", "graphics": "Apple M1",
+      "kind": "played", "finished": false, "headline": "Climbed 66% of the way", "why": null,
+      "minutes": 16, "deaths": 1, "errors": 1, "fps": 34,
+      "first": "2026-12-29T14:17:00.000Z", "last": "2026-12-29T15:45:20.000Z", "count": 2, "days": 1,
+      "visits": [ { "at": "2026-12-29T15:29:00.000Z", "kind": "played", "pressed": true, "why": null, "loaded": 15, "minutes": 16, "fps": 34, "deaths": 1, "errors": 1, "finished": false } ]
+    }
+  ],
+  "total": 1,
+  "capped": false
+}
+```
+
+- `place` is the newest known, or `null`; `os` (`Windows`, `Mac`, `Linux`, `iPhone`, `iPad`,
+  `iPhone or iPad`, `Android phone`) and `graphics` the newest the browser told, or `null`. A
+  phone or tablet is told by its user agent, so mostly also when it left before its graphics were read (an iPad that asks for the
+  desktop site then reads as a Mac);
+  `iPhone or iPad` is an Apple one whose user agent did not say which.
+- `headline` is how far they got, in words. `why` is the reason a `stopped` person was turned
+  away (`no-webgpu`, `no-adapter`, `software`, `short`).
+- `minutes`, `deaths` and `errors` are sums; `fps` is from the newest visit with two beats or
+  more. `count` is all their page loads, `days` the dates of them in `tz`, and `visits` the
+  newest 20; `loaded` is seconds to ready.
+- Without `GAMES_LOG`: `people` and `total` are `null`, with
+  `notConfigured: { "games": "GAMES_LOG" }`. Marks that could not be read: the people still
+  come, with `errors: { "marks": "..." }`.
+
+### `POST <api>/games/admin/manual/mark`
+
+`{ "value": { "id": "<person id>", "mark": "me" | "not" | null } }`, `null` taking the mark
+away. `id` is 4 to 64 of `A-Za-z0-9_-`; anything else is 400. Answers
+`{ "ok": true, "id", "mark", "at" }`. It then deletes every saved answer of this page (all
+ranges and zones, and the index card), which hold the old marks; a failed delete is logged
+and the mark stands.
+
 ## Finance: `GET <api>/finance/admin/kpis`, `/finance/admin/query/<name>?range=month|last|90|13m` and `POST /finance/admin/manual/<key>`
 
 The cloud spend page (`docs/superpowers/specs/2026-10-29-finance-admin-page-design.md`), served
@@ -1154,8 +1272,9 @@ gone.
 ```json
 [
   { "slug": "csarko.sh", "name": "csarko.sh", "home": "https://csarko.sh", "api": "https://csarko-admin-lwkslxdnnq-uw.a.run.app", "page": "/csarko.sh/" },
-  { "slug": "game-dayhike", "name": "Day Hike", "home": "https://games.csarko.sh/dayhike", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app", "page": "/game-dayhike/" },
-  { "slug": "game-portashford", "name": "Port Ashford", "home": "https://games.csarko.sh/portashford", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app/portashford", "page": "/game-portashford/" }
+  { "slug": "games", "name": "Games", "home": "https://games.csarko.sh", "api": "<csarko-admin>/games", "page": "/games/" },
+  { "slug": "game-dayhike", "name": "Day Hike", "home": "https://games.csarko.sh/dayhike", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app", "page": "/game-dayhike/", "listed": false },
+  { "slug": "game-portashford", "name": "Port Ashford", "home": "https://games.csarko.sh/portashford", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app/portashford", "page": "/game-portashford/", "listed": false }
 ]
 ```
 

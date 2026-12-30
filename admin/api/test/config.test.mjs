@@ -29,3 +29,16 @@ test("readConfig carries the YouTube Analytics consent, null without one", () =>
   const oauth = { client_id: "id", client_secret: "cs", refresh_token: "rt" };
   assert.deepEqual(readConfig({ YOUTUBE_OAUTH: JSON.stringify(oauth) }, quiet).youtubeAnalytics, oauth);
 });
+
+test("GAMES_LOG is <project>.<dataset>; anything else is unset, and a malformed one is logged", () => {
+  const errors = [];
+  const log = { error: (m) => errors.push(m) };
+  assert.deepEqual(readConfig({ GAMES_LOG: " some-project.game_logs " }, log).games, { project: "some-project", dataset: "game_logs" });
+  assert.equal(readConfig({}, log).games, null);
+  assert.equal(readConfig({ GAMES_LOG: "" }, log).games, null);
+  assert.equal(errors.length, 0);
+  for (const raw of ["some-project", "some-project.", ".game_logs", "some-project.game_logs._AllLogs", "some-project.game`logs", "Some Project.logs"]) {
+    assert.equal(readConfig({ GAMES_LOG: raw }, log).games, null, raw);
+  }
+  assert.equal(errors.length, 6);
+});

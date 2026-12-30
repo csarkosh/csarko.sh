@@ -235,7 +235,9 @@ test('local: when nobody answers, it says to start the local copy', async () => 
   assert.match(lines[0], /node accounts\/dev\.mjs/);
 });
 
-test('without a Google login it says how to make one', async (t) => {
+// A machine of Google's always has a login of its own, whatever it is told.
+const google = process.env.CLOUD_RUN_JOB ? 'this machine is Google\'s' : false;
+test('without a Google login it says how to make one', { skip: google }, async (t) => {
   // No home folder with a login in it, no metadata server, and nothing gets out if anything tried.
   const home = mkdtempSync(path.join(tmpdir(), 'accounts-nobody-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));

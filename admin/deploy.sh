@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# admin/deploy.sh: publish admin.csarko.sh (the shell, the csarko.sh dashboard and the
+# admin/deploy.sh: publish admin.csarko.sh (the shell with its dashboards, and the
 # Day Hike and Port Ashford bundles) to the Firebase Hosting site csarko-sh-admin, and prove it is live.
 #
 # The Day Hike page is built in ~/Projects/game-dayhike (`npm run deploy:admin` there
@@ -82,7 +82,7 @@ ADMIN_API_URL="$API_URL" ADMIN_FIREBASE_API_KEY="$(tf admin_web_api_key)" node a
 
 # Privacy guard, the same as the site's: no email address or phone number.
 shopt -s nullglob
-SCAN=(admin/public/game-ascentfromdarkness/*.{html,js} admin/public/*.html admin/public/csarko.sh/*.html admin/public/film/*.html admin/public/ide-arkos/*.html admin/public/finance/*.html admin/public/*.js admin/public/csarko.sh/*.js admin/public/film/*.js admin/public/ide-arkos/*.js admin/public/finance/*.js)
+SCAN=(admin/public/games/*.{html,js,css} admin/public/*.html admin/public/csarko.sh/*.html admin/public/film/*.html admin/public/ide-arkos/*.html admin/public/finance/*.html admin/public/*.js admin/public/csarko.sh/*.js admin/public/film/*.js admin/public/ide-arkos/*.js admin/public/finance/*.js)
 shopt -u nullglob
 if grep -nEio 'mailto:[^"]*|[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}' "${SCAN[@]}"; then
   die "an admin page contains an email address — refusing to deploy"
@@ -103,8 +103,8 @@ serves_local() { # serves_local <base url> <path> <local file>
   [[ "$got" == "$want" ]]
 }
 VERIFY=("/|admin/public/index.html" "/csarko.sh/|admin/public/csarko.sh/index.html" "/film/|admin/public/film/index.html" "/ide-arkos/|admin/public/ide-arkos/index.html" "/finance/|admin/public/finance/index.html")
-VERIFY+=("/game-ascentfromdarkness/|admin/public/game-ascentfromdarkness/index.html" "/game-ascentfromdarkness/page.js|admin/public/game-ascentfromdarkness/page.js")
-VERIFY+=("/game-downbelow/|admin/public/game-downbelow/index.html" "/game-downbelow/page.js|admin/public/game-downbelow/page.js")
+VERIFY+=("/games/|admin/public/games/index.html" "/games/page.js|admin/public/games/page.js" "/games/people.js|admin/public/games/people.js")
+VERIFY+=("/games/games.css|admin/public/games/games.css" "/games/pictures/dayhike.webp|admin/public/games/pictures/dayhike.webp")
 [[ -f admin/public/game-dayhike/index.html ]] && VERIFY+=("/game-dayhike/|admin/public/game-dayhike/index.html")
 [[ -f admin/public/game-portashford/index.html ]] && VERIFY+=("/game-portashford/|admin/public/game-portashford/index.html")
 verify() {

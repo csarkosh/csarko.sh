@@ -47,11 +47,16 @@ const finance = {
   async snapshotPart() { calls.push(["finance-snapshot"]); return { finance: {} }; },
   async refreshViews() { calls.push(["finance-refresh"]); return { at: "t", bytes: {} }; },
 };
+const games = {
+  async kpis() { return { app: "games", kpis: [] }; },
+  async people(days, tz) { calls.push(["games-people", days, tz]); if (days === 90) throw new UpstreamError("BigQuery games-visits failed: quota"); return { days }; },
+  async mark({ id, mark }) { calls.push(["games-mark", id, mark]); return { ok: true, id, mark, at: "t" }; },
+};
 const oidc = { async verify(token, audiences) { return token === "oidc-ok" && audiences.length > 0 ? { email: "s@x" } : null; } };
 const log = { error() {}, warn() {}, log() {} };
 
 function serve(config, capacity = 100) {
-  const app = createApp({ config: { allowedOrigins: ["https://admin.csarko.sh"], serviceUrl: null, ...config }, queries, arkos, finance, limiter: new IpLimiter({ capacity, refillPerSecond: 0 }), adminAuth: config.adminAuth === undefined ? adminAuth : config.adminAuth, oidc, log });
+  const app = createApp({ config: { allowedOrigins: ["https://admin.csarko.sh"], serviceUrl: null, ...config }, queries, arkos, finance, games, limiter: new IpLimiter({ capacity, refillPerSecond: 0 }), adminAuth: config.adminAuth === undefined ? adminAuth : config.adminAuth, oidc, log });
   const server = http.createServer(app);
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
@@ -361,4 +366,38 @@ test("the pages filters parse as ISO codes and referrer groups, and refuse anyth
   assert.equal(q("country=USA"), null);
   assert.equal(q("from=search,friends"), null);
   assert.equal(q("country=x';DROP"), null);
+});
+
+test("Games under /games: the index card, people and a mark, through the same auth", async () => {
+  const server = await serve({});
+  servers.push(server);
+  const origin = "https://admin.csarko.sh";
+  assert.equal((await call(server, "GET", "/games", auth("13.0.0.1"))).status, 404);
+  assert.equal((await call(server, "GET", "/games/admin/kpis", { ip: "13.0.0.2" })).status, 401, "no token");
+  assert.equal((await call(server, "GET", "/games/admin/kpis", { headers: { origin: "https://evil.example" }, ip: "13.0.0.2" })).status, 403);
+  const pre = await call(server, "OPTIONS", "/games/admin/manual/mark", { headers: { origin }, ip: "13.0.0.2" });
+  assert.equal(pre.status, 204);
+
+  assert.equal((await call(server, "GET", "/games/admin/kpis", auth("13.0.0.1"))).body.app, "games");
+  assert.deepEqual((await call(server, "GET", "/games/admin/query/people?days=30&tz=Europe%2FLondon", auth("13.0.0.1"))).body, { days: 30 });
+  assert.deepEqual(calls.at(-1), ["games-people", 30, "Europe/London"]);
+  assert.equal((await call(server, "GET", "/games/admin/query/people?days=14", auth("13.0.0.1"))).status, 400);
+  assert.equal((await call(server, "GET", "/games/admin/query/people?tz=Mars%2FOlympus", auth("13.0.0.1"))).status, 400);
+  assert.equal((await call(server, "POST", "/games/admin/query/people", auth("13.0.0.1"))).status, 405);
+  assert.equal((await call(server, "POST", "/games/admin/kpis", auth("13.0.0.1"))).status, 405);
+  assert.equal((await call(server, "GET", "/games/admin/query/visits", auth("13.0.0.1"))).status, 404, "the csarko.sh queries are not Games's");
+  assert.equal((await call(server, "GET", "/admin/query/people", auth("13.0.0.1"))).status, 404);
+  assert.equal((await call(server, "POST", "/games/admin/snapshot", { headers: { authorization: "Bearer oidc-ok" }, ip: "13.0.0.1" })).status, 401);
+  assert.equal((await call(server, "GET", "/games/admin/query/people?days=90", auth("13.0.0.1"))).status, 502);
+
+  const mark = (body) => call(server, "POST", "/games/admin/manual/mark", { ...auth("13.0.0.3"), body });
+  const ok = await mark(JSON.stringify({ value: { id: "abcd-1234", mark: "me" } }));
+  assert.deepEqual([ok.status, ok.body], [200, { ok: true, id: "abcd-1234", mark: "me", at: "t" }]);
+  assert.deepEqual(calls.at(-1), ["games-mark", "abcd-1234", "me"]);
+  assert.equal((await mark(JSON.stringify({ value: { id: "abcd-1234", mark: null } }))).status, 200);
+  assert.equal((await mark(JSON.stringify({ value: { id: "a b", mark: "me" } }))).status, 400);
+  assert.equal((await mark(JSON.stringify({ value: 1 }))).status, 400);
+  assert.equal((await mark("nope")).status, 400);
+  assert.equal((await call(server, "GET", "/games/admin/manual/mark", auth("13.0.0.3"))).status, 405);
+  assert.equal((await call(server, "POST", "/games/admin/manual/substack", { ...auth("13.0.0.3"), body: '{"value":1}' })).status, 404);
 });

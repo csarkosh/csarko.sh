@@ -5,6 +5,7 @@
  *   manual/<key>             { series: [{ at, value }] } newest last, capped
  *   financeViews/<range>     the Billing page's answers for one range, precomputed hourly (finance-queries.mjs)
  *   adminViews/<id>          the last answer of a dashboard request, shown first next time (saved.mjs)
+ *   gamesMarks/browsers      { marks: { <id>: { mark, at } } }, the Games page's "That's me" and "Not me", by a browser's id in one game
  *
  * A snapshot is mostly the day's Cost Explorer rows, so a read of a run of them names the fields
  * it needs (`fields`, Firestore's projection) and the latest is found by its id before its one
@@ -24,6 +25,18 @@ export const MANUAL = "manual";
 export const MANUAL_CAP = 400;
 export const FINANCE_VIEWS = "financeViews";
 export const SAVED = "adminViews";
+export const GAME_MARKS = "gamesMarks";
+export const GAME_MARKS_CAP = 5000;
+
+/** `entries` with `id` marked, or unmarked when `mark` is null; past `cap` the oldest go. */
+export function withGameMark(entries, id, mark, at, cap = GAME_MARKS_CAP) {
+  const rest = Object.entries(entries ?? {}).filter(([key]) => key !== id);
+  if (mark !== null) rest.push([id, { mark, at }]);
+  if (rest.length > cap) rest.sort(([, a], [, b]) => String(a.at).localeCompare(String(b.at))).splice(0, rest.length - cap);
+  return Object.fromEntries(rest);
+}
+
+const marksOf = (entries) => Object.fromEntries(Object.entries(entries ?? {}).map(([id, entry]) => [id, entry.mark]));
 
 /** `doc` with only the dotted `fields` kept (Firestore's projection), every field when there are none. */
 export function projectFields(doc, fields) {
@@ -46,6 +59,7 @@ export function createMemoryStore() {
   const manual = new Map();
   const views = new Map();
   const saved = new Map();
+  let gameMarks = {};
   return {
     async listSnapshots(fromDate, toDate, { fields } = {}) {
       return [...snapshots.entries()]
@@ -81,6 +95,15 @@ export function createMemoryStore() {
     },
     async getSaved(id) {
       return saved.has(id) ? structuredClone(saved.get(id)) : null;
+    },
+    async deleteSaved(prefix) {
+      for (const id of saved.keys()) if (id.startsWith(prefix)) saved.delete(id);
+    },
+    async getGameMarks() {
+      return marksOf(gameMarks);
+    },
+    async setGameMark(id, mark, at) {
+      gameMarks = withGameMark(gameMarks, id, mark, at);
     },
   };
 }
@@ -178,6 +201,29 @@ export async function createFirestoreStore({ projectId, log = console } = {}) {
         const d = await db.collection(SAVED).doc(id).get();
         return d.exists ? d.data() : null;
       }, null);
+    },
+    /** Deletes every `adminViews` document whose id starts with `prefix`; throws like every write. */
+    async deleteSaved(prefix) {
+      const id = FieldPath.documentId();
+      const found = await db.collection(SAVED).where(id, ">=", prefix).where(id, "<", `${prefix}\uf8ff`).select().get();
+      // A batch holds at most 500 writes.
+      for (let i = 0; i < found.docs.length; i += 500) {
+        const batch = db.batch();
+        for (const d of found.docs.slice(i, i + 500)) batch.delete(d.ref);
+        await batch.commit();
+      }
+    },
+    /** `{ <id>: "me" | "not" }`. Not soft: an answer without the marks must say so. */
+    async getGameMarks() {
+      const d = await db.collection(GAME_MARKS).doc("browsers").get();
+      return marksOf(d.data()?.marks);
+    },
+    async setGameMark(id, mark, at) {
+      const ref = db.collection(GAME_MARKS).doc("browsers");
+      await db.runTransaction(async (tx) => {
+        const d = await tx.get(ref);
+        tx.set(ref, { marks: withGameMark(d.data()?.marks, id, mark, at) });
+      });
     },
   };
 }

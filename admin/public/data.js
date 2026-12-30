@@ -133,6 +133,12 @@ function tileDays(perDay, days, keys) {
 const sum = (rows, key) => rows.reduce((n, r) => n + (r[key] ?? 0), 0);
 
 function sampleRange(name, data, days) {
+  // The Games page's people: those last seen inside the range, counted back from the newest of them.
+  if (name === 'people' && data.people && days) {
+    const newest = Math.max(...data.people.map((p) => Date.parse(p.last)), 0);
+    const people = data.people.filter((p) => Date.parse(p.last) > newest - days * DAY);
+    return { ...data, days, people, total: people.length, capped: false };
+  }
   // A page that scopes by something other than days (finance's `range`) gets the file as it is.
   if (days === 7 || days === null || days === undefined) return data;
   // The Films card has no day view: the API answers 1 as 7.

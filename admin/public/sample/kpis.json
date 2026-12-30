@@ -49,58 +49,16 @@
     ],
     "health": { "status": "good", "note": "YouTube Analytics through 2026-10-09" }
   },
-  "game-ascentfromdarkness": {
-    "app": "game-ascentfromdarkness",
-    "at": "2026-12-16T13:04:40Z",
+  "games": {
+    "app": "games",
+    "at": "2026-12-30T13:05:00.000Z",
     "kpis": [
-      { "key": "sessions", "label": "Sessions, 7 days", "value": 32, "prev": 23, "unit": "", "trend": [0,0,0,0,0,0,0,0,0,5,23,32] }
-    ]
-  },
-  "game-downbelow": {
-    "app": "game-downbelow",
-    "at": "2026-12-16T13:04:40Z",
-    "kpis": [
-      { "key": "sessions", "label": "Sessions, 7 days", "value": 24, "prev": 18, "unit": "", "trend": [0,0,0,0,0,0,0,0,0,4,18,24] }
-    ]
-  },
-  "game-dayhike": {
-    "app": "game-dayhike",
-    "at": "2026-10-12T13:04:40Z",
-    "kpis": [
-      {
-        "key": "sessions",
-        "label": "Sessions, 7 days",
-        "value": 191,
-        "prev": 140,
-        "unit": "",
-        "trend": [0, 0, 12, 38, 54, 61, 77, 92, 110, 128, 140, 191]
-      },
-      {
-        "key": "matches",
-        "label": "Matches started, 7 days",
-        "value": 69,
-        "prev": 51,
-        "unit": "",
-        "trend": [0, 0, 4, 13, 19, 22, 28, 33, 40, 47, 51, 69]
-      },
-      {
-        "key": "clean",
-        "label": "Clean sessions, 7 days",
-        "value": 94,
-        "prev": 91,
-        "unit": "%",
-        "trend": [0, 0, 82, 85, 88, 87, 90, 89, 92, 91, 91, 94]
-      },
-      {
-        "key": "lobbies",
-        "label": "Lobbies open now",
-        "value": 2,
-        "prev": 0,
-        "unit": "",
-        "trend": [0, 0, 0, 1, 0, 2, 1, 0, 3, 1, 0, 2]
-      }
+      { "key": "people", "label": "People, 7 days", "value": 16, "prev": 10, "unit": "", "trend": [0, 1, 1, 1, 1, 2, 2, 0, 4, 5, 10, 16] },
+      { "key": "played", "label": "Played, 7 days", "value": 13, "prev": 8, "unit": "", "trend": [0, 0, 1, 1, 0, 2, 2, 0, 2, 1, 8, 13] },
+      { "key": "minutes", "label": "Typical play, 7 days", "value": 15, "prev": 9, "unit": "min", "trend": [0, 0, 3, 7, 0, 14, 9, 0, 26, 27, 9, 15] },
+      { "key": "stopped", "label": "Couldn't start, 7 days", "value": 1, "prev": 0, "unit": "", "trend": [0, 1, 0, 0, 0, 0, 0, 0, 2, 2, 0, 1], "good": "down" }
     ],
-    "health": { "status": "good", "note": "error rate 1.2%, down from 2.0%" }
+    "health": { "status": "warning", "note": "2 of 13 who played met an error." }
   },
   "ide-arkos": {
     "app": "ide-arkos",

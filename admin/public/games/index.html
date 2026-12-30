@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Down Below · Admin</title>
-  <meta name="description" content="Sessions, co-op and escapes in Down Below." />
+  <title>Games · Admin</title>
+  <meta name="description" content="Every game on one page: who played, how long, on what, and from where." />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="color-scheme" content="dark light" />
   <meta name="theme-color" content="#16231f" media="(prefers-color-scheme: dark)" />
@@ -16,7 +16,8 @@
   <link rel="preload" href="/assets/alegreya-sans-latin-900.c193efa3.woff2" as="font" type="font/woff2" crossorigin />
   <!-- /generated:head -->
   <link rel="stylesheet" href="/theme.css" />
-  <script type="module" src="/game-downbelow/page.js"></script>
+  <link rel="stylesheet" href="/games/games.css" />
+  <script type="module" src="/games/page.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#top">Skip to content</a>
@@ -30,7 +31,7 @@
     <div class="wrap">
       <ol>
         <li><a href="/">Admin</a></li>
-        <li><span aria-current="page">Down Below</span></li>
+        <li><span aria-current="page">Games</span></li>
       </ol>
     </div>
   </nav>
@@ -39,8 +40,7 @@
     <header class="page-head">
       <div>
         <p class="eyebrow">Dashboard</p>
-        <h1>Down Below</h1>
-        <p class="lead">How far players get in the mine, where they get caught and how many make it back to daylight.</p>
+        <h1>Games</h1>
       </div>
     </header>
     <div class="controls">
@@ -50,10 +50,13 @@
       <div class="range" id="who" role="group" aria-label="Whose sessions">
         <span class="label" aria-hidden="true">Sessions</span>
       </div>
-      <p class="note" id="who-note"></p>
+      <div class="range" id="game" role="group" aria-label="Game">
+        <span class="label" aria-hidden="true">Game</span>
+      </div>
     </div>
+    <p class="sr-only" id="said" aria-live="polite"></p>
     <div class="grid" id="cards">
-      <noscript><p class="note">The dashboard needs JavaScript: it reads the game telemetry API from this page.</p></noscript>
+      <noscript><p class="note">The dashboard needs JavaScript: it reads the games' admin API from this page.</p></noscript>
     </div>
   </main>
 
