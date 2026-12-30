@@ -48,7 +48,8 @@ const projectsOf = (which) => {
 const slugs = (html) => [...html.matchAll(/<li class="card[^"]*" id="([^"]+)"/g)].map((match) => match[1]);
 const cardOf = (html, slug) => new RegExp(`<li class="card[^"]*" id="${slug}"[\\s\\S]*?\\n      </li>`).exec(html)[0];
 const between = (html, marker, slug) => new RegExp(`<!-- generated:${marker}:${slug} -->([\\s\\S]*?)<!-- /generated:${marker}:${slug} -->`).exec(html)[1].trim();
-const PROJECTS = readFileSync(path.join(ROOT, 'public/projects/index.html'), 'utf8');
+// The finished pictures of the cards, as generate-assets.sh writes them, each with an empty alt.
+const PICTURES = JSON.parse(readFileSync(path.join(ROOT, 'fronts/pictures.json'), 'utf8'));
 
 test('each section lists the projects of its folder in docs/, in their order', () => {
   for (const which of Object.keys(SECTIONS)) {
@@ -71,7 +72,7 @@ function assertCard(html, which, project) {
   const address = project.play ?? project.watch;
   if (address) {
     const named = `<a id="${project.slug}-link" aria-labelledby="${project.slug}-link ${project.slug}-title" `;
-    // The last word and the arrow stay on one line; otherwise the link is the one of /projects.
+    // The last word and the arrow stay on one line; otherwise the link is cardLink's.
     assert.match(card, /<span class="last">\S+ <svg[\s\S]*?<\/svg><\/span>/, project.slug);
     const plain = card.replace(/<span class="last">([\s\S]*?<\/svg>)<\/span>/, '$1');
     assert.ok(plain.includes(cardLink(project).replace('<a ', named)), project.slug);
@@ -81,8 +82,8 @@ function assertCard(html, which, project) {
     assert.ok(!card.includes('<a '), `${project.slug} has no link`);
   }
   if (project.alt) {
-    // The picture is the one of /projects, fitted to a card. The first game's is near the first screen.
-    let finished = fitPicture(between(PROJECTS, marker, project.slug), kind);
+    // The picture is the finished one, fitted to a card, with its file's alt. The first game's is near the first screen.
+    let finished = fitPicture(PICTURES[project.slug].replace(' alt=""', () => ` alt="${escapeHtml(project.alt)}"`), kind);
     if (which === 'games' && slugs(html)[0] === project.slug) finished = finished.replace(' loading="lazy"', '');
     assert.ok(finished.startsWith('<picture'), project.slug);
     assert.equal(between(card, marker, project.slug), finished, project.slug);
@@ -101,7 +102,7 @@ test('a game\'s card is tall at every width, a phone too, and no wide picture is
   const html = section('games');
   for (const project of projectsOf('games')) {
     const picture = between(cardOf(html, project.slug), 'app-preview', project.slug);
-    if (!between(PROJECTS, 'app-preview', project.slug).startsWith('<picture class="portrait">')) continue;
+    if (!PICTURES[project.slug]?.startsWith('<picture class="portrait">')) continue;
     assert.ok(!picture.includes('max-width: 640px)"'), `${project.slug}: no source for a phone alone`);
     const shown = [...picture.matchAll(/\/assets\/([\w-]+?)(?:-\d+)?\.[0-9a-f]{8}\./g)].map((match) => match[1]);
     assert.ok(shown.length > 0 && shown.every((name) => name.includes('portrait')), `${project.slug}: ${shown}`);
@@ -114,7 +115,23 @@ test('a game\'s card is tall at every width, a phone too, and no wide picture is
   assert.ok(files.length > 0 && files.every((name) => page().includes(`/assets/${name}`)), 'every picture file is named by the page');
 });
 
-test('a picture of /projects is fitted to its card: a tall one for every game, a poster beside the words', () => {
+test('the finished pictures are the cards\' alone, and no file is left of a picture nothing shows', () => {
+  const cards = [...projectsOf('games'), ...projectsOf('films')].filter((project) => project.alt).map((project) => project.slug);
+  assert.deepEqual(Object.keys(PICTURES).sort(), cards.sort());
+  const named = new Set(Object.values(PICTURES).flatMap((html) => [...html.matchAll(/\/assets\/([\w.-]+)/g)].map((match) => match[1])));
+  const files = readdirSync(path.join(ROOT, 'public/assets')).filter((name) => /^(?:app|film)-/.test(name));
+  assert.deepEqual(files.sort(), [...named].sort());
+});
+
+test('public/projects has the stable picture of every project, apps too, and no page', () => {
+  const described = ['games', 'films', 'apps'].flatMap((kind) => readdirSync(path.join(ROOT, 'docs', kind))
+    .filter((name) => name.endsWith('.md') && !name.endsWith('.install.md'))
+    .filter((name) => /^alt:/m.test(readFileSync(path.join(ROOT, 'docs', kind, name), 'utf8')))
+    .map((name) => `${name.slice(0, -3)}.jpg`));
+  assert.deepEqual(readdirSync(path.join(ROOT, 'public/projects')).sort(), described.sort());
+});
+
+test('a finished picture is fitted to its card: a tall one for every game, a poster beside the words', () => {
   const tall = '<picture class="portrait">\n<source media="(max-width: 640px)" type="image/avif" srcset="/wide.avif 480w" sizes="calc(100vw - 94px)" />\n'
     + '<source media="(prefers-color-scheme: dark) and (max-width: 640px)" srcset="/wide-dark.avif 480w" />\n'
     + '<source media="(prefers-color-scheme: dark)" srcset="/tall-dark.avif 240w" sizes="240px" />\n<img src="/tall.jpg" alt="x" />\n</picture>';
@@ -156,7 +173,7 @@ test('a game may have no link or no picture yet, and one still in development sa
   assert.ok(!cardOf(html, bare.slug).includes('project-kicker'), 'a playable game needs no such line');
 });
 
-// A card adds about 3 KB and a page has the HTML budget of any page, so these are compacted, as /projects is.
+// A card adds about 3 KB and a page has the HTML budget of any page, so these are compacted.
 test('the styles and structured data of the page are compacted', () => {
   const styles = /\/\* \/generated:fonts \*\/([\s\S]*?)<\/style>/.exec(page())[1].trim();
   assert.ok(!styles.includes('/*'), 'no comments');
@@ -203,7 +220,7 @@ test('each card has its description, its tags and its facts, then a foot with it
       assert.ok(project.released, `${project.slug} has a release date`);
       assert.equal(Boolean(project.playtime), which === 'games', project.slug);
       const card = cardOf(section(which), project.slug);
-      // A game shows its genres, not what it is built with, which is for /projects.
+      // A game shows its genres, not what it is built with.
       const tags = which === 'games' ? project.genres : project.tags;
       const list = tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('');
       const places = ['<div class="project-desc', `aria-labelledby="${project.slug}-tags">${list}</ul>`, factLines(project), '<div class="card-foot">', '<div class="card-links">', '<p class="price">']
@@ -262,10 +279,13 @@ test('a game that does not name its own title stops the build and names the file
   assert.ok(cardOf(page('free-film'), 'the-last-trail').includes('<p class="price">Free</p>'));
 });
 
-test('a picture whose words are not the file\'s stops the build', async () => {
-  const docs = madeDocs('stale-alt', 'games', 'day-hike', 'account: dayhike\nalt: Other words than the picture has\n');
-  await assert.rejects(build('store', copyOf('live'), folder('stale'), docs), /alt.*day-hike.*generate-assets\.sh|day-hike.*alt.*generate-assets\.sh/);
-  assert.ok(!existsSync(site('stale')), 'nothing is written');
+test('a card\'s picture says what its file says now, and a picture that was never made stops the build', async () => {
+  const docs = madeDocs('new-alt', 'games', 'day-hike', 'account: dayhike\nalt: Other words & "quotes"\n');
+  await build('store', copyOf('live'), folder('new-alt'), docs);
+  assert.ok(cardOf(page('new-alt'), 'day-hike').includes(' alt="Other words &amp; &quot;quotes&quot;" '));
+  const unmade = madeDocs('unmade', 'games', 'a-project', 'account: dayhike\nalt: A picture nobody made\n');
+  await assert.rejects(build('store', copyOf('live'), folder('unmade'), unmade), /no finished picture of a-project .*generate-assets\.sh/);
+  assert.ok(!existsSync(site('unmade')), 'nothing is written');
 });
 
 test('a title\'s price reaches its card where it is on sale', async () => {

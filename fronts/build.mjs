@@ -53,11 +53,8 @@ const ACCOUNT_PLACE = '__ACCOUNT_JS__';
 // The dancer in the bar's logo, which front.js fetches once somebody points at it.
 const DANCE = readdirSync(from('dance/')).filter((name) => name.endsWith('.js'));
 
-// By the folder of docs/: how a project of the kind is read, and what /projects calls its pictures.
-const KINDS = {
-  games: { load: loadGame, marker: 'app-preview' },
-  films: { load: loadFilm, marker: 'film-poster' },
-};
+// By the folder of docs/: how a project of the kind is read.
+const KINDS = { games: loadGame, films: loadFilm };
 
 // What is wrong with the title a project names, or nothing. A game without its own title would show "Free"
 // whatever it costs. A film may name none: it costs nothing.
@@ -79,7 +76,7 @@ function titleProblem({ kind, account, play }, copy) {
 function loadProjects(kind, copy, docs) {
   const dir = new URL(`${kind}/`, docs);
   return sortProjects(readdirSync(dir).filter((name) => name.endsWith('.md')).map((name) => {
-    const project = KINDS[kind].load(name, readFileSync(new URL(name, dir), 'utf8'));
+    const project = KINDS[kind](name, readFileSync(new URL(name, dir), 'utf8'));
     const problem = titleProblem(project, copy);
     if (problem) throw new Error(`docs/${kind}/${name}: ${problem}`);
     return project;
@@ -87,23 +84,20 @@ function loadProjects(kind, copy, docs) {
 }
 
 /**
- * Each project's finished <picture> as /projects has it, fitted to a card here, and the names of its files. A film without a source picture has no finished one, and stops the build.
+ * Each project's finished <picture> (fronts/pictures.json, which generate-assets.sh writes, its alt empty), with
+ * the alt of the project's file and fitted to a card, and the names of its files. A film without a source picture
+ * has no finished one, and stops the build.
  */
 function pictures(projects) {
-  const html = readFileSync(new URL('projects/index.html', SITE_PUBLIC), 'utf8');
+  const finished = JSON.parse(readFileSync(from('pictures.json'), 'utf8'));
   const found = new Map();
   const files = new Set();
   for (const { slug, kind, alt } of projects) {
     // A game without an alt has no preview.
     if (kind === 'game' && !alt) continue;
-    const { marker } = KINDS[`${kind}s`];
-    const block = new RegExp(`<!-- generated:${marker}:${slug} -->\\s*(<picture[\\s\\S]*?</picture>)\\s*<!-- /generated:${marker}:${slug} -->`).exec(html);
-    if (!block) throw new Error(`public/projects/index.html has no finished picture of ${slug} (run generate-assets.sh)`);
-    // Else a card would keep the old words after its file's changed.
-    if (/<img\b[^>]*?\salt="([^"]*)"/.exec(block[1])?.[1] !== escapeHtml(alt)) {
-      throw new Error(`public/projects/index.html has another alt for the picture of ${slug} than its file (run generate-assets.sh)`);
-    }
-    found.set(slug, fitPicture(block[1], kind).replace(/(?<=["\s])\/assets\/([\w.-]+)/g, (_, name) => {
+    if (!finished[slug]) throw new Error(`fronts/pictures.json has no finished picture of ${slug} (run generate-assets.sh)`);
+    const picture = finished[slug].replace(' alt=""', () => ` alt="${escapeHtml(alt)}"`);
+    found.set(slug, fitPicture(picture, kind).replace(/(?<=["\s])\/assets\/([\w.-]+)/g, (_, name) => {
       files.add(name);
       return `/assets/${name}`;
     }));

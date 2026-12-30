@@ -42,7 +42,7 @@ export const PIXELS = [
 ];
 
 // One <path> per colour, each run of it a 1-pixel-tall rectangle in the path's d: ten paths at
-// most, under a third of the bytes one <rect> per run took (the /projects page carries it).
+// most, under a third of the bytes one <rect> per run took (pages carry it).
 const RUNS = {};
 PIXELS.forEach((row, y) => {
   for (const run of row.matchAll(/([^.])\1*/g)) {

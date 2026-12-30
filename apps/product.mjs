@@ -441,7 +441,7 @@ const SHOWS = /<figure|<div class="row|<div class="panel|<div class="downloads|<
 
 
 /**
- * app: the docs/apps entry (loadApp: title, description, kicker, license, repo, slug, promo);
+ * app: the docs/apps entry (loadApp: title, description, license, repo, slug, promo);
  * prepared: prepareReadme's result; release: { tag, url, published, assets: [{ name, size, url }] };
  * images: README path → { url, width, height } on this host; motion: the site's motion tokens
  * (store.mjs motionTokens); recording: the app's loop, { url, poster, width, height, under, alt }

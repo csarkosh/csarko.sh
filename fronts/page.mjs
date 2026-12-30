@@ -74,8 +74,8 @@ function withOwnColours(theme) {
 const SIZES = { game: '(max-width: 640px) 128px, 212px', film: '(max-width: 640px) 170px, 310px' };
 
 /**
- * The finished <picture> of /projects as a card here frames it. /projects gives a phone its wide picture, and
- * a card here is tall at every width. A game without a tall picture keeps its own, cropped by the frame.
+ * A finished <picture> (fronts/pictures.json) as a card frames it. It gives a phone the wide picture, and a card
+ * is tall at every width. A game without a tall picture keeps its own, cropped by the frame.
  */
 export function fitPicture(picture, kind) {
   if (kind === 'game' && !picture.startsWith('<picture class="portrait">')) return picture;
@@ -240,7 +240,7 @@ const PRINT = `
  */
 function card(project, copy, picture, first, lang) {
   const film = project.kind === 'film';
-  // The frame that /projects gives a picture, with the finished one in the place of its plain <img>.
+  // The picture's frame, with the finished one in the place of its plain <img>.
   const media = picture ? (film ? filmPoster : preview)(project, '        ')
     .replace(/(-->\n)[\s\S]*(\n\s*<!-- \/generated:)/, (_, open, close) => `${open}${first ? picture.replace(' loading="lazy"', '') : picture}${close}`) : '';
   const title = project.account === undefined ? null : titleOf(project.account, copy.name);

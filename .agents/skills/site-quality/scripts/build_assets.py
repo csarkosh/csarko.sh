@@ -8,11 +8,10 @@ Sources (in .agents/skills/site-quality/assets/):
   apps/<slug>.png         one preview per game or app (docs/games/, docs/apps/) that names an alt, landscape;
   apps/<slug>-dark.png    optionally its dark-theme version;
   apps/<slug>-portrait.png, <slug>-portrait-dark.png
-                          optionally a tall version, shown beside the card's text on a desktop
-                          (the landscape one shows under the title on a phone)
+                          optionally a game's tall version, its cover on the store
   research/<slug>/<name>.{png,svg}   a doc's figures (docs/published/*-<slug>.md names them)
   reading.js              a doc page's own script: the rail's current section, and section reads
-  filters.js              /projects' and /research's script: a link's ?filter= checks the chips
+  filters.js              /research's script: a link's ?filter= checks the chips
   fonts/*.woff2           self-hosted fonts (latin subset): Alegreya Sans in three weights, JetBrains Mono
   vendor/visits.min.js, vendor/vitals.min.js   the lib-visits analytics scripts (see site.json)
 and look/ at the repository's root: the city scene's script, put together by `node look/build.mjs city`
@@ -24,27 +23,29 @@ Outputs (in public/):
   assets/visits.<hash>.js, assets/vitals.<hash>.js   (the vendored files without their provenance line)
   portrait.jpg                                 stable 720px URL for JSON-LD / sharing
   projects/<slug>.jpg                          stable 720px poster, cited by the film's VideoObject
-  assets/app-<slug>[-dark]-<w>.<hash>.{avif,webp,jpg}   w = 360, 540, 720, 1080
-  projects/<slug>.jpg                          stable 720px preview, the <img> before this runs
+  assets/app-<slug>[-dark]-<w>.<hash>.{avif,webp,jpg}   w = 360, 540, 720, 1080, a game's alone
+  projects/<slug>.jpg                          stable 720px preview of a game or an app: the store's
+                                               <img> before its picture, share cards and READMEs
   assets/fig-<slug>-<name>-<w>.<hash>.{avif,webp,jpg}   w = 480, 720, 960, 1440 (no wider than the source)
   assets/fig-<slug>-<name>.<hash>.svg          an SVG figure, as it is
   research/figures/<slug>-<name>.{jpg,svg}     stable copy: the <img> before this runs, and the
                                                doc's share card when its first figure is a PNG
                                                (a JPEG cut to 1200x630 from the figure's middle)
   assets/reading.<hash>.js                     on doc pages only
-  assets/filters.<hash>.js                     on /projects and /research only
-  assets/scene-city.<hash>.js                  on / and /projects
+  assets/filters.<hash>.js                     on /research only
+  assets/scene-city.<hash>.js                  on /
+and, outside public/:
+  fronts/pictures.json                         the finished <picture> of each game's cover and film's
+                                               poster, which the store's cards take (fronts/build.mjs)
 
 Every file in public/assets/ is named by the first 8 hex chars of its SHA-256, so
 firebase.json can cache that directory for a year (immutable) without ever
 serving a stale file. The HTML references are rewritten between generated
-markers in every public/*.html and every page under public/research and /projects that has them:
+markers in every public/*.html and every page under public/research that has them:
 
   <!-- generated:head -->  …  <!-- /generated:head -->          font preload
   /* generated:fonts */    …  /* /generated:fonts */            @font-face rules
   <!-- generated:portrait --> … <!-- /generated:portrait -->    <picture> markup
-  <!-- generated:film-poster:<slug> --> … <!-- /… -->           a film's poster <picture>
-  <!-- generated:app-preview:<slug> --> … <!-- /… -->           a game's or an app's preview <picture>
   <!-- generated:figure:<slug>/<name> --> … <!-- /… -->         a doc figure's <picture> (or <img>, an SVG)
   <!-- generated:analytics --> … <!-- /generated:analytics -->  analytics <script>s (visits.js, vitals.js)
   <!-- generated:scene --> … <!-- /generated:scene -->          the scene's module script
@@ -73,9 +74,9 @@ WIDTHS = (240, 360, 480, 720)
 # Rendered size: a circle, 112px across, and 92px at <=640px viewports.
 SIZES = "(max-width: 640px) 92px, 112px"
 FALLBACK_WIDTH = 480
-# A film poster is 240px wide in its card, and the card's full width (a 16 / 9 crop) once it stacks
-# on a phone, so these are the 240px and its 2x, and 720 for a 390px phone at 2x. PROJECTS_DIR mirrors docs_lib.mjs, which builds the page: a film's
-# poster and a preview each have a stable copy there, by slug (the slugs are unique across kinds).
+# A film poster is 240px wide in its card, and the card's full width (a 16 / 9 crop) on a phone, so
+# these are the 240px and its 2x, and 720 for a 390px phone at 2x. PROJECTS_DIR mirrors docs_lib.mjs:
+# a film's poster and a preview each have a stable copy there, by slug (unique across kinds).
 PROJECTS_DIR = "projects"
 # Where those stable copies lived until /film and /apps became /projects (2026-10-26): emptied and
 # removed, since firebase.json now 301s both paths.
@@ -83,12 +84,12 @@ LEGACY_DIRS = ("film", "apps")
 FILM_WIDTHS = (240, 480, 720)
 FILM_SIZES = "(max-width: 640px) calc(100vw - 94px), 240px"
 FILM_FALLBACK_WIDTH = 240
-# An app's preview is 360px wide beside its card's text, and the card's full width once it stacks
-# on a phone (at most 640px less the page's and the card's padding).
+# A game's cover: 360px wide or the card's full width; the store gives it its own sizes (fitPicture
+# in fronts/page.mjs).
 APP_WIDTHS = (360, 540, 720, 1080)
 APP_SIZES = "(max-width: 640px) calc(100vw - 94px), 360px"
 # With a portrait version: the landscape one on a phone (under the title, full width), the
-# portrait one beside the text in a 240px frame otherwise (PROJECTS_CSS in docs_lib.mjs).
+# portrait one in a 240px frame otherwise.
 PHONE = "(max-width: 640px)"
 APP_SIZES_PHONE = "calc(100vw - 94px)"
 APP_SIZES_PORTRAIT = "240px"
@@ -178,28 +179,8 @@ def encode(img, fmt: str) -> bytes:
     return buf.getvalue()
 
 
-# A film poster's block, with the indentation of its opening marker, so the <picture> that replaces
-# its contents lines up with the markup around it.
-FILM_BLOCK = re.compile(
-    r"([ ]*)(<!-- generated:film-poster:([a-z0-9-]+) -->)(.*?)([ ]*)(<!-- /generated:film-poster:\3 -->)", re.S)
-
-
-APP_BLOCK = re.compile(
-    r"([ ]*)(<!-- generated:app-preview:([a-z0-9-]+) -->)(.*?)([ ]*)(<!-- /generated:app-preview:\3 -->)", re.S)
-
 FIGURE_BLOCK = re.compile(
     r"(<!-- generated:figure:([a-z0-9-]+)/([a-z0-9-]+) -->)(.*?)(<!-- /generated:figure:\2/\3 -->)", re.S)
-
-
-def film_block(m, prefix, film_srcsets, film_picture):
-    indent, slug, inner = m.group(1), m.group(3), m.group(4)
-    # No source image for this slug: leave the page alone rather than drop the poster it already has.
-    if slug not in film_srcsets:
-        return m.group(0)
-    alt = re.search(r'alt="([^"]*)"', inner)
-    return (indent + m.group(2) + "\n"
-            + film_picture(slug, prefix, alt.group(1) if alt else "", indent)
-            + "\n" + indent + m.group(6))
 
 
 def main() -> int:
@@ -231,7 +212,7 @@ def main() -> int:
     big = source.resize((STABLE_WIDTH, round(STABLE_WIDTH * ratio)), Image.Resampling.LANCZOS)
     (PUBLIC / "portrait.jpg").write_bytes(encode(big, "jpg"))
 
-    # ---- film posters, one per docs/films/<slug>.md (the page builder writes the markers)
+    # ---- film posters, one per docs/films/<slug>.md
     film_srcsets: dict = {}
     film_fallback: dict = {}
     film_dir = SRC / "films"
@@ -262,9 +243,9 @@ def main() -> int:
             "        </picture>"
         )
 
-    def film_picture(slug, prefix, alt, indent):
-        """A film poster's <picture>. The alt text comes from the markup being replaced, which
-        build_docs.mjs wrote from the film's front matter: one source of truth, carried across."""
+    def film_picture(slug, prefix, indent):
+        """A film poster's <picture>, its alt left empty: the store writes the one of the film's
+        front matter into it."""
         ss = {fmt: ", ".join(prefix + s for s in items) for fmt, items in film_srcsets[slug].items()}
         name, w, h = film_fallback[slug]
         return (
@@ -272,7 +253,7 @@ def main() -> int:
             f'{indent}  <source type="image/avif" srcset="{ss["avif"]}" sizes="{FILM_SIZES}" />\n'
             f'{indent}  <source type="image/webp" srcset="{ss["webp"]}" sizes="{FILM_SIZES}" />\n'
             f'{indent}  <img src="{prefix}assets/{name}" srcset="{ss["jpg"]}" sizes="{FILM_SIZES}" '
-            f'width="{w}" height="{h}" alt="{alt}" loading="lazy" decoding="async" />\n'
+            f'width="{w}" height="{h}" alt="" loading="lazy" decoding="async" />\n'
             f'{indent}</picture>'
         )
 
@@ -280,16 +261,22 @@ def main() -> int:
     #      and <slug>-portrait[-dark].png for the tall version beside the text
     app_srcsets: dict = {}
     app_fallback: dict = {}
+    previews: set = set()
     app_dir = SRC / "apps"
     for src_path in sorted(app_dir.glob("*.png")) if app_dir.is_dir() else []:
         name = src_path.stem
         if name.endswith("-dark") or name.endswith("-portrait"):
             continue
         slug = name
-        app_srcsets[slug] = {}
+        previews.add(slug)
+        # A game has a card on the store, with a picture in every size; an app has none, only the
+        # stable copy its share cards and READMEs use.
+        card = (ROOT / "docs/games" / f"{slug}.md").is_file()
+        if card:
+            app_srcsets[slug] = {}
         variants = (("light", src_path), ("dark", app_dir / f"{slug}-dark.png"), ("portrait-light", app_dir / f"{slug}-portrait.png"), ("portrait-dark", app_dir / f"{slug}-portrait-dark.png"))
         for variant, path in variants:
-            if not path.exists():
+            if not path.exists() or not (card or variant == "light"):
                 continue
             image = Image.open(path)
             # A transparent source (a window with its shadow) is laid on the card's own background,
@@ -300,6 +287,12 @@ def main() -> int:
                 image = Image.alpha_composite(ground, image)
             image = image.convert("RGB")
             ratio = image.height / image.width
+            if variant == "light":
+                stable = image.resize((STABLE_WIDTH, round(STABLE_WIDTH * ratio)), Image.Resampling.LANCZOS)
+                (PUBLIC / PROJECTS_DIR).mkdir(parents=True, exist_ok=True)
+                (PUBLIC / PROJECTS_DIR / f"{slug}.jpg").write_bytes(encode(stable, "jpg"))
+            if not card:
+                continue
             # A dark version is offered as AVIF and WebP only (app_picture), so it gets no JPEG.
             fmts = ("avif", "webp") if variant.endswith("dark") else ("avif", "webp", "jpg")
             app_srcsets[slug][variant] = {fmt: [] for fmt in fmts}
@@ -311,13 +304,9 @@ def main() -> int:
                     app_srcsets[slug][variant][fmt].append(f"assets/{hashed} {w}w")
                     if variant == "light" and fmt == "jpg" and w == APP_FALLBACK_WIDTH:
                         app_fallback[slug] = (hashed, w, round(w * ratio))
-            if variant == "light":
-                stable = image.resize((STABLE_WIDTH, round(STABLE_WIDTH * ratio)), Image.Resampling.LANCZOS)
-                (PUBLIC / PROJECTS_DIR).mkdir(parents=True, exist_ok=True)
-                (PUBLIC / PROJECTS_DIR / f"{slug}.jpg").write_bytes(encode(stable, "jpg"))
     # A project that is gone leaves its stable picture behind, which nothing would ever overwrite.
     for stale in sorted((PUBLIC / PROJECTS_DIR).glob("*.jpg")) if (PUBLIC / PROJECTS_DIR).is_dir() else []:
-        if stale.stem not in film_srcsets and stale.stem not in app_srcsets:
+        if stale.stem not in film_srcsets and stale.stem not in previews:
             stale.unlink()
             print(f"removed public/{PROJECTS_DIR}/{stale.name}")
     for legacy in LEGACY_DIRS:
@@ -327,8 +316,8 @@ def main() -> int:
         if (PUBLIC / legacy).is_dir() and not any((PUBLIC / legacy).iterdir()):
             (PUBLIC / legacy).rmdir()
 
-    def app_picture(slug, prefix, alt, indent):
-        """An app's preview <picture>. With a portrait version it carries class="portrait" (the
+    def app_picture(slug, prefix, indent):
+        """A game's cover <picture>, its alt left empty as a poster's. With a portrait version it carries class="portrait" (the
         card's narrower frame on a desktop) and lists the landscape sources for a phone first,
         then the portrait ones; the dark theme's sources come before the light's each time, and
         the <img> is the one a browser without <picture> support or a phone-less query falls
@@ -366,16 +355,15 @@ def main() -> int:
         return (
             f'{indent}<picture{" class=" + chr(34) + "portrait" + chr(34) if portrait else ""}>\n' + "\n".join(lines) + "\n"
             f'{indent}  <img src="{prefix}{fallback}" srcset="{ss(img_variant, "jpg")}" sizes="{sizes}" '
-            f'width="{fw}" height="{fh}" alt="{alt}" loading="lazy" decoding="async" />\n'
+            f'width="{fw}" height="{fh}" alt="" loading="lazy" decoding="async" />\n'
             f'{indent}</picture>'
         )
 
-    def app_block(m, prefix):
-        indent, slug, inner = m.group(1), m.group(3), m.group(4)
-        if slug not in app_fallback:
-            return m.group(0)
-        alt = re.search(r'alt="([^"]*)"', inner)
-        return indent + m.group(2) + "\n" + app_picture(slug, prefix, alt.group(1) if alt else "", indent) + "\n" + indent + m.group(6)
+    # ---- the finished pictures of the store's cards (fronts/build.mjs reads them), with the
+    #      root-relative addresses the store's copy of the files stands at
+    pictures = {slug: film_picture(slug, "/", "    ").lstrip() for slug in film_srcsets}
+    pictures.update({slug: app_picture(slug, "/", "    ").lstrip() for slug in app_fallback})
+    (ROOT / "fronts/pictures.json").write_text(json.dumps(dict(sorted(pictures.items())), indent=1) + "\n", encoding="utf-8")
 
     # ---- doc figures, one directory a doc: assets/research/<slug>/<name>.png or .svg
     figure_sets: dict = {}
@@ -439,7 +427,7 @@ def main() -> int:
 
     # ---- a doc page's own script, reading.js: whole-line comments stripped, like the vendored ones
     reading = write_hashed("reading", "js", strip_comments((SRC / "reading.js").read_bytes()), keep)
-    # ---- the two list pages' script, filters.js: a link's ?filter= checks the chips
+    # ---- the research index's script, filters.js: a link's ?filter= checks the chips
     filters = write_hashed("filters", "js", strip_comments((SRC / "filters.js").read_bytes()), keep)
 
     # ---- fonts
@@ -480,7 +468,7 @@ def main() -> int:
 
     def analytics_block(prefix, slug, lists=False):
         # A doc page also loads reading.js, after the visits script whose `visits.send` it calls;
-        # /projects and /research load filters.js, which reads the link's ?filter= for the chips.
+        # /research loads filters.js, which reads the link's ?filter= for the chips.
         own = f'\n  <script defer src="{prefix}assets/{reading}"></script>' if slug else ""
         if lists:
             own += f'\n  <script defer src="{prefix}assets/{filters}"></script>'
@@ -519,14 +507,13 @@ def main() -> int:
     # ---- rewrite generated blocks in every page that has them
     # index.html uses relative paths (so the file:// preview works). 404.html is
     # served for missing URLs at any depth, and the built pages live a directory
-    # down under /research and /projects, so their paths must be root-relative.
-    built = [q for d in ("research", PROJECTS_DIR) if (PUBLIC / d).is_dir()
-             for q in sorted((PUBLIC / d).glob("*.html"))]
+    # down under /research, so their paths must be root-relative.
+    built = sorted((PUBLIC / DOCS_DIR).glob("*.html"))
     for page in sorted(PUBLIC.glob("*.html")) + built:
         prefix = "" if page == PUBLIC / "index.html" else "/"
         # A doc page is public/research/<slug>.html; the research index and the other lists are not docs.
         slug = page.stem if page.parent == PUBLIC / "research" and page.name != "index.html" else None
-        lists = page in (PUBLIC / "research" / "index.html", PUBLIC / PROJECTS_DIR / "index.html")
+        lists = page == PUBLIC / "research" / "index.html"
         blocks = {
             (r"<!-- generated:head -->", r"<!-- /generated:head -->"): "\n" + preloads(prefix) + "\n  ",
             (r"/\* generated:fonts \*/", r"/\* /generated:fonts \*/"): "\n" + font_faces(prefix) + "\n    ",
@@ -538,8 +525,6 @@ def main() -> int:
         before = html
         for (start, end), body in blocks.items():
             html = re.sub(f"({start})(.*?)({end})", lambda m: m.group(1) + body + m.group(3), html, flags=re.S)
-        html = FILM_BLOCK.sub(lambda m: film_block(m, prefix, film_srcsets, film_picture), html)
-        html = APP_BLOCK.sub(lambda m: app_block(m, prefix), html)
         html = FIGURE_BLOCK.sub(lambda m: figure_block(m, prefix), html)
         if html != before:
             page.write_text(html, encoding="utf-8")

@@ -74,7 +74,7 @@ BUDGET_SCRIPTS = 10_000  # all JavaScript the page loads, first- and third-party
 # A place's scene (look/build.mjs), compressed as it is sent: a budget of its own beside the page's, one a landscape.
 BUDGET_SCENE = 9_000
 # The pages with a scene, and whose.
-SCENE_PAGES = {"index.html": "city", "projects/index.html": "city"}
+SCENE_PAGES = {"index.html": "city"}
 # The account pages' first page is a whole application (the account, its settings, later purchases and refunds),
 # and the lists that the account service and its pages share are 7,200 bytes of it.
 BUDGET_SCRIPTS_ACCOUNTS = 32_000
@@ -89,25 +89,27 @@ BUDGET_HTML_ACCOUNT_HOME = 58_000
 BUDGET_SCRIPTS_ACCOUNTS_ASKED = 4_500
 
 BUDGET_HTML_DOCS_INDEX = 80_000  # the research index lists every doc with its card, about 1.7 KB each; 29 docs crossed BUDGET_HTML on 2026-10-14
-BUDGET_HTML_PROJECTS = 60_000  # /projects carries the shared theme blocks, now with the Material 3 motion tokens (+1.2 KB took it from 49.2 KB past BUDGET_HTML) (2026-10-29); raised 2026-10-30 for the Buy me tokens lines, which were removed 2026-10-31 (size about 50.6 KB)
 BUDGET_HTML_DOC = 260_000  # a doc page is mostly prose, so long research docs get more room than BUDGET_HTML; the longest, with 146 sources, was 197 KB (55 KB gzipped) and is 210 KB since every doc page carries its contents list, Keep reading block and their rules (2026-10-23); the horror sound doc, 21,000 words and 191 sources, is 251 KB (70 KB gzipped) (2026-10-24)
 
 BUILD_DOCS = SKILL / "scripts/build_docs.mjs"
 # Where docs are built and served (DOCS_DIR in docs_lib.mjs), and where they used to be: firebase.json
 # 301s /docs and /docs/<slug> to their /research URLs, and --live checks that it still does.
 DOCS_DIR = "research"
-# /projects, built from docs/games/, docs/apps/ and docs/films/ with each card's stable picture in
-# public/projects/ (docs_lib.mjs, build_assets.py). It replaced /games, /apps and /film on
-# 2026-10-26. firebase.json 301s /apps here, and /games and /film to their sections of the store;
-# --live checks that it still does.
+# Where the list pages of games, apps and films stood (/games, /apps and /film until 2026-10-26, then /projects
+# until 2026-12-30): a page left there is stale. public/projects/ keeps each project's stable picture, which share
+# cards and READMEs use (build_assets.py).
 PROJECTS_DIR = "projects"
-LEGACY_PROJECT_DIRS = ("games", "apps", "film")
-# Where each leads, and the host whose front page it was, which leads there too. A Day Hike release from before
-# 2026-12-27 would put its 301 from games.'s root to /games back over that: it would end at the store all the
-# same, a step longer, and fronts/deploy.sh games puts the root right.
+# The finished pictures of the store's cards (build_assets.py).
+STORE_PICTURES = ROOT / "fronts/pictures.json"
+OLD_LIST_DIRS = (PROJECTS_DIR, "games", "apps", "film")
+# The store is the one list of games and films: the old list pages of this site lead there for good, and so do the
+# hosts whose front page it took, each published by a deploy of its own. A Day Hike release from before 2026-12-27
+# would put its 301 from games.'s root to /games back over that: it would end at the store all the same, a step
+# longer, and fronts/deploy.sh games puts the root right.
 STORE = "https://store.csarko.sh/"
-OLD_FRONTS = (("games", f"{STORE}#games", "https://games.csarko.sh/"),
-              ("film", f"{STORE}#films", "https://films.csarko.sh/"))
+OLD_PAGES = (("projects", STORE), ("apps", STORE), ("games", f"{STORE}#games"), ("film", f"{STORE}#films"))
+OLD_HOSTS = (("https://games.csarko.sh/", f"{STORE}#games"), ("https://films.csarko.sh/", f"{STORE}#films"),
+             ("https://apps.csarko.sh/", STORE))
 LEGACY_DOCS_DIR = "docs"
 
 REQUIRED_HEADERS = {
@@ -282,8 +284,7 @@ def parse_csp(value):
 # research/x.html is https://csarko.sh/research/x and research/index.html is /research.
 
 def page_kind(rel):
-    return {"index.html": "home", "404.html": "404", f"{DOCS_DIR}/index.html": "docs-index",
-            f"{PROJECTS_DIR}/index.html": "projects-index"}.get(rel, "doc")
+    return {"index.html": "home", "404.html": "404", f"{DOCS_DIR}/index.html": "docs-index"}.get(rel, "doc")
 
 
 def canonical_for(rel):
@@ -317,7 +318,7 @@ def resolve_internal(href, public=PUBLIC, where="public/"):
 
 
 _FILLED_BLOCKS = re.compile(
-    r"(<!-- generated:(head|analytics|scene|film-poster:[a-z0-9-]+|app-preview:[a-z0-9-]+|figure:[a-z0-9-]+/[a-z0-9-]+) -->).*?(<!-- /generated:\2 -->)"
+    r"(<!-- generated:(head|analytics|scene|figure:[a-z0-9-]+/[a-z0-9-]+) -->).*?(<!-- /generated:\2 -->)"
     r"|(/\* generated:fonts \*/).*?(/\* /generated:fonts \*/)", re.S)
 
 
@@ -343,7 +344,6 @@ def newest_doc(public=PUBLIC):
 
 def indexable_pages(public=PUBLIC):
     return (["index.html"]
-            + sorted(f"{PROJECTS_DIR}/{p.name}" for p in (public / PROJECTS_DIR).glob("*.html"))
             + sorted(f"{DOCS_DIR}/{p.name}" for p in (public / DOCS_DIR).glob("*.html")))
 
 
@@ -441,11 +441,10 @@ def jsonld_checks(page, kind, canonical):
     items = (node("BreadcrumbList") or {}).get("itemListElement", [])
     check(items and items[0].get("item") == CANONICAL and items[-1].get("item") == canonical,
           f"JSON-LD BreadcrumbList runs from {CANONICAL} to {canonical}")
-    if kind in ("docs-index", "projects-index"):
-        what = {"docs-index": "doc"}.get(kind, "project")
+    if kind == "docs-index":
         collection = node("CollectionPage") or {}
         listed = collection.get("mainEntity", {}).get("itemListElement", [])
-        check(collection.get("url") == canonical and listed, f"JSON-LD CollectionPage lists {len(listed)} {what}(s)")
+        check(collection.get("url") == canonical and listed, f"JSON-LD CollectionPage lists {len(listed)} doc(s)")
         return graph
     article = node("TechArticle")
     missing = [f for f in ("headline", "description", "datePublished", "dateModified", "url", "author") if not (article or {}).get(f)]
@@ -609,10 +608,9 @@ def performance_checks(page, html, name, public=PUBLIC, language=None):
     print(f"performance ({name})")
     address = served_address(name)
     size = len(html.encode())
-    # The bigger budgets are for csarko.sh's research and /projects, not for another folder's pages.
+    # The bigger budgets are for csarko.sh's research, not for another folder's pages.
     kind = page_kind(name) if public == PUBLIC else None
-    budget = {"doc": BUDGET_HTML_DOC, "docs-index": BUDGET_HTML_DOCS_INDEX,
-              "projects-index": BUDGET_HTML_PROJECTS}.get(kind, BUDGET_HTML)
+    budget = {"doc": BUDGET_HTML_DOC, "docs-index": BUDGET_HTML_DOCS_INDEX}.get(kind, BUDGET_HTML)
     if of_accounts(public) and name == "index.html":
         budget = BUDGET_HTML_ACCOUNT_HOME
     if language not in (None, "en"):
@@ -718,8 +716,10 @@ def asset_checks(public=PUBLIC):
     folders = sorted(d for d in public.rglob("assets") if d.is_dir())
     if not folders:
         return
+    # The covers and posters among the site's assets are the store's, and only fronts/pictures.json names them.
+    pages = [*public.rglob("*.html"), *([STORE_PICTURES] if public == PUBLIC else [])]
     referenced = set()
-    for other in public.rglob("*.html"):
+    for other in pages:
         text = other.read_text(encoding="utf-8")
         referenced |= set(re.findall(r"assets/(?:[A-Za-z0-9._-]+/)*([A-Za-z0-9._-]+)", text))
     for folder in folders:
@@ -907,7 +907,7 @@ def docs_build_checks():
                            for p in Path(out).rglob("*") if p.is_file()})
     check(builds[0] == builds[1], "docs build is deterministic (two builds are byte-identical)")
     committed = {rel: (PUBLIC / rel).read_text(encoding="utf-8") for rel in ("sitemap.xml", f"{DOCS_DIR}/feed.xml", "logo.svg") if (PUBLIC / rel).exists()}
-    for d in (DOCS_DIR, PROJECTS_DIR, *LEGACY_PROJECT_DIRS):
+    for d in (DOCS_DIR, *OLD_LIST_DIRS):
         committed |= {f"{d}/{p.name}": p.read_text(encoding="utf-8") for p in (PUBLIC / d).glob("*.html")}
     stale = sorted(rel for rel in set(builds[0]) | set(committed)
                    if blank_generated(builds[0].get(rel, "")) != blank_generated(committed.get(rel, "")))
@@ -982,7 +982,7 @@ def layout_checks(public=PUBLIC, pages=None):
             fail("Google Chrome not found, so no page has a layout result")
         return
     if site:
-        pages = ["index.html"] + [rel for rel in (f"{PROJECTS_DIR}/index.html", f"{DOCS_DIR}/index.html", newest_doc())
+        pages = ["index.html"] + [rel for rel in (f"{DOCS_DIR}/index.html", newest_doc())
                                   if rel and (PUBLIC / rel).exists()]
     frames = [{"key": f"{rel} {w}px", "width": w, "src": (PUBLIC / rel).as_uri() if site else served_address(rel)}
               for rel in pages for w in LAYOUT_WIDTHS]
@@ -1371,22 +1371,13 @@ def motion_checks(public_root: Path, pages: list[tuple[str, str]], redirects=Non
 
 
 def public_motion_pages(public=PUBLIC):
-    """The public site's motion cases: the list pages' filter glide (SKILL.md, filters.js) and a
-    doc's word definitions."""
+    """The public site's motion cases: the research index's filter glide (SKILL.md, filters.js) and
+    a doc's word definitions."""
     pages = [
         # Review Focus 3: a link's ?filter= applies at load without a glide.
         # Watched from its first frame: a 150 ms chip fade would be over by the load event. First,
         # so the page loads cold, as from a link: the chips may be styled before filters.js runs.
-        # The landscape behind the header fades in over its sky, as designed (look/scene.js).
-        ("/projects?filter=film opens filtered, with nothing animating", """{ run: async (_, t) => {
-          const seen = new Set();
-          const f = await t.open('/projects?filter=film', 1280, (d) => d.getAnimations().filter((a) => !a.effect.target.closest('.scene')).forEach((a) => seen.add(`${a.effect.target.className || a.effect.target.tagName} ${a.transitionProperty || 'animation'}`)));
-          const d = f.contentDocument, p = [];
-          if (seen.size) p.push(`animated while loading: ${[...seen].join(', ')}`);
-          if (!d.getElementById('kind-film').checked) p.push('Film is not checked');
-          return p.concat(t.only(d, '.project-list', (li) => li.matches('[data-kind~="film"]')));
-        } }"""),
-        # A link naming several categories opens on the first (radios), also with nothing animating.
+        # A link naming several categories opens on the first (radios).
         ("/research?filter=rendering,ai opens on Rendering alone, with nothing animating", """{ run: async (_, t) => {
           const seen = new Set();
           const f = await t.open('/research?filter=rendering,ai', 1280, (d) => d.getAnimations().forEach((a) => seen.add(`${a.effect.target.className || a.effect.target.tagName} ${a.transitionProperty || 'animation'}`)));
@@ -1397,50 +1388,40 @@ def public_motion_pages(public=PUBLIC):
           return p.concat(t.only(d, '.all-docs', (li) => li.matches('[data-categories~="rendering"]')));
         } }"""),
         # A chip click glides at once and settles on the filtered list alone.
-        ("/projects: a Film click glides, then only the films show", """{ url: '/projects', run: async (f, t) => {
+        ("/research: an AI click glides, then only the AI docs show", """{ url: '/research', run: async (f, t) => {
           const d = f.contentDocument, p = [];
-          d.getElementById('kind-film').click();
+          d.getElementById('cat-ai').click();
           await t.sleep(30);
           // The list's own animations: the chip's colour transition does not count.
-          if (!d.querySelector('.project-list').getAnimations({ subtree: true }).length) p.push('nothing in the list animates 30 ms after the click');
-          if (!d.querySelector('.project-list > [data-ghost]')) p.push('no leaving card fades out where it was');
+          if (!d.querySelector('.all-docs').getAnimations({ subtree: true }).length) p.push('nothing in the list animates 30 ms after the click');
+          if (!d.querySelector('.all-docs > [data-ghost]')) p.push('no leaving card fades out where it was');
           // While the list's height eases, its cards keep their own height (a grid would stretch them).
-          const shown = [...d.querySelectorAll('.project-list > li:not([data-ghost])')].filter(t.visible);
+          const shown = [...d.querySelectorAll('.all-docs > li:not([data-ghost])')].filter(t.visible);
           const mid = shown.map((li) => li.offsetHeight);
           await t.settled(d);
-          shown.forEach((li, i) => { if (Math.abs(li.offsetHeight - mid[i]) > 1) p.push(`${li.id} is ${mid[i]} px tall mid-glide, ${li.offsetHeight} px after`); });
-          return p.concat(t.only(d, '.project-list', (li) => li.matches('[data-kind~="film"]')));
+          shown.forEach((li, i) => { if (Math.abs(li.offsetHeight - mid[i]) > 1) p.push(`card ${i} is ${mid[i]} px tall mid-glide, ${li.offsetHeight} px after`); });
+          return p.concat(t.only(d, '.all-docs', (li) => li.matches('[data-categories~="ai"]')));
         } }"""),
+        # The chips are radios (single select): AI then Rendering within 100 ms ends on Rendering alone.
         # Review Focus 1: a click during a glide cancels it and ends on the last click's state.
         # A card leaving mid-glide fades out where it is on screen, at the opacity it has: its ghost
         # starts on the card's drawn rect (place plus the move or rise in flight), not its layout place.
-        ("/projects: Film then Games within 100 ms ends on the game alone", """{ url: '/projects', run: async (f, t) => {
-          const d = f.contentDocument;
-          d.getElementById('kind-film').click();
-          await t.sleep(50);
-          const p = t.ghostsStay(d, '.project-list', () => d.getElementById('kind-games').click());
-          await t.sleep(20);
-          p.push(...t.ghostsAt(d));
-          await t.settled(d);
-          return p.concat(t.only(d, '.project-list', (li) => li.matches('[data-kind~="games"]')));
-        } }"""),
-        ("/projects: films leaving mid-arrival fade from where and how they were", """{ url: '/projects', run: async (f, t) => {
-          const d = f.contentDocument;
-          d.getElementById('kind-games').click();
-          await t.settled(d);
-          d.getElementById('kind-film').click();
-          await t.sleep(200);
-          const p = t.ghostsStay(d, '.project-list', () => d.getElementById('kind-games').click());
-          await t.sleep(20);
-          p.push(...t.ghostsAt(d));
-          await t.settled(d);
-          return p.concat(t.only(d, '.project-list', (li) => li.matches('[data-kind~="games"]')));
-        } }"""),
-        # The chips are radios (single select): AI then Rendering within 100 ms ends on Rendering alone.
         ("/research: AI then Rendering within 100 ms ends on the rendering docs alone", """{ url: '/research', run: async (f, t) => {
           const d = f.contentDocument;
           d.getElementById('cat-ai').click();
           await t.sleep(50);
+          const p = t.ghostsStay(d, '.all-docs', () => d.getElementById('cat-rendering').click());
+          await t.sleep(20);
+          p.push(...t.ghostsAt(d));
+          await t.settled(d);
+          return p.concat(t.only(d, '.all-docs', (li) => li.matches('[data-categories~="rendering"]')));
+        } }"""),
+        ("/research: docs leaving mid-arrival fade from where and how they were", """{ url: '/research', run: async (f, t) => {
+          const d = f.contentDocument;
+          d.getElementById('cat-rendering').click();
+          await t.settled(d);
+          d.getElementById('cat-ai').click();
+          await t.sleep(200);
           const p = t.ghostsStay(d, '.all-docs', () => d.getElementById('cat-rendering').click());
           await t.sleep(20);
           p.push(...t.ghostsAt(d));
@@ -1470,78 +1451,78 @@ def public_motion_pages(public=PUBLIC):
         } }"""),
         # All is done by hand, at once: the glide starts in the click's own task, so no frame can
         # paint the unfiltered list before it, and the address loses its filter.
-        ("/projects: All after Film glides in the same task and clears the address", """{ url: '/projects?filter=film', run: async (f, t) => {
+        ("/research: All after a link's AI glides in the same task and clears the address", """{ url: '/research?filter=ai', run: async (f, t) => {
           const d = f.contentDocument, w = f.contentWindow, p = [];
           await t.settled(d);
           d.querySelector('.filters .all').click();
-          if (!d.querySelector('.project-list').getAnimations({ subtree: true }).length) p.push("nothing in the list animates in the click's own task, so a frame could paint the unfiltered list first");
-          if (d.getElementById('kind-film').checked) p.push('Film is still checked');
+          if (!d.querySelector('.all-docs').getAnimations({ subtree: true }).length) p.push("nothing in the list animates in the click's own task, so a frame could paint the unfiltered list first");
+          if (d.getElementById('cat-ai').checked) p.push('AI is still checked');
           if (/filter=/.test(w.location.search)) p.push(`the address still names a filter (${w.location.search})`);
           await t.settled(d);
-          return p.concat(t.only(d, '.project-list', () => true));
+          return p.concat(t.only(d, '.all-docs', () => true));
         } }"""),
         # A card that is arriving and then stays moves on from how it is drawn: it keeps the opacity
         # and the scale it has reached, rather than jumping to opacity 1 and full size in one frame.
-        ("/projects: Games, All, then Film mid-arrival: the films keep their opacity and scale", """{ url: '/projects', run: async (f, t) => {
+        ("/research: Film, All, then Rendering mid-arrival: the cards keep their opacity and scale", """{ url: '/research', run: async (f, t) => {
           const d = f.contentDocument, w = f.contentWindow, p = [];
-          d.getElementById('kind-games').click();
+          d.getElementById('cat-film').click();
           await t.settled(d);
           d.querySelector('.filters .all').click();
           await t.sleep(150);
-          const films = [...d.querySelectorAll('.project-list > li[data-kind~="film"]')];
+          const coming = [...d.querySelectorAll('.all-docs > li[data-categories~="rendering"]:not([data-categories~="film"])')];
           const look = (li) => { const cs = w.getComputedStyle(li), m = new DOMMatrix(cs.transform); return [+cs.opacity, Math.hypot(m.a, m.b)]; };
-          const before = films.map(look);
-          if (!before.some(([o]) => o < 0.9)) p.push(`the films are not mid-arrival 150 ms after All (opacity ${before.map(([o]) => o.toFixed(2)).join(', ')})`);
-          d.getElementById('kind-film').click();
-          films.forEach((li, i) => {
+          const before = coming.map(look);
+          if (!before.some(([o]) => o < 0.9)) p.push(`no rendering doc is mid-arrival 150 ms after All (opacity ${before.map(([o]) => o.toFixed(2)).join(', ')})`);
+          d.getElementById('cat-rendering').click();
+          coming.forEach((li, i) => {
             const [o0, s0] = before[i], [o1, s1] = look(li);
-            if (Math.abs(o1 - o0) > 0.05) p.push(`${li.id} jumps from opacity ${o0.toFixed(2)} to ${o1.toFixed(2)}`);
-            if (Math.abs(s1 - s0) > 0.005) p.push(`${li.id} jumps from scale ${s0.toFixed(3)} to ${s1.toFixed(3)}`);
+            if (Math.abs(o1 - o0) > 0.05) p.push(`card ${i} jumps from opacity ${o0.toFixed(2)} to ${o1.toFixed(2)}`);
+            if (Math.abs(s1 - s0) > 0.005) p.push(`card ${i} jumps from scale ${s0.toFixed(3)} to ${s1.toFixed(3)}`);
           });
           await t.settled(d);
-          films.forEach((li) => { const o = +w.getComputedStyle(li).opacity; if (o !== 1) p.push(`${li.id} ends at opacity ${o}`); });
-          return p.concat(t.only(d, '.project-list', (li) => li.matches('[data-kind~="film"]')));
+          coming.forEach((li, i) => { const o = +w.getComputedStyle(li).opacity; if (o !== 1) p.push(`card ${i} ends at opacity ${o}`); });
+          return p.concat(t.only(d, '.all-docs', (li) => li.matches('[data-categories~="rendering"]')));
         } }"""),
         # Review Focus 2: reduced motion filters in the same frame, with no animation at all.
-        ("/projects under reduced motion: a Film click is final at once", """{ url: '/projects', reduced: true, run: async (f, t) => {
+        ("/research under reduced motion: an AI click is final at once", """{ url: '/research', reduced: true, run: async (f, t) => {
           const d = f.contentDocument, p = [];
-          d.getElementById('kind-film').click();
+          d.getElementById('cat-ai').click();
           await t.sleep(20);
           const n = d.getAnimations().filter((a) => a.playState === 'running').length;
           if (n) p.push(`${n} animation(s) running 20 ms after the click`);
-          return p.concat(t.only(d, '.project-list', (li) => li.matches('[data-kind~="film"]')));
+          return p.concat(t.only(d, '.all-docs', (li) => li.matches('[data-categories~="ai"]')));
         } }"""),
-        ("/projects under reduced motion: All after Film is final at once", """{ url: '/projects?filter=film', reduced: true, run: async (f, t) => {
+        ("/research under reduced motion: All after AI is final at once", """{ url: '/research?filter=ai', reduced: true, run: async (f, t) => {
           const d = f.contentDocument, p = [];
           d.querySelector('.filters .all').click();
           const n = d.getAnimations().filter((a) => a.playState === 'running').length;
           if (n) p.push(`${n} animation(s) running in the click's own task`);
-          return p.concat(t.only(d, '.project-list', () => true));
+          return p.concat(t.only(d, '.all-docs', () => true));
         } }"""),
         # Review Focus 4: after a resize, a glide starts from where the cards are now, not from
         # where they were at the old width.
-        ("/projects at 1280 then 390 px: an Apps click moves each card from its 390 px place", """{ url: '/projects', run: async (f, t) => {
-          const d = f.contentDocument, ul = d.querySelector('.project-list'), p = [];
+        ("/research at 1280 then 390 px: an AI click moves each card from its 390 px place", """{ url: '/research', run: async (f, t) => {
+          const d = f.contentDocument, ul = d.querySelector('.all-docs'), p = [];
           await t.sleep(100);
           f.style.width = '390px';
-          // Long enough for the phone pictures the narrower cards ask for to arrive and settle.
+          // Long enough for the narrower cards to settle.
           await t.sleep(500);
           const at = (li) => { const r = li.getBoundingClientRect(), l = ul.getBoundingClientRect(); return [r.left - l.left, r.top - l.top]; };
-          const staying = [...ul.querySelectorAll(':scope > li[data-kind~="apps"]')];
+          const staying = [...ul.querySelectorAll(':scope > li[data-categories~="ai"]')];
           const before = new Map(staying.map((li) => [li, at(li)]));
-          d.getElementById('kind-apps').click();
+          d.getElementById('cat-ai').click();
           await t.sleep(30);
           const first = new Map(staying.map((li) => {
             const a = li.getAnimations().find((a) => a.effect.getKeyframes()[0].transform);
             return [li, a ? new DOMMatrix(a.effect.getKeyframes()[0].transform) : new DOMMatrix()];
           }));
           await t.settled(d);
-          for (const li of staying) {
+          staying.forEach((li, i) => {
             const [x0, y0] = before.get(li), [x1, y1] = at(li), m = first.get(li);
             if (Math.abs(m.e - (x0 - x1)) > 1.5 || Math.abs(m.f - (y0 - y1)) > 1.5)
-              p.push(`${li.id} starts at (${m.e}, ${m.f}), not at its offset (${x0 - x1}, ${y0 - y1})`);
-          }
-          return p.concat(t.only(d, '.project-list', (li) => li.matches('[data-kind~="apps"]')));
+              p.push(`card ${i} starts at (${m.e}, ${m.f}), not at its offset (${x0 - x1}, ${y0 - y1})`);
+          });
+          return p.concat(t.only(d, '.all-docs', (li) => li.matches('[data-categories~="ai"]')));
         } }"""),
     ]
     docs = sorted(((re.search(r'<meta property="article:published_time" content="([^"]+)"', p.read_text(encoding="utf-8")) or [None, ""])[1], p.stem)
@@ -1578,13 +1559,13 @@ def fetch(url):
 
 
 def old_front_checks(base):
-    """Games and films are in the store: their old addresses lead there for good, and it answers for itself.
-    The other two hosts are published by fronts/deploy.sh, after the site on the store's first publishing, so
-    one that does not lead there yet is a warning."""
-    for d, target, host in OLD_FRONTS:
-        for url, report in ((f"{base}/{d}", fail), (host, warn)):
-            s, h, _ = fetch(url)
-            (ok if s == 301 and h.get("location") == target else report)(f"{url} -> {s} {h.get('location', '')}")
+    """The store is the one list of games and films: the old list addresses lead there for good, and it answers
+    for itself. The other hosts are published by their own deploys (fronts/deploy.sh, apps/deploy.sh), after the
+    site on the store's first publishing, so one that does not lead there yet is a warning."""
+    pages = [(f"{base}/{d}", target, fail) for d, target in OLD_PAGES]
+    for url, target, report in pages + [(host, target, warn) for host, target in OLD_HOSTS]:
+        s, h, _ = fetch(url)
+        (ok if s == 301 and h.get("location") == target else report)(f"{url} -> {s} {h.get('location', '')}")
     s, h, _ = fetch(STORE)
     check(s == 200 and "location" not in h, f"{STORE} -> {s} {h.get('location', '')}")
 
@@ -1621,31 +1602,30 @@ def live_checks(base):
         s, h, _ = fetch(f"{base}/assets/{asset.name}")
         check(s == 200 and "immutable" in h.get("cache-control", ""), f"/assets/{asset.name} -> {s}, {h.get('cache-control')}")
 
-    built = [rel for rel in indexable_pages() if rel.startswith((f"{DOCS_DIR}/", f"{PROJECTS_DIR}/"))]
+    built = [rel for rel in indexable_pages() if rel.startswith(f"{DOCS_DIR}/")]
     for rel in built:
         path = canonical_for(rel)[len(SITE):]
         s, h, _ = fetch(base + path)
         same_csp = h.get("content-security-policy") == catch_all.get("Content-Security-Policy")
         check(s == 200 and same_csp, f"{path} -> {s}, CSP {'matches' if same_csp else 'differs from'} firebase.json")
-    # cleanUrls redirects the trailing slash; check each directory that has an index page.
-    for d in (DOCS_DIR, PROJECTS_DIR):
-        if any(rel.startswith(f"{d}/") for rel in built):
-            s, h, _ = fetch(f"{base}/{d}/")
-            check(s in (301, 308) and h.get("location", "").endswith(f"/{d}"),
-                  f"/{d}/ -> {s} {h.get('location', '')}")
+    # cleanUrls redirects the trailing slash of the one folder with an index page.
+    if built:
+        s, h, _ = fetch(f"{base}/{DOCS_DIR}/")
+        check(s in (301, 308) and h.get("location", "").endswith(f"/{DOCS_DIR}"),
+              f"/{DOCS_DIR}/ -> {s} {h.get('location', '')}")
     newest = newest_doc()
     if newest:
         clean = canonical_for(newest)[len(SITE):]
         s, h, _ = fetch(base + clean + ".html")
         check(s in (301, 308) and h.get("location", "").endswith(clean), f"{clean}.html -> {s} {h.get('location', '')}")
-    # /games, /apps and /film became /projects; old links and search results still use them.
-    if any(rel.startswith(f"{PROJECTS_DIR}/") for rel in built):
-        # /apps, and any page under it, lands with the Apps chip checked (Cyrus, 2026-10-29), not on a
-        # /projects/<name> that does not exist.
-        for path in ("/apps", "/apps/some-app"):
-            s, h, _ = fetch(base + path)
-            check(s == 301 and h.get("location", "").endswith(f"/{PROJECTS_DIR}?filter=apps"), f"{path} -> {s} {h.get('location', '')}")
     old_front_checks(base)
+    # Any page under /apps leads to the store too, and the stable pictures, which share cards and READMEs use,
+    # keep answering where they were.
+    s, h, _ = fetch(f"{base}/apps/some-app")
+    check(s == 301 and h.get("location") == STORE, f"/apps/some-app -> {s} {h.get('location', '')}")
+    for picture in sorted((PUBLIC / PROJECTS_DIR).glob("*.jpg")):
+        s, h, _ = fetch(f"{base}/{PROJECTS_DIR}/{picture.name}")
+        check(s == 200 and "image/jpeg" in h.get("content-type", ""), f"/{PROJECTS_DIR}/{picture.name} -> {s} {h.get('content-type', '')}")
     # The old site's /contact page (still in Google's results, 2026-11-12) is the home page's Contact section.
     s, h, _ = fetch(f"{base}/contact")
     check(s == 301 and h.get("location", "").endswith("/#contact"), f"/contact -> {s} {h.get('location', '')}")
@@ -1674,13 +1654,10 @@ def live_checks(base):
 
 
 def lighthouse(base):
-    # Audit the home page, /projects and the newest doc, each once per theme (0 = dark, 1 = light).
-    # /projects is here because it is the one page built around images.
+    # Audit the home page and the newest doc, each once per theme (0 = dark, 1 = light).
     base = base.rstrip("/")
     newest = newest_doc()
-    urls = ([base + "/"]
-            + ([f"{base}/{PROJECTS_DIR}"] if (PUBLIC / PROJECTS_DIR / "index.html").exists() else [])
-            + ([base + canonical_for(newest)[len(SITE):]] if newest else []))
+    urls = [base + "/"] + ([base + canonical_for(newest)[len(SITE):]] if newest else [])
     for url in urls:
         for theme, scheme in (("dark", 0), ("light", 1)):
             lighthouse_run(url, theme, scheme)
@@ -1781,16 +1758,16 @@ def analytics_checks(pages):
         else:
             check(not reading, f"{name}: reading.js is for doc pages only")
         filters = [a for a in scripts if a.get("src", "").endswith(f"assets/{want_filters}")]
-        if page_kind(name) in ("docs-index", "projects-index"):
+        if page_kind(name) == "docs-index":
             check(len(filters) == 1 and "defer" in filters[0], f"{name}: one deferred filters tag ({want_filters}; else a stale build)")
             check('<form class="filters"' in html, f"{name}: the filter chips the filters tag reads")
         else:
-            check(not filters, f"{name}: filters.js is for /projects and /research only")
+            check(not filters, f"{name}: filters.js is for /research only")
         # scene_checks holds the scene's tag to its pages.
         scene = scene_tags(page) if name in SCENE_PAGES else []
         others = [a.get("src") or "(inline)" for a in scripts if a not in core and a not in vitals and a not in reading and a not in filters
                   and a not in scene]
-        check(not others, f"{name}: no scripts besides the two visits tags, a doc's reading.js and a list's filters.js {others or ''}")
+        check(not others, f"{name}: no scripts besides the two visits tags, a doc's reading.js and the research index's filters.js {others or ''}")
         if page_kind(name) == "doc":
             check(html.count(" data-read-end") == 1, f"{name}: one data-read-end marker")
     _, catch_all = csp_from_config()
