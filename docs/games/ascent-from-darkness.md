@@ -5,7 +5,7 @@ play: https://games.csarko.sh/ascentfromdarkness/
 repo: https://github.com/csarkosh/game-portashford
 tags: TypeScript, WebGPU, WebRTC, Codex
 released: 2026-12-16
-playtime: 15
+playtime: 10
 order: 1
 alt: A tall figure stands in the fog near glowing red windows above the title The Ascent from Darkness
 blurb: a first-person horror game about loneliness for one or two players
