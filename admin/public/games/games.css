@@ -1,0 +1,100 @@
+/* The Games page (admin/public/games): a sentence and a row a game, the people, the map and the
+   machines. Theme tokens only; the class prefix is gm-. */
+
+/* The first card has no title of its own on screen: its heading holds only the "saved" mark, in the corner. */
+.card > h2.gm-corner { position: absolute; top: 6px; right: 14px; margin: 0; }
+
+.gm-say { font-size: clamp(1.15rem, 2.4vw, 1.4rem); line-height: 1.45; margin: 0 0 18px; max-width: 62ch; text-wrap: pretty; }
+.gm-say b { font-weight: 900; white-space: nowrap; }
+
+/* A row a game. */
+.gm-gr { display: grid; grid-template-columns: 56px minmax(150px, 1.5fr) minmax(170px, 2fr) 84px 96px 92px; gap: 0 16px; align-items: center; width: 100%; padding: 10px 8px; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums lining-nums; transition: background var(--md-duration-short3) var(--md-easing-standard); }
+button.gm-gr:hover { background: var(--surface-2); }
+button.gm-gr[aria-pressed="true"] { background: var(--accent-soft); }
+.gm-gr b { font-weight: 700; }
+.gm-head { border-top: 0; padding-block: 0 6px; font-size: .8125rem; font-weight: 700; color: var(--faint); }
+.gm-pic { display: block; width: 56px; height: 32px; object-fit: cover; border-radius: 6px; }
+.gm-tile { display: grid; place-items: center; width: 56px; height: 32px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); font-weight: 700; color: var(--muted); }
+.gm-mw { display: grid; gap: 4px; min-width: 0; }
+.gm-mw small { color: var(--muted); font-size: .8125rem; line-height: 1.3; }
+.gm-meter { display: flex; height: 12px; }
+.gm-meter i { display: block; width: 0; height: 100%; border-radius: 0 4px 4px 0; transition: width var(--md-duration-medium4) var(--md-easing-standard), margin var(--md-duration-medium4) var(--md-easing-standard); }
+.gm-meter i + i { margin-left: 2px; }
+.gm-meter i.gm-none { margin-left: 0; }
+.gm-played { background: var(--accent); }
+.gm-looked { background: color-mix(in srgb, var(--text) 26%, transparent); }
+.gm-cant { background: var(--warning); }
+
+.gm-key { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 8px 0; font-size: .8125rem; color: var(--muted); }
+.gm-key span { display: inline-flex; align-items: center; gap: 7px; }
+.gm-key i { width: 10px; height: 10px; border-radius: 3px; }
+.gm-tail > p { margin: 14px 8px 0; }
+
+/* How it ran: a mark of its own shape and a word. */
+.gm-ok { display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; font-size: .875rem; }
+.gm-ok::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); }
+.gm-ok.good::before { background: var(--good); }
+.gm-ok.slow::before { background: var(--warning); border-radius: 2px; }
+.gm-ok.bad::before { background: none; border: 2.5px solid var(--warning); border-radius: 2px; }
+
+/* The people, a line each that opens on its visits. */
+.gm-day { margin: 20px 8px 4px; font-size: .8125rem; font-weight: 700; color: var(--faint); }
+.card h3.gm-day { margin: 20px 8px 4px; }
+.card .gm-people > h3.gm-day:first-child { margin-top: 0; }
+.gm-person { border-top: 1px solid var(--border); }
+.gm-row { display: grid; grid-template-columns: 56px minmax(0, 2.3fr) minmax(0, 1.5fr) minmax(0, 1.3fr) 92px; gap: 0 16px; align-items: center; padding: 9px 8px; list-style: none; cursor: pointer; transition: background var(--md-duration-short3) var(--md-easing-standard); }
+.gm-row::-webkit-details-marker { display: none; }
+.gm-row:hover { background: var(--surface-2); }
+.gm-row > span { min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.gm-row > .gm-what, .gm-row > .gm-who, .gm-row > .gm-sys { display: block; }
+.gm-row > .gm-ok { line-height: 1.5; }
+.gm-row b { display: block; font-weight: 700; }
+.gm-row small { display: block; color: var(--muted); font-size: .8125rem; line-height: 1.35; }
+.gm-det { display: grid; gap: 12px; justify-items: start; padding: 4px 8px 16px 80px; }
+.gm-det ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .9375rem; color: var(--muted); }
+.gm-det li { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.gm-more { margin: 14px 8px 0; }
+
+/* Where they are: the map, and the countries beside it. */
+.gm-two { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 28px; align-items: start; margin-top: 14px; }
+.gm-two .world-map { margin-top: 0; }
+.gm-pt { outline: none; cursor: pointer; }
+.gm-pt circle { fill: color-mix(in srgb, var(--accent) 72%, transparent); stroke: var(--surface); stroke-width: 1; }
+.gm-pt:focus-visible circle, .gm-pt:hover circle { fill: var(--accent); stroke: var(--text); stroke-width: 1.5; }
+
+.gm-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+.gm-br { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding-bottom: 10px; font-size: .9375rem; line-height: 1.35; }
+.gm-br span:nth-child(2) { font-variant-numeric: tabular-nums; color: var(--muted); }
+.gm-br i { grid-column: 1 / -1; min-width: 3px; height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); transition: width var(--md-duration-medium4) var(--md-easing-standard); }
+
+/* The row a game needs 800 px for its six columns: below that it stacks, the typical play and
+   the finishes left to the sentence and the lines. */
+@media (max-width: 860px) {
+  .gm-gr { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 6px 12px; }
+  .gm-head, .gm-min, .gm-fin { display: none; }
+  .gm-mw { grid-column: 2 / -1; order: 9; }
+}
+@media (max-width: 760px) {
+  .gm-row { grid-template-columns: 56px minmax(0, 1fr); gap: 2px 12px; align-items: start; }
+  .gm-row > .gm-pic, .gm-row > .gm-tile { grid-row: span 4; }
+  .gm-row > .gm-what, .gm-row > .gm-who, .gm-row > .gm-sys, .gm-row > .gm-ok, .gm-row > .gm-untold { grid-column: 2; }
+  .gm-row > .gm-untold { display: none; }
+  .gm-row > .gm-ok { margin-top: 2px; }
+  .gm-row > .gm-who, .gm-row > .gm-sys { font-size: .875rem; color: var(--muted); }
+  .gm-who small, .gm-sys small { display: inline; font-size: inherit; }
+  .gm-who small::before, .gm-sys small::before { content: " · "; }
+  .gm-det { padding-left: 76px; }
+  .gm-two, .gm-three { grid-template-columns: minmax(0, 1fr); }
+  .gm-three > div + div { margin-top: 12px; }
+}
+@media (max-width: 420px) {
+  .gm-gr { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .gm-row { grid-template-columns: 44px minmax(0, 1fr); }
+  .gm-pic, .gm-tile { width: 44px; height: 25px; }
+  .gm-det { padding-left: 8px; }
+}
+/* The narrowest phones: how it ran goes under a game's bar, so that its name keeps the width. */
+@media (max-width: 360px) {
+  .gm-gr { grid-template-columns: 44px minmax(0, 1fr); }
+  .gm-gr > .gm-ran { grid-column: 2; order: 10; }
+}

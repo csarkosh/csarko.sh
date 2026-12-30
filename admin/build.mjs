@@ -13,14 +13,15 @@
  *   assets/*.woff2                       the hashed font files those rules name, copied from
  *                                        public/assets/ (stale ones removed)
  *   favicon.ico, favicon.svg             the site's icons
- *   index.html, csarko.sh/index.html, film/index.html, ide-arkos/index.html, finance/index.html
+ *   index.html, csarko.sh/index.html, film/index.html, games/index.html, ide-arkos/index.html,
+ *   finance/index.html
  *                      generated:head    the preload of the text face, with the current hash
  *                      generated:nav     one link per app in apps.json, aria-current on its page
  *   apps.json                            with --api <url> or ADMIN_API_URL set, the csarko.sh
  *                                        entry's "api" is replaced (the Cloud Run URL is not
  *                                        known until Terraform creates it; the placeholder is
- *                                        https://ADMIN_API_URL_TBD), and Arkos's and Finance's
- *                                        become that URL under /arkos and /finance
+ *                                        https://ADMIN_API_URL_TBD), and Games', Arkos's and
+ *                                        Finance's become that URL under /games, /arkos and /finance
  *   vendor/firebase-auth.<hash>.js       the Firebase Auth SDK, bundled from admin/vendor/
  *                                        firebase-auth.js with esbuild (the only step with a
  *                                        dependency: `npm install` in admin/ first). Rebuilt
@@ -54,7 +55,7 @@ const PUBLIC = path.join(ADMIN, 'public');
 const isGamePage = (page) => path.dirname(page).startsWith('game-');
 const gameSlugs = JSON.parse(readFileSync(path.join(ADMIN, 'public', 'apps.json'), 'utf8'))
   .map((a) => a.slug).filter((slug) => slug.startsWith('game-'));
-const PAGES = ['index.html', path.join('csarko.sh', 'index.html'), path.join('film', 'index.html'), path.join('ide-arkos', 'index.html'), path.join('finance', 'index.html'), ...gameSlugs.map((slug) => path.join(slug, 'index.html'))]
+const PAGES = ['index.html', path.join('csarko.sh', 'index.html'), path.join('film', 'index.html'), path.join('games', 'index.html'), path.join('ide-arkos', 'index.html'), path.join('finance', 'index.html'), ...gameSlugs.map((slug) => path.join(slug, 'index.html'))]
   .filter((page) => !isGamePage(page) || existsSync(path.join(ADMIN, 'public', page)));
 
 const argv = process.argv.slice(2);
@@ -135,7 +136,9 @@ if (apiUrl) {
   const me = apps.find((a) => a.slug === 'csarko.sh');
   if (!me) throw new Error('apps.json has no csarko.sh entry');
   me.api = apiUrl.replace(/\/$/, '');
-  // Arkos IDE and Finance are served by the same service, under /arkos and /finance.
+  // Games, Arkos IDE and Finance are served by the same service, under /games, /arkos and /finance.
+  const games = apps.find((a) => a.slug === 'games');
+  if (games) games.api = `${me.api}/games`;
   const arkos = apps.find((a) => a.slug === 'ide-arkos');
   if (arkos) arkos.api = `${me.api}/arkos`;
   const finance = apps.find((a) => a.slug === 'finance');

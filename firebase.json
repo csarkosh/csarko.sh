@@ -148,6 +148,38 @@
       ],
       "cleanUrls": true,
       "trailingSlash": true,
+      "redirects": [
+        {
+          "source": "/game-ascentfromdarkness",
+          "destination": "/games/?game=ascentfromdarkness",
+          "type": 301
+        },
+        {
+          "source": "/game-ascentfromdarkness/",
+          "destination": "/games/?game=ascentfromdarkness",
+          "type": 301
+        },
+        {
+          "source": "/game-ascentfromdarkness/**",
+          "destination": "/games/?game=ascentfromdarkness",
+          "type": 301
+        },
+        {
+          "source": "/game-downbelow",
+          "destination": "/games/?game=downbelow",
+          "type": 301
+        },
+        {
+          "source": "/game-downbelow/",
+          "destination": "/games/?game=downbelow",
+          "type": 301
+        },
+        {
+          "source": "/game-downbelow/**",
+          "destination": "/games/?game=downbelow",
+          "type": 301
+        }
+      ],
       "headers": [
         {
           "source": "**",

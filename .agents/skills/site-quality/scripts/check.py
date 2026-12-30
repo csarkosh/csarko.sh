@@ -1797,7 +1797,8 @@ def admin_motion_pages():
     """The admin pages' motion cases (AGENTS.md "Admin pages", the motion rule), on the sample data
     (`?preview`): the folds' accordion, the eased card heights and the heights they remember, the
     account menu, the glide of a chip-filtered list and the paths' cross-fade, the Billing page's
-    folds and range change, the same under reduced motion, and a warm reload that moves nothing."""
+    folds and range change, the Games page's lines, filters, mark and range, the same under
+    reduced motion, and a warm reload that moves nothing."""
     pages = [
         ("/csarko.sh/: a fold opens as an accordion", """{ url: '/csarko.sh/?preview', run: async (f, t) => {
           const d = f.contentDocument, p = [];
@@ -2169,10 +2170,166 @@ def admin_motion_pages():
           for (const c of d.querySelectorAll('.card')) p.push(...t.clean(c, c.id));
           return p;
         } }"""),
+        # The Games page (games/page.js, 2026-12-30): a line a person that opens, a row a game that
+        # filters, "Show all", "That's me" and the range.
+        ("/games/: the cards load and leave nothing moving", """{ url: '/games/?preview', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          if (!await t.settled(d)) p.push('the page did not settle: ' + t.busy(d).join(', '));
+          for (const card of d.querySelectorAll('.card')) {
+            if (card.querySelector('.skeleton')) p.push(`${card.id} still shows its skeleton`);
+            if (card.querySelector('.error')) p.push(`${card.id} shows an error: ${card.querySelector('.error').textContent}`);
+            p.push(...t.clean(card, card.id));
+          }
+          if (d.querySelectorAll('.card').length !== 4) p.push('the page does not have its four cards');
+          if (!d.querySelector('.gm-pt')) p.push('the map has no dots');
+          if (d.documentElement.scrollWidth > d.documentElement.clientWidth) p.push('the page scrolls sideways');
+          return p;
+        } }"""),
+        ("/games/: it holds at 320 px with a line open", """{ url: '/games/?preview', width: 320, run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          d.querySelector('#card-people details.gm-person > summary').click();
+          await t.settled(d);
+          const wide = d.documentElement.clientWidth;
+          if (d.documentElement.scrollWidth > wide) p.push(`the page is ${d.documentElement.scrollWidth} px wide in ${wide} px`);
+          const out = [...d.querySelectorAll('.card *')].filter((n) => t.visible(n) && n.closest('svg') === null && n.getBoundingClientRect().right > n.closest('.card').getBoundingClientRect().right + 1);
+          if (out.length) p.push(`${out.length} element(s) stick out of their card, the first ${out[0].className || out[0].localName}`);
+          return p;
+        } }"""),
+        ("/games/: a person's line opens as an accordion", """{ url: '/games/?preview', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          const line = d.querySelector('#card-people details.gm-person'), summary = line.querySelector('summary');
+          summary.focus();
+          if (d.activeElement !== summary) p.push('the line does not take focus');
+          summary.click();
+          await t.sleep(30);
+          if (!t.heightEases(line).length) p.push('its height does not ease');
+          await t.settled(d);
+          if (!line.open) p.push('it is not open once it settles');
+          if (!line.querySelector('.gm-det li')) p.push('it lists no visit');
+          p.push(...t.clean(line, 'the line'));
+          summary.click();
+          await t.settled(d);
+          if (line.open) p.push('it is not closed by a second click');
+          return p.concat(t.clean(line, 'the line'));
+        } }"""),
+        ("/games/: pressing a game's row filters the people, pressing it again shows all", """{ url: '/games/?preview', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          const card = d.getElementById('card-people'), list = card.querySelector('.gm-people');
+          const lines = () => [...list.querySelectorAll(':scope > details:not([data-ghost])')];
+          const all = lines().map((n) => n.dataset.key).join();
+          const row = d.querySelector('button.gm-gr[data-game="redhunt"]');
+          row.focus();
+          row.click();
+          await t.sleep(30);
+          if (!t.running(list).length) p.push('nothing in the people moves 30 ms after the press');
+          await t.settled(d);
+          if (row.getAttribute('aria-pressed') !== 'true') p.push('the row is not pressed');
+          if (d.activeElement !== row) p.push('the row lost the focus');
+          if (!lines().length || lines().some((n) => !n.dataset.key.startsWith('redhunt:'))) p.push('the people are not all of that game');
+          if (!f.contentWindow.location.search.includes('game=redhunt')) p.push('the address does not name the game');
+          row.click();
+          await t.settled(d);
+          if (lines().map((n) => n.dataset.key).join() !== all) p.push('pressed again, not everybody is back');
+          if (card.querySelector('[data-ghost]')) p.push('a ghost is left');
+          return p.concat(t.clean(list, 'the people'), t.clean(card, 'the People card'));
+        } }"""),
+        ("/games/: Show all eases the list, Show fewer brings it back", """{ url: '/games/?preview', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          const list = d.querySelector('#card-people .gm-people'), more = list.querySelector('.gm-more');
+          const count = () => list.querySelectorAll(':scope > details:not([data-ghost])').length;
+          if (count() !== 12) p.push(`${count()} lines at first`);
+          more.focus();
+          more.click();
+          await t.sleep(30);
+          if (!t.heightEases(list).length) p.push('the list does not ease its height');
+          await t.settled(d);
+          if (count() <= 12) p.push('no more lines');
+          if (more.textContent !== 'Show fewer') p.push(`the button says ${more.textContent}`);
+          if (d.activeElement !== more) p.push('the button lost the focus');
+          more.click();
+          await t.settled(d);
+          if (count() !== 12) p.push(`${count()} lines after Show fewer`);
+          return p.concat(t.clean(list, 'the list'), t.clean(d.getElementById('card-people'), 'the People card'));
+        } }"""),
+        ("/games/: That's me moves the person to You at once", """{ url: '/games/?preview', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          const list = d.querySelector('#card-people .gm-people');
+          const line = list.querySelector('details.gm-person'), key = line.dataset.key;
+          const here = () => list.querySelector(`:scope > details[data-key="${key}"]:not([data-ghost])`);
+          line.querySelector('summary').click();
+          await t.settled(d);
+          [...line.querySelectorAll('button')].find((b) => b.textContent === "That's me").click();
+          await t.sleep(30);
+          if (!t.running(list).length) p.push('the list does not glide');
+          if (here()) p.push('the person is still with the players');
+          await t.settled(d);
+          if (!d.getElementById('said').textContent.includes('under You')) p.push('the move is not said');
+          [...d.querySelectorAll('#who button')].find((b) => b.textContent === 'You').click();
+          await t.settled(d);
+          list.querySelector('.gm-more')?.click();
+          await t.settled(d);
+          if (!here()) p.push('the person is not under You');
+          else if (!here().textContent.includes('You marked it') || !here().textContent.includes('Not me')) p.push('the line does not say why, or cannot be taken back');
+          return p.concat(t.clean(list, 'the list'));
+        } }"""),
+        ("/games/: a range change fades each card to its skeleton and every card is drawn again", """{ url: '/games/?preview', run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          await t.settled(d);
+          const card = d.getElementById('card-summary'), body = card.querySelector('.body');
+          const seven = [...d.querySelectorAll('#range button')].find((b) => b.textContent === '7 days');
+          seven.click();
+          await t.sleep(30);
+          if (!body.getAnimations().some((a) => a.playState === 'running' && a.effect.getKeyframes().some((k) => 'opacity' in k))) p.push('the first card does not fade out for its skeleton');
+          await t.sleep(800);
+          if (!await t.loaded(d) || !await t.settled(d, 4000)) p.push('the cards did not settle');
+          if (seven.getAttribute('aria-pressed') !== 'true') p.push('7 days is not the range');
+          if (!card.textContent.includes('in the last 7 days')) p.push('the sentence is not of 7 days');
+          for (const c of d.querySelectorAll('.card')) {
+            const b = c.querySelector('.body');
+            if (b.querySelector('.skeleton')) p.push(`${c.id} still shows its skeleton`);
+            if (Number(getComputedStyle(b).opacity) !== 1) p.push(`${c.id}'s content is drawn at opacity ${getComputedStyle(b).opacity}`);
+            p.push(...t.clean(c, c.id));
+          }
+          return p;
+        } }"""),
+        ("/games/ under reduced motion: a line, a game's press, Show all and a range change are final at once", """{ url: '/games/?preview', reduced: true, run: async (f, t) => {
+          const d = f.contentDocument, p = [];
+          if (!await t.loaded(d)) return ['the cards did not load'];
+          const running = (what) => { const n = t.running(d.documentElement).length; if (n) p.push(`${n} animation(s) running 20 ms after ${what}`); };
+          const line = d.querySelector('#card-people details.gm-person');
+          line.querySelector('summary').click();
+          await t.sleep(20);
+          running('a line click');
+          if (!line.open) p.push('the line is not open 20 ms after the click');
+          d.querySelector('#card-people .gm-more').click();
+          await t.sleep(20);
+          running('Show all');
+          d.querySelector('button.gm-gr[data-game="redhunt"]').click();
+          await t.sleep(20);
+          running("a game's press");
+          if (d.querySelector('[data-ghost]')) p.push('a ghost is left');
+          [...d.querySelectorAll('#range button')].find((b) => b.textContent === '7 days').click();
+          await t.loaded(d);
+          await t.sleep(20);
+          running('the range change answered');
+          for (const c of d.querySelectorAll('.card')) p.push(...t.clean(c, c.id));
+          return p;
+        } }"""),
     ]
     # A view seen before loads with nothing moving (Cyrus, 2026-10-29: "Never jumps"); the content
     # fades in where it will stay.
-    for url in ("/?preview", "/csarko.sh/?preview", "/film/?preview", "/ide-arkos/?preview", "/finance/?preview"):
+    for url in ("/?preview", "/csarko.sh/?preview", "/film/?preview", "/games/?preview", "/ide-arkos/?preview", "/finance/?preview"):
         pages.append((f"{url}: a warm reload moves no card, and the content fades in", """{ run: async (_, t) => {
           // The first visit remembers each card's height once its settling window (1.5 s) is over.
           let f = await t.open('%s');
