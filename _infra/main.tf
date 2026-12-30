@@ -243,16 +243,36 @@ module "gcp_hosting_donate" {
   depends_on = [module.gcp_hosting]
 }
 
-# The films site, https://films.csarko.sh: a fifth Hosting site in the project, the front page of
-# the films, built by fronts/build.mjs. It is static, with the visits rewrite and no redirect, and
-# loads the account mark's script from accounts.csarko.sh, the one other origin its CSP allows.
-# It deploys on its own (fronts/deploy.sh films).
+# The films site, https://films.csarko.sh: a fifth Hosting site in the project, kept for films' own
+# later pages. Its old front page's addresses redirect to the store (firebase.json), and what else it
+# holds is a 404 page, built by fronts/build.mjs. It deploys on its own (fronts/deploy.sh films).
 module "gcp_hosting_films" {
   source = "./modules/gcp-hosting"
 
   project_id            = var.gcp_project_id
   site_id               = var.films_hosting_site_id
   domain_name           = var.films_domain_name
+  redirect_domain_names = []
+  manage_project        = false
+
+  providers = {
+    google      = google
+    google-beta = google-beta
+  }
+
+  depends_on = [module.gcp_hosting]
+}
+
+# The store, https://store.csarko.sh: a sixth Hosting site in the project, the one front page of games
+# and films, built by fronts/build.mjs. It is static, with the visits rewrite and no redirect, and
+# loads the account mark's script from accounts.csarko.sh, the one other origin its CSP allows.
+# It deploys on its own (fronts/deploy.sh store).
+module "gcp_hosting_store" {
+  source = "./modules/gcp-hosting"
+
+  project_id            = var.gcp_project_id
+  site_id               = var.store_hosting_site_id
+  domain_name           = var.store_domain_name
   redirect_domain_names = []
   manage_project        = false
 
@@ -281,7 +301,7 @@ module "gcp_visits" {
   # the address and the browser, not the host), so a journey from the site to an app's page and
   # on to a tip is one visit in the dashboard (2026-11-01). The game's host has no rewrite of its
   # own (another project), so its page posts to https://csarko.sh/v with its origin.
-  origins = ["https://${var.domain_name}", "https://${var.apps_domain_name}", "https://${var.donate_domain_name}", "https://${var.games_domain_name}", "https://${var.films_domain_name}"]
+  origins = ["https://${var.domain_name}", "https://${var.apps_domain_name}", "https://${var.donate_domain_name}", "https://${var.games_domain_name}", "https://${var.films_domain_name}", "https://${var.store_domain_name}"]
   # The visitor beside the daily visit (lib-visits v0.5.0 `--visitor`), so a browser that comes
   # back another day lands in the same journey (Cyrus, 2026-11-01).
   visitor         = true
@@ -317,6 +337,7 @@ locals {
   apps_hosting_cname_target   = trimprefix(module.gcp_hosting_apps.default_url, "https://")
   donate_hosting_cname_target = trimprefix(module.gcp_hosting_donate.default_url, "https://")
   films_hosting_cname_target  = trimprefix(module.gcp_hosting_films.default_url, "https://")
+  store_hosting_cname_target  = trimprefix(module.gcp_hosting_store.default_url, "https://")
 }
 
 # csarko.sh is a zone apex, so it cannot be a CNAME the way games.csarko.sh is
@@ -343,13 +364,14 @@ module "aws_dns" {
 
   # Non-apex hostnames CNAME straight to their site's own web.app host: the
   # redirect domains (www) to the public site, admin to the admin site, apps to the apps site, donate to the donate site,
-  # films to the films site.
+  # films to the films site, store to the store.
   cname_records = merge(
     { for d in var.redirect_domain_names : d => local.hosting_cname_target },
     { (var.admin_domain_name) = local.admin_hosting_cname_target },
     { (var.apps_domain_name) = local.apps_hosting_cname_target },
     { (var.donate_domain_name) = local.donate_hosting_cname_target },
     { (var.films_domain_name) = local.films_hosting_cname_target },
+    { (var.store_domain_name) = local.store_hosting_cname_target },
   )
 
   providers = {
