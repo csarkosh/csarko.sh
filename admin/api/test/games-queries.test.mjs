@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createGamesQueries, parseGameMark, PEOPLE_CAP } from "../src/games-queries.mjs";
 import { createGames, GAMES_DAYS } from "../src/collectors/games.mjs";
 import { createMemoryStore, withGameMark } from "../src/store.mjs";
 import { createCache } from "../src/cache.mjs";
 import { GAMES } from "../src/games-people.mjs";
+import { savedId } from "../src/saved.mjs";
 
 // Made-up places and ids throughout.
 const NOW = Date.parse("2026-12-30T12:00:00Z");
@@ -49,6 +51,42 @@ test("a mark moves a person and can be taken away", async () => {
   assert.equal(await own(), null);
   assert.equal((await queries.mark({ id: "alpha", mark: null })).mark, null);
   assert.equal(await own(), null);
+});
+
+test("a mark deletes every saved answer of the page, and only of this page", async () => {
+  const { queries, store } = source([visit("alpha", 1)]);
+  const games = [
+    savedId("games", "/admin/kpis", { tz: "UTC" }),
+    ...[1, 7, 30, 90].map((days) => savedId("games", "/admin/query/people", { days: String(days), tz: "UTC" })),
+    savedId("games", "/admin/query/people", { days: "7", tz: "Europe/Paris" }),
+  ];
+  const others = [savedId("csarko.sh", "/admin/kpis", { tz: "UTC" }), savedId("film", "/admin/kpis", { tz: "UTC" })];
+  for (const id of [...games, ...others]) await store.writeSaved(id, { at: "t", body: "{}" });
+  await queries.mark({ id: "alpha", mark: "me" });
+  for (const id of games) assert.equal(await store.getSaved(id), null, decodeURIComponent(id));
+  for (const id of others) assert.notEqual(await store.getSaved(id), null, decodeURIComponent(id));
+});
+
+test("a mark stands when the saved answers cannot be deleted", async () => {
+  const marked = [];
+  const logged = [];
+  const store = { async setGameMark(id, mark) { marked.push([id, mark]); }, async deleteSaved() { throw new Error("quota"); } };
+  const queries = createGamesQueries({ games: { configured: true }, store, now: () => NOW, log: { error: (...args) => logged.push(args[0]) } });
+  assert.equal((await queries.mark({ id: "alpha", mark: "me" })).ok, true);
+  assert.deepEqual(marked, [["alpha", "me"]]);
+  assert.equal(logged.length, 1);
+});
+
+test("a robot's user agent drops a load; a Cubot phone's does not", () => {
+  const sql = readFileSync(new URL("../queries/games-visits.sql", import.meta.url), "utf8");
+  const [, strip, words] = /REGEXP_CONTAINS\(REGEXP_REPLACE\(IFNULL\(JSON_VALUE\(j\.ua\), ''\), r'\(\?i\)([^']+)', ''\), r'\(\?i\)([^']+)'\)\) AS robot/.exec(sql);
+  const robot = (ua) => new RegExp(words, "i").test(ua.replace(new RegExp(strip, "gi"), ""));
+  // Made-up user agents.
+  assert.equal(robot("Mozilla/5.0 (Linux; Android 14; CUBOT P90) Chrome/140.0 Mobile Safari/537.36"), false);
+  assert.equal(robot("Mozilla/5.0 (Linux; Android 14; Cubot X90) Chrome/140.0 Mobile Safari/537.36"), false);
+  assert.equal(robot("Mozilla/5.0 (compatible; ExampleBot/1.0)"), true);
+  assert.equal(robot("Mozilla/5.0 (Linux; Android 14; CUBOT P90) (compatible; ExampleBot/1.0)"), true);
+  assert.equal(robot("Mozilla/5.0 HeadlessChrome/140.0"), true);
 });
 
 test("marks that cannot be read: the answer still comes, and says so", async () => {

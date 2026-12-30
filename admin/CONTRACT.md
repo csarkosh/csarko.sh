@@ -744,34 +744,46 @@ Every game on one page (2026-12-30), served by `csarko-admin` under `/games` wit
 sign-in, CORS and rate limit as every route. It reads the games' own telemetry, a log of
 another project (`GAMES_LOG` = `<project>.<dataset>`, read-only), through one query,
 `admin/api/queries/games-visits.sql`: a row a page load over the last 98 days, one job cached
-five minutes. Both GETs are saved answers.
+five minutes. Both GETs are saved answers, and a mark deletes them all.
 
 - **A page load is out** when any of its rows: has `build` `verify`, or `verify`, `preview` or
   `wd` true; has `tester` true and no row has `owner` true; names a SwiftShader GPU; has a
-  robot's user agent (headlesschrome, bot, crawler, spider, webindex, lighthouse); is a `cmd`
-  row (a stills shoot); or has a referrer on `localhost` or `127.0.0.1`.
+  robot's user agent (headlesschrome, bot, crawler, spider, webindex, lighthouse; the phone
+  maker Cubot's name does not count as `bot`); is a `cmd` row (a stills shoot); or has a
+  referrer on `localhost` or `127.0.0.1`.
 - **Its game** is the first segment of the first path it sent; with no path at all but a `page`
   row, `dayhike` (rows before 2026-12-09 carried none); with neither, it is out.
 - **A person** is one browser in one game: the visitor id, or the page load's own id when it
-  has none. That browser id is the person's `id`, the same in every game it played.
-- **Kind:** `played` (a match started, or some minutes of play), else `stopped` (turned away:
-  the browser or graphics card could not run it), else `looked`.
+  has none, and that is the person's `id`. Each game gives a browser its own visitor id, so an
+  `id` belongs to one game: a computer that played two games is two people, and nothing in the
+  log joins them.
+- **Kind:** `played` (a match started, some minutes of play, a finish, a death or a
+  checkpoint), else `stopped` (turned away: the browser or graphics card could not run it),
+  else `looked`.
 - **Minutes** are the 30-second beats, raised for a started match to its length, by at most one
   minute.
 - **A finish**, by game: Day Hike sends `result` `won`, the Ascent a `win` event, Down Below
-  `outcome` `escaped`, The Red Hunt a `victory` event. Port Ashford has no ending.
+  `outcome` `escaped`. Port Ashford has no ending. The live build of The Red Hunt sends no
+  finish, checkpoint or death, so it has `ending: false`; its earlier prototype sent `victory`
+  and `checkpoint`, and such a row still reads "Finished it" or "Reached checkpoint N".
+- **A headline** says how far: Down Below's `phase` `descent` is sent as every run starts, so
+  "Went down the shaft" takes `p` over 0.1 (or `stealth`), and The Ascent's "Left the dock" `p`
+  over 0.05.
 
 ### Who counts as you
 
 `own` is `null` for a player, else why the page puts the person under You. The first that holds:
 
 1. marked "not" (`Not me`): `null`, whatever else says;
-2. `owner`: the browser has a page load the game marked as the owner's, in any game;
+2. `owner`: the `id` has a page load the game marked as the owner's;
 3. `marked`: marked "me" (`That's me`);
 4. `test`: a data-centre graphics card (Tesla, GRID or vGPU);
 5. `like`: it shares its place (country, region and city, all known) with an `owner` or `marked`
    person, and either its browser told no system or their system and graphics are the same. A
    `like` person never makes another one `like`.
+
+A mark names one `id`, so one browser in one game. The same computer in another game follows
+only through `like`, when its place and system match.
 
 It is decided over all 98 days, whatever range is asked for. Marks are one Firestore document,
 `gamesMarks/browsers` (at most 5,000, the oldest dropped past that), which no browser reads.
@@ -833,9 +845,11 @@ order, then any other the rows name; `page` is a game's own deeper page.
 
 ### `POST <api>/games/admin/manual/mark`
 
-`{ "value": { "id": "<browser id>", "mark": "me" | "not" | null } }`, `null` taking the mark
+`{ "value": { "id": "<person id>", "mark": "me" | "not" | null } }`, `null` taking the mark
 away. `id` is 4 to 64 of `A-Za-z0-9_-`; anything else is 400. Answers
-`{ "ok": true, "id", "mark", "at" }`.
+`{ "ok": true, "id", "mark", "at" }`. It then deletes every saved answer of this page (all
+ranges and zones, and the index card), which hold the old marks; a failed delete is logged
+and the mark stands.
 
 ## Finance: `GET <api>/finance/admin/kpis`, `/finance/admin/query/<name>?range=month|last|90|13m` and `POST /finance/admin/manual/<key>`
 

@@ -19,7 +19,7 @@ const visit = (o = {}) => ({
 test("the games, in order, and a game nobody listed", () => {
   assert.deepEqual(GAMES.map((g) => g.id), ["dayhike", "portashford", "ascentfromdarkness", "downbelow", "redhunt"]);
   assert.deepEqual(GAMES.map((g) => g.short), ["Day Hike", "Port Ashford", "Ascent", "Down Below", "The Red Hunt"]);
-  assert.deepEqual(GAMES.map((g) => g.ending), [true, false, true, true, true]);
+  assert.deepEqual(GAMES.map((g) => g.ending), [true, false, true, true, false], "the live Red Hunt sends no finish");
   assert.deepEqual(GAMES.map((g) => g.page), ["/game-dayhike/", "/game-portashford/", null, null, null]);
   assert.deepEqual(gameOf("salt-marsh"), { id: "salt-marsh", name: "Salt Marsh", short: "Salt Marsh", ending: true, page: null });
   assert.deepEqual(gamesOf([{ game: "salt-marsh" }, { game: "dayhike" }, { game: "salt-marsh" }]).map((g) => g.id), [...GAMES.map((g) => g.id), "salt-marsh"]);
@@ -54,6 +54,15 @@ test("a visit played, was stopped or only looked", () => {
   assert.equal(visitKind(visit({ away: true })), "stopped");
   assert.equal(visitKind(visit({ away: true, started: true })), "played");
   assert.equal(visitKind(visit({ pressed: true })), "looked");
+});
+
+test("a load with a finish, a death or a checkpoint played, with no match start or beats in its log", () => {
+  for (const sign of [{ finished: true }, { deaths: 1 }, { checkpoint: 0 }, { checkpoint: 2 }, { light: 1 }]) {
+    assert.equal(visitKind(visit(sign)), "played", JSON.stringify(sign));
+    assert.equal(visitKind(visit({ ...sign, away: true })), "played");
+  }
+  const [p] = peopleOf([visit({ game: "redhunt", pressed: true, finished: true })], {});
+  assert.deepEqual([p.kind, p.finished, p.headline], ["played", true, "Finished it"], "an old finish still reads as one");
 });
 
 test("one person is one browser in one game: sums, newest values and the newest visits", () => {
@@ -101,11 +110,20 @@ test("headlines", () => {
   assert.equal(of({ far: 0.414 }), "Climbed 41% of the way");
   assert.equal(of({ far: 0.02 }), "Stayed near the start");
   assert.equal(of({ game: "ascentfromdarkness", light: 3 }), "Reached light 3");
-  assert.equal(of({ game: "ascentfromdarkness" }), "Left the dock");
-  for (const phase of ["ride", "return", "turn", "grab"]) assert.equal(of({ game: "downbelow", phases: ["descent", phase] }), "Reached the finale");
-  for (const act of ["power", "pump", "winch"]) assert.equal(of({ game: "downbelow", phases: ["descent"], acts: [act] }), "Got the lift working");
-  assert.equal(of({ game: "downbelow", phases: ["descent"] }), "Went down the shaft");
-  assert.equal(of({ game: "downbelow" }), "Stayed at the entrance");
+  assert.equal(of({ game: "ascentfromdarkness" }), "Stayed on the dock");
+  assert.equal(of({ game: "ascentfromdarkness", far: 0 }), "Stayed on the dock");
+  assert.equal(of({ game: "ascentfromdarkness", far: 0.05 }), "Stayed on the dock");
+  assert.equal(of({ game: "ascentfromdarkness", far: 0.2 }), "Left the dock");
+  const down = (o) => of({ game: "downbelow", phases: ["descent"], acts: ["entrance"], ...o });
+  for (const phase of ["ride", "return", "turn", "grab"]) assert.equal(down({ phases: ["descent", phase] }), "Reached the finale");
+  assert.equal(down({ far: 0 }), "Stayed at the entrance", "every run starts in the phase called descent");
+  assert.equal(down({ far: 0.1 }), "Stayed at the entrance");
+  assert.equal(down({ far: 0.11 }), "Went down the shaft");
+  assert.equal(down({ phases: ["descent", "stealth"] }), "Went down the shaft");
+  assert.equal(down({ acts: ["entrance", "winch"] }), "Freed the winch");
+  assert.equal(down({ acts: ["entrance", "winch", "pump"] }), "Drained the water");
+  assert.equal(down({ acts: ["entrance", "winch", "pump", "power"] }), "Got the lift working");
+  for (const phase of ["lift", "fetch"]) assert.equal(down({ phases: ["descent", phase] }), "Got the lift working");
   assert.equal(of({ game: "redhunt", checkpoint: 2 }), "Reached checkpoint 2");
   assert.equal(of({ game: "redhunt" }), "Walked the woods");
   assert.equal(of({ game: "portashford" }), "Drove and walked around");
@@ -115,9 +133,9 @@ test("headlines", () => {
 test("a person's headline reads every visit of theirs", () => {
   const [p] = peopleOf([
     visit({ game: "downbelow", started: true, phases: "descent,stealth" }),
-    visit({ game: "downbelow", started: true, acts: "pump" }),
+    visit({ game: "downbelow", started: true, acts: "entrance,winch,pump" }),
   ], {});
-  assert.equal(p.headline, "Got the lift working");
+  assert.equal(p.headline, "Drained the water");
   const [q] = peopleOf([visit({ game: "redhunt", started: true, checkpoint: 1 }), visit({ game: "redhunt", started: true, checkpoint: 3 })], {});
   assert.equal(q.headline, "Reached checkpoint 3");
 });
@@ -167,6 +185,11 @@ test("a 'like' browser never makes another one 'like'; owners can be decided ove
   assert.equal(ownersOf([same, chain]).get("dayhike\ntold-nothing"), null);
   const owners = ownersOf([owner, same], {});
   assert.deepEqual(peopleOf([same], { owners }).map((p) => p.own), ["like"]);
+});
+
+test("a mark names one id; the same place and system in another game follows by the like rule", () => {
+  const own = ownersOf([visit({ vid: "hike-id" }), visit({ vid: "hunt-id", game: "redhunt" }), visit({ vid: "far-id", game: "redhunt", ...away })], { "hike-id": "me" });
+  assert.deepEqual([own.get("dayhike\nhike-id"), own.get("redhunt\nhunt-id"), own.get("redhunt\nfar-id")], ["marked", "like", null]);
 });
 
 test("a mark cannot be read off an object's prototype", () => {

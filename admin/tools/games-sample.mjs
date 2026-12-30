@@ -61,7 +61,7 @@ const gaveUp = { pressed: true };
 const turned = (why) => ({ away: true, why });
 const played = (minutes, fps, more = {}) => ({ pressed: true, started: true, beats: Math.round(minutes * 2), fps, dur_ms: Math.round(minutes * 60_000) + 20_000, ready_ms: 4000 + Math.round(minutes * 700), ...more });
 
-/** One browser in one game: its loads as [days ago, what it did]. */
+/** One browser in one game: its loads as [days ago, what it did]. An id is of one game only. */
 const person = (id, game, system, place, loads, owner = false) => loads.map(([ago, did], i) => {
   const [os, gpu, mobile] = S[system];
   const [city, region, country, la, lo] = P[place];
@@ -78,8 +78,8 @@ const person = (id, game, system, place, loads, owner = false) => loads.map(([ag
 export const VISITS = [
   // The owner, the browsers that look like the owner's, a test machine and a marked one.
   ...person("own-desk-01", "dayhike", "m3", "quill", [[0.1, played(22, 90, { far: 0.8, phases: "scene,chase" })], [3.2, played(9, 88, { far: 0.3 })], [19, played(14, 91, { far: 0.55 })]], true),
-  ...person("own-desk-01", "redhunt", "m3", "quill", [[1.4, played(6, 76, { checkpoint: 2 })]], true),
-  ...person("own-desk-01", "downbelow", "m3", "quill", [[5.1, played(11, 72, { acts: "pump", phases: "descent" })]], true),
+  ...person("own-hunt-01", "redhunt", "m3", "quill", [[1.4, played(6, 76)]], true),
+  ...person("own-below-01", "downbelow", "m3", "quill", [[5.1, played(11, 72, { acts: "entrance,winch,pump", phases: "descent", far: 0.34 })]], true),
   ...person("like-mac-01", "portashford", "m3", "quill", [[0.6, played(3, 80)]]),
   ...person("like-early-01", "downbelow", "untold", "quill", [[2.2, gaveUp]]),
   ...person("test-rack-01", "dayhike", "tesla", "fern", [[4.3, played(1.5, 24, { far: 0.01 })], [11.3, looked]]),
@@ -116,17 +116,17 @@ export const VISITS = [
   ...person("pl-995e2f", "ascentfromdarkness", "mali", "haneul", [[20.3, turned("software")]]),
 
   // There's Something Down Below.
-  ...person("pl-12f7b4", "downbelow", "rtx3060", "molen", [[1.2, played(15, 67, { phases: "descent,ride", acts: "power,pump,winch", finished: true, deaths: 2 })]]),
-  ...person("pl-ef20d9", "downbelow", "m2", "larkmouth", [[5.9, played(7, 55, { phases: "descent", acts: "winch" })]]),
-  ...person("pl-6078ba", "downbelow", "iris", "wierz", [[9.1, played(3, 26, { phases: "descent" })]]),
+  ...person("pl-12f7b4", "downbelow", "rtx3060", "molen", [[1.2, played(15, 67, { phases: "descent,ride", acts: "entrance,winch,pump,power", far: 1, finished: true, deaths: 2 })]]),
+  ...person("pl-ef20d9", "downbelow", "m2", "larkmouth", [[5.9, played(7, 55, { phases: "descent", acts: "entrance,winch", far: 0.22 })]]),
+  ...person("pl-6078ba", "downbelow", "iris", "wierz", [[9.1, played(3, 26, { phases: "descent", acts: "entrance", far: 0.03 })]]),
   ...person("pl-a4c935", "downbelow", "untold", "lumiere", [[15.8, looked]]),
   ...person("pl-7be601", "downbelow", "adreno", "cenote", [[27.4, turned("no-adapter")]]),
 
-  // The Red Hunt.
-  ...person("pl-d9134f", "redhunt", "rtx4070", "vessby", [[1.1, played(21, 120, { checkpoint: 3, deaths: 6 })], [7.7, played(9, 117, { checkpoint: 1, deaths: 2 })]]),
+  // The Red Hunt: its build sends no death, checkpoint or finish.
+  ...person("pl-d9134f", "redhunt", "rtx4070", "vessby", [[1.1, played(21, 120)], [7.7, played(9, 117)]]),
   ...person("pl-25ac87", "redhunt", "linux", "kurra", [[10.9, played(5, 52)]]),
   ...person("pl-86b0e3", "redhunt", "iphone", "fern", [[14.6, gaveUp]]),
-  ...person("pl-f1c25a", "redhunt", "gtx", "claro", [[22.1, played(26, 49, { finished: true, checkpoint: 4, deaths: 7 })]]),
+  ...person("pl-f1c25a", "redhunt", "gtx", "claro", [[22.1, played(26, 49)]]),
 
   // Before the page's longest range: for the index card's twelve weeks.
   ...person("pl-old-0001", "dayhike", "rtx3060", "brennfeld", [[36, played(9, 60)], [44, played(12, 61)]]),

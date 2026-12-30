@@ -17,6 +17,8 @@ test("the sample shows everything the page draws", async () => {
   const list = people.people;
   const seen = (f) => new Set(list.map(f));
   assert.ok(people.total >= 38 && people.total <= 48, `${people.total} people`);
+  assert.equal(seen((p) => p.id).size, list.length, "a visitor id belongs to one game");
+  assert.ok(list.every((p) => p.game !== "redhunt" || (!p.finished && p.headline !== "Finished it")), "The Red Hunt's build sends no finish");
   assert.deepEqual([...seen((p) => p.game)].sort(), GAMES.map((g) => g.id).sort());
   assert.deepEqual([...seen((p) => p.kind)].sort(), ["looked", "played", "stopped"]);
   assert.deepEqual([...seen((p) => String(p.own))].sort(), ["like", "marked", "null", "owner", "test"]);

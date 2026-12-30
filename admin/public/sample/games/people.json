@@ -35,7 +35,7 @@
    "id": "redhunt",
    "name": "The Red Hunt",
    "short": "The Red Hunt",
-   "ending": true,
+   "ending": false,
    "page": null
   }
  ],
@@ -419,10 +419,10 @@
    "graphics": "RTX 4070 Ti",
    "kind": "played",
    "finished": false,
-   "headline": "Reached checkpoint 3",
+   "headline": "Walked the woods",
    "why": null,
    "minutes": 30.6,
-   "deaths": 8,
+   "deaths": 0,
    "errors": 0,
    "fps": 120,
    "first": "2026-12-22T20:17:00.000Z",
@@ -438,7 +438,7 @@
      "loaded": 19,
      "minutes": 21.3,
      "fps": 120,
-     "deaths": 6,
+     "deaths": 0,
      "errors": 0,
      "finished": false
     },
@@ -450,7 +450,7 @@
      "loaded": 10,
      "minutes": 9.3,
      "fps": 117,
-     "deaths": 2,
+     "deaths": 0,
      "errors": 0,
      "finished": false
     }
@@ -497,7 +497,7 @@
    ]
   },
   {
-   "id": "own-desk-01",
+   "id": "own-hunt-01",
    "game": "redhunt",
    "own": "owner",
    "place": {
@@ -511,7 +511,7 @@
    "graphics": "Apple M3 Max",
    "kind": "played",
    "finished": false,
-   "headline": "Reached checkpoint 2",
+   "headline": "Walked the woods",
    "why": null,
    "minutes": 6.3,
    "deaths": 0,
@@ -961,7 +961,7 @@
    ]
   },
   {
-   "id": "own-desk-01",
+   "id": "own-below-01",
    "game": "downbelow",
    "own": "owner",
    "place": {
@@ -975,7 +975,7 @@
    "graphics": "Apple M3 Max",
    "kind": "played",
    "finished": false,
-   "headline": "Got the lift working",
+   "headline": "Drained the water",
    "why": null,
    "minutes": 11.3,
    "deaths": 0,
@@ -1015,7 +1015,7 @@
    "graphics": "Apple M2 Pro",
    "kind": "played",
    "finished": false,
-   "headline": "Got the lift working",
+   "headline": "Freed the winch",
    "why": null,
    "minutes": 7.3,
    "deaths": 0,
@@ -1175,7 +1175,7 @@
    "graphics": "Iris Xe Graphics",
    "kind": "played",
    "finished": false,
-   "headline": "Went down the shaft",
+   "headline": "Stayed at the entrance",
    "why": null,
    "minutes": 3.3,
    "deaths": 0,
@@ -1568,11 +1568,11 @@
    "os": "Windows",
    "graphics": "GTX 1660",
    "kind": "played",
-   "finished": true,
-   "headline": "Finished it",
+   "finished": false,
+   "headline": "Walked the woods",
    "why": null,
    "minutes": 26.3,
-   "deaths": 7,
+   "deaths": 0,
    "errors": 0,
    "fps": 49,
    "first": "2026-12-08T10:41:00.000Z",
@@ -1588,9 +1588,9 @@
      "loaded": 22,
      "minutes": 26.3,
      "fps": 49,
-     "deaths": 7,
+     "deaths": 0,
      "errors": 0,
-     "finished": true
+     "finished": false
     }
    ]
   },

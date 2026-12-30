@@ -23,7 +23,8 @@ s AS (
     LOGICAL_OR(IFNULL(JSON_VALUE(j.tester), '') = 'true') AS tester,
     LOGICAL_OR(IFNULL(JSON_VALUE(j.owner), '') = 'true') AS owner,
     LOGICAL_OR(CONTAINS_SUBSTR(IFNULL(JSON_VALUE(j.gpu), ''), 'swiftshader')) AS software,
-    LOGICAL_OR(REGEXP_CONTAINS(IFNULL(JSON_VALUE(j.ua), ''), r'(?i)headlesschrome|bot|crawler|spider|webindex|lighthouse')) AS robot,
+    -- Cubot is a maker of phones, not a robot.
+    LOGICAL_OR(REGEXP_CONTAINS(REGEXP_REPLACE(IFNULL(JSON_VALUE(j.ua), ''), r'(?i)cubot', ''), r'(?i)headlesschrome|bot|crawler|spider|webindex|lighthouse')) AS robot,
     LOGICAL_OR(n = 'cmd') AS shoot,
     LOGICAL_OR(REGEXP_CONTAINS(IFNULL(JSON_VALUE(j.ref), ''), r'^(?:[a-z]+://)?(?:localhost|127\.0\.0\.1)(?:[:/?#]|$)')) AS on_this_mac,
     MAX(JSON_VALUE(j.os)) AS os,

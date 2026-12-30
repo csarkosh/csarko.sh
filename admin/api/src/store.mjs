@@ -5,7 +5,7 @@
  *   manual/<key>             { series: [{ at, value }] } newest last, capped
  *   financeViews/<range>     the Billing page's answers for one range, precomputed hourly (finance-queries.mjs)
  *   adminViews/<id>          the last answer of a dashboard request, shown first next time (saved.mjs)
- *   gamesMarks/browsers      { marks: { <id>: { mark, at } } }, the Games page's "That's me" and "Not me"
+ *   gamesMarks/browsers      { marks: { <id>: { mark, at } } }, the Games page's "That's me" and "Not me", by a browser's id in one game
  *
  * A snapshot is mostly the day's Cost Explorer rows, so a read of a run of them names the fields
  * it needs (`fields`, Firestore's projection) and the latest is found by its id before its one
@@ -95,6 +95,9 @@ export function createMemoryStore() {
     },
     async getSaved(id) {
       return saved.has(id) ? structuredClone(saved.get(id)) : null;
+    },
+    async deleteSaved(prefix) {
+      for (const id of saved.keys()) if (id.startsWith(prefix)) saved.delete(id);
     },
     async getGameMarks() {
       return marksOf(gameMarks);
@@ -198,6 +201,17 @@ export async function createFirestoreStore({ projectId, log = console } = {}) {
         const d = await db.collection(SAVED).doc(id).get();
         return d.exists ? d.data() : null;
       }, null);
+    },
+    /** Deletes every `adminViews` document whose id starts with `prefix`; throws like every write. */
+    async deleteSaved(prefix) {
+      const id = FieldPath.documentId();
+      const found = await db.collection(SAVED).where(id, ">=", prefix).where(id, "<", `${prefix}\uf8ff`).select().get();
+      // A batch holds at most 500 writes.
+      for (let i = 0; i < found.docs.length; i += 500) {
+        const batch = db.batch();
+        for (const d of found.docs.slice(i, i + 500)) batch.delete(d.ref);
+        await batch.commit();
+      }
     },
     /** `{ <id>: "me" | "not" }`. Not soft: an answer without the marks must say so. */
     async getGameMarks() {

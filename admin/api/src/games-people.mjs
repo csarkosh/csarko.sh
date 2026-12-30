@@ -1,8 +1,9 @@
 /**
  * The Games page's answers (admin/CONTRACT.md, Games) from games-visits.sql's rows, one a page
- * load: pure functions, no I/O. A person is one browser in one game. `own` says why a person is
- * taken for the owner or a test rather than a player, and is decided per browser (the owner flag,
- * a mark) or, for "like", from a person's place and system.
+ * load: pure functions, no I/O. A person is one browser in one game: each game gives a browser its
+ * own visitor id, so one computer that played two games is two people. `own` says why a person is
+ * taken for the owner or a test rather than a player, and is decided per id (the owner flag, a
+ * mark) or, for "like", from a person's place and system.
  */
 
 /** The games in the page's order; `ending` when a game can be finished, `page` its own deeper page. */
@@ -11,7 +12,8 @@ export const GAMES = [
   { id: "portashford", name: "Port Ashford", short: "Port Ashford", ending: false, page: "/game-portashford/" },
   { id: "ascentfromdarkness", name: "The Ascent from Darkness", short: "Ascent", ending: true, page: null },
   { id: "downbelow", name: "There's Something Down Below", short: "Down Below", ending: true, page: null },
-  { id: "redhunt", name: "The Red Hunt", short: "The Red Hunt", ending: true, page: null },
+  // The live build sends no finish or checkpoint; only its earlier prototype did.
+  { id: "redhunt", name: "The Red Hunt", short: "The Red Hunt", ending: false, page: null },
 ];
 
 /** A person keeps this many of their visits, newest first. */
@@ -58,11 +60,17 @@ export function minutesOf({ beats, started, dur_ms: dur }) {
   return tenth(started && dur ? Math.max(beaten, Math.min(Number(dur) / 60_000, beaten + 1)) : beaten);
 }
 
-/** `played` (a match started, or some minutes), else `stopped` (turned away), else `looked`. */
+/** `played` (a match started, some minutes, a finish, a death or a checkpoint), else `stopped` (turned away), else `looked`. */
 export function visitKind(visit) {
-  if (visit.started || Number(visit.beats ?? 0) > 0) return "played";
+  if (visit.started || visit.finished || Number(visit.beats ?? 0) > 0 || Number(visit.deaths ?? 0) > 0) return "played";
+  if ((visit.light ?? null) !== null || (visit.checkpoint ?? null) !== null) return "played";
   return visit.away ? "stopped" : "looked";
 }
+
+// How far (0 to 1) a load must get before it counts as having gone anywhere. Down Below reports a
+// little way for a walk around its entrance; The Ascent's dock is the first stretch of its way.
+const DOWN_THE_SHAFT = 0.1;
+const OFF_THE_DOCK = 0.05;
 
 /** What a person got to, in a few words. */
 export function headline({ game, kind, finished, pressed, phases = [], acts = [], far = null, light = null, checkpoint = null }) {
@@ -76,11 +84,15 @@ export function headline({ game, kind, finished, pressed, phases = [], acts = []
       if (reached("scene")) return "Reached the summit";
       return far > 0.02 ? `Climbed ${Math.round(far * 100)}% of the way` : "Stayed near the start";
     case "ascentfromdarkness":
-      return light ? `Reached light ${light}` : "Left the dock";
+      if (light) return `Reached light ${light}`;
+      return far > OFF_THE_DOCK ? "Left the dock" : "Stayed on the dock";
     case "downbelow":
+      // "descent" is the game's first phase, sent as a run starts: it says nothing of how far.
       if (reached("ride", "return", "turn", "grab")) return "Reached the finale";
-      if (["power", "pump", "winch"].some((a) => acts.includes(a))) return "Got the lift working";
-      return reached("descent") ? "Went down the shaft" : "Stayed at the entrance";
+      if (acts.includes("power") || reached("lift", "fetch")) return "Got the lift working";
+      if (acts.includes("pump")) return "Drained the water";
+      if (acts.includes("winch")) return "Freed the winch";
+      return far > DOWN_THE_SHAFT || reached("stealth") ? "Went down the shaft" : "Stayed at the entrance";
     case "redhunt":
       return checkpoint ? `Reached checkpoint ${checkpoint}` : "Walked the woods";
     case "portashford":
@@ -123,7 +135,7 @@ const samePlace = (a, b) => placed(a) && placed(b) && a.country === b.country &&
 
 /**
  * Why each person is not a player, by `game\nid`: null, or one of OWNS. In this order: marked
- * "not" (a player, whatever else says), a browser with an owner-marked visit, one marked "me", one
+ * "not" (a player, whatever else says), an id with an owner-marked visit, one marked "me", one
  * with a data-centre card, and last "like": the place of an owner's or a marked person, with
  * either no system told or the same system and graphics. A "like" person makes nobody else one.
  */

@@ -28,6 +28,9 @@ export function savedId(slug, path, params) {
   return encodeURIComponent(`${slug}${path}${kept.length > 0 ? `?${kept.join("&")}` : ""}`);
 }
 
+/** What every id of the app `slug` starts with: its saved answers, every route, range and zone. */
+export const savedPrefix = (slug) => encodeURIComponent(`${slug}/`);
+
 /**
  * `save(id, body)`: writes the answer unless it carries `errors` (a partial answer is not one to
  * show first) or is over SAVED_MAX_BYTES. Never throws: a failed write is a log line, and the reader

@@ -1,10 +1,12 @@
 /**
  * The Games page's routes under `/games/admin/*` (admin/CONTRACT.md, Games): the index card, the
- * people, and the mark that says a browser is the owner's or is not. The rows come from the games
- * collector, the shaping from src/games-people.mjs, the marks from the store.
+ * people, and the mark that says a person (a browser in one game) is the owner's or is not. The
+ * rows come from the games collector, the shaping from src/games-people.mjs, the marks from the
+ * store.
  */
 
 import { GAMES, gamesOf, ownersOf, peopleOf, kpisOf } from "./games-people.mjs";
+import { savedPrefix, SAVED_SLUGS } from "./saved.mjs";
 import { DAY_MS } from "./time.mjs";
 
 export const GAMES_APP = "games";
@@ -84,6 +86,13 @@ export function createGamesQueries({ games, store, now = Date.now, log = console
     async mark({ id, mark }) {
       const at = new Date(now()).toISOString();
       await store.setGameMark(id, mark, at);
+      // Every saved answer of this page (each range and zone, and the index card) has the old mark
+      // in it, and would be drawn first. A failed delete leaves them until each is asked again.
+      try {
+        await store.deleteSaved(savedPrefix(SAVED_SLUGS["/games"]));
+      } catch (error) {
+        log.error("admin: deleting the games' saved answers failed", error);
+      }
       return { ok: true, id, mark, at };
     },
   };

@@ -15,7 +15,7 @@
  *   GET  /arkos/admin/query/<name>?days=N[&who=users|me|all]   one of Arkos's four queries
  *   GET  /games/admin/kpis             the Games page's index card
  *   GET  /games/admin/query/people?days=N[&tz=Zone]   who played the games, and on what
- *   POST /games/admin/manual/mark      { value: { id, mark } }: a browser is the owner's, is not, or unsaid
+ *   POST /games/admin/manual/mark      { value: { id, mark } }: a person is the owner's, is not, or unsaid
  *   GET  /finance/admin/kpis           the finance page's index card
  *   GET  /finance/admin/query/<name>?range=month|last|90|13m   one of the ten finance queries
  *   POST /finance/admin/manual/<key>   { value } appended to a finance series (claude-subscription)
