@@ -296,5 +296,6 @@
   "Open it in a new tab": "새 탭에서 열기",
   "You're signed in": "로그인되어 있어요",
   "This account hasn't bought <1/>.": "이 계정에는 <1/> 구매 내역이 없어요.",
-  "Use another account": "다른 계정 사용하기"
+  "Use another account": "다른 계정 사용하기",
+  "Your browser needs a click, a tap or a key for this.": "이 작업에는 클릭, 탭 또는 키 입력이 필요합니다."
 }

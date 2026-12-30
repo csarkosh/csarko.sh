@@ -296,5 +296,6 @@
   "Open it in a new tab": "新しいタブで開く",
   "You're signed in": "ログインしています",
   "This account hasn't bought <1/>.": "このアカウントでは <1/> を購入していません。",
-  "Use another account": "別のアカウントを使う"
+  "Use another account": "別のアカウントを使う",
+  "Your browser needs a click, a tap or a key for this.": "この操作には、クリック、タップ、またはキー入力が必要です。"
 }

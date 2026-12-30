@@ -23,11 +23,11 @@ const SOON = 7500;
 const STALL = 30_000;
 const HOUR = 3_600_000;
 // The seconds that a kept ticket must have left to be given out without asking.
-const SPARE = 6 * 3600;
+const SPARE = 21_600;
 // Which phones use the same tab from the start: a pattern over the browser's name for itself, once
 // accounts/test/phones.md names a kind. Until then every browser is tried with a new tab.
 const SAME_TAB = null;
-const MOST_MINUTES = 24 * 60;
+const MOST_MINUTES = 1440;
 // What it says. The build writes the words of one language in the places, those of script/words.mjs.
 const FAILED = __FAILED__;
 const ASK = __ASK__;
@@ -48,9 +48,9 @@ const STYLE = `:host { display: block !important; width: 44px !important; height
 .c { box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px;
   color: var(--acct-ink, inherit); visibility: inherit; pointer-events: inherit; font-family: system-ui, sans-serif;
   cursor: pointer; touch-action: manipulation; }
-.c svg { grid-area: 1/1; border-radius: 50%; transition: transform 150ms cubic-bezier(.2, 0, 0, 1); }
-.c svg, .box { animation: in 200ms cubic-bezier(.05, .7, .1, 1); }
-.c .gone, [inert] { animation: out 150ms cubic-bezier(.3, 0, .8, .15) forwards; }
+.c svg { grid-area: 1/1; border-radius: 50%; transition: transform .15s cubic-bezier(.2, 0, 0, 1); }
+.c svg, .box { animation: in .2s cubic-bezier(.05, .7, .1, 1); }
+.c .gone, [inert] { animation: out .15s cubic-bezier(.3, 0, .8, .15) forwards; }
 .ground { fill: var(--acct-ground, none); }
 .c:hover svg { transform: scale(1.08); }
 .c:focus-visible svg { outline: 2px solid; outline-offset: 3px; }
@@ -70,7 +70,7 @@ p { margin: 0; padding: 10px 12px 8px; color: var(--acct-menu-muted, #ffffffb8);
 .box [aria-label]::after { content: "↗︎"; opacity: .6; }
 @keyframes in { from { opacity: 0; scale: var(--_s, 1); } }
 @keyframes out { to { opacity: 0; scale: var(--_s, 1); } }
-@media (prefers-reduced-motion) { * { animation-duration: 0s !important; transition: none !important; } }
+@media(prefers-reduced-motion) { * { animation-duration: 0s !important; transition: none !important; } }
 `;
 
 // Held weakly, so that a title which makes a new slot for each pause does not fill the memory.
@@ -104,6 +104,7 @@ const fetchOverlay = () => import('./window.js').then((module) => overlay = modu
 
 const uri = encodeURIComponent;
 const make = (tag, properties) => Object.assign(document.createElement(tag), properties);
+const post = (path, body, signal) => fetch(origin + path, { method: 'POST', credentials: 'include', body, signal });
 const item = (textContent) => make('button', { type: 'button', textContent });
 function on(target, types, run, how) {
   for (const type of types.split(' ')) target.addEventListener(type, run, how);
@@ -161,6 +162,13 @@ function look(event) {
 
   // A page that the browser only builds ahead, before anybody goes there, is not opened yet.
   if (document.prerendering) return;
+  // pad.js, which lets a controller steer the menu and the window, comes once there is a controller. Not asked on a
+  // page that is only built ahead: to ask for the controllers would end that.
+  try {
+    if (navigator.getGamepads().some(Boolean)) import('./pad.js').catch(() => {});
+  } catch {
+    // The page's own rules keep the controllers from it.
+  }
 
   // Looked at first, so that nothing of one account, or from before it was changed, is told for another.
   const said = JSON.stringify(found);
@@ -256,9 +264,8 @@ async function signOut() {
   shown.out.ariaDisabled = true;
   // So that a second failure is a change too, and is read out.
   if (shown.line.textContent === FAILED) shown.line.textContent = '';
-  const call = (again) => fetch(`${origin}/api/out`, {
-    method: 'POST', credentials: 'include', body: '{}', signal: AbortSignal.timeout?.(10_000),
-  }).then((answer) => (answer.status !== 409 ? answer.ok : again ? call() : ASK), () => false);
+  const call = (again) => post('/api/out', '{}', AbortSignal.timeout?.(10_000))
+    .then((answer) => (answer.status !== 409 ? answer.ok : again ? call() : ASK), () => false);
   const done = await call(1);
   leaving = false;
   if (done === true) {
@@ -377,7 +384,8 @@ function menuOf(root, button, title, how) {
 
 function markFor(title, how) {
   const element = make('span', { lang: __LANG__ });
-  const root = element.attachShadow({ mode: 'open' });
+  // Focus given to the element goes to its button: so a title that steers its menus by a controller reaches the circle.
+  const root = element.attachShadow({ mode: 'open', delegatesFocus: true });
   dress(root);
   const button = make('button', { type: 'button', className: 'c', ariaExpanded: 'false' });
   button.setAttribute('aria-controls', 'm');
@@ -472,9 +480,7 @@ async function call(path, body) {
   const halt = new AbortController();
   const timer = setTimeout(() => halt.abort(), SOON);
   const send = async (more) => {
-    const answer = await fetch(`${origin}${path}`, {
-      method: 'POST', credentials: 'include', body: JSON.stringify({ ...body, ...more }), signal: halt.signal,
-    });
+    const answer = await post(path, JSON.stringify({ ...body, ...more }), halt.signal);
     return answer.ok ? await answer.json() : answer.status;
   };
   try {
@@ -627,10 +633,10 @@ function passOf(title, { state, started }) {
       return now ? `${addressOf(now, name)}?${now.ticket}` : null;
     },
     // The person goes into the paid part now.
-    start() {
+    async start() {
       // What was opened as not owned has nothing to start, and nothing is asked.
-      if (state !== 'owned') return Promise.resolve('not-owned');
-      if (pass.started && held.has(title)) return Promise.resolve(pass.state);
+      if (state !== 'owned') return 'not-owned';
+      if (pass.started && held.has(title)) return pass.state;
       starting ??= ask(title, { start: true }).then((said) => {
         pass.started = said.started;
         pass.state = said.state === 'owned' && !said.started ? 'down' : said.state;
@@ -803,7 +809,7 @@ export function signIn(title, how) {
 
 if (!apart()) {
   on(document, 'keydown keypress keyup', keys, true);
-  on(window, 'focus pagehide', look);
+  on(window, 'focus pagehide gamepadconnected', look);
   on(document, 'visibilitychange', look);
   // Somebody has gone to a page that was built ahead. `visibilitychange` comes while it still counts as that.
   on(document, 'prerenderingchange', look);

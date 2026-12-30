@@ -32,7 +32,7 @@ import { LEGAL, legalPages } from './pages/legal.mjs';
 import { notFoundPage } from './pages/notfound.mjs';
 import { countryOptions, wasSold, withGoogle } from './pages/shell.mjs';
 import { signinPage } from './pages/signin.mjs';
-import { SCRIPT_WORDS, WINDOW_WORDS } from './script/words.mjs';
+import { PAD_WORDS, SCRIPT_WORDS, WINDOW_WORDS } from './script/words.mjs';
 import { TITLES } from './titles.mjs';
 
 const from = (file) => new URL(file, import.meta.url);
@@ -211,7 +211,7 @@ export function shortNames(code) {
   });
   // The code in a template is read apart from where it stands, so what is written there counts as well.
   const taken = new Set([...stays.filter((each) => each !== null && NAME.test(each)), ...RESERVED]);
-  const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$';
   const spare = [...letters, ...[...letters].flatMap((a) => [...letters].map((b) => a + b))]
     .filter((each) => !taken.has(each));
   const names = new Map([...times].sort((a, b) => b[1] - a[1]).map(([name], i) => [name, spare[i]]));
@@ -255,10 +255,16 @@ function tableOf({ name, origin, hintCookie, prefix }) {
 // keeps its line.
 const STATEMENT = new Set(['async', 'const', 'for', 'function', 'if', 'let', 'return', 'try']);
 
+// A whole number without the `_` that only a reader needs, and a round one by its power of ten.
+function short(number) {
+  const plain = number.replaceAll('_', '');
+  return plain.replace(/^([1-9]\d*?)(0{3,})$/, (_, start, zeros) => `${start}e${zeros.length}`);
+}
+
 /**
  * The last bytes, which the words of other languages need: `true` and `false` in two letters, one `const` or `let`
- * for the declarations that follow each other, and no space or end of line where none is needed. A statement is
- * taken to end at its `;` alone; at the end of a line nothing is joined.
+ * for the declarations that follow each other, numbers in their short form and no space or end of line where none is
+ * needed. A statement is taken to end at its `;` alone; at the end of a line nothing is joined.
  */
 export function fewerWords(code) {
   const out = tokensOf(code);
@@ -281,14 +287,15 @@ export function fewerWords(code) {
       } else {
         declaring[declaring.length - 1] = null;
       }
-    } else if ((here === 'true' || here === 'false') && out[i - 1] !== '.' && out[next(i)] !== ':') {
+    } else if (/^\d[\d_]*$/.test(here) && out[i - 1] !== '.' && out[i + 1] !== '.') out[i] = short(here);
+    else if ((here === 'true' || here === 'false') && out[i - 1] !== '.' && out[next(i)] !== ':') {
       out[i] = here === 'true' ? '!0' : '!1';
     }
   }
   return out.join('');
 }
 
-const ENGLISH = { html: 'en', words: { ...SCRIPT_WORDS, ...WINDOW_WORDS } };
+const ENGLISH = { html: 'en', words: { ...SCRIPT_WORDS, ...WINDOW_WORDS, ...PAD_WORDS } };
 
 /** The words of the scripts for titles in the language of `code`. */
 const scriptWords = (code) => Object.fromEntries(Object.entries(ENGLISH.words).map(([name, english]) => {
@@ -347,14 +354,20 @@ export function windowTokens(theme) {
     + `@media (prefers-color-scheme:light){${on}{${light}}}@media (prefers-reduced-motion:reduce){${on}{${still}}}`;
 }
 
+/** `source` with the addresses of `copy` in its place. */
+const addressed = (source, { origin, games, films, store }) => source.replace(COPY_PLACE, () => (
+  JSON.stringify({ origin, games, films, store }).replace(/"(origin|games|films|store)":/g, '$1:')
+));
+
 /** The window's script as one file: `source` with its copy, the tokens of `theme` and the words of `language`. */
 export function windowScript(source, copy, theme, language = ENGLISH) {
-  const { origin, games, films, store } = copy;
-  const filled = source
-    .replace(COPY_PLACE, () => JSON.stringify({ origin, games, films, store })
-      .replace(/"(origin|games|films|store)":/g, '$1:'))
-    .replace('__TOKENS__', () => JSON.stringify(windowTokens(theme)));
+  const filled = addressed(source, copy).replace('__TOKENS__', () => JSON.stringify(windowTokens(theme)));
   return fewerWords(small(spoken(filled, language)));
+}
+
+/** The script for a controller as one file: `source` with its copy and the words of `language`. */
+export function padScript(source, copy, language = ENGLISH) {
+  return fewerWords(small(spoken(addressed(source, copy), language)));
 }
 
 /** The addresses of a script and of all that it loads, itself first, so that a page can ask for them at once. */
@@ -398,10 +411,11 @@ export async function build(copy, base = from('./')) {
   const write = async (file, content) => writeFile(await place(file), content);
   const copyTo = async (source, file) => copyFile(from(source), await place(file));
 
-  const [index, favicon, client, logos, texts, titles, marks, overlay] = await Promise.all([
+  const [index, favicon, client, logos, texts, titles, marks, overlay, pad] = await Promise.all([
     readFile(from('../public/index.html'), 'utf8'), readFile(from('../public/favicon.svg'), 'utf8'), clientFiles(),
     googleLogos(), legalTexts(), readFile(from('script/account.js'), 'utf8'),
     readFile(from('pages/client/mark.js'), 'utf8'), readFile(from('script/window.js'), 'utf8'),
+    readFile(from('script/pad.js'), 'utf8'),
   ]);
   // A copy that is served from other addresses than its own, as a test serves one, gives those to its scripts too.
   if (JSON.stringify(copy) !== JSON.stringify(COPIES[copy.name])) {
@@ -466,6 +480,7 @@ export async function build(copy, base = from('./')) {
       const language = { html: lang, words };
       translated.push([`l/${code}/v1/account.js`, accountScript(titles, marks, copy, language)]);
       translated.push([`l/${code}/v1/window.js`, windowScript(overlay, copy, site.theme, language)]);
+      translated.push([`l/${code}/v1/pad.js`, padScript(pad, copy, language)]);
     }
   }
   if (missing.size) {
@@ -480,6 +495,7 @@ export async function build(copy, base = from('./')) {
   for (const [name, code] of client) await write(`client/${name}`, code);
   await write('v1/account.js', accountScript(titles, marks, copy));
   await write('v1/window.js', windowScript(overlay, copy, site.theme));
+  await write('v1/pad.js', padScript(pad, copy));
   await write(scene.slice(1), cabin);
   await write('logo.svg', logoSvg(favicon));
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);

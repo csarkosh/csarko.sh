@@ -24,3 +24,8 @@ export const WINDOW_WORDS = {
   SLOW: 'This is taking too long.',
   WHOLE: 'Open it in a new tab',
 };
+
+/** What script/pad.js says: a press of a controller opens no new tab. */
+export const PAD_WORDS = {
+  NEEDS: 'Your browser needs a click, a tap or a key for this.',
+};

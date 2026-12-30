@@ -11,7 +11,7 @@ import { missing } from '../../words/missing.mjs';
 import { accountScript, build } from '../build.mjs';
 import { COPIES, copyOf } from '../copies.mjs';
 import { allCountries } from '../countries.mjs';
-import { SCRIPT_WORDS, WINDOW_WORDS } from '../script/words.mjs';
+import { PAD_WORDS, SCRIPT_WORDS, WINDOW_WORDS } from '../script/words.mjs';
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-languages-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -28,7 +28,7 @@ before(async () => {
 
 const TRANSLATED = [
   '404.html', 'bought/index.html', 'finish/index.html', 'index.html', 'signin/index.html', 'v1/account.js',
-  'v1/window.js', 'w/finish/index.html', 'w/index.html', 'w/signin/index.html',
+  'v1/pad.js', 'v1/window.js', 'w/finish/index.html', 'w/index.html', 'w/signin/index.html',
 ];
 const BUY = ['buy/noisefloor/index.html', 'buy/sample/index.html'];
 
@@ -85,6 +85,16 @@ test('the window speaks the language too, and says which', () => {
       for (const english of Object.values(WINDOW_WORDS)) {
         assert.equal(script.includes(JSON.stringify(english)), code === 'en', `${copy} ${code}: ${english}`);
       }
+    }
+  }
+});
+
+test('the script for a controller speaks the language and stays within its budget in every one', () => {
+  for (const copy of Object.keys(COPIES)) {
+    for (const { code } of LANGUAGES) {
+      const script = read(copy, `l/${code}/v1/pad.js`);
+      assert.ok(Buffer.byteLength(script) <= 10_000, `${copy} ${code}: ${Buffer.byteLength(script)} bytes`);
+      assert.equal(script.includes(JSON.stringify(PAD_WORDS.NEEDS)), code === 'en', `${copy} ${code}`);
     }
   }
 });

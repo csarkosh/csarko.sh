@@ -296,5 +296,6 @@
   "Open it in a new tab": "在新标签页中打开",
   "You're signed in": "你已登录",
   "This account hasn't bought <1/>.": "此账户尚未购买 <1/>。",
-  "Use another account": "使用其他账户"
+  "Use another account": "使用其他账户",
+  "Your browser needs a click, a tap or a key for this.": "浏览器需要点击、轻触或按键才能执行此操作。"
 }

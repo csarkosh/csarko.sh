@@ -296,5 +296,6 @@
   "Open it in a new tab": "Ouvrir dans un nouvel onglet",
   "You're signed in": "Vous êtes connecté",
   "This account hasn't bought <1/>.": "Ce compte n’a pas acheté <1/>.",
-  "Use another account": "Utiliser un autre compte"
+  "Use another account": "Utiliser un autre compte",
+  "Your browser needs a click, a tap or a key for this.": "Pour cela, votre navigateur a besoin d’un clic, d’un appui ou d’une touche."
 }

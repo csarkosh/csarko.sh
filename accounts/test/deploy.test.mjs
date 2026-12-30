@@ -166,7 +166,8 @@ const BUILT = [
   'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'logo.svg',
   'privacy/index.html',
-  'refunds/index.html', 'signin/index.html', 'terms/index.html', 'v1/account.js', 'v1/window.js', 'w/finish/index.html', 'w/index.html',
+  'refunds/index.html', 'signin/index.html', 'terms/index.html', 'v1/account.js', 'v1/pad.js', 'v1/window.js',
+  'w/finish/index.html', 'w/index.html',
   'w/signin/index.html',
 ];
 // The page for the first tries on phones, which live does not have.
@@ -184,12 +185,13 @@ const ADDRESSES = [
   'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'logo.svg', 'privacy', 'refunds',
   'signin', 'terms',
-  'try', 'try/try.js', 'v1/account.js', 'v1/window.js', 'w/finish', 'w', 'w/signin',
+  'try', 'try/try.js', 'v1/account.js', 'v1/pad.js', 'v1/window.js', 'w/finish', 'w', 'w/signin',
 ];
 // What is written again for each language, at the addresses of the ordinary files, to a browser that asks for it.
 const CODES = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'ru', 'zh'];
 const inLanguages = (sold) => CODES.flatMap((code) => (
-  ['404', 'bought', ...sold, 'finish', '', 'signin', 'v1/account.js', 'v1/window.js', 'w/finish', 'w', 'w/signin']
+  ['404', 'bought', ...sold, 'finish', '', 'signin', 'v1/account.js', 'v1/pad.js', 'v1/window.js', 'w/finish', 'w',
+    'w/signin']
     .map((page) => `${page} [${code}]`)
 ));
 // Then the proof that a language is picked as it should be.

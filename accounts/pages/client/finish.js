@@ -6,8 +6,8 @@
 import { call } from './call.js';
 import { wireForm } from './form.js';
 import {
-  at, change, copy, doubtful, here, isShown, isSignedIn, linkSignIn, listed, offered, onPress, rest, saveFile, say, slim,
-  view, withTitle,
+  at, change, copy, doubtful, here, isShown, isSignedIn, linkSignIn, listed, offered, onBack, onPress, rest, saveFile,
+  say, slim, view, withTitle,
 } from './page.js';
 import {
   ANSWER_KEPT, endTrip, finishTrip, forgetHere, google, keepGo, keepTrip, note, readTrip,
@@ -147,6 +147,12 @@ onPress(at('form-download'), async () => {
 }, 'end-says');
 
 onPress(at('form-delete'), () => change(() => { at('delete-ask').hidden = false; }));
+
+onBack(() => {
+  if (!at('delete-ask').getClientRects().length) return false;
+  change(() => { at('delete-ask').hidden = true; }).then(() => at('form-delete').focus());
+  return true;
+});
 
 onPress(at('form-delete-now'), async () => {
   say('end-says');

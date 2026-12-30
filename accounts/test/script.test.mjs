@@ -45,6 +45,16 @@ test('the window is one file under 12,000 bytes, with the words and the theme of
   }
 });
 
+test('the script for a controller is one file of at most 10,000 bytes, which account.js fetches by name', () => {
+  for (const copy of NAMES) {
+    const script = readFileSync(path.join(scratch, 'public', copy, 'v1', 'pad.js'), 'utf8');
+    assert.ok(Buffer.byteLength(script) <= 10_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
+    assert.doesNotMatch(script, /^\s*(import|export)\b|__[A-Z_]+__/m, copy);
+    assert.ok(script.includes(copyOf(copy).origin), copy);
+    assert.ok(built(copy).includes("import('./pad.js')"), copy);
+  }
+});
+
 test('the script calls only its four calls of the service, keeps no cookie and writes no HTML', () => {
   for (const copy of NAMES) {
     assert.equal(built(copy).match(/\bsendBeacon\b/g).length, 1, copy);

@@ -7,7 +7,7 @@ import { call, quietFor } from './call.js';
 import { isUsBrowser } from './place.js';
 import {
   at, change, copy, doubtful, formFirst, go, gpc, hasMark, here, isBusy, isShown, linkSignIn, listed as joined, named,
-  onPress, place, rest, saveFile, say, saying, slim, view, watchMark,
+  onBack, onPress, place, rest, saveFile, say, saying, slim, view, watchMark,
 } from './page.js';
 import { answerWaits, forgetHere, google, note, signedInSince, takeGoal } from './start.js';
 import { playUrl, titleOf } from './titles.js';
@@ -428,6 +428,19 @@ async function remove() {
 }
 onPress(at('delete-now'), () => (meant
   ? sure('sure-delete', remove, { deletes: true }) : undefined), 'ending-says');
+// A controller's Circle answers the question that stands, or closes the panel that is open.
+onBack(() => {
+  const was = panel;
+  if (doubt) noDoubt();
+  else if (asking) answered();
+  else if (was) {
+    say('ending-says');
+    panel = null;
+    render().then(() => at(was).focus());
+  } else return false;
+  return true;
+});
+
 onPress(at('keep-account'), async () => {
   say('ending-says');
   noDoubt();

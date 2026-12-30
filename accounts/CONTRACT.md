@@ -77,9 +77,18 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
   keeps a contrast of 4.5:1 at least. Hide the slot with `display`, `visibility` or `inert`, not with
   `opacity` alone: a mark that had the keyboard would keep it, and the title would not hear Space and Enter. In a frame,
   and in an app built on Electron, the script draws and notes nothing.
-- The mark is one `<button>` in an open shadow root, with its menu beside it. A controller does not work the menu,
-  and a tab that a controller asks for may not open, because the browser does not count it as a click. In a menu for
-  controllers, say that the mark needs a click, a tap or a key, or leave it out.
+- The mark is one `<button>` in an open shadow root, with its menu beside it. **A controller works the menu and the
+  window.** Once there is one, the element that `mark` put in the slot takes focus, for its button, and a `click()` on
+  it opens the menu. It is no extra stop for the Tab key. A title whose own menus are steered by a controller
+  includes that element with what it can focus (it has `tabindex="0"`) and presses it with `focus()` and `click()`,
+  as it does a button of its own. While the menu or the window is open, the script reads the controller itself:
+  D-pad or left stick moves, Cross or A presses, Circle, B or Options closes.
+- **A title hears nothing of the controller while the menu or the window is open**, and until every button that was
+  down at closing has been let go: `navigator.getGamepads()` gives the same controllers with their axes at 0 and no
+  button down, so a title that reads them each frame needs nothing of its own. A title that steers by events only,
+  `gamepadconnected` and the like, is not affected.
+- A press of a controller does not count as the visitor's own in every browser, so no new tab opens from it. Where one
+  is needed, the window says that it takes a click, a tap or a key.
 - `buy` and `signIn` answer `"tab"` when a new tab opened, `"here"` when this page is about to leave, and
   `"blocked"` when the browser did not count the press as a click, which can happen with a controller. The
   title shows its "Paused" screen for `"tab"`, and "Click, tap or press Enter to continue" for `"blocked"`.

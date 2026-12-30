@@ -233,6 +233,11 @@ function inTab({ goal, keep, title, chapter, number }) {
  */
 export const google = (way) => (slim && !onStore ? Promise.resolve(inTab(way)) : begin(way));
 
+// So the buttons that begin it take a click, a tap or a key there: a press of a controller opens no tab.
+document.addEventListener('cs-tab', (event) => {
+  if (slim && !onStore && event.target.matches('#google, [data-again], #other')) event.preventDefault();
+});
+
 /**
  * Leaves for Google. Comes back only if it cannot, with what stands in the way: 'cookies', 'slow-down',
  * 'trouble', or, where the goal needs somebody signed in, 'signed-out' or 'other-account'. Null where the page is

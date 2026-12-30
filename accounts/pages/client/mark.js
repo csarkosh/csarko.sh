@@ -4,7 +4,7 @@
  * the build puts together with this file: so it needs nothing of a page, and imports nothing.
  */
 
-const SHAPE = /^([A-Za-z0-9_-])\.([01])\.([0-9]+)$/;
+const SHAPE = /^([\w-])\.([01])\.(\d+)$/;
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** What the cookie called `name` in `cookies` says, as `{ letter, record, n }`, or null. */

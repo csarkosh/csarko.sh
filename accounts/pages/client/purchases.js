@@ -11,7 +11,7 @@
 import { call } from './call.js';
 import { codeWay } from './code.js';
 import { isUsBrowser } from './place.js';
-import { at, copy, onPress, place, say, view } from './page.js';
+import { at, copy, onBack, onPress, place, say, view } from './page.js';
 import { titleOf } from './titles.js';
 
 // Days and times are written in the page's language: every one on a page is written by these two.
@@ -302,6 +302,16 @@ onPress(at('own-out'), async () => {
   return undefined;
 }, 'own-out-says');
 onPress(at('unconfirmed-out'), signOut, 'own-out-says');
+// A controller's Circle goes back from the view of a refund, and takes the question about the address away.
+onBack(() => {
+  const keep = [...document.querySelectorAll('[data-back]')].find((each) => each.getClientRects().length);
+  if (keep) keep.click();
+  else if (at('unconfirmed').getClientRects().length) {
+    question(false);
+    at('own-out').focus();
+  } else return false;
+  return true;
+});
 onPress(at('unconfirmed-change'), () => {
   const entry = unconfirmed();
   question(false);

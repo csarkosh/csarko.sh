@@ -128,28 +128,45 @@ function playedAt(url) {
 }
 
 /**
- * Where a link pressed in the window leads: to another of its pages in the window; into a title, in place of the store
- * page, or over a title by closing the window where it is that title; and anywhere else in a tab of its own.
+ * Where a link to `url` leads from the window: 'window' for another of its pages; 'top' into a title, in place of the
+ * store page; 'close' for the title that the window is over, which closing it gets back to; and 'tab' anywhere else.
  */
+function leadsTo(url) {
+  if (url.origin === location.origin && Object.hasOwn(TWINS, wholePath(url.pathname))) return 'window';
+  const title = playedAt(url);
+  if (title && onStore) return 'top';
+  return title && title.id === inside ? 'close' : 'tab';
+}
+
 function follow(event) {
   const link = event.target.closest('a[href]');
   if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
   const url = new URL(link.href);
-  if (url.origin === location.origin && Object.hasOwn(TWINS, wholePath(url.pathname))) {
-    event.preventDefault();
-    go(url);
-    return;
-  }
-  const title = playedAt(url);
-  if (title && onStore) link.target = '_top';
-  else if (title && title.id === inside) {
-    event.preventDefault();
-    tell({ cs: 'close' });
-  } else {
+  const way = leadsTo(url);
+  if (way === 'top') link.target = '_top';
+  else if (way === 'tab') {
     link.target = '_blank';
     link.rel = 'noopener';
+  } else {
+    event.preventDefault();
+    if (way === 'window') go(url);
+    else tell({ cs: 'close' });
   }
 }
+
+/** pad.js, which lets a controller steer the page, once there is a controller. */
+function pads() {
+  try {
+    if (navigator.getGamepads().some(Boolean)) import('/v1/pad.js').catch(() => {});
+  } catch {
+    // The rules of the frame keep the controllers from it.
+  }
+}
+
+// What has a question or a panel open over the page, which a controller's Circle closes before the window.
+const backs = [];
+/** `run` closes what it has open and gives true, or gives false where it has nothing open. */
+export const onBack = (run) => { backs.push(run); };
 
 /** Says when something is shown, and from then on how tall it is. */
 function measured() {
@@ -180,6 +197,17 @@ function measured() {
 if (slim) {
   measured();
   document.addEventListener('click', follow);
+  addEventListener('gamepadconnected', pads);
+  pads();
+  // Events of pad.js. Circle first closes what the page has open.
+  document.addEventListener('cs-back', (event) => {
+    if (!busy && backs.some((run) => run())) event.preventDefault();
+  });
+  // A press of a controller opens no tab: pad.js says so at the control instead of pressing it.
+  document.addEventListener('cs-tab', (event) => {
+    const link = event.target.closest('a[href]');
+    if (link && leadsTo(new URL(link.href)) === 'tab') event.preventDefault();
+  });
   // Escape closes the window, but not while a press is being worked on, and not where a control has used the key.
   addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat && !event.isComposing && !busy) {
