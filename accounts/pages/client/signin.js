@@ -1,6 +1,7 @@
 /**
  * signin.js: the page that leads to Google. Before the button is pressed it asks the service only, in a browser
- * with a mark, whether somebody is signed in, and sends who is on to the account page.
+ * with a mark, whether somebody is signed in, and sends who is on to the account page. A tab that the window over
+ * a title has opened goes on to Google without a press.
  */
 
 import './back.js';
@@ -8,14 +9,20 @@ import { call } from './call.js';
 import { codeWay } from './code.js';
 import { keepStart } from './form.js';
 import {
-  at, change, formFirst, isSignedIn, named, onPress, opened, say, withTitle,
+  at, change, formFirst, here, isBusy, isSignedIn, named, onPress, opened, say, slim, watchMark, withTitle,
 } from './page.js';
-import { begin, inApp, keeps, offerElsewhere, readTrip } from './start.js';
+import {
+  frontPage, google, inApp, keepWhy, keeps, offerElsewhere, readTrip, takeLeft, takeWhy,
+} from './start.js';
 
 const WHY = ['cancelled', 'late', 'down', 'refused'];
 
 const query = new URLSearchParams(location.search);
-const why = WHY.includes(query.get('why')) ? query.get('why') : null;
+// What a window left for this tab. Only the bare address takes it: no address that says anything begins a sign-in.
+const left = !slim && !location.search ? takeLeft() : null;
+// In a front page's window, why its sign-in did not work out is in this tab's storage.
+const said = query.get('why') ?? (slim ? takeWhy() : null);
+const why = WHY.includes(said) ? said : null;
 
 function broughtTrip() {
   try {
@@ -29,8 +36,14 @@ function broughtTrip() {
 // last chose, also after Back.
 const tabTrip = broughtTrip();
 const trip = why ? tabTrip : null;
+// A sign-in that a front page's window began is said there.
+if (!slim && why && tabTrip?.from) {
+  keepWhy(why);
+  location.replace(`${frontPage(tabTrip.from)}#signin`);
+  await new Promise(() => {});
+}
 const inAddress = named(query, 'title');
-const { title, chapter } = !inAddress.title && trip ? trip : inAddress;
+const { title, chapter } = left ?? (!inAddress.title && trip ? trip : inAddress);
 // "Already bought it?": to see a purchase, and else to buy it.
 const have = query.get('have') === '1';
 const again = (goal) => (['delete', 'download'].includes(goal) ? goal : null);
@@ -38,7 +51,7 @@ const cookies = keeps();
 
 // A sign-in that began at a buy page goes back to it.
 if (trip?.goal === 'buy' && trip.title) {
-  location.replace(`${withTitle(`/buy/${trip.title}`, 'title', { chapter })}${chapter ? '&' : '?'}why=${why}`);
+  location.replace(here(`${withTitle(`/buy/${trip.title}`, 'title', { chapter })}${chapter ? '&' : '?'}why=${why}`));
   await new Promise(() => {});
 }
 
@@ -68,16 +81,16 @@ if (isSignedIn()) {
 } else call('/api/me', {}, { wake: true });
 // To delete the account or download it, somebody who is signed in signs in once more, in a way it has. Where that did
 // not work out, the reason is said here and it can be tried again.
-const fresh = again(query.get('fresh')) ?? (person && again(trip?.goal));
-const goal = fresh ?? trip?.goal ?? (have && title ? 'have' : 'profile');
+const fresh = again(query.get('fresh')) ?? (person && again(left?.goal ?? trip?.goal));
+const goal = fresh ?? left?.goal ?? trip?.goal ?? (have && title ? 'have' : 'profile');
 // Somebody who is signed in is never offered a way to sign in, whatever brought them here: the account page is
 // theirs. Only to delete or download does one sign in once more, and nobody else can do that.
 if (Boolean(person) !== Boolean(fresh)) {
-  location.replace(person ? withTitle('/', 'back', { title, chapter }) : '/');
+  location.replace(here(person ? withTitle('/', 'back', { title, chapter }) : '/'));
   await new Promise(() => {});
 }
 
-at('keep').checked = tabTrip ? tabTrip.keep : keepStart();
+at('keep').checked = (left ?? tabTrip)?.keep ?? keepStart();
 // Google signs nobody in inside another app's own browser; a code works there.
 at('google').hidden = inApp || Boolean(fresh && !person.ways.includes('google'));
 at('elsewhere').hidden = !inApp;
@@ -92,17 +105,24 @@ offerElsewhere(`${location.origin}${withTitle('/signin', 'title', { title, chapt
 say('why', why);
 say('start-says', cookies ? null : 'cookies');
 
-onPress(at('google'), async () => {
+// A tab that a window opened says so to where its sign-in ends, also when it takes a second try.
+const tab = left ? true : trip?.tab;
+
+async function withGoogle() {
   say('start-says');
-  const way = { goal, keep: at('keep').checked, title, chapter, number: fresh ? person.number : trip?.number };
-  let held = await begin(way);
+  const number = fresh ? left?.number ?? person.number : trip?.number;
+  const way = { goal, keep: at('keep').checked, title, chapter, number, tab };
+  let held = await google(way);
   if (held === 'signed-out' || held === 'other-account') {
     // A plain sign-in instead. Where somebody is signed in, since when is asked anew.
     const before = held === 'signed-out' ? null : undefined;
-    held = await begin({ ...way, goal: 'profile', number: undefined, before });
+    held = await google({ ...way, goal: 'profile', number: undefined, before });
   }
+  // The address is offered only where there is a field for one.
+  if (held === 'blocked' && at('email-way') && !at('email-way').hidden) held = 'blocked-email';
   if (held) await say('start-says', held);
-}, 'start-says');
+}
+onPress(at('google'), withGoogle, 'start-says');
 
 // The field for a code takes the place of the ways that ask for one.
 let wasHidden;
@@ -122,7 +142,7 @@ const codes = codeWay({
 if (at('email-way')) onPress(at('email-way'), async () => {
   say('start-says');
   const way = {
-    goal, keep: at('keep').checked, title, chapter, before: since,
+    goal, keep: at('keep').checked, title, chapter, before: since, tab,
     ...(fresh ? { number: person.number, shown: person.email } : {
       address: at('email-address').value.trim(), shown: at('email-address').value.trim(), number: trip?.number,
     }),
@@ -132,10 +152,27 @@ if (at('email-way')) onPress(at('email-way'), async () => {
   if (!fresh && (why === 'signed-out' || why === 'other-account')) {
     why = await codes.ask({ ...way, goal: 'profile', number: undefined, before: undefined });
   }
-  if (why === 'signed-out') location.replace('/');
+  if (why === 'signed-out') location.replace(here('/'));
   else if (why) await say('start-says', why);
 }, 'start-says');
 codes.resume();
+
+// In a window: somebody signed in, or out, in another tab.
+if (slim) watchMark(async () => {
+  if (!isSignedIn() && !fresh) return true;
+  if (isBusy()) return false;
+  const { status, body } = await call('/api/me');
+  if (status === 200 && body.person) {
+    if (body.signedInAt !== since) location.replace(here(withTitle('/', 'back', { title, chapter })));
+  } else if (fresh && (status === 200 || status === 401)) location.replace(here('/'));
+  return true;
+});
+
+if (left && !inApp) {
+  at('loading').hidden = false;
+  opened();
+  await withGoogle();
+}
 
 await change(() => {
   at('loading').hidden = true;

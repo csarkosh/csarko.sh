@@ -6,17 +6,18 @@
 import { call } from './call.js';
 import { wireForm } from './form.js';
 import {
-  at, change, doubtful, isShown, isSignedIn, linkSignIn, listed, onPress, saveFile, say, view, withTitle,
+  at, change, doubtful, here, isShown, isSignedIn, linkSignIn, listed, onPress, rest, saveFile, say, slim, view,
+  withTitle,
 } from './page.js';
 import {
-  begin, endTrip, finishTrip, forgetHere, keepGo, keepTrip, note, readTrip,
+  endTrip, finishTrip, forgetHere, frontPage, google, keepGo, keepTrip, note, readTrip,
 } from './start.js';
 
 const query = new URLSearchParams(location.search);
 // Where an account that has no answers yet was on its way to.
 const asked = query.get('answers');
 // The two values of this sign-in leave the address bar before anything else can go wrong.
-history.replaceState(null, '', location.pathname);
+history.replaceState(null, '', here(location.pathname));
 
 let trip;
 let after = null; // where to go once that form is answered
@@ -27,8 +28,20 @@ let warned = false; // whether an address that is in doubt has been named
 /** `address` where it is a page that sends somebody here, else the first page. */
 function onward(address) {
   const url = new URL(address, location.origin);
-  const known = url.origin === location.origin && /^\/(buy\/[a-z0-9-]+|bought)?$/.test(url.pathname);
+  const known = url.origin === location.origin && /^\/(buy\/[a-z0-9-]+|bought|w)?$/.test(url.pathname);
   return known ? url.pathname + url.search : '/';
+}
+
+/**
+ * Goes on once signed in. A tab that a window over a title opened has then done its part, and closes itself; where
+ * the browser will not let it, it shows the account, with its way back.
+ */
+async function goOn(next) {
+  if (trip?.tab && ['profile', 'have'].includes(trip.goal)) {
+    window.close();
+    await rest(1_000);
+    location.replace(withTitle('/', 'back', trip));
+  } else location.replace(here(next));
 }
 
 /** The trip of this tab, with what Google's answer brought. */
@@ -62,7 +75,7 @@ function showForm(email, goal) {
 async function askFirst(next, number) {
   after = next;
   // In the address, so that a page that the phone has thrown away still knows where its owner was going.
-  history.replaceState(null, '', `/finish?${new URLSearchParams({ answers: next })}`);
+  history.replaceState(null, '', here(`/finish?${new URLSearchParams({ answers: next })}`));
   // Only the answer to a sign-in for a purchase says the number.
   shownFor = number ?? (await call('/api/me')).body.person?.number;
   return showForm(null, 'answers');
@@ -70,9 +83,9 @@ async function askFirst(next, number) {
 
 async function answer(sent) {
   const { status, body } = await call('/api/answers', { form: sent, number: shownFor });
-  if (status === 200) return location.replace(after);
+  if (status === 200) return goOn(after);
   // Another account is signed in by now: / shows who is.
-  if (body.error === 'other-account') return location.replace('/');
+  if (body.error === 'other-account') return location.replace(here('/'));
   if (body.error === 'closed') return country.value === sent.country ? form.refuse(true) : undefined;
   if (status === 401) return view('gone');
   // This page is older than the terms. The next page sends back here.
@@ -89,7 +102,7 @@ async function account() {
   if (status === 401 || (status === 200 && !body.person)) await view('gone');
   else if (status !== 200) await say('end-says', 'trouble');
   // Another account is signed in by now: / shows who is.
-  else if (body.person.number !== shownFor) location.replace('/');
+  else if (body.person.number !== shownFor) location.replace(here('/'));
   else mine = body;
   return mine;
 }
@@ -107,7 +120,7 @@ async function named(me) {
 /** What an answer that is no success leads to. */
 async function refused({ status, body }) {
   if (body.error === 'not-fresh') return say('end-says', 'stale');
-  if (body.error === 'other-account') return location.replace('/');
+  if (body.error === 'other-account') return location.replace(here('/'));
   if (status === 401) return view('gone');
   return say('end-says', status === 429 ? 'slow-down' : 'trouble');
 }
@@ -155,7 +168,7 @@ async function done({ next, number, go, form: unanswered }) {
   if (number) note(number);
   if (go) keepGo(trip.title);
   finishTrip(trip.goal);
-  return unanswered ? askFirst(next, number) : location.replace(next);
+  return unanswered ? askFirst(next, number) : goOn(next);
 }
 
 /** Where a sign-in that took too long is begun again. */
@@ -170,7 +183,7 @@ async function send(sent) {
   const { status, body } = await call('/api/finish', { id: a, v, kept, form: sent }, { patient: true });
   if (body.done) return done(body);
   if (body.new) return showForm(body.email, body.goal ?? trip.goal);
-  if (body.error === 'late') return location.replace(lateAddress(trip));
+  if (body.error === 'late') return location.replace(here(lateAddress(trip)));
   if (body.error === 'not-listed') {
     at('number').textContent = body.number;
     return view('not-listed');
@@ -206,15 +219,15 @@ for (const button of document.querySelectorAll('[data-try-again]')) {
 
 onPress(at('other'), async () => {
   say('start-says');
-  const { goal, keep, title, chapter, number } = trip;
-  const held = await begin({ goal, keep, title, chapter, number });
+  const { goal, keep, title, chapter, number, tab } = trip;
+  const held = await google({ goal, keep, title, chapter, number, tab });
   if (held === 'signed-out') {
     endTrip();
     await view('gone');
   } else if (held === 'other-account') {
     // The account this sign-in was for is not the one signed in any more: / shows who is.
     endTrip();
-    location.replace(withTitle('/', 'back', trip));
+    location.replace(here(withTitle('/', 'back', trip)));
   } else if (held) await say('start-says', held);
 }, 'start-says');
 
@@ -228,26 +241,28 @@ async function somebody() {
 async function arrive() {
   if (asked !== null) {
     const { status, body } = await call('/api/me');
-    if (status !== 200 || !body.person) return location.replace('/');
+    if (status !== 200 || !body.person) return location.replace(here('/'));
     return body.person.country === null
-      ? askFirst(onward(asked), body.person.number) : location.replace(onward(asked));
+      ? askFirst(onward(asked), body.person.number) : location.replace(here(onward(asked)));
   }
   try {
     trip = carried();
+    // What Google answered to a front page's window goes back to it: that page opens the window, which does the rest.
+    if (!slim && trip?.from && trip.a) return location.replace(`${frontPage(trip.from)}#finish`);
     // Google's answer is kept for a page that the phone has thrown away, not for later.
     if (trip?.a && Date.now() - trip.answeredAt > 10 * 60_000) {
       // The way back to /signin keeps the title and chapter of this sign-in.
       linkSignIn(trip);
       endTrip();
       // A buyer goes back to the buy page, which says that it took too long.
-      if (trip.goal === 'buy') return location.replace(lateAddress(trip));
+      if (trip.goal === 'buy') return location.replace(here(lateAddress(trip)));
       trip = null;
     }
   } catch {
     return view('cookies');
   }
   if (trip) linkSignIn(trip);
-  if (!trip?.a) return await somebody() ? location.replace('/') : view('late');
+  if (!trip?.a) return await somebody() ? location.replace(here('/')) : view('late');
   return send();
 }
 

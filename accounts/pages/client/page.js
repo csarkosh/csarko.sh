@@ -1,13 +1,13 @@
 /**
  * page.js: what the scripts of the pages with states do with the page itself: show one of its states, say one of the
  * sentences that stand in it, work on what is pressed, one press at a time, and carry along the title and chapter
- * that somebody came from.
+ * that somebody came from. For a page of the window, under /w, it also talks to the page around the window.
  */
 
 import { copyOf } from './copies.js';
 import { placeOf } from './place.js';
 import { isSomebody, markIn } from './mark.js';
-import { chapterOk, titleOf } from './titles.js';
+import { TITLES, chapterOk, playUrl, titleOf } from './titles.js';
 
 export const at = (id) => document.getElementById(id);
 /** Several of a thing named in one sentence, joined as the page's language joins them. */
@@ -29,6 +29,144 @@ const mark = () => markIn(document.cookie, copy.hintCookie);
 export const hasMark = () => mark() !== null;
 /** Whether the mark has a letter: somebody signed in, or a browser that has paid. /api/me says which. */
 export const isSignedIn = () => isSomebody(mark());
+
+/**
+ * Runs `run` when the mark is not what it was: somebody signed in or out in another tab. It is looked at once a
+ * second, and when the page is looked at again. `run` gives false where this is not the moment, and is asked again.
+ */
+export function watchMark(run) {
+  const now = () => JSON.stringify(mark());
+  let seen = now();
+  let running = false;
+  const look = async () => {
+    const found = now();
+    if (running || found === seen) return;
+    running = true;
+    try {
+      if (await run() !== false) seen = found;
+    } finally {
+      running = false;
+    }
+  };
+  setInterval(look, 1000);
+  addEventListener('focus', look);
+  document.addEventListener('visibilitychange', look);
+}
+
+// ---- a page of the window -----------------------------------------------------
+
+/**
+ * Whether this is a page under /w, which the window of a front page or of a title shows in a frame. Its address says
+ * which of the two sites is around it, and which title that is.
+ */
+export const slim = 'slim' in main.dataset;
+// The pages that the window has, by the address of the whole page of each.
+const TWINS = { '/': '/w', '/signin': '/w/signin', '/finish': '/w/finish' };
+const wholePath = (pathname) => pathname.replace(/^\/w(?=\/|$)/, '') || '/';
+
+// One that was opened by itself is the whole page.
+if (slim && window.parent === window) {
+  const query = new URLSearchParams(location.search);
+  query.delete('at');
+  location.replace(`${wholePath(location.pathname)}${String(query) ? `?${query}` : ''}`);
+  await new Promise(() => {});
+}
+
+const around = new URLSearchParams(location.search);
+/** The site around the window, 'games' or 'films', or null: a name, whose address comes from the copy. */
+export const site = ['games', 'films'].find((name) => name === around.get('at')) ?? null;
+const inside = named(around, 'back').title ?? named(around, 'title').title;
+/** Whether the window is that of a front page, which itself goes to Google and is come back to. */
+export const onFront = Boolean(slim && site) && titleOf(inside, copy.name)?.kind === 'front';
+
+/** `address`, one of this site's, as this page goes to it: the whole pages stay, and the window keeps to its own. */
+export function here(address) {
+  if (!slim) return address;
+  const url = new URL(address, location.origin);
+  const twin = TWINS[wholePath(url.pathname)];
+  // Where the window has no such page, it shows the account.
+  const to = twin ?? TWINS['/'];
+  const query = new URLSearchParams(twin ? url.search : '');
+  if (site) query.set('at', site);
+  if (inside && !query.has('back') && !query.has('title')) query.set(to === TWINS['/'] ? 'back' : 'title', inside);
+  return String(query) ? `${to}?${query}` : to;
+}
+
+/** Says something to the page around the window, at the address of this copy's site and to nobody else. */
+export function tell(message) {
+  if (slim && site) window.parent.postMessage(message, copy[site]);
+}
+
+/** The title whose play link `url` is, or null. */
+function playedAt(url) {
+  return TITLES.find((title) => {
+    if (title.kind === 'front' || !title.copies.includes(copy.name)) return false;
+    const at = new URL(playUrl(title, copy));
+    return at.origin === url.origin && at.pathname === url.pathname;
+  }) ?? null;
+}
+
+/**
+ * Where a link pressed in the window leads: to another of its pages in the window; into a title, in place of the front
+ * page, or over a title by closing the window where it is that title; and anywhere else in a tab of its own.
+ */
+function follow(event) {
+  const link = event.target.closest('a[href]');
+  if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const url = new URL(link.href);
+  if (url.origin === location.origin && Object.hasOwn(TWINS, wholePath(url.pathname))) {
+    event.preventDefault();
+    location.assign(here(url));
+    return;
+  }
+  const title = playedAt(url);
+  if (title && onFront) link.target = '_top';
+  else if (title && title.id === inside) {
+    event.preventDefault();
+    tell({ cs: 'close' });
+  } else {
+    link.target = '_blank';
+    link.rel = 'noopener';
+  }
+}
+
+/** Says when something is shown, and from then on how tall it is. */
+function measured() {
+  let shown = false;
+  let told = 0;
+  const measure = () => {
+    const height = Math.ceil(document.body.getBoundingClientRect().height);
+    if (height !== told) tell({ cs: 'size', height });
+    told = height;
+  };
+  const show = () => {
+    measure();
+    if (!shown) tell({ cs: 'ready' });
+    shown = true;
+  };
+  new ResizeObserver(() => { if (shown) measure(); }).observe(document.body);
+  // A state that only says to wait is not yet something to show.
+  new MutationObserver(() => {
+    if (main.querySelector('[data-view]:not([hidden], [data-view="loading"], [data-view="working"]), #ready:not([hidden])')) {
+      show();
+    }
+  }).observe(main, { subtree: true, attributeFilter: ['hidden'] });
+  // A wait that is long is shown as it is: the page is there.
+  setTimeout(show, 4_000);
+}
+
+if (slim) {
+  measured();
+  document.addEventListener('click', follow);
+  // Escape closes the window, but not while a press is being worked on, and not where a control has used the key.
+  addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat && !event.isComposing && !busy) {
+      tell({ cs: 'close' });
+    }
+  });
+}
+
+// ------------------------------------------------------------------------------
 
 let shown = main.querySelector('[data-view]:not([hidden])')?.dataset.view ?? null;
 export const isShown = (name) => name === shown;
@@ -141,7 +279,7 @@ export function linkSignIn(from) {
 
 /** An account that a payment made asks for its form before anything else on a page. Never comes back. */
 export function formFirst() {
-  location.replace(`/finish?answers=${encodeURIComponent(location.pathname + location.search)}`);
+  location.replace(here(`/finish?answers=${encodeURIComponent(location.pathname + location.search)}`));
   return new Promise(() => {});
 }
 

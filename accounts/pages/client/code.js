@@ -5,7 +5,7 @@
  */
 
 import { call } from './call.js';
-import { at, onPress, rest, say } from './page.js';
+import { at, here, onPress, rest, say } from './page.js';
 import { CODE, keepTrip, keeps, newKept, signedInSince } from './start.js';
 
 const LASTS = 10 * 60_000;
@@ -90,10 +90,10 @@ export function codeWay({ show, hide, changed }) {
     const code = at('code').value.replace(/\D/g, '');
     const { status, body } = await call('/api/code', { id: held.id, kept: held.kept, code });
     if (status === 200) {
-      const { kept, goal, keep, title, chapter, number, before, id } = held;
-      keepTrip({ kept, goal, keep, title, chapter, number, before, a: id, v: body.v, answeredAt: Date.now() });
+      const { kept, goal, keep, title, chapter, number, before, tab, id } = held;
+      keepTrip({ kept, goal, keep, title, chapter, number, before, tab, a: id, v: body.v, answeredAt: Date.now() });
       forget();
-      location.assign('/finish');
+      location.assign(here('/finish'));
       await rest(10_000);
       return;
     }
@@ -105,7 +105,7 @@ export function codeWay({ show, hide, changed }) {
     say('code-says');
     const why = await ask(held);
     // Who was to be asked for is not signed in here any more: the first page shows who is.
-    if (why === 'signed-out' || why === 'other-account') location.replace('/');
+    if (why === 'signed-out' || why === 'other-account') location.replace(here('/'));
     else if (why) await say('code-says', why);
   }, 'code-says');
 

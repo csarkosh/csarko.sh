@@ -4,7 +4,7 @@
  */
 
 import { call } from './call.js';
-import { at, copy, isSignedIn, onPress, rest, say } from './page.js';
+import { at, copy, isSignedIn, onFront, onPress, rest, say, site, slim, tell } from './page.js';
 
 const TRIP = `${copy.prefix}trip`;
 const GOAL = `${copy.prefix}goal`;
@@ -18,6 +18,43 @@ export function endTrip() {
     sessionStorage.removeItem(TRIP);
   } catch {
     // Storage is refused, so there is no trip.
+  }
+}
+
+const LEFT = `${copy.prefix}tab`;
+const WHY_KEPT = `${copy.prefix}why`;
+
+/** The front page of games. or films., which `name` says. */
+export const frontPage = (name) => `${copy[name]}${name === 'games' ? '/home/' : '/'}`;
+
+/** Keeps why a sign-in from a front page's window did not work out, for that window to say. */
+export function keepWhy(why) {
+  try {
+    sessionStorage.setItem(WHY_KEPT, why);
+  } catch {
+    // Storage is refused: there was no trip to come back from.
+  }
+}
+
+/** What `keepWhy` kept, given once; or null. */
+export function takeWhy() {
+  try {
+    const why = sessionStorage.getItem(WHY_KEPT);
+    sessionStorage.removeItem(WHY_KEPT);
+    return why;
+  } catch {
+    return null;
+  }
+}
+
+/** What a window over a title left for the tab it opened: given once, and only while it is under a minute old. */
+export function takeLeft() {
+  try {
+    const left = JSON.parse(localStorage.getItem(LEFT));
+    localStorage.removeItem(LEFT);
+    return left && Date.now() - left.time < 60_000 ? left : null;
+  } catch {
+    return null;
   }
 }
 
@@ -70,8 +107,8 @@ export const CODE = `${copy.prefix}code`;
 export function forgetHere() {
   endTrip();
   try {
-    for (const key of [FORM_KEPT, CODE]) sessionStorage.removeItem(key);
-    localStorage.removeItem(SEEN);
+    for (const key of [FORM_KEPT, CODE, WHY_KEPT]) sessionStorage.removeItem(key);
+    for (const key of [SEEN, LEFT]) localStorage.removeItem(key);
   } catch {
     // Storage is refused, so nothing is kept.
   }
@@ -166,13 +203,34 @@ export async function newKept() {
   return { kept, keptHash: base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(kept)))) };
 }
 
+// Opens the whole sign-in page in a tab of its own, which goes on to Google by itself with what is left here for it.
+function inTab({ goal, keep, title, chapter, number }) {
+  if (!keeps()) return 'cookies';
+  try {
+    localStorage.setItem(LEFT, JSON.stringify({ goal, keep, title, chapter, number, time: Date.now() }));
+  } catch {
+    return 'cookies';
+  }
+  if (window.open('/signin', '_blank')) return 'other-tab';
+  localStorage.removeItem(LEFT);
+  return 'blocked';
+}
+
+/**
+ * Signs in with Google, from a press. The window over a title does that in another tab, which has to be opened while
+ * the press is being handled, so this waits for nothing before. Gives what to say: what `begin` gives, 'other-tab'
+ * or 'blocked'.
+ */
+export const google = (way) => (slim && !onFront ? Promise.resolve(inTab(way)) : begin(way));
+
 /**
  * Leaves for Google. Comes back only if it cannot, with what stands in the way: 'cookies', 'slow-down',
  * 'trouble', or, where the goal needs somebody signed in, 'signed-out' or 'other-account'. Null where the page is
  * still there. `number` is that of the account such a goal is for. `before` is since when somebody is signed in
- * here as it leaves, or null for nobody; it is asked if not given.
+ * here as it leaves, or null for nobody; it is asked if not given. `tab` is for a tab that a window opened for this.
+ * A window leaves through the page around it.
  */
-export async function begin({ goal, keep, title, chapter, number, before }) {
+export async function begin({ goal, keep, title, chapter, number, before, tab }) {
   if (!keeps()) return 'cookies';
   const since = await signedInSince(before);
   if (since === false) return 'trouble';
@@ -183,8 +241,10 @@ export async function begin({ goal, keep, title, chapter, number, before }) {
   if (status === 401) return 'signed-out';
   if (body.error === 'other-account') return body.error;
   if (status !== 200) return 'trouble';
-  keepTrip({ kept, goal, keep, title, chapter, number, before: since });
-  location.assign(body.url);
+  // `from` says which front page's window the answer goes back to.
+  keepTrip({ kept, goal, keep, title, chapter, number, before: since, tab, ...(onFront && { from: site }) });
+  if (slim) tell({ cs: 'leave', url: body.url });
+  else location.assign(body.url);
   await rest(10_000);
   return null;
 }

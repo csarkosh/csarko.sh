@@ -12,6 +12,8 @@ let letter = null; // of the circle that is drawn
 
 /** Draws the circle by the cookie. Where nobody is signed in any more it fades out with its letter still in it. */
 export function showMark() {
+  // A page of the window has no bar.
+  if (!box) return;
   const mark = markIn(document.cookie, hintCookie);
   const on = isSomebody(mark);
   if (on && mark.letter !== letter) {

@@ -3,7 +3,7 @@
  * here, as it loads, whether the tab is the game's own.
  */
 
-import { at, copy, onPress, rest, say } from './page.js';
+import { at, copy, onPress, rest, say, slim } from './page.js';
 import { playUrl } from './titles.js';
 
 // A tab that shows its first page was opened for the account site. One that had a page before the first of these is
@@ -11,7 +11,8 @@ import { playUrl } from './titles.js';
 // notes afresh.
 const HERE = `${copy.prefix}here`;
 let inPlace = false;
-try {
+// A page of the window is in no tab of its own, and notes nothing of one.
+if (!slim) try {
   const held = history.length > 1 ? sessionStorage.getItem(HERE) ?? '1' : '0';
   sessionStorage.setItem(HERE, held);
   inPlace = held === '1';

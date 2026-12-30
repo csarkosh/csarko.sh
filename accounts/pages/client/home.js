@@ -6,11 +6,10 @@
 import { call, quietFor } from './call.js';
 import { isUsBrowser } from './place.js';
 import {
-  at, change, copy, doubtful, formFirst, gpc, hasMark, isBusy, isShown, linkSignIn, listed as joined, named, onPress, place,
-  rest, saveFile,
-  say, saying, view,
+  at, change, copy, doubtful, formFirst, gpc, hasMark, here, isBusy, isShown, linkSignIn, listed as joined, named,
+  onPress, place, rest, saveFile, say, saying, slim, view, watchMark,
 } from './page.js';
-import { begin, forgetHere, note, takeGoal } from './start.js';
+import { forgetHere, google, note, takeGoal } from './start.js';
 import { playUrl, titleOf } from './titles.js';
 
 const query = new URLSearchParams(location.search);
@@ -244,12 +243,13 @@ async function load() {
 async function look() {
   // The press that brought the page to the front may not have been meant for what lies there.
   holdDelete();
-  if (isBusy() || unfinished || quietFor() < 2000 || !(isShown('account') || hasMark())) return;
+  if (isBusy() || quietFor() < 2000) return false;
+  if (unfinished || !(isShown('account') || hasMark())) return;
   // The two screens of a refund stay as they are.
   if (isShown('refund') || isShown('refunded')) return;
   const { status, body } = await call('/api/me');
   // What a newer press brings is newer than this.
-  if (isBusy()) return;
+  if (isBusy()) return false;
   if (body.person?.country === null) await formFirst();
   if (status === 200 && body.person) await show(body);
   else if (status === 200 && body.own) await paid(body);
@@ -439,7 +439,7 @@ for (const button of document.querySelectorAll('[data-again]')) {
     say('ending-says');
     const goal = button.dataset.again;
     const { number } = account.person;
-    const held = await begin({ goal, keep: isUsBrowser(place), ...from, number, before: account.signedInAt });
+    const held = await google({ goal, keep: isUsBrowser(place), ...from, number, before: account.signedInAt });
     if (held === 'signed-out') await over();
     else if (held === 'other-account') await failed({ body: { error: held } }, 'ending-says');
     else if (held) await say('ending-says', held);
@@ -450,7 +450,7 @@ for (const button of document.querySelectorAll('[data-code]')) {
   onPress(button, () => {
     const { title, chapter } = from;
     const about = { fresh: button.dataset.code, ...(title && { title }), ...(chapter && { chapter }) };
-    location.assign(`/signin?${new URLSearchParams(about)}`);
+    location.assign(here(`/signin?${new URLSearchParams(about)}`));
   });
 }
 
@@ -472,7 +472,8 @@ const hooks = { paid, reload: load, settings, over, leave, save: saveFile };
 // ---- the page ----------------------------------------------------------------
 
 linkSignIn(from);
-if (from.title) {
+// In a window the way back is the X in its corner.
+if (from.title && !slim) {
   const title = titleOf(from.title, copy.name);
   at('back').hidden = false;
   for (const each of document.querySelectorAll('[data-title]')) each.textContent = title.name;
@@ -481,3 +482,9 @@ if (from.title) {
 
 if (hasMark()) await load();
 else await view('intro');
+
+// In a window: somebody signed in, or out, in another tab. A page that says how an account was left stays.
+if (slim) watchMark(() => {
+  if (isShown('loading')) return false;
+  return ['account', 'paid', 'intro'].some(isShown) ? look() : true;
+});

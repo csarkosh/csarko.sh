@@ -191,6 +191,7 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
   let moves = 0; // how often the tab has come to show another page
   const documents = new Map(); // the one that sent each request, by the request
   let shows = null; // the address of that page
+  const worlds = new Map(); // where a page's own scripts run, by the frame
   let closed = false;
 
   // A call has its end once. Chrome tells of the answer to one whose page has gone only in the head as it
@@ -276,6 +277,9 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
   }
 
   const events = {
+    'Runtime.executionContextCreated': ({ context }) => {
+      if (context.auxData?.isDefault) worlds.set(context.auxData.frameId, context.id);
+    },
     'Page.lifecycleEvent': ({ frameId, name }) => {
       if (name === 'load' && frameId === targetId) loads += 1;
     },
@@ -355,9 +359,9 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
     if (!/override is already in effect/.test(error.message)) throw error;
   })));
 
-  async function evaluate(expression) {
+  async function evaluate(expression, contextId = undefined) {
     const { result, exceptionDetails } = await tell('Runtime.evaluate', {
-      expression, awaitPromise: true, returnByValue: true, userGesture: true,
+      expression, contextId, awaitPromise: true, returnByValue: true, userGesture: true,
     });
     if (exceptionDetails) {
       const { exception, text } = exceptionDetails;
@@ -366,6 +370,13 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
     return result.value;
   }
   const inPage = (fn, ...args) => evaluate(`(${fn})(${args.map((arg) => JSON.stringify(arg)).join()})`);
+  // In the newest frame of the page, which must be of the page's site: one of another has a process of its own.
+  async function inFrame(expression) {
+    const { frameTree } = await tell('Page.getFrameTree');
+    const world = worlds.get(frameTree.childFrames?.at(-1)?.frame.id);
+    if (!world) throw new Error('there is no frame to run it in');
+    return evaluate(expression, world);
+  }
   const front = () => tell('Page.bringToFront');
   async function loadedSince(before, what) {
     for (const end = Date.now() + PATIENCE; loads === before; await delay(10)) {
@@ -376,7 +387,8 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
   const tab = {
     problems,
     calls,
-    eval: evaluate,
+    eval: (expression) => evaluate(expression),
+    inFrame,
     // `how` is an answer for every call of that path, or a function that gives each call its own.
     answer: (pathname, how) => {
       answers.set(pathname, { how: typeof how === 'function' ? how : () => how, count: 0 });
