@@ -83,6 +83,7 @@ test('the local copy sends the files of its folders, and nothing outside them', 
   put('accounts/sample/index.html', 'the sample');
   put('fronts/public/games/index.html', 'the games page');
   put('fronts/public/films/index.html', 'the films page');
+  put('fronts/public/store/index.html', 'the store page');
   // In no folder that is served: what the ways out below would reach.
   put('accounts/package.json', '{}');
   put('accounts/copies.mjs', 'export {};');
@@ -99,7 +100,7 @@ test('the local copy sends the files of its folders, and nothing outside them', 
   assert.equal((await get('accounts', `/${name}.html?why=late`)).text, 'the accounts page');
   assert.equal((await get('accounts', `/${name}/inside`)).text, 'a folder');
   assert.equal((await get('accounts', `/${name}/inside/`)).text, 'a folder');
-  for (const host of ['games', 'films']) {
+  for (const host of ['games', 'films', 'store']) {
     const script = await get(host, `/test/${name}.mjs`);
     assert.deepEqual([script.status, script.headers['content-type']], [200, 'text/javascript; charset=utf-8'], host);
     assert.equal((await get(host, '/')).text, `the ${host} page`);
@@ -178,6 +179,8 @@ test('each site answers in the language the browser asks for, as Hosting does, a
   put('fronts/public/games/home/index.html', 'games home');
   put('fronts/public/games/home/l/de/index.html', 'de games');
   put('fronts/public/games/home/l/de/home/index.html', 'de games home');
+  put('fronts/public/store/index.html', 'store');
+  put('fronts/public/store/l/de/index.html', 'de store');
   const port = await freePort();
   const local = await startLocal({ port, folder: path.join(root, 'accounts') });
   t.after(() => local.close());
@@ -201,6 +204,8 @@ test('each site answers in the language the browser asks for, as Hosting does, a
   assert.equal(await said('games', '/', 'de'), 'de games');
   assert.equal(await said('games', '/home/', 'de'), 'de games home');
   assert.equal(await said('games', '/home/', 'fr'), 'games home');
+  assert.equal(await said('store', '/', 'de'), 'de store');
+  assert.equal(await said('store', '/', 'fr'), 'store');
 });
 
 test('server.mjs runs the same service, and a local one listens on 127.0.0.1 only', async () => {

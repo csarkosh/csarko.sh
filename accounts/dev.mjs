@@ -1,6 +1,6 @@
 /**
  * dev.mjs: the whole of accounts on this computer: the service with a store in memory, stand-ins
- * for Google, Stripe, Amazon and the delivery of the paid files, and the files of the three sites, all on one port. The owner's tools reach this copy's
+ * for Google, Stripe, Amazon and the delivery of the paid files, and the files of the sites, all on one port. The owner's tools reach this copy's
  * data through it, since that data is in its memory and nowhere else.
  *
  *   node accounts/dev.mjs
@@ -159,7 +159,7 @@ export async function startLocal({
   port = 4180, now = Date.now, copy: changes, keys, mail, timeout, mailTimeout, pause, print, folder = HERE,
 } = {}) {
   const at = (name) => `http://${name}.csarko.localhost:${port}`;
-  const copy = { ...copyOf('local'), origin: at('accounts'), games: at('games'), films: at('films'), ...changes };
+  const copy = { ...copyOf('local'), origin: at('accounts'), games: at('games'), films: at('films'), store: at('store'), ...changes };
   const store = createMemoryStore();
   const lines = [];
   const log = createLog((line) => {
@@ -233,6 +233,7 @@ export async function startLocal({
     },
     games: (req, res) => sendFile(req, res, front('games'), '/home/l'),
     films: (req, res) => sendFile(req, res, front('films'), '/l'),
+    store: (req, res) => sendFile(req, res, front('store'), '/l'),
     google: fakes.google.handle,
     checkout: fakes.stripe.handle,
     mail: fakes.mail.handle,
@@ -271,11 +272,12 @@ export async function startLocal({
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   await build(copyOf('local'));
   const local = await startLocal({ print: (line) => console.log(line) });
-  const { games, films } = copyOf('local');
+  const { games, films, store } = copyOf('local');
   console.log([
     `Accounts  ${local.origin}`,
     `Games     ${games}`,
     `Films     ${films}`,
+    `Store     ${store}`,
     `Mails     ${local.fakes.mail.endpoints.ses}`,
     `Made-up people at Google: ${PEOPLE.map(({ name, email }) => `${name} (${email})`).join(', ')}`,
     'Ctrl+C ends it.',

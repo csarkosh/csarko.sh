@@ -20,6 +20,7 @@ const copy = copyOf('live');
 const PAGE = 'https://accounts.csarko.sh';
 const GAMES = 'https://games.csarko.sh';
 const FILMS = 'https://films.csarko.sh';
+const STORE = 'https://store.csarko.sh';
 
 let lines, ran, reads, readPerson, allow, run;
 const log = createLog((line) => lines.push(JSON.parse(line)));
@@ -98,7 +99,7 @@ test('health answers before everything else', async () => {
 });
 
 test('a page call needs the account pages as its origin', async () => {
-  for (const origin of [undefined, 'null', GAMES, FILMS, `${PAGE}.evil.example`, 'http://accounts.csarko.sh']) {
+  for (const origin of [undefined, 'null', GAMES, FILMS, STORE, `${PAGE}.evil.example`, 'http://accounts.csarko.sh']) {
     const answer = await post('/api/echo', origin);
     assert.equal(answer.status, 403, String(origin));
     assert.deepEqual(answer.json, { error: 'forbidden' });
@@ -115,8 +116,8 @@ test('a route of an unknown kind is open to nobody', async () => {
   assert.equal(ran.length, 0);
 });
 
-test('a title call answers games. and films. by name', async () => {
-  for (const origin of [GAMES, FILMS]) {
+test('a title call answers games., films. and store. by name', async () => {
+  for (const origin of [GAMES, FILMS, STORE]) {
     const answer = await post('/api/t', origin);
     assert.equal(answer.status, 200);
     assert.equal(answer.headers['access-control-allow-origin'], origin);
@@ -153,8 +154,8 @@ test('a title can read every refusal and crash', async () => {
   check(await post('/api/t', GAMES), 500);
 });
 
-test('OPTIONS on a title route answers 204 to games. and films. only', async () => {
-  for (const origin of [GAMES, FILMS]) {
+test('OPTIONS on a title route answers 204 to games., films. and store. only', async () => {
+  for (const origin of [GAMES, FILMS, STORE]) {
     const answer = await call('OPTIONS', '/api/t', { origin });
     assert.equal(answer.status, 204);
     assert.equal(answer.text, '');

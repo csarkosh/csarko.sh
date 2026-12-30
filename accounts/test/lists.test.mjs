@@ -12,10 +12,10 @@ const us = { region: 'US', zone: 'America/Chicago' }, de = { region: 'DE', zone:
 
 test('the three copies', () => {
   assert.deepEqual(Object.keys(COPIES), ['live', 'test', 'local']);
-  const shape = (c) => [c.name, c.origin, c.games, c.films, c.hintCookie, c.cookieDomain, c.prefix, c.listedOnly, c.providers];
-  assert.deepEqual(shape(copyOf('live')), ['live', 'https://accounts.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account', 'csarko.sh', 'cs.', false, ['google', 'code']]);
-  assert.deepEqual(shape(copyOf('test')), ['test', 'https://accounts-test.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'cs_account_test', 'csarko.sh', 'cst.', true, ['google', 'code']]);
-  assert.deepEqual(shape(copyOf('local')), ['local', 'http://accounts.csarko.localhost:4180', 'http://games.csarko.localhost:4180', 'http://films.csarko.localhost:4180', 'cs_account_local', 'csarko.localhost', 'csl.', false, ['google', 'code']]);
+  const shape = (c) => [c.name, c.origin, c.games, c.films, c.store, c.hintCookie, c.cookieDomain, c.prefix, c.listedOnly, c.providers];
+  assert.deepEqual(shape(copyOf('live')), ['live', 'https://accounts.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'https://store.csarko.sh', 'cs_account', 'csarko.sh', 'cs.', false, ['google', 'code']]);
+  assert.deepEqual(shape(copyOf('test')), ['test', 'https://accounts-test.csarko.sh', 'https://games.csarko.sh', 'https://films.csarko.sh', 'https://store.csarko.sh', 'cs_account_test', 'csarko.sh', 'cst.', true, ['google', 'code']]);
+  assert.deepEqual(shape(copyOf('local')), ['local', 'http://accounts.csarko.localhost:4180', 'http://games.csarko.localhost:4180', 'http://films.csarko.localhost:4180', 'http://store.csarko.localhost:4180', 'cs_account_local', 'csarko.localhost', 'csl.', false, ['google', 'code']]);
   for (const name of ['prod', '__proto__', 'constructor', '', undefined]) assert.throws(() => copyOf(name), RangeError);
   assert.match(TERMS_VERSION, /^(?:draft|\d{4}-\d\d-\d\d)$/);
 });
@@ -31,8 +31,9 @@ test('a title is found by its id, only in a copy that has it', () => {
 test('the titles and their values', () => {
   const all = ['live', 'test', 'local'];
   assert.deepEqual(TITLES.map((t) => [t.id, t.name, t.kind, t.path]), [
-    ['games', 'Games', 'front', '/'],
-    ['films', 'Films', 'front', '/'],
+    ['games', 'Games', 'front', '/#games'],
+    ['films', 'Films', 'front', '/#films'],
+    ['store', 'Games and films', 'front', '/'],
     ['dayhike', 'Day Hike', 'game', '/dayhike/'],
     ['portashford', 'Port Ashford', 'game', '/portashford/'],
     ['downbelow', 'There’s Something Down Below', 'game', '/downbelow/'],
@@ -79,11 +80,18 @@ test('where a title plays', () => {
   assert.equal(playUrl(nf, live, '//evil'), 'https://games.csarko.sh/noisefloor/'); // unknown chapters are dropped
 });
 
-test('films play on the films address, their front page too', () => {
+test('films play on the films address', () => {
   const film = { id: 'somefilm', kind: 'film', path: '/somefilm/', testPath: null, chapters: [] };
   assert.equal(playUrl(film, live), 'https://films.csarko.sh/somefilm/');
-  assert.equal(playUrl(titleOf('films', 'live'), live), 'https://films.csarko.sh/');
-  assert.equal(playUrl(titleOf('games', 'live'), live), 'https://games.csarko.sh/');
+});
+
+// `back=games` and `back=films` in sign-in links of the two old front pages have to work for ever.
+test('the front pages are on the store: games and films at their part of its one page', () => {
+  for (const name of ['live', 'test', 'local']) {
+    const copy = copyOf(name);
+    assert.deepEqual(['games', 'films', 'store'].map((id) => playUrl(titleOf(id, name), copy)),
+      [`${copy.store}/#games`, `${copy.store}/#films`, `${copy.store}/`], name);
+  }
 });
 
 test('a title without a test path keeps its live path on the test copy', () => {

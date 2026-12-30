@@ -24,7 +24,7 @@ test('each script parses, stands alone and is under 9,000 B with gzip', () => {
 test('the made small script draws what the modules draw', async () => {
   for (const place of PLACES) {
     const { PLACE } = await import(`../places/${place}.js`);
-    const built = new Function(`${sceneScript(place).replace(/mount\(PLACE\);\n$/, '')}return { PLACE, paint, live, momentOf };`)();
+    const built = new Function(`${sceneScript(place).replace(/mount\(PLACE,'\w+'\);\n$/, '')}return { PLACE, paint, live, momentOf };`)();
     for (let i = 0; i < 365; i += 3) {
       const [a, b] = [{ paint, live, momentOf, PLACE }, built].map((side) => {
         const { ctx, log } = recording();
@@ -36,6 +36,10 @@ test('the made small script draws what the modules draw', async () => {
       assert.deepEqual(b, a, `${place}, day ${i}`);
     }
   }
+});
+
+test('a script draws under its own place’s name', () => {
+  for (const place of PLACES) assert.ok(sceneScript(place).endsWith(`mount(PLACE,'${place}');\n`), place);
 });
 
 test('a script carries its own place only', () => {

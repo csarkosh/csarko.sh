@@ -412,6 +412,20 @@ class SceneScript(Folder):
         files = {"scene-a.js": "//" + "s" * 40_000, "own.js": "//" + "o" * 9_000}
         self.assertEqual(self.failed(files, "scene-a.js", "own.js"), [])
 
+    def test_a_page_of_two_landscapes_has_a_script_for_each_and_each_its_budget(self):
+        two = '<div data-scene data-place="a"></div><div data-scene data-place="b"></div>'
+        tags = "".join(f'<script type="module" src="/scene-{place}.js"></script>' for place in "ab")
+        noise = "//" + random.Random(1).randbytes(6_000).hex()
+
+        def failed(files):
+            root = self.folder({"index.html": page(two, head=tags), **files})
+            return outcome(check.performance_checks, *check.parse(root / "index.html"), "index.html", root)[0]
+        # Together over one script's budget, each under it.
+        self.assertEqual(failed({"scene-a.js": noise, "scene-b.js": noise}), [])
+        over = failed({"scene-a.js": "", "scene-b.js": noise + noise[2:] + random.Random(2).randbytes(6_000).hex()})
+        self.assertEqual(len(over), 1)
+        self.assertRegex(over[0], r"^scene script \d{2},\d{3} B compressed \(budget 9,000\)")
+
     def test_it_has_a_budget_and_a_page_has_one(self):
         noise = "//" + random.Random(1).randbytes(12_000).hex()
         over = self.failed({"scene-a.js": noise}, "scene-a.js")

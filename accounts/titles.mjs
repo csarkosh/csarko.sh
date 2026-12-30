@@ -16,8 +16,10 @@ const unsold = (id, name, kind, path) => ({
 });
 
 export const TITLES = [
-  unsold('games', 'Games', 'front', '/'),
-  unsold('films', 'Films', 'front', '/'),
+  // The front page of games and films is one, on the store. Sign-in links name `games` and `films` still.
+  unsold('games', 'Games', 'front', '/#games'),
+  unsold('films', 'Films', 'front', '/#films'),
+  unsold('store', 'Games and films', 'front', '/'),
   unsold('dayhike', 'Day Hike', 'game', '/dayhike/'),
   unsold('portashford', 'Port Ashford', 'game', '/portashford/'),
   unsold('downbelow', 'There’s Something Down Below', 'game', '/downbelow/'),
@@ -80,7 +82,7 @@ export function chapterOk(title, chapter) {
 // A chapter that is not the title's is dropped, so nothing from outside reaches the address.
 export function playUrl(title, copy, chapter = null) {
   checkCopy(copy);
-  const site = title.kind === 'film' || title.id === 'films' ? copy.films : copy.games;
+  const site = { front: copy.store, film: copy.films, game: copy.games }[title.kind];
   const path = (copy.name === 'test' && title.testPath) || title.path;
   return `${site}${path}${chapterOk(title, chapter) ? `?${title.query}=${chapter}` : ''}`;
 }

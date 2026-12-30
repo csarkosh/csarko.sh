@@ -71,7 +71,7 @@ BUDGET_FONTS = 100_000
 BUDGET_PORTRAIT_AVIF_480 = 25_000
 BUDGET_ANY_PORTRAIT = 90_000
 BUDGET_SCRIPTS = 10_000  # all JavaScript the page loads, first- and third-party (third-party measured live)
-# A place's scene (look/build.mjs), compressed as it is sent: a budget of its own beside the page's, one a page.
+# A place's scene (look/build.mjs), compressed as it is sent: a budget of its own beside the page's, one a landscape.
 BUDGET_SCENE = 9_000
 # The pages with a scene, and whose.
 SCENE_PAGES = {"index.html": "city", "projects/index.html": "city"}
@@ -664,9 +664,14 @@ def performance_checks(page, html, name, public=PUBLIC, language=None):
                                                          f"compressed (budget {BUDGET_SCRIPTS_ACCOUNTS_ASKED:,})")
     scenes = [u for u in loaded if u.rsplit("/", 1)[-1].startswith("scene-")]
     if scenes:
-        check(len(scenes) == 1, f"one scene script a page ({len(scenes)} found)")
-        sent = sum(len(gzip.compress(p.read_bytes())) for u in scenes if (p := local_path(u, public)) and p.is_file())
-        check(sent <= BUDGET_SCENE, f"scene script {sent:,} B compressed (budget {BUDGET_SCENE:,})")
+        # A page of two landscapes, as the store's is, has one for each.
+        places = max(1, len(re.findall(r"<div[^>]*\sdata-scene[\s=>]", html)))
+        check(len(scenes) <= places, f"one scene script a page ({len(scenes)} found)" if places == 1
+              else f"no more scene scripts than landscapes ({len(scenes)} scripts, {places} landscapes)")
+        for u in scenes:
+            if (p := local_path(u, public)) and p.is_file():
+                sent = len(gzip.compress(p.read_bytes()))
+                check(sent <= BUDGET_SCENE, f"scene script {sent:,} B compressed (budget {BUDGET_SCENE:,})")
         loaded = [u for u in loaded if u not in scenes]
     js = sum(p.stat().st_size for u in loaded if (p := local_path(u, public)) and p.is_file())
     for attrs, body in page.scripts:

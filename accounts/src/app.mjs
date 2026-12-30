@@ -41,7 +41,7 @@ function jsonObject(text) {
 
 export function createApp({ copy, routes, limits, readPerson = async () => null, log }) {
   // Null where there is no origin to check. A kind that is not listed here is open to nobody.
-  const origins = { page: [copy.origin], title: [copy.games, copy.films], provider: null, machine: null };
+  const origins = { page: [copy.origin], title: [copy.games, copy.films, copy.store], provider: null, machine: null };
 
   // `headers` go out with whatever the answer turns out to be, a refusal or a crash included.
   async function answer(req, here, path, query, headers) {

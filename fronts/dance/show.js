@@ -14,43 +14,59 @@ const next = { out: shuffled(OUT), dance: shuffled(DANCES), back: shuffled(BACK)
 let show = null;
 calm.addEventListener('change', () => { if (calm.matches) show?.end(); });
 
-// Where he dances, in the page's own pixels: on the baseline of the heading as if he were one more letter, or
-// on top of the word where a narrow window has no room beside it. The dances were made for a logo at most some
-// three and a half of his heights away, so beside a long way from the logo he has to be tall.
-function stage(button, ctx) {
-  const { scrollX, scrollY } = window;
-  const heading = document.querySelector('h1');
-  const range = document.createRange();
-  range.selectNodeContents(heading);
-  const word = range.getBoundingClientRect();
-  // Part by part: the computed `font` is empty where the page sets the shape of its numbers.
-  const { fontWeight, fontSize, fontFamily } = getComputedStyle(heading);
-  ctx.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-  const letters = ctx.measureText('H');
-  const em = parseFloat(fontSize);
+// The first heading of the page that stood whole below the bar, near enough to it for him to be seen beside it
+// from the logo: where its word was when he came out, `since` being how far the page was scrolled then.
+function wordThen(sky, since) {
+  const moved = window.scrollY - since;
+  for (const heading of document.querySelectorAll('.hero :is(h1, h2)')) {
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const { left, right, top, bottom } = range.getBoundingClientRect();
+    if (top + moved >= sky && bottom + moved <= sky + 3 * MOST) {
+      return { heading, left, right, top: top + moved, bottom: bottom + moved };
+    }
+  }
+  return null;
+}
+
+// Where he dances, in the window's own pixels, since the bar he comes out of stays at its top: on the baseline of
+// a heading as if he were one more letter, or on top of the word where a narrow window has no room beside it, or
+// under the bar beside the logo where no heading is in sight. The dances were made for a logo at most some three
+// and a half of his heights away, so beside a long way from the logo he has to be tall.
+function stage(button, ctx, since) {
   const width = document.documentElement.clientWidth;
   const bar = button.closest('header');
   const { top: roof, bottom: sky } = bar.getBoundingClientRect();
-  const beside = word.right + 0.1 * em;
-  // Beside the links of the bar he has its height too (it scrolls with the page). Under them his floor is low enough for him to stand.
-  const links = Math.max(0, ...[...bar.querySelectorAll('a')].map((a) => a.getBoundingClientRect().right));
-  const over = beside > links ? roof : sky;
-  let floor = Math.max(word.bottom - letters.fontBoundingBoxDescent, sky + 1.12 * LEAST + 4);
-  const size = (room, wide = Infinity) => Math.min(MOST, (room - 4) / 1.12, wide / (2 * BOX.half));
-  let high = size(floor - over, width - beside);
-  let x = beside + BOX.half * high;
-  if (high < LEAST) {
-    floor = word.bottom - letters.fontBoundingBoxDescent - letters.actualBoundingBoxAscent - 2;
-    high = Math.max(LEAST, size(floor - sky));
-    x = Math.max(BOX.half * high, Math.min(width - BOX.half * high, (word.left + word.right) / 2));
-  }
   const box = button.getBoundingClientRect();
   const logo = { x: box.left + box.width / 2, y: box.top + box.height / 2, half: button.firstElementChild.offsetWidth / 2 };
-  const left = Math.max(-scrollX, Math.min(logo.x, x) - 0.95 * high);
-  const top = Math.max(-scrollY, logo.y - 0.6 * high);
+  const size = (room, wide = Infinity) => Math.min(MOST, (room - 4) / 1.12, wide / (2 * BOX.half));
+  const word = wordThen(sky, since);
+  let high = 64;
+  let floor = sky + 4 + 1.12 * high;
+  let x = logo.x + BOX.half * high;
+  if (word) {
+    // Part by part: the computed `font` is empty where the page sets the shape of its numbers.
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(word.heading);
+    ctx.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+    const letters = ctx.measureText('H');
+    const beside = word.right + 0.1 * parseFloat(fontSize);
+    // Beside the links of the bar he has its height too. Under them his floor is low enough for him to stand.
+    const links = Math.max(0, ...[...bar.querySelectorAll('a')].map((a) => a.getBoundingClientRect().right));
+    const over = beside > links ? roof : sky;
+    floor = Math.max(word.bottom - letters.fontBoundingBoxDescent, sky + 1.12 * LEAST + 4);
+    high = size(floor - over, width - beside);
+    x = beside + BOX.half * high;
+    if (high < LEAST) {
+      floor = word.bottom - letters.fontBoundingBoxDescent - letters.actualBoundingBoxAscent - 2;
+      high = Math.max(LEAST, size(floor - sky));
+      x = Math.max(BOX.half * high, Math.min(width - BOX.half * high, (word.left + word.right) / 2));
+    }
+  }
+  const left = Math.max(0, Math.min(logo.x, x) - 0.95 * high);
+  const top = Math.max(0, logo.y - 0.6 * high);
   return {
     // The canvas: from the logo to the far side of his floor, and never wider than the page.
-    left: left + scrollX, top: top + scrollY,
+    left, top,
     width: Math.floor(Math.min(width, x + 0.95 * high) - left), height: Math.ceil(floor + 0.4 * high - top),
     view: { x: x - left, y: floor - top, size: high },
     logo: { x: logo.x - left, y: logo.y - top, half: logo.half },
@@ -69,7 +85,8 @@ function flat(act, t) {
 function begin(button, choose) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position: absolute; z-index: 5; pointer-events: none; color: var(--dancer)';
+  // In front of the bar as of the page.
+  canvas.style.cssText = 'position: fixed; z-index: 11; pointer-events: none; color: var(--dancer)';
   const ctx = canvas.getContext('2d');
   const look = getComputedStyle(canvas);
   const picture = button.firstElementChild;
@@ -85,6 +102,7 @@ function begin(button, choose) {
   let acts = program();
   let t = 0;
   let again = false;
+  let since = window.scrollY;
   let before = null;
   let way = [0, 0];
 
@@ -95,7 +113,7 @@ function begin(button, choose) {
   }
 
   function draw() {
-    const { left, top, width, height, view, logo, way: there } = stage(button, ctx);
+    const { left, top, width, height, view, logo, way: there } = stage(button, ctx, since);
     way = there;
     const scale = window.devicePixelRatio || 1;
     const [wide, high] = [Math.round(width * scale), Math.round(height * scale)];
@@ -140,6 +158,7 @@ function begin(button, choose) {
         t -= acts.shift().length;
         if (acts.length === 0 && again) {
           acts = program();
+          since = window.scrollY;
           again = false;
         }
       }
@@ -161,6 +180,7 @@ function begin(button, choose) {
       if (before === null) return;
       if (acts[0].still) {
         acts = program();
+        since = window.scrollY;
         t = 0;
         return;
       }
