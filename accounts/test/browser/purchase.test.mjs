@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { send } from '../helpers.mjs';
 import {
   choose, folder, later, member, onHold, open, origin, pressIn, ready, running, showingIn, shown, standing, stored,
-  tabsOf, title, until, visible, watch,
+  tabsOf, title, until, visible, watch, windowCame,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -496,7 +496,9 @@ test('two tabs with two addresses: one payment, and it belongs to the address on
 
 /** Signs the tab of a second browser in from the sample's offer, with Google or with a code. */
 async function signInFrom(tab, how, typed = SAM) {
-  // The window over the sample, which is shut by itself once the title turns out to be theirs.
+  // The window over the sample, which is shut by itself once the title turns out to be theirs. It is on its way
+  // once the sample has asked what is owned, and a press before it has come would open a tab.
+  await windowCame(tab);
   await tab.click('#have');
   await standing(tab);
   await showingIn(tab, '#ready');

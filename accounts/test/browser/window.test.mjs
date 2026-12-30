@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createBrowser, FORM } from '../helpers.mjs';
 import {
   DIALOG, SHORT, becomes, choose, circle, folder, framed, give, line, member, menu, open, opened, origin, pressIn, ready,
-  running, showingIn, shown, standing, stored, tabsOf, title, until, watch,
+  running, showingIn, shown, standing, stored, tabsOf, title, until, watch, windowCame,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -80,6 +80,20 @@ async function buys(browser) {
   await stripe.send('checkout.session.completed', body.id);
 }
 
+/** A browser that has paid for noisefloor with a typed address, and in which nobody is signed in. */
+async function paidOnly() {
+  const sam = createBrowser(origin());
+  const { body } = await sam.call('/api/checkout', {
+    title: 'noisefloor', address: 'sam@example.com', form: { ...FORM, record: false }, keep: true,
+  });
+  const { stripe } = running().fakes;
+  stripe.pay(body.id);
+  await stripe.send('checkout.session.completed', body.id);
+  // The answer brings the mark that says so.
+  await sam.call('/api/me', {});
+  return sam;
+}
+
 /** Has the title ask about noisefloor, which brings the window, and offer it: `asked` notes what `changed` hears. */
 async function offer(tab) {
   await tab.eval(`(async () => {
@@ -87,7 +101,7 @@ async function offer(tab) {
     window.changed = (pass) => window.asked.push(pass.state);
     await window.account.open('noisefloor');
   })()`);
-  await tab.wait("performance.getEntriesByType('resource').some((each) => each.name.endsWith('/v1/window.js'))");
+  await windowCame(tab);
 }
 const signIn = (tab) => tab.eval("window.account.signIn('noisefloor', { changed: window.changed })");
 const asked = (tab) => tab.eval('window.asked');
@@ -229,6 +243,60 @@ test('it closes with the X, with Escape in the frame and out of it, with Back, a
   }
 });
 
+test('a key still held after it closed the window presses nothing: not the mark, and not a button of the title\'s or '
+  + 'of the window\'s that called it up or away', LIMIT, async () => {
+  const tab = await page();
+  const held = () => tab.press('Enter', async (again) => {
+    await gone(tab);
+    await again();
+    await again();
+    await delay(100);
+  });
+  await openByKeys(tab);
+  await held();
+  assert.deepEqual(await tab.eval(`[${BUTTON}.ariaExpanded, Boolean(${HOST})]`), ['false', false]);
+
+  await offer(tab);
+  await tab.eval(`(() => {
+    const button = document.createElement('button');
+    window.presses = 0;
+    button.onclick = () => {
+      window.presses += 1;
+      window.account.signIn('noisefloor', { changed: window.changed });
+    };
+    document.body.append(button);
+    button.focus();
+  })()`);
+  const found = () => tab.eval(`[window.presses, Boolean(${HOST})]`);
+  await tab.press('Enter');
+  await standing(tab);
+  await held();
+  assert.deepEqual(await found(), [1, false], 'the X');
+
+  await give(tab, await member());
+  await tab.press('Enter');
+  await standingFor(tab);
+  await tab.eval(`${DIALOG}.querySelector('iframe').focus()`);
+  await inside(tab, "document.querySelector('#have-back').focus()");
+  await held();
+  assert.deepEqual(await found(), [2, false], 'Back to, in the frame');
+});
+
+test('a title\'s zoom on its root element leaves the window its own size, with the X in sight', LIMIT, async () => {
+  for (const [width, height, zoom, wide] of [[390, 700, 2, 390], [1280, 800, 1.5, 480]]) {
+    const tab = await page({ width, height });
+    await tab.eval(`document.documentElement.style.zoom = '${zoom}'`);
+    await openWindow(tab);
+    const { box, cross } = await places(tab);
+    const at = `${width} by ${height} at ${zoom}: ${JSON.stringify({ box, cross })}`;
+    assert.deepEqual([box.width, cross.width, cross.height], [wide, 44, 44], at);
+    assert.ok(box.y >= 0 && box.bottom <= height + 0.5, at);
+    assert.ok(cross.x >= 0 && cross.right <= width && cross.y >= 0 && cross.bottom <= height, at);
+    await tab.click('cs-window >>> button');
+    await gone(tab);
+  }
+});
+
 test('a press that began in the window and ended beside it, or the other way, closes nothing', LIMIT, async () => {
   const tab = await page();
   await openWindow(tab);
@@ -285,7 +353,7 @@ test('the page behind does not scroll and does not shift while it is open, and i
   async () => {
     const tab = await page();
     await tab.eval(`(() => {
-      document.documentElement.style.setProperty('--kept', 'yes');
+      document.documentElement.style.cssText = '--kept: yes; overflow-y: scroll';
       const tall = document.createElement('div');
       tall.style.height = '3000px';
       document.body.append(tall);
@@ -297,7 +365,7 @@ test('the page behind does not scroll and does not shift while it is open, and i
       before);
     await tab.press('Escape');
     await gone(tab);
-    assert.equal(await tab.eval('document.documentElement.style.cssText'), '--kept: yes;');
+    assert.equal(await tab.eval('document.documentElement.style.cssText'), '--kept: yes; overflow-y: scroll;');
   });
 
 test('a slot that the title drops while the window is open takes nothing with it', LIMIT, async () => {
@@ -334,19 +402,14 @@ test('the mark is drawn anew while the window is open, as the cookie changes', L
   await give(tab, await member());
   await becomes(tab, circle('A'), '#slot', 3_000);
   // And the frame goes on to the account by itself.
-  await onFrame(tab, '/w?title=dayhike&at=games').catch(() => onFrame(tab, '/w?back=dayhike&at=games'));
+  await onFrame(tab, '/w?back=dayhike&at=games');
 });
 
 test('a code by email stays in the window, which is the account once it is taken', LIMIT, async () => {
   const ada = await member();
   await buys(ada);
-  const sam = createBrowser(origin());
-  const { body } = await sam.call('/api/checkout', {
-    title: 'noisefloor', address: 'sam@example.com', form: { ...FORM, record: false }, keep: true,
-  });
-  const { stripe, mail } = running().fakes;
-  stripe.pay(body.id);
-  await stripe.send('checkout.session.completed', body.id);
+  await paidOnly();
+  const { mail } = running().fakes;
   const tab = await page();
   await openWindow(tab);
   await showingIn(tab, '#email-address');
@@ -474,6 +537,18 @@ test('a page whose own rules keep the frame out gets the whole page in a tab', L
   pass(tab, /Content Security Policy/);
 });
 
+test('a rule that a page only reports keeps nothing out: the window stays, and no tab opens', LIMIT, async () => {
+  const tab = await page();
+  await openWindow(tab);
+  // What a browser sends for a `Content-Security-Policy-Report-Only` header that names other frames.
+  await tab.eval(`document.dispatchEvent(new SecurityPolicyViolationEvent('securitypolicyviolation', {
+    effectiveDirective: 'frame-src', violatedDirective: 'frame-src', blockedURI: '${origin()}/w/signin',
+    documentURI: location.href, originalPolicy: "frame-src 'self'", disposition: 'report', statusCode: 200,
+  }))`);
+  await delay(400);
+  assert.deepEqual([await isOpen(tab), (await tabsOf(tab)).length], [true, 1]);
+});
+
 // ---- signIn: "Already bought it?" --------------------------------------------
 
 test('signIn answers "panel" and opens the window to sign in to the title; closed with nothing done, changed runs '
@@ -507,6 +582,34 @@ test('signed in there, and the title theirs: the window closes by itself and cha
     await tab.wait("window.asked.includes('owned')");
     assert.deepEqual(await asked(tab), ['owned']);
   });
+
+test('paid for in this browser, with nobody signed in: the window closes by itself, while it shows the ways to sign '
+  + 'in or as it opens, and changed runs with owned', LIMIT, async () => {
+  const sam = await paidOnly();
+  const tab = await page();
+  await offer(tab);
+  await signIn(tab);
+  await standing(tab);
+  await showingIn(tab, '#google');
+  await give(tab, sam);
+  await gone(tab);
+  await tab.wait("window.asked.includes('owned')");
+  assert.deepEqual(await asked(tab), ['owned']);
+
+  assert.equal(await signIn(tab), 'panel');
+  await gone(tab);
+  await tab.wait('window.asked.length === 2');
+  assert.deepEqual(await asked(tab), ['owned', 'owned']);
+});
+
+test('a wait is over at the first look that finds what it waits for, with no second look', LIMIT, async () => {
+  let looks = 0;
+  await until(() => {
+    looks += 1;
+    return looks === 2;
+  });
+  assert.equal(looks, 2);
+});
 
 const HAVE = '#have:not([hidden])';
 /** Until the window says how the title stands for somebody signed in: what it says, and what it offers. */

@@ -66,6 +66,10 @@ addEventListener('pageshow', (event) => {
   at('loading').hidden = false;
 });
 
+// Over a title's offer, a browser that has paid may own the title with nobody signed in: there is nothing to sign in
+// for, and the window closes.
+const paidFor = (list) => offered && list?.some((entry) => entry.title === title && entry.state === 'owned');
+
 // Whether somebody is signed in, and since when. A mark alone is also that of a browser that has only paid, so the
 // service is asked where there is one.
 let since = null;
@@ -81,6 +85,9 @@ if (isSignedIn()) {
     person = body.person;
     purchases = body.purchases ?? [];
     if (person.country === null) await formFirst();
+  } else if (paidFor(body.purchases)) {
+    tell({ cs: 'close' });
+    await new Promise(() => {});
   } else unsure = status !== 200 && status !== 401;
   // The service is woken as the page opens, so that a press does not wait for it to start.
 // Not with the offer of a title: only the buy page counts as opened.
@@ -226,14 +233,15 @@ if (at('email-way')) onPress(at('email-way'), async () => {
 }, 'start-says');
 codes.resume();
 
-// In a window: somebody signed in, or out, in another tab.
+// In a window: somebody signed in, or out, or paid, in another tab.
 if (slim) watchMark(async () => {
   if (!isSignedIn() && !fresh) return true;
   if (isBusy()) return false;
   const { status, body } = await call('/api/me');
   if (status === 200 && body.person) {
     if (body.signedInAt !== since) location.replace(here(withTitle('/', 'back', { title, chapter })));
-  } else if (fresh && (status === 200 || status === 401)) location.replace(here('/'));
+  } else if (paidFor(body.purchases)) tell({ cs: 'close' });
+  else if (fresh && (status === 200 || status === 401)) location.replace(here('/'));
   return true;
 });
 

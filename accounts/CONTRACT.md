@@ -54,8 +54,8 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
   it leaves for the title screen. The one other place is the offer's **Already bought it? Sign in**.
 - The window is closed by its X, by Esc, by a phone's Back and by a press beside it, and the focus goes back to where
   it was. While it is open the title hears no press and no key, and its page does not scroll; the script lets go of
-  the mouse if the title holds it. The window stands on the page itself, not in the slot. It takes nothing from the
-  title and needs nothing of it.
+  the mouse if the title holds it. A listener in the capture phase on `window` or `document` still hears both. The
+  window stands on the page itself, not in the slot. It takes nothing from the title and needs nothing of it.
 - A press on the mark is not passed on to the title's listeners for `click`, `pointerdown`, `mousedown`, `touchstart`
   and `touchend`, nor for `keydown` and `keypress` of Enter and Space. `pointerup`, `mouseup` and `keyup` are passed
   on, and a listener in the capture phase on `window` or `document` hears every press. A press with a pointer leaves
@@ -86,8 +86,8 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
   no "Paused" screen of its own. The window is for signing in alone and never shows the account: somebody who does not
   own the title is told so, and may use another account or go back to the offer, where buying works as before.
   `changed` runs as for a tab, and once when the window is closed with nothing changed. The window closes by itself
-  once the title turns out to be owned. Where it cannot be shown, `signIn` answers as `buy` does: call `open` or
-  `mark` first, as above, so that the window has come by the time of the press.
+  once the title turns out to be owned. Where it cannot be shown, `signIn` answers as `buy` does: call `open`
+  first, as above, so that the window has come by the time of the press. `mark` alone does not bring it.
 - Where `open` answers `not-owned` or `signed-out`, the title shows its offer. A press on "Click, tap or press Enter
   to continue" calls `buy`, or `signIn`, again.
 - `changed(pass)` runs when the sign-in or the purchase changes. If `pass.state` is `owned`, the title shows

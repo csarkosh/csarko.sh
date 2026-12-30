@@ -88,13 +88,12 @@ function keys(event) {
   }
   if (type === 'keyup' ? !held.delete(key) : !shown && !held.has(key)) return;
   event.stopPropagation();
-  if (type !== 'keydown' || !shown) return;
-  if (key === 'Escape') {
+  if (type !== 'keydown') return;
+  // A key that is still held after it opened or closed the window presses nothing, in it or behind it.
+  if (event.repeat && (key === 'Enter' || key === ' ')) event.preventDefault();
+  else if (shown && key === 'Escape') {
     event.preventDefault();
     if (!event.repeat) shown.close();
-  } else if (event.repeat && (key === 'Enter' || key === ' ')) {
-    // A key that is still held after it opened the window presses nothing in it.
-    event.preventDefault();
   }
 }
 
@@ -179,6 +178,8 @@ export function show(title, what, redraw) {
   const fit = () => {
     // A page that is zoomed by the fingers has as much room as before.
     const zoomed = !view || view.scale > 1.01;
+    // A title's CSS `zoom` on its root element is not the window's, which keeps its own size.
+    dialog.style.zoom = 1 / (Number(getComputedStyle(document.documentElement).zoom) || 1);
     dialog.style.setProperty('--vh', `${zoomed ? innerHeight : view.height}px`);
     dialog.style.setProperty('--vb', `${zoomed ? 0 : Math.max(0, innerHeight - view.height - view.offsetTop)}px`);
   };
@@ -201,7 +202,9 @@ export function show(title, what, redraw) {
   };
   // A page that names what may stand in a frame of it, and not the account site: the whole page, in a tab.
   const kept = (event) => {
-    if (event.effectiveDirective !== 'frame-src' || !event.blockedURI.startsWith(origin)) return;
+    // A rule that is only reported keeps nothing out.
+    if (event.disposition === 'report' || event.effectiveDirective !== 'frame-src'
+      || !event.blockedURI.startsWith(origin)) return;
     refused = true;
     window.open(whole, '_blank');
     close();
@@ -212,7 +215,8 @@ export function show(title, what, redraw) {
   };
 
   const page = document.documentElement.style;
-  const styled = ['overflow', 'scrollbar-gutter']
+  // Each side by itself: a title may have set one of the two alone.
+  const styled = ['overflow-x', 'overflow-y', 'scrollbar-gutter']
     .map((each) => [each, page.getPropertyValue(each), page.getPropertyPriority(each)]);
   let finish;
   const gone = new Promise((resolve) => { finish = resolve; });

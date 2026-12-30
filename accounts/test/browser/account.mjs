@@ -167,8 +167,11 @@ export function onHold(answer) {
 }
 
 export async function until(holds, what = String(holds)) {
-  for (const end = Date.now() + PATIENCE; !(await holds()) && Date.now() < end;) await delay(10);
-  assert.ok(await holds(), what);
+  const end = Date.now() + PATIENCE;
+  let held;
+  // What the last look saw is what counts: a page that moves on may look otherwise a frame later.
+  while (!(held = await holds()) && Date.now() < end) await delay(10);
+  assert.ok(held, what);
 }
 
 /** The state of a page that is shown. */
@@ -295,6 +298,11 @@ export async function becomes(tab, expected, selector = '#slot', ms = 1_000) {
 // ---- the window over a title --------------------------------------------------
 
 export const DIALOG = "document.querySelector('cs-window')?.shadowRoot.querySelector('dialog')";
+
+/** Until window.js has come, as it does once a title has asked what is owned: a press then opens the window. */
+export const windowCame = (tab) => tab.wait(
+  "performance.getEntriesByType('resource').some((each) => each.name.endsWith('/v1/window.js'))",
+);
 
 /** Until the window is there, with its frame shown and nothing of it moving. */
 export async function standing(tab) {
