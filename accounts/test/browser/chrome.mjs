@@ -465,7 +465,19 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       await front();
       const { why, x, y } = typeof selector === 'string' ? await inPage(aim, selector) : selector;
       if (why) throw new Error(`cannot tap ${selector}: ${why}`);
-      await tell('Input.synthesizeTapGesture', { x, y, duration: ms, gestureSourceType: 'touch' });
+      if (ms) {
+        await tell('Input.synthesizeTapGesture', { x, y, duration: ms, gestureSourceType: 'touch' });
+        return;
+      }
+      // On Linux the touch of that gesture is never followed by a click. This one is, everywhere.
+      await tell('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      let answered = false;
+      const end = tell('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        .finally(() => { answered = true; });
+      // A press that closes its own tab is not always answered.
+      end.catch(() => {});
+      const gone = async () => { while (!answered && heard.has(sessionId)) await delay(10); };
+      await Promise.race([end, gone()]);
     },
 
     /** Presses a key. `during` runs while it is down, and is given what repeats it, as a key does that is held. */

@@ -193,6 +193,8 @@ test('a press while he is out sends him home, and one more dance follows however
     await tab.eval(chosen(3));
     await tab.eval(`play(${seconds})`);
     for (let i = 0; i < 4; i += 1) await click(tab);
+    // The page's own import, which every press waits for, was asked for before this one: all four are in.
+    await tab.eval("import(new URL('dance/show.js', document.querySelector('script[type=module]').src)).then(() => {})");
     assert.equal(await tab.eval('dances'), 1, when);
     // Home within a second, the logo settles, and the next is under way.
     assert.equal(await tab.eval('play(1.4)'), true, when);
