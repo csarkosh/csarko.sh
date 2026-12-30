@@ -1272,7 +1272,7 @@ gone.
 ```json
 [
   { "slug": "csarko.sh", "name": "csarko.sh", "home": "https://csarko.sh", "api": "https://csarko-admin-lwkslxdnnq-uw.a.run.app", "page": "/csarko.sh/" },
-  { "slug": "games", "name": "Games", "home": "https://games.csarko.sh", "api": "<csarko-admin>/games", "page": "/games/" },
+  { "slug": "games", "name": "Games", "home": "https://store.csarko.sh/#games", "api": "<csarko-admin>/games", "page": "/games/" },
   { "slug": "game-dayhike", "name": "Day Hike", "home": "https://games.csarko.sh/dayhike", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app", "page": "/game-dayhike/", "listed": false },
   { "slug": "game-portashford", "name": "Port Ashford", "home": "https://games.csarko.sh/portashford", "api": "https://fps-telemetry-5pogqa5sqq-uw.a.run.app/portashford", "page": "/game-portashford/", "listed": false }
 ]
