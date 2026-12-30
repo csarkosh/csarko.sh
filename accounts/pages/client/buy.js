@@ -252,6 +252,8 @@ if (isUsBrowser(place)) {
 }
 at('keep').checked = kept();
 at('have').href = `${withTitle('/signin', 'title', about)}&have=1`;
+// The way to the account from a purchase names its title too, which keeps it a whole page of this site.
+document.getElementById('me').href = `/?back=${title.id}`;
 offerElsewhere(`${location.origin}/buy/${title.id}${chapter ? `?chapter=${chapter}` : ''}`);
 backToGame(at('leave'), title, chapter);
 

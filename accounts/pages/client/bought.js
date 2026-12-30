@@ -199,11 +199,14 @@ document.addEventListener('visibilitychange', again);
 
 takeGoal();
 linkSignIn(from);
+// The ways to sign in and to the account from a purchase stay whole pages of this site: both say what they are for.
+const signIn = new URL(document.querySelector('a[data-sign-in]').href);
+signIn.searchParams.set('have', '1');
+document.querySelector('a[data-sign-in]').href = signIn.pathname + signIn.search;
+document.getElementById('me').href = `/?back=${title?.id ?? ''}`;
 if (title) {
   const buy = withTitle(`/buy/${title.id}`, 'title', { chapter: from.chapter });
   for (const link of document.querySelectorAll('a[data-buy]')) link.href = buy;
-  const signIn = document.querySelector('a[data-sign-in]');
-  signIn.href = `${signIn.getAttribute('href')}&have=1`;
   backToGame(at('leave'), title, from.chapter);
 } else at('back').hidden = true;
 onPress(at('change'), changeIt);

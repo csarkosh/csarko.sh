@@ -262,6 +262,26 @@ test('somebody signed in who comes to the whole /finish sees their account in th
   await view(tab, 'account');
 });
 
+test('from /buy and /bought the way to the account and to sign in stays on the account site', LIMIT, async () => {
+  await storePage();
+  const tab = await open('/buy/sample', { as: await member(), first: COUNTED });
+  for (const pathname of ['/buy/sample', '/bought?s=none']) {
+    await tab.go(`${origin()}${pathname}`);
+    await tab.wait("document.querySelector('#me').checkVisibility({ visibilityProperty: true })");
+    await tab.click('#me');
+    await tab.wait("location.pathname === '/' && !document.querySelector('[data-view=\"account\"]').hidden");
+    await delay(300);
+    assert.equal(await tab.eval('location.origin'), origin(), pathname);
+  }
+
+  const nobody = await open('/bought?s=none', { first: COUNTED });
+  await nobody.wait("document.querySelector('a[data-sign-in]').checkVisibility()");
+  await nobody.click('a[data-sign-in]');
+  await nobody.wait("location.pathname === '/signin' && !document.querySelector('#ready').hidden");
+  await delay(300);
+  assert.equal(await nobody.eval('location.origin'), origin());
+});
+
 /** The whole page at `pathname`, come to from another page. */
 async function whole(tab, pathname) {
   await tab.go(`${store}robots.txt`);
