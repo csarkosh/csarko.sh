@@ -23,6 +23,10 @@ const WHY = ['cancelled', 'late', 'down', 'refused'];
 const query = new URLSearchParams(location.search);
 // What a window left for this tab. Only the bare address takes it: no address that says anything begins a sign-in.
 const left = !slim && !location.search ? takeLeft() : null;
+// The tab is that window's also when it is loaded anew: what was left stays with this entry of its history, from
+// which nothing begins by itself.
+if (left) history.replaceState({ left }, '');
+const opener = history.state?.left ?? null;
 // In the store's window, why its sign-in did not work out is in this tab's storage.
 const said = query.get('why') ?? (slim ? takeWhy() : null);
 const why = WHY.includes(said) ? said : null;
@@ -46,7 +50,9 @@ if (!slim && why && tabTrip?.from) {
   await new Promise(() => {});
 }
 const inAddress = named(query, 'title');
-const { title, chapter } = left ?? (!inAddress.title && trip ? trip : inAddress);
+// What this page is for, where its address does not say it.
+const brought = left ?? trip ?? opener;
+const { title, chapter } = !inAddress.title && brought ? brought : inAddress;
 // "Already bought it?": to see a purchase, and else to buy it.
 const have = query.get('have') === '1';
 const again = (goal) => (['delete', 'download'].includes(goal) ? goal : null);
@@ -94,8 +100,8 @@ if (isSignedIn()) {
 } else call('/api/me', {}, { wake: true });
 // To delete the account or download it, somebody who is signed in signs in once more, in a way it has. Where that did
 // not work out, the reason is said here and it can be tried again.
-const fresh = again(query.get('fresh')) ?? (person && again(left?.goal ?? trip?.goal));
-const goal = fresh ?? left?.goal ?? trip?.goal ?? (have && title ? 'have' : 'profile');
+const fresh = again(query.get('fresh')) ?? (person && again(brought?.goal));
+const goal = fresh ?? brought?.goal ?? (have && title ? 'have' : 'profile');
 
 /**
  * Over a title's offer, for somebody who is signed in: how the title stands for them, with the way back to it and the
@@ -166,7 +172,7 @@ if (Boolean(person) !== Boolean(fresh)) {
   await new Promise(() => {});
 }
 
-at('keep').checked = (left ?? tabTrip)?.keep ?? keepStart();
+at('keep').checked = (left ?? tabTrip ?? opener)?.keep ?? keepStart();
 // Google signs nobody in inside another app's own browser; a code works there.
 at('google').hidden = inApp || Boolean(fresh && !person.ways.includes('google'));
 at('elsewhere').hidden = !inApp;
@@ -182,7 +188,7 @@ say('why', why);
 say('start-says', cookies ? null : 'cookies');
 
 // A tab that a window opened says so to where its sign-in ends, also when it takes a second try.
-const tab = left ? true : trip?.tab;
+const tab = opener ? true : trip?.tab;
 
 async function withGoogle() {
   say('start-says');

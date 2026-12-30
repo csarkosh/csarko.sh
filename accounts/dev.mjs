@@ -51,7 +51,7 @@ const TOOLS = { switch: runSwitch, people: runPeople };
 const MAX_TOOL_BYTES = 10_240;
 // The policy of the store page, which Hosting sends by the rules of the store's site in the firebase.json at the root:
 // the account pages stand in a frame there. Without `upgrade-insecure-requests`, which this copy does not speak.
-const STORE_POLICY = "default-src 'none'; script-src 'self' https://accounts.csarko.sh; "
+export const STORE_POLICY = "default-src 'none'; script-src 'self' https://accounts.csarko.sh; "
   + "connect-src 'self' https://accounts.csarko.sh; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; "
   + "frame-src https://accounts.csarko.sh; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 

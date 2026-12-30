@@ -48,6 +48,7 @@ export function createShell(changes = {}) {
     outputs: OUTPUTS,
     git: { status: '', head: HEAD, master: HEAD },
     stored: 'unset', added: '2', versions: '2\tENABLED\n1\tENABLED\n', slow: 0,
+    store: '<link rel="canonical" href="https://store.csarko.sh/" />\n200',
     unhealthy: 0, startCode: '403', starts: [...Array(10).fill('400'), '429'], wayBack: '303 no-store', stale: [], site: null, fail: [],
     ...changes,
   };

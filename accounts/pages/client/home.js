@@ -6,10 +6,10 @@
 import { call, quietFor } from './call.js';
 import { isUsBrowser } from './place.js';
 import {
-  at, change, copy, doubtful, formFirst, go, gpc, hasMark, isBusy, isShown, linkSignIn, listed as joined, named,
+  at, change, copy, doubtful, formFirst, go, gpc, hasMark, here, isBusy, isShown, linkSignIn, listed as joined, named,
   onPress, place, rest, saveFile, say, saying, slim, view, watchMark,
 } from './page.js';
-import { forgetHere, google, note, takeGoal } from './start.js';
+import { answerWaits, forgetHere, google, note, signedInSince, takeGoal } from './start.js';
 import { playUrl, titleOf } from './titles.js';
 
 const query = new URLSearchParams(location.search);
@@ -482,6 +482,12 @@ if (from.title && !slim) {
   at('play').href = playUrl(title, copy, from.chapter);
 }
 
+// The store's window, loaded anew at the form of somebody new, goes back to that form with what Google answered.
+// With somebody signed in, the account is what there is to show.
+if (answerWaits() && await signedInSince() === null) {
+  location.replace(here('/finish'));
+  await new Promise(() => {});
+}
 if (hasMark()) await load();
 else await view('intro');
 

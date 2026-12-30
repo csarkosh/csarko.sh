@@ -10,7 +10,7 @@ const WINDOWS = ['#signin', '#account'];
 let account;
 let overlay;
 let shown = ''; // the hash of the window that is open
-let left = false; // whether the address has been elsewhere since it opened
+let left = false; // whether what the address says is to be followed once it has closed
 let finish = false;
 
 function follow() {
@@ -39,6 +39,9 @@ function follow() {
     else history.replaceState(history.state, '', location.pathname + location.search);
   });
 }
+// The browser may bring back a page that it kept with its window, which then closes itself (script/window.js): the
+// address is as it was, so what it says is open opens anew.
+addEventListener('pageshow', (event) => { left ||= event.persisted && Boolean(shown); });
 addEventListener('hashchange', follow);
 addEventListener('popstate', follow);
 follow();

@@ -7,8 +7,8 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { copyOf } from '../../copies.mjs';
 import {
-  DIALOG, choose, folder, framed, give, later, line, member, menu, open, opened, origin, pressIn, showingIn, shown,
-  standing, store, storePage, stored, tabsOf, until,
+  DIALOG, bodies, choose, folder, framed, give, later, line, member, menu, nth, open, opened, origin, pressIn, refused,
+  says, showingIn, shown, standing, store, storePage, stored, tabsOf, until, visible,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -228,6 +228,56 @@ test('somebody new signs in from the store: the form comes in the window, and th
   assert.equal((await stored.rows('people')).length, 1);
 });
 
+const viewIn = (tab) => tab.inFrame("document.querySelector('main [data-view]:not([hidden])')?.dataset.view");
+
+/** Somebody new signs in with Google from the store's window, which then asks for the form. */
+async function toForm(tab) {
+  await fromMenu(tab);
+  await toGoogle(tab);
+  await choose(tab);
+  await at(tab, '#account');
+  await standing(tab);
+  await view(tab, 'form');
+}
+
+test('a reload at the form of somebody new brings the form back, for as long as what Google answered is kept', LIMIT,
+  async () => {
+    const tab = await front();
+    await toForm(tab);
+    await tab.reload();
+    await standing(tab);
+    await view(tab, 'form');
+    assert.equal(await viewIn(tab), 'form');
+
+    await tab.later(11 * MINUTE);
+    await tab.reload();
+    await standing(tab);
+    await view(tab, 'intro');
+    assert.equal(await viewIn(tab), 'intro');
+  });
+
+test('Back to Google and then Forward at the form of somebody new brings the form back', LIMIT, async () => {
+  const tab = await front();
+  await toForm(tab);
+  assert.equal(await tab.back(), true);
+  await tab.wait("location.hostname === 'google.csarko.localhost' && document.readyState === 'complete'");
+  await tab.eval('history.forward()');
+  await at(tab, '#account');
+  // Longer than a window takes to leave.
+  await delay(1_000);
+  await standing(tab);
+  await view(tab, 'form');
+  assert.equal(await address(tab), `${store}#account`);
+  assert.equal(await viewIn(tab), 'form');
+  await pressIn(tab, '#agreed');
+  await pressIn(tab, '#make');
+  await view(tab, 'account');
+  assert.equal((await stored.rows('people')).length, 1);
+  await cross(tab);
+  await gone(tab);
+  await at(tab, '');
+});
+
 test('a sign-in from the store that was cancelled comes back to #signin, and the window says so', LIMIT, async () => {
   const tab = await front();
   await fromMenu(tab);
@@ -351,3 +401,30 @@ test('it stays on the test copy, whose front page is the live one\'s, and in a b
       writeFileSync(file, built);
     }
   });
+
+test('the tab that a window over a title opened stays that tab when it is loaded anew, also where Google could not be '
+  + 'started', LIMIT, async () => {
+  await storePage();
+  const tab = await open(`${store}robots.txt`, { first: COUNTED, answers: { '/api/start': nth({ 1: refused(503, 'trouble') }) } });
+  await stays(tab, '/?back=noisefloor');
+  await tab.eval(`localStorage.setItem('${prefix}tab',
+    JSON.stringify({ goal: 'have', keep: false, title: 'noisefloor', time: Date.now() }))`);
+  await tab.go(`${origin()}/signin`);
+  await says(tab, 'start-says', 'trouble');
+
+  await tab.reload();
+  await visible(tab, '#ready');
+  await delay(300);
+  assert.equal(await address(tab), `${origin()}/signin`);
+  assert.equal(bodies(tab, '/api/start').length, 1, 'nothing begins by itself a second time');
+  assert.equal(await tab.eval("document.querySelector('#keep').checked"), false);
+
+  // It goes on as the tab for that title, which closes itself once the sign-in is done.
+  await tab.click('#google');
+  await tab.wait("location.hostname === 'google.csarko.localhost' && document.readyState === 'complete'");
+  const { title, goal, keep } = bodies(tab, '/api/start')[1];
+  assert.deepEqual({ title, goal, keep }, { title: 'noisefloor', goal: 'have', keep: false });
+  await tab.go(`${origin()}/signin`);
+  await tab.wait("document.querySelector('#stuck')?.hidden === true");
+  assert.equal(await tab.eval(`JSON.parse(sessionStorage.getItem('${prefix}trip')).tab`), true);
+});

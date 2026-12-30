@@ -105,6 +105,12 @@ const commands = {
   npx() {},
   curl() {
     const url = new URL(args.find((arg) => arg.startsWith('https://')));
+    // The store page as -w sends it: its words, and the status under them. Null where nothing answers.
+    if (url.host === 'store.csarko.sh') {
+      if (answers.store === null) fail('could not resolve host', 6);
+      say(answers.store);
+      return;
+    }
     if (url.pathname === '/health') {
       const tries = readFileSync(log, 'utf8').split('\n').filter((each) => each.includes('/health"')).length;
       if (tries <= answers.unhealthy) fail('503', 22);

@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startLocal } from '../dev.mjs';
+import { STORE_POLICY, startLocal } from '../dev.mjs';
 import { createShell } from './shell.mjs';
 import { freePort, send } from './helpers.mjs';
 
@@ -137,6 +137,15 @@ test('the local copy sends the live headers with its files, without upgrading to
   assert.deepEqual([script['cache-control'], script['access-control-allow-origin'], script['cross-origin-resource-policy']],
     ['public, max-age=300', '*', 'cross-origin']);
   assert.equal(script['content-security-policy'], policy);
+});
+
+test('Hosting sends the store page with the policy that the local copy sends it with', (t) => {
+  const root = JSON.parse(readFileSync(path.join(accounts, '..', 'firebase.json'), 'utf8'));
+  const site = [root.hosting].flat().find((each) => each.site === 'csarko-sh-store');
+  if (!site) return t.skip('firebase.json has no site for the store');
+  const sent = site.headers.find((rule) => rule.source === '**').headers
+    .find(({ key }) => key === 'Content-Security-Policy').value;
+  assert.equal(sent.replace('; upgrade-insecure-requests', ''), STORE_POLICY);
 });
 
 // A tree of its own, so that building and deploying here never writes into the real one.
@@ -299,7 +308,9 @@ test('live deploys from a clean tree at origin/master, to its own service and si
   const { shell, deploy } = tree(t, { copy: 'live' });
   const { status, stdout, stderr } = deploy('live');
   assert.equal(status, 0, stderr);
-  assert.equal(reached(shell)[0], 'gcloud run deploy stand-in-service-live');
+  assert.deepEqual(reached(shell).slice(0, 2), ['curl https://store.csarko.sh/', 'gcloud run deploy stand-in-service-live']);
+  const asked = shell.calls().find(({ name }) => name === 'curl').args;
+  assert.ok(!asked.some((arg) => /^(-[a-zA-Z]*L|--location)/.test(arg)), 'the page has to be there itself');
   assert.ok(shell.calls().some(({ name, args }) => name === 'npx' && args.includes('hosting:csarko-accounts')));
   const git = shell.calls().filter(({ name }) => name === 'git').map(({ args }) => args.join(' '));
   assert.ok(git.indexOf('fetch --quiet origin master') < git.indexOf('rev-parse origin/master'));
@@ -320,6 +331,21 @@ test('live is refused from another commit, from a changed tree and without a fre
     assert.equal(status, 1, stderr);
     assert.match(stderr, message);
     assert.deepEqual(reached(shell), []);
+  }
+});
+
+test('live is published only once the store page answers: its first page and sign-in lead there', (t) => {
+  const cases = [
+    [null, /publish the store first/],
+    ['<title>Site Not Found</title>\n404', /200 with the store's page/],
+    ['<title>Another page</title>\n200', /200 with the store's page/],
+  ];
+  for (const [store, message] of cases) {
+    const { shell, deploy } = tree(t, { copy: 'live', store }, { pages: {} });
+    const { status, stderr } = deploy('live');
+    assert.equal(status, 1, stderr);
+    assert.match(stderr, message);
+    assert.deepEqual(reached(shell), ['curl https://store.csarko.sh/']);
   }
 });
 

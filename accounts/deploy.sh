@@ -13,7 +13,8 @@
 # replaces that one path (fronts/deploy.sh games says more). --dry-run reads the live site, prints what would
 # change and writes nothing.
 #
-# `test` goes from the tree as it is. `live` goes only from a clean tree at origin/master.
+# `test` goes from the tree as it is. `live` goes only from a clean tree at origin/master, and once
+# https://store.csarko.sh/ answers with the store's page.
 # Exit status is non-zero if a check or a deploy fails, if a page is not served byte for byte on
 # the site's default address, in each language to a browser that asks for it, if the service takes a call that no page of ours sent, if a cache may
 # keep what the service answers, or if it does not slow down a caller. The custom domain is only
@@ -127,6 +128,17 @@ echo "→ project  $PROJECT"
 echo "→ service  $SERVICE"
 echo "→ site     $SITE"
 echo
+
+# The live copy's / and /signin lead to the store page (pages/client/start.js), so it has to be there first.
+if [[ $COPY == live ]]; then
+  STORE=https://store.csarko.sh
+  # Without -L: the page has to be there itself.
+  answer="$(curl -sS --compressed -m 20 -H 'Cache-Control: no-cache' -w '\n%{http_code}' "$STORE/")" \
+    || die "publish the store first (fronts/deploy.sh store) and run this again: $STORE/ does not answer"
+  [[ ${answer##*$'\n'} == 200 && $answer == *"<link rel=\"canonical\" href=\"$STORE/\""* ]] \
+    || die "publish the store first (fronts/deploy.sh store) and run this again: $STORE/ does not answer 200 with the store's page"
+  echo "✓ $STORE/ answers with the store's page"
+fi
 
 gcloud run deploy "$SERVICE" --source accounts --region "$REGION" --project "$PROJECT" \
   --build-service-account "projects/$PROJECT/serviceAccounts/$BUILD_ACCOUNT" --quiet \

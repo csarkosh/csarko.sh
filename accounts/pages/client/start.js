@@ -21,6 +21,19 @@ export function endTrip() {
   }
 }
 
+/** How long what Google answered is kept: for a page that the phone has thrown away, not for later. */
+export const ANSWER_KEPT = 10 * 60_000;
+
+/** Whether the store's window still has what Google answered to it, as it does at the form of somebody new. */
+export function answerWaits() {
+  try {
+    const trip = onStore ? readTrip() : null;
+    return Boolean(trip?.from && trip.a) && Date.now() - trip.answeredAt <= ANSWER_KEPT;
+  } catch {
+    return false; // Storage is refused, so there is no trip.
+  }
+}
+
 const LEFT = `${copy.prefix}tab`;
 const WHY_KEPT = `${copy.prefix}why`;
 
@@ -257,6 +270,8 @@ const IN_WINDOW = { '/': '#account', '/signin': '#signin' };
 function toFinish() {
   const query = new URLSearchParams(location.search);
   if (['back', 'title', 'have', 'fresh', 'why'].some((name) => query.has(name))) return true;
+  // The tab that a window over a title opened says so in its history (client/signin.js), also when loaded anew.
+  if (history.state?.left) return true;
   try {
     const trip = readTrip();
     // A trip or a code of the store's window is that window's own to finish.
