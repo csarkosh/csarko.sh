@@ -12,8 +12,8 @@ const SITE = 'https://csarko.sh/';
 
 // In the order of the bar, which is the same on both. `kind` is the projects a page lists.
 export const PAGES = {
-  games: { name: 'Games', lead: "Horror games to play in your browser, alone or with a friend. Whatever is in there already knows you're coming.", kind: 'game' },
-  films: { name: 'Films', lead: "Short horror films for when the house has gone quiet. They end in minutes. The feeling doesn't.", kind: 'film' },
+  games: { name: 'Games', lead: "Horror games to play in your browser, alone or with a friend.", kind: 'game' },
+  films: { name: 'Films', lead: "Short horror films I've created with AI.", kind: 'film' },
 };
 
 /** What a card says its title costs; `title` is null for a project that names none. */

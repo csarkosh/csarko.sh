@@ -369,8 +369,8 @@ test('both pages link Terms, Privacy and Support, and nothing else, at the copy\
 
 test('each page has its heading and lead, and a bar with the logo, both pages, its own marked, and the mark\'s place', () => {
   const words = {
-    games: ['Games', "Horror games to play in your browser, alone or with a friend. Whatever is in there already knows you're coming."],
-    films: ['Films', "Short horror films for when the house has gone quiet. They end in minutes. The feeling doesn't."],
+    games: ['Games', "Horror games to play in your browser, alone or with a friend."],
+    films: ['Films', "Short horror films I've created with AI."],
   };
   const { games, films } = copyOf('live');
   for (const [which, [heading, lead]] of Object.entries(words)) {
