@@ -4,6 +4,8 @@ status: playable
 play: https://games.csarko.sh/dayhike/
 repo: https://github.com/csarkosh/game-dayhike
 tags: TypeScript, Babylon.js, WebRTC, Claude Code
+released: 2026-09-11
+playtime: 5-10
 order: 5
 alt: Day Hike's cover: the trailhead towards evening, ground fog rolling between tall trunks and the trail kiosk standing alone by the path, under the title Day Hike, Trail 14
 blurb: a first-person co-op horror game that runs in your browser

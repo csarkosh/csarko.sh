@@ -12,14 +12,34 @@ const SITE = 'https://csarko.sh/';
 
 // In the order of the bar, which is the same on both. `kind` is the projects a page lists.
 export const PAGES = {
-  games: { name: 'Games', lead: 'Horror games that run in your browser. Nothing to install.', kind: 'game' },
-  films: { name: 'Films', lead: 'Short horror films.', kind: 'film' },
+  games: { name: 'Games', lead: "Horror games to play in your browser, alone or with a friend. Whatever is in there already knows you're coming.", kind: 'game' },
+  films: { name: 'Films', lead: "Short horror films for when the house has gone quiet. They end in minutes. The feeling doesn't.", kind: 'film' },
 };
 
 /** What a card says its title costs; `title` is null for a project that names none. */
 export function priceLine(title, copy) {
   if (!title || title.cents === null || !isOnSale(title, copy)) return 'Free';
   return `Free to start, ${priceText(title, true)} for all of it`;
+}
+
+// Keeps a number apart from the words around it, so that a translation leaves it as it is.
+const number = (value) => `<span translate="no">${value}</span>`;
+
+/**
+ * The line of facts of a card, or nothing: how long a game takes and when the project came out, its date
+ * written in `lang`. Each part is a whole text of its own, and the line wraps only between them.
+ */
+export function factsLine({ playtime, released }, lang = 'en') {
+  const parts = [];
+  if (playtime) {
+    const [from, to] = playtime;
+    parts.push(to === undefined ? `About ${number(from)} min` : `${number(from)} to ${number(to)} min`);
+  }
+  if (released) {
+    const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(released));
+    parts.push(`Released <time datetime="${released}" translate="no">${date}</time>`);
+  }
+  return parts.length ? `<p class="facts">${parts.map((part) => `<span>${part}</span>`).join('&nbsp;· ')}</p>` : '';
 }
 
 // The colours these pages have and the site has none for: the shadow under the menu of the account's mark,
@@ -85,6 +105,8 @@ const CSS = `
     .project-title { margin: 0 0 8px; line-height: 1.1; letter-spacing: -0.01em; font-weight: 800; overflow-wrap: break-word; }
     .project-desc { font-size: .93rem; line-height: 1.42; }
     .project-desc p { margin: 0; }
+    .facts { margin: 10px 0 0; font-size: .8125rem; color: var(--muted); }
+    .facts > span { white-space: nowrap; }
     .price { margin: 12px 0 0; font-size: .93rem; font-weight: 700; color: var(--text); }
     .card-links { margin-top: 8px; }
     .card-link { display: block; font-size: .93rem; font-weight: 700; color: var(--accent); }
@@ -147,7 +169,7 @@ const PRINT = `
     }`;
 
 /** `picture` is the project's finished <picture>, or nothing. The first card's is near the first screen. */
-function card(project, copy, picture, first) {
+function card(project, copy, picture, first, lang) {
   const film = project.kind === 'film';
   // The frame that /projects gives a picture, with the finished one in the place of its plain <img>.
   const media = picture ? (film ? filmPoster : preview)(project, '        ')
@@ -160,13 +182,14 @@ function card(project, copy, picture, first) {
   const price = priceLine(title, copy);
   // front.js goes by this, for a card with a price.
   const paid = price === 'Free' ? '' : ` data-paid="${title.id}"`;
+  const facts = factsLine(project, lang);
   return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}"${paid}>
 ${media ? `${media}\n` : ''}        <div class="project-body">
 ${project.status === 'in-development' ? `          <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}          <h2 class="project-title" id="${project.slug}-title">${project.titleHtml}</h2>
 ${film ? `          <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}          <div class="project-desc prose">
             <p>${escapeHtml(project.description)}</p>
           </div>
-          <p class="price">${escapeHtml(price)}</p>
+${facts ? `          ${facts}\n` : ''}          <p class="price">${escapeHtml(price)}</p>
 ${link ? `          <div class="card-links">${link}</div>\n` : ''}        </div>
       </li>`;
 }
@@ -175,9 +198,9 @@ ${link ? `          <div class="card-links">${link}</div>\n` : ''}        </div>
  * The page of `which` ('games' or 'films') for the copy of accounts it is used with. `projects` are those of
  * docs/, in their order; the page takes those of its kind. `pictures` has each one's finished <picture> by its
  * slug, `theme` the site's colour blocks, `scene` the address of the landscape's script and `analytics` the
- * visits scripts.
+ * visits scripts. Dates are written in `lang`.
  */
-export function frontPage(which, { projects, copy, theme, pictures, scene, analytics = '' }) {
+export function frontPage(which, { projects, copy, theme, pictures, scene, analytics = '', lang = 'en' }) {
   const { name, lead, kind } = PAGES[which];
   const url = `${copy[which]}/`;
   const listed = projects.filter((project) => project.kind === kind);
@@ -225,7 +248,7 @@ export function frontPage(which, { projects, copy, theme, pictures, scene, analy
     </header>
     <div class="wrap cards">
     <ul class="project-list" role="list">
-${listed.map((project, i) => card(project, copy, pictures.get(project.slug), i === 0)).join('\n')}
+${listed.map((project, i) => card(project, copy, pictures.get(project.slug), i === 0, lang)).join('\n')}
     </ul>
     </div>
   </main>`,

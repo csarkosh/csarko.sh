@@ -96,7 +96,7 @@ export function undatedParagraphs(body) {
 // comes from the same place as an app's (assets/apps/<slug>.png). "account" on a game or a film is
 // its title's id on the account site (accounts/titles.mjs), which says on the front pages of games.
 // and films. what it costs.
-const GAME_FIELDS = { description: true, status: true, tags: true, play: false, repo: false, released: false, order: false, alt: false, blurb: false, account: false };
+const GAME_FIELDS = { description: true, status: true, tags: true, play: false, repo: false, released: false, playtime: false, order: false, alt: false, blurb: false, account: false };
 // An app is software to download or use: "page" is its own page (on apps.csarko.sh), "platforms"
 // what it runs on, "license" joins the status in the card's kicker when the app is open source,
 // and "alt" describes its card's preview image (assets/apps/<slug>.png, and <slug>-dark.png for
@@ -257,7 +257,18 @@ export function parseGameFrontMatter(text, file) {
   const tags = meta.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
   if (!tags.length || tags.length > 5) throw new DocError(`${file}: tags must be 1 to 5 comma-separated names`);
   checkAccount(meta, file);
-  return { meta: { ...meta, tags, order: parseOrder(meta, file) }, body };
+  return { meta: { ...meta, tags, playtime: parsePlaytime(meta, file), order: parseOrder(meta, file) }, body };
+}
+
+// The minutes a first play takes, as [minutes] or [from, to].
+function parsePlaytime(meta, file) {
+  if (meta.playtime === undefined) return undefined;
+  const found = /^([1-9]\d*)(?:-([1-9]\d*))?$/.exec(meta.playtime);
+  const minutes = found ? found.slice(1).filter(Boolean).map(Number) : [];
+  if (!found || (minutes.length === 2 && minutes[0] >= minutes[1])) {
+    throw new DocError(`${file}: playtime must be the minutes of a first play: a whole number ("20") or a range ("5-10", the first smaller)`);
+  }
+  return minutes;
 }
 
 // Whether there is such a title is for the build that asks the account site's list (fronts/build.mjs).
@@ -1786,7 +1797,14 @@ ${pad}</li>`;
 export function projectItem(project) {
   const common = { name: project.title, description: project.description, author: PERSON_NODE };
   if (project.kind === 'game') {
-    return { '@type': 'VideoGame', ...common, url: project.play ?? project.repo ?? `${SITE}/${PROJECTS_DIR}`, gamePlatform: 'Web browser' };
+    return {
+      '@type': 'VideoGame',
+      ...common,
+      url: project.play ?? project.repo ?? `${SITE}/${PROJECTS_DIR}`,
+      gamePlatform: 'Web browser',
+      ...(project.released ? { datePublished: project.released } : {}),
+      ...(project.playtime ? { timeRequired: `PT${project.playtime.at(-1)}M` } : {}),
+    };
   }
   if (project.kind === 'app') {
     return {

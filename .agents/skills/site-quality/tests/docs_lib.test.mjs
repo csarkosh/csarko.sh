@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectsPage, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks, fontPreloads, logoSvg } from '../scripts/docs_lib.mjs';
+import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectItem, projectsPage, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks, fontPreloads, logoSvg } from '../scripts/docs_lib.mjs';
 import * as docsLib from '../scripts/docs_lib.mjs';
 
 const FILE = 'docs/published/2026-09-14-example.md';
@@ -477,6 +477,23 @@ test('loadGame refuses front matter it cannot trust', () => {
     (e) => e instanceof DocError && /"index" is reserved/.test(e.message));
   assert.throws(() => loadGame('x.md', gameSrc('x', [], 'A dash — here.').text),
     (e) => e instanceof DocError && /em-dash/.test(e.message));
+});
+
+test('loadGame reads playtime, the minutes of a first play: a number or a range', () => {
+  assert.deepEqual(game('x', ['playtime: 20']).playtime, [20]);
+  assert.deepEqual(game('x', ['playtime: 5-10']).playtime, [5, 10]);
+  assert.equal(game('x').playtime, undefined);
+  for (const bad of ['0', '05', '2.5', 'ten', '10-5', '5-5', '0-5', '5 - 10', '5-10-15', '-5', '5-', '20 min']) {
+    rejectsGame('x', [`playtime: ${bad}`], /playtime must be the minutes of a first play: a whole number \("20"\) or a range \("5-10"/);
+  }
+});
+
+test('a game\'s VideoGame says when it came out and, for the longer end, how long it takes', () => {
+  const [a, b] = [game('a', ['released: 2026-12-16', 'playtime: 5-10']), game('b')].map(projectItem);
+  assert.equal(a.datePublished, '2026-12-16');
+  assert.equal(a.timeRequired, 'PT10M');
+  assert.equal(projectItem(game('c', ['playtime: 15'])).timeRequired, 'PT15M');
+  assert.ok(!('datePublished' in b) && !('timeRequired' in b));
 });
 
 test('a game card: its kicker, tags and play link, stretched over the card, and VideoGame JSON-LD', () => {

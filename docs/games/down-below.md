@@ -4,6 +4,8 @@ status: playable
 play: https://games.csarko.sh/downbelow/
 repo: https://github.com/csarkosh/game-portashford
 tags: TypeScript, WebGPU, WebRTC, Codex
+released: 2026-12-16
+playtime: 15
 order: 2
 alt: Mine rails disappear into mist under a single lamp above the title There’s Something Down Below
 blurb: a psychological horror game for one or two players in the browser

@@ -13,7 +13,7 @@ import { copyOf } from '../../accounts/copies.mjs';
 import { titleOf } from '../../accounts/titles.mjs';
 import { sceneScript } from '../../look/build.mjs';
 import { build } from '../build.mjs';
-import { fitPicture, priceLine } from '../page.mjs';
+import { factsLine, fitPicture, frontPage, priceLine } from '../page.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const out = mkdtempSync(path.join(tmpdir(), 'fronts-pages-'));
@@ -195,6 +195,46 @@ test('the price line: free, or the price of all of it when the title has one and
   assert.equal(priceLine(null, live), 'Free'); // a film without an account title
 });
 
+// The words of a facts line, its markup aside.
+const textOf = (html) => html.replace(/<[^>]*>/g, '').replaceAll('&nbsp;', ' ').trim();
+
+test('the facts line: how long a game takes and when a project came out, either left out with its dot', () => {
+  const game = { kind: 'game', playtime: [15], released: '2026-12-16' };
+  assert.equal(textOf(factsLine(game)), 'About 15 min · Released Dec 16, 2026');
+  assert.equal(textOf(factsLine({ ...game, playtime: [5, 10] })), '5 to 10 min · Released Dec 16, 2026');
+  assert.equal(textOf(factsLine({ kind: 'game', released: '2026-12-16' })), 'Released Dec 16, 2026');
+  assert.equal(textOf(factsLine({ kind: 'game', playtime: [15] })), 'About 15 min');
+  assert.equal(factsLine({ kind: 'game' }), '');
+  assert.equal(textOf(factsLine({ kind: 'film', released: '2026-10-29' })), 'Released Oct 29, 2026');
+  // The numbers are marked off from the words, for a later translation.
+  assert.equal(factsLine({ ...game, playtime: [5, 10] }),
+    '<p class="facts"><span><span translate="no">5</span> to <span translate="no">10</span> min</span>&nbsp;· '
+    + '<span>Released <time datetime="2026-12-16" translate="no">Dec 16, 2026</time></span></p>');
+});
+
+test('the date of a facts line is written in the page\'s language', () => {
+  const film = { kind: 'film', released: '2026-10-29' };
+  const date = new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-10-29'));
+  assert.ok(factsLine(film, 'de').includes(`>${date}</time>`), date);
+  const projects = projectsOf('films');
+  const html = frontPage('films', { projects, copy: copyOf('live'), theme: ':root { color-scheme: dark; } :root { color-scheme: light; }', pictures: new Map(), scene: '/s.js', lang: 'de' });
+  assert.ok(html.includes(factsLine(projects[0], 'de')));
+});
+
+test('each card has its facts under its description and above its price', () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const project of projectsOf(which)) {
+      assert.ok(project.released, `${project.slug} has a release date`);
+      assert.equal(Boolean(project.playtime), which === 'games', project.slug);
+      const card = cardOf(page(which), project.slug);
+      assert.ok(card.includes(`</div>\n          ${factsLine(project)}\n          <p class="price">`), project.slug);
+    }
+  }
+  const styles = page('games');
+  assert.match(styles, /\.facts\s*\{[^}]*color:\s*var\(--muted\)/);
+  assert.match(styles, /\.facts > span\s*\{[^}]*white-space:\s*nowrap/);
+});
+
 test('an account key that names no title stops the build and names the file', async () => {
   const docs = path.join(out, 'docs');
   mkdirSync(path.join(docs, 'games'), { recursive: true });
@@ -324,14 +364,15 @@ test('both pages link Terms, Privacy and Support, and nothing else, at the copy\
 
 test('each page has its heading and lead, and a bar with the logo, both pages, its own marked, and the mark\'s place', () => {
   const words = {
-    games: ['Games', 'Horror games that run in your browser. Nothing to install.'],
-    films: ['Films', 'Short horror films.'],
+    games: ['Games', "Horror games to play in your browser, alone or with a friend. Whatever is in there already knows you're coming."],
+    films: ['Films', "Short horror films for when the house has gone quiet. They end in minutes. The feeling doesn't."],
   };
   const { games, films } = copyOf('live');
   for (const [which, [heading, lead]] of Object.entries(words)) {
     const html = page(which);
     assert.ok(html.includes(`<h1 data-calm>${heading}</h1>`), which);
     assert.ok(html.includes(`<p class="lead" data-calm>${lead}</p>`), which);
+    assert.ok(html.includes(`<meta name="description" content="${escapeHtml(lead)}"`), which);
     const bar = /<header class="app-bar">[\s\S]*?<\/header>/.exec(html)[0];
     // Both pages carry the same links in the same order, so a link stays where it is.
     assert.deepEqual([...bar.matchAll(/<a [^>]*href="([^"]*)"([^>]*)>(?:<img [^>]*alt="([^"]*)"[^>]*>|([^<]*))<\/a>/g)]
