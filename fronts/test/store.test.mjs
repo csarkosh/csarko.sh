@@ -96,7 +96,8 @@ test('one script of its own, a landscape\'s script for each section, and visits 
   assert.deepEqual(scripts, [
     'type="module" src="/front.js"',
     'type="module" src="/assets/scene-harbor.js"',
-    'type="module" src="/assets/scene-drivein.js"',
+    // The landscape below the first screen does not take the line from what is on it.
+    'type="module" fetchpriority="low" src="/assets/scene-drivein.js"',
     'defer src="/assets/visits.js" data-visits="/v"',
     'defer src="/assets/vitals.js"',
   ]);

@@ -302,7 +302,9 @@ ${listed.map((project, i) => card(project, copy, pictures.get(project.slug), top
     ogTitle: store ? title : name,
     description,
     canonical: url,
-    extraMeta: [`${own}front.js`, ...[scene].flat()].map((src) => `  <script type="module" src="${src}"></script>\n`).join(''),
+    // A second landscape is below the first screen: its script does not take the line from what is on it.
+    extraMeta: [`${own}front.js`, ...[scene].flat()]
+      .map((src, i) => `  <script type="module"${i > 1 ? ' fetchpriority="low"' : ''} src="${src}"></script>\n`).join(''),
     extraCss: BAR_CSS + CSS + (store ? STORE_CSS : '') + sections.map(({ id }) => LAYOUT[id](store ? `#${id} ` : '')).join('') + PRINT,
     compact: true,
     sky: true,
