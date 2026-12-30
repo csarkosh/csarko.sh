@@ -37,7 +37,7 @@ refuse a stale `public/`.
 2. **Reads every identifier from Terraform outputs** (`_infra`), never from
    memory.
 3. Runs `npx firebase-tools deploy --only hosting`.
-4. **Verifies** by fetching `/`, `/projects`, `/research` and the newest doc from the
+4. **Verifies** by fetching `/`, `/research` and the newest doc from the
    `web.app` URL and from `https://csarko.sh`, comparing SHA-256 against the
    local files.
    The web.app check must pass; the custom-domain check is reported but only
@@ -48,10 +48,11 @@ refuse a stale `public/`.
    `visits`; live queries exclude the path.
 5. **Checks the live site** (`check.py --live`): security headers match
    `firebase.json`, hashed assets are cached immutably, the custom 404 is served,
-   robots/sitemap/og-image/favicons, `/projects`, `/research` and every doc (200, same
-   CSP, clean-URL redirects), the 301s from the old `/docs` URLs, from `/apps` to `/projects` and from
-   `/games` and `/film` to their sections of https://store.csarko.sh/ (which must answer 200 itself; a
-   warning names games. or films. if its root does not lead there too), every sitemap URL, http→https, the www redirect,
+   robots/sitemap/og-image/favicons, `/research` and every doc (200, same
+   CSP, clean-URL redirects), the 301s from the old `/docs` URLs, from `/projects` and `/apps` to
+   https://store.csarko.sh/ and from `/games` and `/film` to its sections (the store must answer 200 itself;
+   a warning names games., films. or apps. if its root does not lead there too), the stable pictures under
+   `/projects/`, every sitemap URL, http→https, the www redirect,
    and the size of any third-party JavaScript.
 
 ## Before deploying

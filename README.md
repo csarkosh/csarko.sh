@@ -2,12 +2,12 @@
 
 The source code behind my portfolio site **→ [csarko.sh](https://csarko.sh)**.
 
-A hand-written home page plus projects (games, apps and short films) at [csarko.sh/projects](https://csarko.sh/projects) and research docs at [csarko.sh/research](https://csarko.sh/research), all built from Markdown: no framework, fully agent-managed. Beside it, a private analytics dashboard at admin.csarko.sh that costs nothing to run and sets no cookies; the design is written up in [A zero-cost analytics dashboard without cookies](https://csarko.sh/research/a-zero-cost-analytics-dashboard-without-cookies).
+A hand-written home page, a store of games and short films at [store.csarko.sh](https://store.csarko.sh) and research docs at [csarko.sh/research](https://csarko.sh/research), all built from Markdown: no framework, fully agent-managed. Beside it, a private analytics dashboard at admin.csarko.sh that costs nothing to run and sets no cookies; the design is written up in [A zero-cost analytics dashboard without cookies](https://csarko.sh/research/a-zero-cost-analytics-dashboard-without-cookies).
 
 ## What's here
 
 ```
-public/            the site: index.html, film/, games/ and research/ (generated) and assets
+public/            the site: index.html, research/ (generated), the projects' stable pictures and assets
 docs/published/    the published docs, as dated Markdown with front matter
 docs/games/        one Markdown file per game, named for its slug
 docs/films/        one Markdown file per short film, with its poster beside the site-quality skill
@@ -41,11 +41,11 @@ admin/deploy.sh             # publish the admin site (the API deploys with gclou
 
 ```bash
 .agents/skills/preview/scripts/preview.sh           # open in Chrome
-.agents/skills/preview/scripts/preview.sh --serve   # serve on http://localhost:4173 with clean URLs (needed for /projects and /research)
+.agents/skills/preview/scripts/preview.sh --serve   # serve on http://localhost:4173 with clean URLs (needed for /research)
 .agents/skills/preview/scripts/preview.sh --shots   # desktop + mobile screenshots in /tmp
 ```
 
-Or just open `public/index.html` in a browser (its /projects and /research links need --serve).
+Or just open `public/index.html` in a browser (its /research link needs --serve).
 
 ## Deploy
 

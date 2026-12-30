@@ -21,7 +21,7 @@ description: >-
 
 Targets: **Lighthouse SEO / Accessibility / Best Practices 100 and Performance
 ≥ 95, Mozilla Observatory A+, no layout breakage from 320px to 1440px.** They
-apply to the home page and to every generated page: `/projects`, `/research` and each doc.
+apply to the home page and to every generated page: `/research` and each doc.
 
 ## Scripts
 
@@ -29,7 +29,7 @@ apply to the home page and to every generated page: `/projects`, `/research` and
 S=.agents/skills/site-quality/scripts
 $S/check.py                    # static: SEO, performance budgets, a11y, headers, 404, layout, motion (~10s)
 $S/check.py --live             # + deployed site: live headers, caching, 404, redirects, third-party JS
-$S/check.py --lighthouse       # + Lighthouse on the home page, /film and the newest doc, once per theme (SEO/A11y/Best Practices 100, Performance ≥ 95)
+$S/check.py --lighthouse       # + Lighthouse on the home page and the newest doc, once per theme (SEO/A11y/Best Practices 100, Performance ≥ 95)
 $S/check.py --observatory      # + Mozilla HTTP Observatory (must be A+)
 $S/check.py --pages DIR        # only another folder's pages, script errors too; --except FILE (again for another), --no-404, --lighthouse URL
 $S/generate-assets.sh          # rebuild EVERYTHING generated (see below) — deterministic
@@ -52,17 +52,15 @@ Same inputs, same outputs (two builds produce identical hashes).
 | Output | Source | Notes |
 |---|---|---|
 | `public/research/<slug>.html`, `public/research/index.html` | `docs/published/<YYYY-MM-DD>-<slug>.md` via `build_docs.mjs` (logic in `docs_lib.mjs`, `marked` vendored in `scripts/vendor/`) | Doc pages copy `index.html`'s theme token blocks and get fonts and analytics from `build_assets.py`, with root-relative paths. `check.py` rebuilds into a temp dir and fails if `public/` is stale. |
-| `public/games/index.html` | `docs/games/<slug>.md` via the same `build_docs.mjs` run | The `/games` list, one entry per file: kicker from `status`, the H1 as the name, the body as the copy, `tags` as pills, and `play` as the card's "Play in your browser" link, styled like the old home page Projects card (`repo` is not linked from the card; it only feeds the JSON-LD `url` when there is no `play`). No per-game pages yet. Same theme, fonts, analytics and staleness rules as a doc page. |
-| `public/film/index.html` | `docs/films/<slug>.md` via the same `build_docs.mjs` run | The `/film` list, one card per file: the poster, a kicker of `Short film · <runtime>`, the H1 as the title, the body as the copy, `tags` as pills, an optional `warning` line, and `watch` as the card's "Watch on YouTube" link. Each film is a `VideoObject` in the page's `CollectionPage`. The home page carries no film of its own: the nav's `Film` link is how you get here. |
-| `public/assets/film-<slug>-{200,240,400,480}.<hash>.{avif,webp,jpg}`, `public/film/<slug>.jpg` | `assets/films/<slug>.jpg`, one poster per film, portrait (3:4) | `build_docs.mjs` writes a `<!-- generated:film-poster:<slug> -->` marker holding a plain `<img>` with the `alt` from the front matter; `build_assets.py` swaps in the hashed `<picture>` and reads that `alt` back out, so the Markdown stays the one source of truth. The stable `film/<slug>.jpg` is what the `VideoObject` cites. A film with no source image keeps the plain `<img>`. |
+| `public/assets/film-<slug>-*` and `app-<game>-*.<hash>.{avif,webp,jpg}`, `public/projects/<slug>.jpg`, `fronts/pictures.json` | `assets/films/<slug>.jpg`, one poster per film; `assets/apps/<slug>.png` (and `-dark`, `-portrait`), a game's or an app's picture | `build_assets.py` emits each film's poster and each game's cover in their hashed sizes and writes the finished `<picture>` of each, with an empty `alt`, into `fronts/pictures.json`, which `fronts/build.mjs` reads for the store's cards, putting in the `alt` of the Markdown. The stable `projects/<slug>.jpg`, apps' too, is what share cards and READMEs use. Commit all of them together. |
 | `public/research/feed.xml` | `docs/published/` via `build_docs.mjs` | The Atom feed of every doc, newest first; doc pages and `/research` link it as `rel="alternate"`. |
 | `public/assets/fig-<slug>-<name>-<w>.<hash>.{avif,webp,jpg}`, `fig-<slug>-<name>.<hash>.svg`, `public/research/figures/<slug>-<name>.{jpg,svg}` | `assets/research/<slug>/<name>.{png,svg}`, a doc's figures *(2026-10-23)* | `build_docs.mjs` reads each file's size and writes a `<!-- generated:figure:<slug>/<name> -->` marker holding a plain `<img>` with the Markdown's alt; `build_assets.py` swaps in the hashed `<picture>` (an SVG as one `<img>`). The stable JPEG, cut to 1200x630 from the middle, is the doc's share card when its first figure is a PNG. See the `publish-doc` skill's "Figures". |
 | `public/assets/reading.<hash>.js` | `assets/reading.js` | A doc page's own script, written into its `generated:analytics` block after the lib-visits tags: the contents rail's current section, and the `section` event, whose last section ends where the page's What next section begins *(2026-11-13)*. Whole-line comments stripped before hashing, so its source can explain itself. Tests: `tests/reading.test.mjs`. |
-| `public/assets/filters.<hash>.js` | `assets/filters.js` | `/projects`' and `/research`'s own script *(2026-10-29)*, in the same block: a link's `?filter=a,b` (the chips' values) checks those chips on load, and each chip change writes the checked ones back into the address bar, keeping other parameters such as `?ref=`. **It also makes the list glide** (Material 3 motion, 2026-10-29): leaving cards fade out where they were, staying cards move to their new places, arriving ones fade in and rise, and the list's height eases, all on the `--md-*` tokens, so under reduced motion the filter is instant; a link's filter applies with no motion at all. The chips still filter through CSS alone; without the script a filter link just opens unfiltered and a click is instant. All (the form's reset) is done by hand, so its glide starts in the click's own task. 4,997 B served (2026-10-30), which takes the list pages to 8,989 B of the 10,000 B script budget. |
-| `public/sitemap.xml` | `docs/published/`, `docs/games/` and `docs/films/` via `build_docs.mjs` | `/`, `/film`, `/games`, `/research` (no `lastmod` on any of the four), then each doc with its own. Each section's URL appears only while it has content. |
+| `public/assets/filters.<hash>.js` | `assets/filters.js` | `/research`'s own script *(2026-10-29)*, in the same block: a link's `?filter=a,b` (the chips' values) checks those chips on load, and each chip change writes the checked ones back into the address bar, keeping other parameters such as `?ref=`. **It also makes the list glide** (Material 3 motion, 2026-10-29): leaving cards fade out where they were, staying cards move to their new places, arriving ones fade in and rise, and the list's height eases, all on the `--md-*` tokens, so under reduced motion the filter is instant; a link's filter applies with no motion at all. The chips still filter through CSS alone; without the script a filter link just opens unfiltered and a click is instant. All (the form's reset) is done by hand, so its glide starts in the click's own task. 4,997 B served (2026-10-30), which takes the research index close to the 10,000 B script budget. |
+| `public/sitemap.xml` | `docs/published/` via `build_docs.mjs` | `/`, `/research` (no `lastmod` on either), then each doc with its own. `/research` appears only while it has docs. |
 | `public/assets/portrait-{240,360,480,720}.<hash>.{avif,webp,jpg}` | `assets/portrait-source.jpg` | Responsive LCP image. Desktop 2x loads a ~15 KB AVIF instead of a 100 KB JPEG. |
 | `public/assets/<font>.<hash>.woff2` | `assets/fonts/*.woff2` | Alegreya Sans 500, 700 and 900, and JetBrains Mono variable, latin subset. License: `public/licenses/fonts-OFL.txt`. |
-| `public/assets/scene-city.<hash>.js`, `public/logo.svg` | `look/` (`node look/build.mjs city`), `assets/favicon.svg` | The landscape behind the header of the home page and of `/projects`, written into their `generated:scene` block as a module script. The other sites' builds take their own place the same way. The logo is the icon with its two colours changed over. |
+| `public/assets/scene-city.<hash>.js`, `public/logo.svg` | `look/` (`node look/build.mjs city`), `assets/favicon.svg` | The landscape behind the header of the home page, written into its `generated:scene` block as a module script. The other sites' builds take their own place the same way. The logo is the icon with its two colours changed over. |
 | `public/portrait.jpg` | same | Stable URL for JSON-LD `Person.image`. |
 | `public/assets/visits.<hash>.js`, `public/assets/vitals.<hash>.js` | `assets/vendor/visits.min.js`, `assets/vendor/vitals.min.js` (unmodified, provenance line stripped before hashing) | The lib-visits client, only while `site.json` has a `provider`. Both go on every page; see "Analytics (in place)". |
 | `<!-- generated:head -->`, `/* generated:fonts */`, `<!-- generated:portrait -->` blocks in `public/*.html` | the above | `index.html` gets relative paths (the file:// preview works); `404.html` gets root-relative paths (it's served at any depth). |
@@ -84,7 +82,7 @@ Twitter tags with a real 1200×630 image; JSON-LD `Person` with `sameAs`
 levels; robots.txt allows all and names the sitemap. Every page's canonical must
 match its clean URL (`research/x.html` → `https://csarko.sh/research/x`); docs need
 `og:type` `article`, `TechArticle` JSON-LD whose author is `#person`, and a
-`BreadcrumbList`; `/research`, `/games` and `/film` need `CollectionPage`. The sitemap must list exactly
+`BreadcrumbList`; `/research` needs `CollectionPage`. The sitemap must list exactly
 the indexable pages, and root-relative links must resolve without a redirect (no
 trailing `/`, no `.html`).
 
@@ -104,7 +102,7 @@ pages get a 225 KB HTML budget.
 
 **Motion** — `motion_checks()` serves `public/` on a free localhost port with serve.py's routing and
 drives the pages in headless Chrome, once as is and once with `--force-prefers-reduced-motion`: a
-chip click on `/projects` and `/research` glides and settles with no ghost, inline height or running
+chip click on `/research` glides and settles with no ghost, inline height or running
 animation left, even after a second click mid-glide or All; `?filter=` opens filtered with nothing
 animating; under reduced motion a click is final at once; after a resize the glide starts from the
 cards' new places; and a doc's word definition fades in and out. Each case is a JavaScript object
@@ -149,15 +147,15 @@ and uses only root-relative paths.
 **Layout** — at 320, 360, 390, 768 and 1440px: every nav link visible on one
 line, ≥ 8px from the logo, no horizontal scroll, no button off-screen, skip
 link hidden until focused. At ≤ 360px the nav gap tightens to 11px. The same
-checks run on `/film`, `/games`, `/research` and the newest doc.
+checks run on `/research` and the newest doc.
 
 **One bar, one width, every page** — `.wrap` is `max-width: 1120px` in both
 `public/index.html` and `DOCS_CSS` in `docs_lib.mjs`; change them together or
 the nav jumps width between the home page and a generated page. The bar is 68px high: the logo,
 then heading links, which jump inside the current page and which only the home page has
-(`Work · Education · Contact`), and at the far right the page links (`Projects · Research`, from
+(`Work · Education · Contact`), and at the far right the page links (`Research · Store`, from
 `PAGE_LINKS` in `docs_lib.mjs`), the one you are on lit with `aria-current="page"`. On the home page
-and `/projects` it lies clear over the landscape and scrolls away with it; on the research pages it
+it lies clear over the landscape and scrolls away with it; on the research pages it
 stays at the top. Nothing links home by name: the logo does that on every page. The store's
 and the account pages' bar is `BAR_CSS`, the same height and the same lit link. Heading links are
 `li.heading-link` whose anchor carries `data-collapsible="true"`: at ≤ 640px they hide, leaving
@@ -168,7 +166,7 @@ shell: `78ch` on role and doc-list copy, `72ch` on a doc's `main`.
 
 **One trail, two places** — every generated page (and only those) carries a
 breadcrumb under the nav: `Home › Research › <title>` on a doc, `Home › Research`
-on `/research`, `Home › Games` on `/games`, `Home › Film` on `/film`. The visible trail and the page's
+on `/research`. The visible trail and the page's
 `BreadcrumbList` JSON-LD come from one array per page in `docs_lib.mjs`, since
 Google may render the trail under a search result; `check.py` fails the build if
 the two disagree, if a crumb link doesn't resolve in `public/`, if the last crumb
@@ -179,7 +177,7 @@ section means renaming it in `PAGE_LINKS`/`DOCS_NAV` and nowhere else.
 
 [lib-visits](https://github.com/csarkosh/lib-visits) (tag `v0.1.0`), configured only
 in `site.json` (`analytics.provider` is `visits`, `endpoint` is `/v`). The generator
-writes the two `<script>` tags into every page (a doc page also gets `reading.js`, below, and `/projects` and `/research` get `filters.js`), the hashed self-hosted
+writes the two `<script>` tags into every page (a doc page also gets `reading.js`, below, and `/research` gets `filters.js`), the hashed self-hosted
 `visits.min.js` and `vitals.min.js`, and the CSP (`script-src 'self'`,
 `connect-src 'self'`: no third-party origin); `check.py` derives its allowlist from
 the same file and verifies all three agree. The scripts are vendored unmodified under
@@ -205,7 +203,7 @@ rename one without a reason the dashboard can absorb. Click events are
 | `toc`, `toc-rail` | a doc's "In this doc" list and its contents rail *(2026-10-23, as are the rows below)* |
 | `doc-<slug>` | a link in a doc's text to another doc (`renderMarkdown`) |
 | `series-<slug>`, `next-<slug>`, `end-<slug>` | a part of a doc's series (the Previous and Next links in the line under its title and in What next, and any part among What next's questions: the next part, which leads them, or one the doc names in `related:`), a next question in What next from outside the series (Keep reading's cards until 2026-11-13), and the next question after its author box |
-| `lead-<project>`, `close-<project>`, `after-<project>` | the link to a doc's project, its game, app or film *(2026-11-13, as are the two rows below)*: in the product line of its opening, in What next's closing paragraph, and after the author box. They took the place of a doc's Play button, so on a doc page there is no `play-<game>` any more; the dashboard's Events card sums the three in its "Doc to its project" tile and bar, beside "Went to play" (the `/projects` card) |
+| `lead-<project>`, `close-<project>`, `after-<project>` | the link to a doc's project, its game, app or film *(2026-11-13, as are the two rows below)*: in the product line of its opening, in What next's closing paragraph, and after the author box. They took the place of a doc's Play button, so on a doc page there is no `play-<game>` any more; the dashboard's Events card sums the three in its "Doc to its project" tile and bar, beside "Went to play" (the store's card) |
 | `term` | a term's definition tapped open on a doc page (`renderMarkdown`) |
 | `crumb-home`, `author-home` | on a doc page, the trail's Home link and the author box's two links to the home page |
 | `section` | sent by `reading.js`, not a click: a section that sat across the middle of a visible screen for 5 s, `d: { n, of }`, n 0 for the opening; the last one stops counting once What next (or, on a page without one, the read-end mark) reaches the middle of the screen; the dashboard lists it as `section-<n>` |
@@ -267,7 +265,7 @@ This is the change most likely to regress everything above. In order:
 9. New or changed doc? Use the `publish-doc` skill. A game is a file in
    `docs/games/`; a film is a file in `docs/films/` plus its poster at
    `assets/films/<slug>.jpg`. Either way, edit the Markdown and re-run the
-   generator; never edit `public/research/`, `public/games/` or `public/film/` by hand.
+   generator; never edit `public/research/`, `public/projects/` or `fronts/pictures.json` by hand.
 
 Content rules in `AGENTS.md` still win (no email/phone, no metrics in Experience).
 

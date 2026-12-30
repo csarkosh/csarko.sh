@@ -25,7 +25,7 @@ comma-separated), and optional `play`, `repo`, `released` (`YYYY-MM-DD`) and `bl
 H1 is the game's name and the body is its card copy. The same
 `generate-assets.sh` run builds both directories, with the same refusals
 (em-dashes, images, links that aren't `https://`, `#anchor` or root-relative),
-and the games land on `/projects`. The store, https://store.csarko.sh, is published on its own, with
+and the games land on the store, https://store.csarko.sh, which is published on its own, with
 `fronts/deploy.sh store`.
 
 **A film is not a doc either.** It goes in `docs/films/<slug>.md`, the slug alone
@@ -37,7 +37,7 @@ sentence shown on the card above the watch link (horror films get one). The H1 i
 body is its card copy. Its poster is a portrait (9:16) JPEG committed at
 `.agents/skills/site-quality/assets/films/<slug>.jpg`, which the same
 `generate-assets.sh` run turns into the hashed responsive images; without it the
-card falls back to a plain `<img>`. Films land on `/projects`; the store, https://store.csarko.sh,
+card falls back to a plain `<img>`. Films land on the store, https://store.csarko.sh, which
 is published on its own, with `fronts/deploy.sh store`. The home page has no film
 section.
 
