@@ -33,9 +33,7 @@ const inAddress = named(query, 'title');
 const { title, chapter } = !inAddress.title && trip ? trip : inAddress;
 // "Already bought it?": to see a purchase, and else to buy it.
 const have = query.get('have') === '1';
-// To delete the account or download it, somebody who is signed in signs in once more, in a way it has.
-const fresh = ['delete', 'download'].includes(query.get('fresh')) ? query.get('fresh') : null;
-const goal = fresh ?? trip?.goal ?? (have && title ? 'have' : 'profile');
+const again = (goal) => (['delete', 'download'].includes(goal) ? goal : null);
 const cookies = keeps();
 
 // A sign-in that began at a buy page goes back to it.
@@ -68,6 +66,10 @@ if (isSignedIn()) {
   // The service is woken as the page opens, so that a press does not wait for it to start.
 // Not with the offer of a title: only the buy page counts as opened.
 } else call('/api/me', {}, { wake: true });
+// To delete the account or download it, somebody who is signed in signs in once more, in a way it has. Where that did
+// not work out, the reason is said here and it can be tried again.
+const fresh = again(query.get('fresh')) ?? (person && again(trip?.goal));
+const goal = fresh ?? trip?.goal ?? (have && title ? 'have' : 'profile');
 // Somebody who is signed in is never offered a way to sign in, whatever brought them here: the account page is
 // theirs. Only to delete or download does one sign in once more, and nobody else can do that.
 if (Boolean(person) !== Boolean(fresh)) {

@@ -184,6 +184,20 @@ test('somebody signed in is sent on to the account page and is never offered a w
   }
 });
 
+test('a second sign-in to delete or download that did not work out says why, and can be tried again', LIMIT, async () => {
+  const ada = await member();
+  for (const goal of ['delete', 'download']) {
+    const tab = await open('/terms', { as: ada, answers: { '/api/start': stays() } });
+    await settled(tab);
+    await keep(tab, { ...HELD, goal, title: null, chapter: null });
+    await go(tab, '/signin?why=cancelled');
+    await says(tab, 'why', 'cancelled');
+    await tab.click('#google');
+    await until(() => bodies(tab, '/api/start').length === 1);
+    assert.equal(bodies(tab, '/api/start')[0].goal, goal);
+  }
+});
+
 test('while it is asked who is signed in the page says "One moment." only, and Back does not return to it', LIMIT,
   async () => {
     const ada = await member();

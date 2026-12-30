@@ -143,14 +143,19 @@ serves_local() { # serves_local <base url> <path> <local file> [Accept-Language]
 PROVE=("$OUT/index.html" "$OUT${UNDER}front.js" "$OUT${UNDER}assets/scene-"*.js "$OUT${UNDER}dance/"*.js)
 PROVE+=("$OUT/robots.txt")
 [[ $WHICH == games ]] || PROVE+=("$OUT/sitemap.xml")
-# German is served where it is asked for, and English where it is asked for first, though German follows.
-ENGLISH_FIRST='en-US,en;q=0.9,de;q=0.8'
-if [[ $WHICH == films ]]; then
-  SPOKEN=("/|l/de/index.html|de" "/|l/en/index.html|$ENGLISH_FIRST")
-else
-  SPOKEN=("/|home/l/de/index.html|de" "/|home/l/en/index.html|$ENGLISH_FIRST"
-    "/home/|home/index.html|" "/home/|home/l/de/home/index.html|de" "/home/|home/l/en/home/index.html|$ENGLISH_FIRST")
-fi
+# Each language is served where it is asked for, as a browser in China asks for Chinese, and English where it is
+# asked for first, though German follows.
+SPOKEN=()
+[[ $WHICH == films ]] || SPOKEN+=("/home/|home/index.html|")
+for code in en de es fr ja ko ru zh; do
+  case $code in
+    en) language='en-US,en;q=0.9,de;q=0.8' ;;
+    zh) language='zh-CN,zh;q=0.9,en;q=0.8' ;;
+    *) language=$code ;;
+  esac
+  if [[ $WHICH == films ]]; then SPOKEN+=("/|l/$code/index.html|$language")
+  else SPOKEN+=("/|home/l/$code/index.html|$language" "/home/|home/l/$code/home/index.html|$language"); fi
+done
 verify() {
   local url="$1" file rel path
   for file in "${PROVE[@]}"; do

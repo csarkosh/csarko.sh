@@ -70,14 +70,14 @@ while [ $# -gt 0 ]; do
   [ "$1" = --root-dir ] && ls -A "$2" > "${at}/root-files"
   shift
 done`);
-  // It answers as Hosting does: in German or English from under l/ where the browser asks for one.
+  // It answers as Hosting does: in the language asked for first, from under l/.
   stub('curl', `language=""
 for url; do case "$url" in "Accept-Language: "*) language="\${url#Accept-Language: }" ;; esac; done
 case "$*" in *http_code*) echo "$url" >> "${at}/status"; printf 200; exit 0 ;; esac
 echo "$url\${language:+ $language}" >> "${at}/curl"
 file="\${url#https://*/}"
 case "$file" in ""|*/) file="\${file}index.html" ;; esac
-case "$language" in de*) code=de ;; en*) code=en ;; *) code="" ;; esac
+code="$(printf %.2s "$language")"
 if [ -n "$code" ]; then
   if [ "$WHICH" = games ]; then file="home/l/$code/$file"; else file="l/$code/$file"; fi
 fi
@@ -116,19 +116,20 @@ test('a deploy of films. proves its page, scripts, robots.txt and sitemap on bot
   assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
   assert.deepEqual(run.asked.map((url) => url.replace(/\.[0-9a-f]{8}\.js$/, '.js')), ['default', 'films'].flatMap((host) =>
     [...['/', '/front.js', '/assets/scene-drivein.js', '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js', '/robots.txt', '/sitemap.xml'],
-      '/ de', `/ ${ENGLISH_FIRST}`].map((file) => `https://${host}.example.com${file}`)));
+      ...SPOKEN.map((language) => `/ ${language}`)].map((file) => `https://${host}.example.com${file}`)));
   assert.deepEqual(run.languages, [], 'films. has its languages in firebase.json');
 });
 
-const ENGLISH_FIRST = 'en-US,en;q=0.9,de;q=0.8';
+// What the live site is asked for, in the order of the languages.
+const SPOKEN = ['en-US,en;q=0.9,de;q=0.8', 'de', 'es', 'fr', 'ja', 'ko', 'ru', 'zh-CN,zh;q=0.9,en;q=0.8'];
 
-test('a live deploy of games. proves both addresses in German and English, and that Day Hike still answers', () => {
+test('a live deploy of games. proves both addresses in every language, and that Day Hike still answers', () => {
   const run = deploy('proof', ['games']);
   assert.equal(run.statusAsked.length, 2, `${run.stdout}${run.stderr}`);
   assert.deepEqual(run.statusAsked, ['https://fps-csarko.web.app/dayhike/', 'https://games.csarko.sh/dayhike/']);
   for (const host of ['https://fps-csarko.web.app', 'https://games.csarko.sh']) {
     for (const page of ['/', '/home/']) {
-      for (const ask of [`${host}${page}`, `${host}${page} de`, `${host}${page} ${ENGLISH_FIRST}`]) {
+      for (const ask of [`${host}${page}`, ...SPOKEN.map((language) => `${host}${page} ${language}`)]) {
         assert.ok(run.asked.includes(ask), `${ask} was not asked`);
       }
     }
