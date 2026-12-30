@@ -313,7 +313,7 @@ const CONTROLS = `
       border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
     fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
     legend { padding: 0; }
-    .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
     .choice { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px;
       border: 1px solid var(--faint); border-radius: 12px; cursor: pointer;
       transition: border-color var(--md-duration-short3) var(--md-easing-standard),
@@ -347,10 +347,14 @@ const CONTROLS = `
     .rows { margin: 0; }
     .row dt, .row label { color: var(--muted); }
     .row dd { margin: 0; overflow-wrap: anywhere; }
-    .pair { display: flex; gap: 10px; flex: 0 1 300px; min-width: 0; }
-    .pair .select { flex: 1; min-width: 0; }
-    .pair .btn { flex: none; width: auto; }
+    .pair { display: flex; flex-wrap: wrap; gap: 10px; flex: 0 1 300px; min-width: 0; }
+    .pair .select { flex: 1 1 120px; min-width: 0; }
+    .pair .btn { flex: 0 1 auto; width: auto; }
     .links { display: flex; flex-wrap: wrap; gap: 0 20px; }
+    /* Other languages have longer words than English: one that is wider than its place breaks, where it would
+       otherwise widen the page. */
+    h1, h2, h3, .btn, .google, .text, .links a, .check, .choice, .switch-row > :first-child, .row dt, .row label, .field, summary {
+      min-width: 0; overflow-wrap: anywhere; }
     [data-panel] { margin-top: 16px; padding: 20px; border: 1px solid var(--border-strong);
       border-radius: var(--radius); background: var(--surface); }
 
