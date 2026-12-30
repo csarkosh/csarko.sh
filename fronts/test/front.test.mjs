@@ -4,7 +4,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -15,6 +15,10 @@ import { startLocal } from '../../accounts/dev.mjs';
 import { createBrowser, freePort, signIn } from '../../accounts/test/helpers.mjs';
 import { launch } from '../../accounts/test/browser/chrome.mjs';
 import { build } from '../build.mjs';
+import { translatePage } from '../../words/translate.mjs';
+
+// The translations are written apart from the pages; a page is built here whatever they lack.
+process.env.WORDS_MISSING = 'mark';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'fronts-browser-'));
 const PAGES = { games: '/home', films: '/' };
@@ -248,7 +252,8 @@ const DRAWN = "document.querySelector('#mark > *')?.shadowRoot.querySelector('bu
 test('the front page shows "Yours" on an owned title, and US$2.99 outside the US', async () => {
   const stripe = locals.up.fakes.stripe;
   const url = locals.up.url('games');
-  const away = await chrome.open(url, { language: 'de-DE', zone: 'Europe/Berlin' });
+  // English, so that the page is the English one, and away from the US.
+  const away = await chrome.open(url, { language: 'en-DE', zone: 'Europe/Berlin' });
   await away.wait(`(${PRICES})['${PAID}'] === 'Free to start, US$2.99 for all of it'`);
   assert.equal((await away.eval(PRICES))['day-hike'], 'Free');
   await away.close();
@@ -383,5 +388,47 @@ test('the words over the sky are 4.5:1 without the script too, in both themes', 
         await tab.close();
       }
     }
+  }
+});
+
+// Words as long as real ones get, for what a card and the bar are tight on.
+const LONG = {
+  Games: 'Juegos', Films: 'Pel\u00edculas',
+  'Free': 'Kostenlos',
+  'Free to start, <1/> for all of it': 'Der Anfang ist kostenlos, alles zusammen kostet <1/>',
+  'Yours': 'Freigeschaltet',
+  '<1>About <2/> min</1>\u00a0\u00b7 <3>Released <4/></3>': '<1>Ungef\u00e4hr <2/> Minuten</1>\u00a0\u00b7 <3>Ver\u00f6ffentlicht am <4/></3>',
+  'Play in your <1>browser <2/></1>': 'Direkt im <1>Webbrowser <2/></1> spielen',
+};
+
+test('a page in another language fits at 320 px, and shows its own "Yours" and price', async () => {
+  for (const which of Object.keys(PAGES)) {
+    const built = path.join(folder, 'up/fronts/public', which, which === 'games' ? 'home' : '');
+    const english = readFileSync(path.join(built, 'index.html'), 'utf8');
+    writeFileSync(path.join(built, 'l/de/index.html'), translatePage(english, 'de', { words: LONG }));
+    const url = `${locals.up.url(which).replace(/\/$/, '')}/l/de/index.html`;
+    const tab = await chrome.open(url, { width: 320 });
+    await tab.wait(DRAWN);
+    const found = await tab.eval(`(() => {
+      const right = (element) => Math.round(element.getBoundingClientRect().right);
+      return {
+        lang: document.documentElement.lang,
+        wide: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+        bar: [...document.querySelectorAll('.app-bar ul a')].map((a) => [a.getClientRects().length, Math.round(a.getBoundingClientRect().height), right(a)]),
+        mark: document.querySelector('#mark').getBoundingClientRect().left,
+        // Nothing of a card sticks out of it.
+        out: [...document.querySelectorAll('main li.card')].flatMap((card) => [...card.querySelectorAll('.project-body *:not(svg, path)')]
+          .filter((part) => right(part) > right(card) + 1).map((part) => card.id + ' ' + part.className)),
+      };
+    })()`);
+    assert.equal(found.lang, 'de', which);
+    assert.equal(found.wide[0], found.wide[1], `${which}: no horizontal scroll`);
+    assert.ok(found.bar.every(([, height, right]) => height === 44 && right <= found.mark), `${which}: ${JSON.stringify(found.bar)}`);
+    assert.deepEqual(found.out, [], which);
+    if (which === 'games') {
+      await tab.wait(`document.querySelector('#${PAID} .price').innerText === 'Der Anfang ist kostenlos, alles zusammen kostet US$2.99' || document.querySelector('#${PAID} .price').innerText === 'Der Anfang ist kostenlos, alles zusammen kostet $2.99'`);
+      assert.equal(await tab.eval("document.querySelector('#yours').content.textContent"), 'Freigeschaltet');
+    }
+    await tab.close();
   }
 });

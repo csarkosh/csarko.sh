@@ -403,6 +403,9 @@
       ],
       "cleanUrls": true,
       "trailingSlash": false,
+      "i18n": {
+        "root": "/l"
+      },
       "headers": [
         {
           "source": "**",

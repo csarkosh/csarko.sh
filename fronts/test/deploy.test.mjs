@@ -37,13 +37,13 @@ test(`an engine checkout without commit ${COMMIT} is refused before anything is 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const FRONTS = path.join(folder, 'repo/fronts');
 cpSync(path.join(ROOT, 'fronts'), FRONTS, { recursive: true, filter: (file) => !/fronts\/(public|\.site-tool)$/.test(file) });
-for (const name of ['.agents', 'accounts', 'docs', 'look', 'public', 'firebase.json']) symlinkSync(path.join(ROOT, name), path.join(folder, 'repo', name));
+for (const name of ['.agents', 'accounts', 'docs', 'look', 'public', 'words', 'firebase.json']) symlinkSync(path.join(ROOT, name), path.join(folder, 'repo', name));
 
 /**
  * Runs deploy.sh with stand-ins that let it through to the end. git hands over a made-up site tool, node is
  * the real one for build.mjs and only notes what the tool was given, and curl serves the files just built.
  */
-function deploy(name, args) {
+function deploy(name, args, more = {}) {
   const at = path.join(folder, name);
   const bin = path.join(at, 'bin');
   mkdirSync(path.join(at, 'engine/tools/site'), { recursive: true });
@@ -63,21 +63,31 @@ function deploy(name, args) {
   *films_hosting_default_url) echo https://default.example.com ;;
   *films_site_url) echo https://films.example.com ;;
 esac`);
-  stub('node', `[ "$1" = fronts/build.mjs ] && exec "${process.execPath}" "$@"
+  // The build marks what has no translation yet; deploy.sh itself must never be given that.
+  stub('node', `[ "$1" = fronts/build.mjs ] && WORDS_MISSING=mark exec "${process.execPath}" "$@"
+[ "$1" = fronts/languages.mjs ] && { echo "$*" >> "${at}/languages"; exit 0; }
 printf '%s\\n' "$@" > "${at}/tool-args"
 while [ $# -gt 0 ]; do
   [ "$1" = --root-dir ] && ls -A "$2" > "${at}/root-files"
   shift
 done`);
-  stub('curl', `for url; do :; done
-echo "$url" >> "${at}/curl"
+  // It answers as Hosting does: in German or English from under l/ where the browser asks for one.
+  stub('curl', `language=""
+for url; do case "$url" in "Accept-Language: "*) language="\${url#Accept-Language: }" ;; esac; done
+case "$*" in *http_code*) echo "$url" >> "${at}/status"; printf 200; exit 0 ;; esac
+echo "$url\${language:+ $language}" >> "${at}/curl"
 file="\${url#https://*/}"
-cat "${FRONTS}/public/$WHICH/\${file:-index.html}"`);
+case "$file" in ""|*/) file="\${file}index.html" ;; esac
+case "$language" in de*) code=de ;; en*) code=en ;; *) code="" ;; esac
+if [ -n "$code" ]; then
+  if [ "$WHICH" = games ]; then file="home/l/$code/$file"; else file="l/$code/$file"; fi
+fi
+cat "${FRONTS}/public/$WHICH/$file"`);
   const run = spawnSync('bash', [path.join(FRONTS, 'deploy.sh'), ...args], {
-    encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: at, ENGINE: path.join(at, 'engine'), WHICH: args[0] },
+    encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, HOME: at, ENGINE: path.join(at, 'engine'), WHICH: args[0], ...more },
   });
   const lines = (file) => (existsSync(path.join(at, file)) ? readFileSync(path.join(at, file), 'utf8').trim().split('\n') : []);
-  return { ...run, tool: lines('tool-args'), rootFiles: lines('root-files'), asked: lines('curl') };
+  return { ...run, tool: lines('tool-args'), rootFiles: lines('root-files'), asked: lines('curl'), statusAsked: lines('status'), languages: lines('languages') };
 }
 
 test('the site tool is told of a dry run and of a channel, and only a plain run goes on to prove the live site', () => {
@@ -90,6 +100,9 @@ test('the site tool is told of a dry run and of a channel, and only a plain run 
     assert.deepEqual(run.rootFiles.sort(),
       ['apple-touch-icon.png', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'index.html', 'robots.txt', 'stray.html'], name);
     assert.equal(run.asked.length > 0, name === 'plain', `${name}: ${run.asked}`);
+    // The languages are set on the live site only; a dry run and a channel are told what would change.
+    const call = 'fronts/languages.mjs --project fps-csarko --site fps-csarko';
+    assert.deepEqual(run.languages, [name === 'plain' ? call : `${call} --dry-run`], name);
   }
 });
 
@@ -103,5 +116,31 @@ test('a deploy of films. proves its page, scripts, robots.txt and sitemap on bot
   const run = deploy('films', ['films']);
   assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
   assert.deepEqual(run.asked.map((url) => url.replace(/\.[0-9a-f]{8}\.js$/, '.js')), ['default', 'films'].flatMap((host) =>
-    ['/', '/front.js', '/assets/scene-drivein.js', '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js', '/robots.txt', '/sitemap.xml'].map((file) => `https://${host}.example.com${file}`)));
+    [...['/', '/front.js', '/assets/scene-drivein.js', '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js', '/robots.txt', '/sitemap.xml'],
+      '/ de', `/ ${ENGLISH_FIRST}`].map((file) => `https://${host}.example.com${file}`)));
+  assert.deepEqual(run.languages, [], 'films. has its languages in firebase.json');
+});
+
+const ENGLISH_FIRST = 'en-US,en;q=0.9,de;q=0.8';
+
+test('a live deploy of games. proves both addresses in German and English, and that Day Hike still answers', () => {
+  const run = deploy('proof', ['games']);
+  assert.equal(run.statusAsked.length, 2, `${run.stdout}${run.stderr}`);
+  assert.deepEqual(run.statusAsked, ['https://fps-csarko.web.app/dayhike/', 'https://games.csarko.sh/dayhike/']);
+  for (const host of ['https://fps-csarko.web.app', 'https://games.csarko.sh']) {
+    for (const page of ['/', '/home/']) {
+      for (const ask of [`${host}${page}`, `${host}${page} de`, `${host}${page} ${ENGLISH_FIRST}`]) {
+        assert.ok(run.asked.includes(ask), `${ask} was not asked`);
+      }
+    }
+  }
+});
+
+test('a deploy with WORDS_MISSING set is refused before anything is built', () => {
+  for (const which of ['films', 'games']) {
+    const run = deploy(`marked-${which}`, [which], { WORDS_MISSING: 'mark' });
+    assert.notEqual(run.status, 0, run.stdout);
+    assert.match(run.stderr, /WORDS_MISSING/);
+    assert.deepEqual([run.tool, run.asked], [[], []]);
+  }
 });

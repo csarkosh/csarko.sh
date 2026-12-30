@@ -132,6 +132,15 @@ const CSS = `
       .hero { min-height: 0; padding-bottom: 330px; }
       .hero .wrap { padding-top: 88px; }
       .hero .lead { font-size: 1.04rem; }
+    }
+    /* Other languages run longer: their lines may wrap, and their words break, where the English never needs to. */
+    :root:not([lang="en"]) .facts > span { white-space: normal; }
+    :root:not([lang="en"]) .project-body { overflow-wrap: break-word; hyphens: auto; }
+    /* No spaces to break at, so what stays with the arrow may be the whole phrase. */
+    :root:is(:lang(ja), :lang(zh), :lang(ko)) .card-link .last { white-space: normal; }
+    @media (max-width: 360px) {
+      :root:not([lang="en"]) .app-bar .wrap { gap: 6px; }
+      :root:not([lang="en"]) .app-bar ul a { padding: 0 8px; }
     }`;
 
 // The games stand in a grid of tall pictures; a film's poster stands beside its words.
@@ -183,13 +192,15 @@ function card(project, copy, picture, first, lang) {
   // front.js goes by this, for a card with a price.
   const paid = price === 'Free' ? '' : ` data-paid="${title.id}"`;
   const facts = factsLine(project, lang);
+  // A price is marked off from the words around it, for a translation and for front.js.
+  const shown = escapeHtml(price).replace(/\$[\d.]+/, '<span class="amount" translate="no">$&</span>');
   return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}"${paid}>
 ${media ? `${media}\n` : ''}        <div class="project-body">
 ${project.status === 'in-development' ? `          <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}          <h2 class="project-title" id="${project.slug}-title">${project.titleHtml}</h2>
 ${film ? `          <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}          <div class="project-desc prose">
             <p>${escapeHtml(project.description)}</p>
           </div>
-${facts ? `          ${facts}\n` : ''}          <p class="price">${escapeHtml(price)}</p>
+${facts ? `          ${facts}\n` : ''}          <p class="price">${shown}</p>
 ${link ? `          <div class="card-links">${link}</div>\n` : ''}        </div>
       </li>`;
 }
@@ -251,6 +262,7 @@ export function frontPage(which, { projects, copy, theme, pictures, scene, analy
 ${listed.map((project, i) => card(project, copy, pictures.get(project.slug), i === 0, lang)).join('\n')}
     </ul>
     </div>
+    <template id="yours"><span class="yours">Yours</span></template>
   </main>`,
     analytics,
   });

@@ -77,6 +77,8 @@ test("the films site: its own entry, a CSP that reaches only the accounts host, 
   assert.equal(films.trailingSlash, false);
   assert.deepEqual(films.rewrites, [{ source: "/v", run: { serviceId: "csarko-visits", region: "us-west1" } }]);
   assert.equal(films.redirects, undefined);
+  // The pages in other languages stand under /l/, and Hosting picks one by Accept-Language.
+  assert.deepEqual(films.i18n, { root: "/l" });
   const csp = films.headers.find((h) => h.source === "**").headers.find((h) => h.key === "Content-Security-Policy").value;
   // Each with its semicolon, so that no further origin can stand after the two.
   for (const directive of [

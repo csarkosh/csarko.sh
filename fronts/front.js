@@ -3,16 +3,17 @@
 const slot = document.getElementById('mark');
 
 // The cards of titles that are sold, where the page has any: each shows its price as this browser is shown it, and
-// an owned one says "Yours" in its place.
+// an owned one says in its place what the page holds for that. No words are written here, so that the page has
+// them all in its own language.
 async function cards(account) {
   const paid = [...document.querySelectorAll('li[data-paid]')];
   if (!paid.length) return;
   const lines = new Map();
   for (const card of paid) {
-    const line = card.querySelector('.price');
+    const amount = card.querySelector('.price .amount');
     const price = account.price(card.dataset.paid);
-    if (price) line.textContent = line.textContent.replace(/(US)?\$[\d.]+/, () => price);
-    lines.set(card, line.textContent);
+    if (price && amount) amount.textContent = price;
+    lines.set(card, [...card.querySelector('.price').childNodes]);
   }
   let asked = 0;
   const draw = async () => {
@@ -21,13 +22,8 @@ async function cards(account) {
     if (turn !== asked) return;
     for (const card of paid) {
       const line = card.querySelector('.price');
-      if (!owned.includes(card.dataset.paid)) line.textContent = lines.get(card);
-      else {
-        const yours = document.createElement('span');
-        yours.className = 'yours';
-        yours.textContent = 'Yours';
-        line.replaceChildren(yours);
-      }
+      if (!owned.includes(card.dataset.paid)) line.replaceChildren(...lines.get(card));
+      else line.replaceChildren(document.getElementById('yours').content.cloneNode(true));
     }
   };
   // A sign-out or a sign-in, from the mark or in another tab, tells this page nothing but what its cookies say.

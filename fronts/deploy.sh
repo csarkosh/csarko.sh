@@ -13,8 +13,11 @@
 # $HOME/Projects/engine, at the commit below. --channel releases to a preview channel in place of live, and
 # --dry-run reads the live site, prints what would change and writes nothing to it.
 #
+# The pages in other languages stand under l/ (games.: home/l/). films. names that folder in firebase.json;
+# for games. fronts/languages.mjs puts it into the live site's config, once, after the pages are published.
+#
 # Exit status is non-zero if the build or a guard fails, the deploy fails, or, after a live deploy, a
-# file is not served byte for byte.
+# file is not served byte for byte, or, after a live deploy, a page does not come in the language asked for.
 
 set -euo pipefail
 
@@ -38,6 +41,7 @@ while [[ $# -gt 0 ]]; do
 done
 # Hosting's live channel is called "live", and the tool and this script would take it for a preview.
 [[ $CHANNEL != live ]] || die "--channel live is the live site: leave --channel out to publish it"
+[[ -z ${WORDS_MISSING:-} ]] || die "WORDS_MISSING is set: unset it, or pages with untranslated words would be published"
 command -v node >/dev/null || die "node not found"
 
 if [[ $WHICH == films ]]; then
@@ -79,6 +83,12 @@ node fronts/build.mjs "$WHICH"
 PAGES=()
 while IFS= read -r page; do PAGES+=("$page"); done < <(find "$OUT" -name '*.html' | sort)
 [[ ${#PAGES[@]} -gt 0 ]] || die "the build produced no $WHICH pages"
+# Without its English copy under l/, a browser that asks for English first would be given another language.
+for code in en de es fr ja ko ru zh; do
+  if [[ $WHICH == films ]]; then wanted=("l/$code/index.html" "l/$code/404.html")
+  else wanted=("home/l/$code/index.html" "home/l/$code/home/index.html"); fi
+  for page in "${wanted[@]}"; do [[ -f $OUT/$page ]] || die "the build did not write $OUT/$page"; done
+done
 if grep -nEio 'mailto:[^"]*|[a-z0-9._%+-]+@[a-z0-9-]+\.[a-z]{2,}' "${PAGES[@]}" | grep -v '@font-face\|@media\|@2x'; then
   die "a $WHICH page contains an email address; refusing to deploy"
 fi
@@ -116,19 +126,31 @@ else
   [[ -z $CHANNEL ]] || ARGS+=(--channel "$CHANNEL")
   [[ -z $DRY_RUN ]] || ARGS+=(--dry-run)
   node "$TOOL/tools/site/deploy.mjs" "${ARGS[@]}"
+  # The site tool keeps the config's i18n and cannot set it. A dry run and a channel only print what would change.
+  LANG_ARGS=(--project "$PROJECT" --site "$SITE")
+  [[ -z $CHANNEL && -z $DRY_RUN ]] || LANG_ARGS+=(--dry-run)
+  node fronts/languages.mjs "${LANG_ARGS[@]}"
   # A dry run changed nothing and a channel is not the live site: there is nothing live to prove.
   [[ -z $CHANNEL && -z $DRY_RUN ]] || exit 0
 fi
 
-serves_local() { # serves_local <base url> <path> <local file>
+serves_local() { # serves_local <base url> <path> <local file> [Accept-Language]
   local got want
   want="$(shasum -a 256 "$3" | cut -d' ' -f1)"
-  got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' "$1$2" | shasum -a 256 | cut -d' ' -f1)" || return 1
+  got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' ${4:+-H} ${4:+"Accept-Language: $4"} "$1$2" | shasum -a 256 | cut -d' ' -f1)" || return 1
   [[ "$got" == "$want" ]]
 }
 PROVE=("$OUT/index.html" "$OUT${UNDER}front.js" "$OUT${UNDER}assets/scene-"*.js "$OUT${UNDER}dance/"*.js)
 PROVE+=("$OUT/robots.txt")
 [[ $WHICH == games ]] || PROVE+=("$OUT/sitemap.xml")
+# German is served where it is asked for, and English where it is asked for first, though German follows.
+ENGLISH_FIRST='en-US,en;q=0.9,de;q=0.8'
+if [[ $WHICH == films ]]; then
+  SPOKEN=("/|l/de/index.html|de" "/|l/en/index.html|$ENGLISH_FIRST")
+else
+  SPOKEN=("/|home/l/de/index.html|de" "/|home/l/en/index.html|$ENGLISH_FIRST"
+    "/home/|home/index.html|" "/home/|home/l/de/home/index.html|de" "/home/|home/l/en/home/index.html|$ENGLISH_FIRST")
+fi
 verify() {
   local url="$1" file rel path
   for file in "${PROVE[@]}"; do
@@ -144,6 +166,20 @@ verify() {
     echo "✗ $url$path does not serve $file (yet)"
     return 1
   done
+  local entry language
+  for entry in "${SPOKEN[@]}"; do
+    IFS='|' read -r path file language <<<"$entry"
+    for _ in 1 2 3 4 5 6; do
+      if serves_local "$url" "$path" "$OUT/$file" "$language"; then echo "✓ $url$path serves $OUT/$file ${language:+for $language}"; continue 2; fi
+      sleep 5
+    done
+    echo "✗ $url$path does not serve $OUT/$file ${language:+for $language} (yet)"
+    return 1
+  done
+  # The new config is for the whole site, so a game is asked for too.
+  [[ $WHICH == games ]] || return 0
+  [[ "$(curl -sS -o /dev/null -m 20 -w '%{http_code}' "$url/dayhike/")" == 200 ]] || { echo "✗ $url/dayhike/ does not answer 200"; return 1; }
+  echo "✓ $url/dayhike/ answers"
 }
 
 echo

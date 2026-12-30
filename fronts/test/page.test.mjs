@@ -14,6 +14,11 @@ import { titleOf } from '../../accounts/titles.mjs';
 import { sceneScript } from '../../look/build.mjs';
 import { build } from '../build.mjs';
 import { factsLine, fitPicture, frontPage, priceLine } from '../page.mjs';
+import { LANGUAGES } from '../../words/languages.mjs';
+import { segmentsOf } from '../../words/translate.mjs';
+
+// The translations are written apart from the pages; a page is built here whatever they lack.
+process.env.WORDS_MISSING = 'mark';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const out = mkdtempSync(path.join(tmpdir(), 'fronts-pages-'));
@@ -288,7 +293,7 @@ test('a picture whose words are not the file\'s stops the build', async () => {
 
 test('a title\'s price reaches its card where it is on sale', async () => {
   const docs = madeDocs('paid', 'games', 'a-project', 'play: https://games.csarko.sh/noisefloor/\naccount: noisefloor\n');
-  for (const [copy, line] of [['local', 'Free to start, $2.99 for all of it'], ['live', 'Free']]) {
+  for (const [copy, line] of [['local', 'Free to start, <span class="amount" translate="no">$2.99</span> for all of it'], ['live', 'Free']]) {
     await build('games', copyOf(copy), folder(`paid-${copy}`), docs);
     assert.ok(cardOf(page('games', `paid-${copy}`), 'a-project').includes(`<p class="price">${line}</p>`), copy);
   }
@@ -463,4 +468,69 @@ test('films. answers a missing address with a page that leads home; games. has n
   assert.ok(missing.includes('<p>The link may be old.</p>'));
   assert.ok(!/<script\b/.test(missing), 'no script');
   assert.ok(!existsSync(path.join(site('games'), '404.html')), 'its stray.html takes that place');
+});
+
+// ---- the other languages
+
+const at = (which, name, copy) => readFileSync(path.join(site(which, copy), name), 'utf8');
+// Where each language's pages stand: [the file, the file it is a translation of].
+const translated = (which, code) => (which === 'games'
+  ? [[`home/l/${code}/index.html`, 'home/index.html'], [`home/l/${code}/home/index.html`, 'home/index.html']]
+  : [[`l/${code}/index.html`, 'index.html'], [`l/${code}/404.html`, '404.html']]);
+const canonicalOf = (html) => /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
+
+test('every language has its pages, and the English ones under l/ are the ordinary ones', () => {
+  for (const which of Object.keys(PAGES)) {
+    for (const { code, html: lang } of LANGUAGES) {
+      for (const [name, english] of translated(which, code)) {
+        const html = at(which, name);
+        if (code === 'en') assert.equal(html, at(which, english), name);
+        else {
+          assert.ok(html.includes(`<html lang="${lang}"`), name);
+          assert.ok(html.includes(`[${code}] `), `${name} is translated`);
+          // One address for every language.
+          assert.equal(canonicalOf(html), canonicalOf(at(which, english)), name);
+        }
+      }
+    }
+  }
+});
+
+test('a translated page writes its dates in its language and leaves titles as they are', () => {
+  for (const [which, name] of [['games', 'home/l/de/index.html'], ['films', 'l/de/index.html']]) {
+    const html = at(which, name);
+    for (const project of projectsOf(which)) {
+      const card = cardOf(html, project.slug);
+      const date = new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(project.released));
+      assert.ok(card.includes(`translate="no">${date}</time>`), project.slug);
+      assert.ok(card.includes(`id="${project.slug}-title">${project.titleHtml}</h2>`), project.slug);
+    }
+  }
+});
+
+test('a card\'s facts and price need one entry each, whatever their numbers, and "Yours" is in the page', async () => {
+  const docs = madeDocs('words', 'games', 'a-project', 'released: 2026-10-29\nplaytime: 7-12\nplay: https://games.csarko.sh/noisefloor/\naccount: noisefloor\n');
+  await build('games', copyOf('local'), folder('words'), docs);
+  const keys = segmentsOf(page('games', 'words'));
+  assert.ok(keys.includes('Free to start, <1/> for all of it'), keys.join('\n'));
+  assert.ok(keys.includes('<1><2/> to <3/> min</1>\u00a0\u00b7 <4>Released <5/></4>'), keys.join('\n'));
+  assert.ok(keys.includes('Yours'));
+  assert.ok(page('games', 'words').includes('<template id="yours"><span class="yours">Yours</span></template>'));
+});
+
+test('a sentence without its translations stops the build, is named, and nothing is written', async () => {
+  const docs = madeDocs('untranslated', 'games', 'a-project', 'account: dayhike\n');
+  delete process.env.WORDS_MISSING;
+  try {
+    await assert.rejects(build('games', copyOf('live'), folder('untranslated-out'), docs), (error) => {
+      assert.match(error.message, /words\/de\.json is missing[\s\S]*A made-up project/);
+      assert.match(error.message, /words\/zh\.json is missing/);
+      // A project's own title needs no entry.
+      assert.ok(!error.message.includes('"A project"'), error.message);
+      return true;
+    });
+    assert.ok(!existsSync(site('games', 'untranslated-out')), 'nothing is written');
+  } finally {
+    process.env.WORDS_MISSING = 'mark';
+  }
 });

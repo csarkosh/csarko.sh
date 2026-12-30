@@ -10,6 +10,10 @@
  * and all its files but the icons stand under /home/, since that host is shared with the games themselves. Its
  * root gets a copy of the page, the page for unknown addresses (stray.mjs) and robots.txt. films. has a
  * robots.txt and a sitemap.xml.
+ *
+ * Each page is written in English, and again in every language of words/ under l/<code>/ (for games., home/l/),
+ * from where Hosting serves it at the same address to a browser that asks for that language. A sentence
+ * without its translation stops the build; WORDS_MISSING=mark, for development, marks it instead.
  */
 
 import { createHash } from 'node:crypto';
@@ -17,8 +21,10 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { pathToFileURL } from 'node:url';
 import { escapeHtml, loadFilm, loadGame, logoSvg, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../accounts/copies.mjs';
-import { titleOf } from '../accounts/titles.mjs';
+import { TITLES, titleOf } from '../accounts/titles.mjs';
 import { sceneScript } from '../look/build.mjs';
+import { LANGUAGES } from '../words/languages.mjs';
+import { translatePage } from '../words/translate.mjs';
 import { fitPicture, frontPage, PAGES } from './page.mjs';
 import { strayPage } from './stray.mjs';
 
@@ -128,6 +134,26 @@ function notFoundPage(name) {
 }
 
 /**
+ * The pages in every language, by their path below the folder that holds l/: `render(lang)` gives each English
+ * page by name, its dates written in `lang`. Throws with everything that is missing, in every language.
+ */
+function translations(render, keep) {
+  const pages = new Map();
+  const problems = [];
+  for (const { code, html: lang } of LANGUAGES) {
+    for (const [name, html] of Object.entries(render(lang))) {
+      try {
+        pages.set(`l/${code}/${name}`, translatePage(html, code, { keep }));
+      } catch (error) {
+        problems.push(error.message);
+      }
+    }
+  }
+  if (problems.length) throw new Error(problems.join('\n'));
+  return pages;
+}
+
+/**
  * Empties public/<which> and writes its page and files. `copy` is the copy of accounts it uses, `base` the
  * folder that holds public/, and `docs` the one that holds games/ and films/, both file: addresses.
  */
@@ -145,10 +171,19 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   const analytics = `  <script defer src="${assets}${visits}" data-visits="${beacon}"></script>\n  <script defer src="${assets}${vitals}"></script>\n`;
   const scene = sceneScript(place);
   const sceneFile = `scene-${place}.${createHash('sha256').update(scene).digest('hex').slice(0, 8)}.js`;
-  const html = site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, scene: `${assets}${sceneFile}`, analytics }));
+  const render = (lang) => site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, scene: `${assets}${sceneFile}`, analytics, lang }));
+  const html = render('en');
   const script = frontScript(copy);
   const logo = logoSvg(readFileSync(new URL('favicon.svg', SITE_PUBLIC), 'utf8'));
   const notFound = which === 'films' ? notFoundPage(PAGES[which].name) : null;
+  // Names that are the same in every language. "Games" and "Films" are words.
+  const keep = [...TITLES.filter((title) => title.kind !== 'front').map((title) => title.name), ...projects.map((project) => project.title)];
+  // Before anything is emptied, so that a missing translation leaves the last build as it was.
+  const translated = translations((lang) => {
+    const page = lang === 'en' ? html : render(lang);
+    // games. serves its page at / and at /home/, and the site tool publishes only what stands under home/.
+    return which === 'games' ? { 'index.html': page, 'home/index.html': page } : { 'index.html': page, '404.html': notFound };
+  }, keep);
 
   const folder = new URL(`public/${which}/`, base);
   rmSync(folder, { recursive: true, force: true });
@@ -163,6 +198,11 @@ export async function build(which, copy, base = from('./'), docs = from('../docs
   if (which === 'films') {
     writeFileSync(new URL('robots.txt', folder), filmsRobots(copy.films));
     writeFileSync(new URL('sitemap.xml', folder), filmsSitemap(copy.films));
+  }
+  for (const [name, page] of translated) {
+    const file = new URL(under + name, folder);
+    mkdirSync(new URL('./', file), { recursive: true });
+    writeFileSync(file, page);
   }
   if (which === 'games') {
     writeFileSync(new URL('index.html', folder), html);

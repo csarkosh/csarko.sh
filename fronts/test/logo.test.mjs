@@ -13,6 +13,9 @@ import { freePort } from '../../accounts/test/helpers.mjs';
 import { launch } from '../../accounts/test/browser/chrome.mjs';
 import { build } from '../build.mjs';
 
+// The translations are written apart from the pages; a page is built here whatever they lack.
+process.env.WORDS_MISSING = 'mark';
+
 const folder = mkdtempSync(path.join(tmpdir(), 'fronts-logo-'));
 const PAGES = { games: '/home', films: '/' };
 const LOGO = '.app-name';
