@@ -287,5 +287,11 @@
   "Found footage": "Found footage",
   "Finish signing in in the other tab.": "Terminez la connexion dans l’autre onglet.",
   "Your browser blocked the new tab. Allow it and try again.": "Votre navigateur a bloqué le nouvel onglet. Autorisez-le et réessayez.",
-  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Votre navigateur a bloqué le nouvel onglet. Autorisez-le et réessayez, ou utilisez votre adresse e-mail."
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Votre navigateur a bloqué le nouvel onglet. Autorisez-le et réessayez, ou utilisez votre adresse e-mail.",
+  "Close": "Fermer",
+  "This is taking too long.": "Le chargement est trop long.",
+  "Open it in a new tab": "Ouvrir dans un nouvel onglet",
+  "You're signed in": "Vous êtes connecté",
+  "This account hasn't bought <1/>.": "Ce compte n’a pas acheté <1/>.",
+  "Use another account": "Utiliser un autre compte"
 }

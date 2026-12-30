@@ -287,5 +287,11 @@
   "Found footage": "Metraje encontrado",
   "Finish signing in in the other tab.": "Termina de iniciar sesión en la otra pestaña.",
   "Your browser blocked the new tab. Allow it and try again.": "Tu navegador bloqueó la pestaña nueva. Permítela y vuelve a intentarlo.",
-  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Tu navegador bloqueó la pestaña nueva. Permítela y vuelve a intentarlo, o usa tu dirección de correo."
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Tu navegador bloqueó la pestaña nueva. Permítela y vuelve a intentarlo, o usa tu dirección de correo.",
+  "Close": "Cerrar",
+  "This is taking too long.": "Esto está tardando demasiado.",
+  "Open it in a new tab": "Abrir en una pestaña nueva",
+  "You're signed in": "Has iniciado sesión",
+  "This account hasn't bought <1/>.": "Esta cuenta no ha comprado <1/>.",
+  "Use another account": "Usar otra cuenta"
 }

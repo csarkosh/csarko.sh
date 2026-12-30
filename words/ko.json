@@ -287,5 +287,11 @@
   "Found footage": "파운드 푸티지",
   "Finish signing in in the other tab.": "다른 탭에서 로그인을 마쳐 주세요.",
   "Your browser blocked the new tab. Allow it and try again.": "브라우저가 새 탭을 차단했어요. 허용한 뒤 다시 시도해 주세요.",
-  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "브라우저가 새 탭을 차단했어요. 허용한 뒤 다시 시도하거나 이메일 주소를 사용해 주세요."
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "브라우저가 새 탭을 차단했어요. 허용한 뒤 다시 시도하거나 이메일 주소를 사용해 주세요.",
+  "Close": "닫기",
+  "This is taking too long.": "너무 오래 걸리고 있어요.",
+  "Open it in a new tab": "새 탭에서 열기",
+  "You're signed in": "로그인되어 있어요",
+  "This account hasn't bought <1/>.": "이 계정에는 <1/> 구매 내역이 없어요.",
+  "Use another account": "다른 계정 사용하기"
 }

@@ -287,5 +287,11 @@
   "Found footage": "Found Footage",
   "Finish signing in in the other tab.": "Schließ die Anmeldung im anderen Tab ab.",
   "Your browser blocked the new tab. Allow it and try again.": "Dein Browser hat den neuen Tab blockiert. Erlaube ihn und versuch es noch einmal.",
-  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Dein Browser hat den neuen Tab blockiert. Erlaube ihn und versuch es noch einmal, oder nimm deine E-Mail-Adresse."
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Dein Browser hat den neuen Tab blockiert. Erlaube ihn und versuch es noch einmal, oder nimm deine E-Mail-Adresse.",
+  "Close": "Schließen",
+  "This is taking too long.": "Das dauert zu lange.",
+  "Open it in a new tab": "In neuem Tab öffnen",
+  "You're signed in": "Du bist angemeldet",
+  "This account hasn't bought <1/>.": "Mit diesem Konto wurde <1/> nicht gekauft.",
+  "Use another account": "Anderes Konto verwenden"
 }

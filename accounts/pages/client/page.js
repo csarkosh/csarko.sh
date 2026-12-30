@@ -78,17 +78,30 @@ export const site = ['games', 'films'].find((name) => name === around.get('at'))
 const inside = named(around, 'back').title ?? named(around, 'title').title;
 /** Whether the window is that of a front page, which itself goes to Google and is come back to. */
 export const onFront = Boolean(slim && site) && titleOf(inside, copy.name)?.kind === 'front';
+/**
+ * Whether this is the window that a title's offer opens for somebody who says they have bought it: it signs in to
+ * that title, and never shows the account.
+ */
+export const offered = slim && !onFront && Boolean(inside) && around.get('have') === '1';
 
 /** `address`, one of this site's, as this page goes to it: the whole pages stay, and the window keeps to its own. */
 export function here(address) {
   if (!slim) return address;
   const url = new URL(address, location.origin);
-  const twin = TWINS[wholePath(url.pathname)];
+  const whole = wholePath(url.pathname);
+  // Over a title's offer, the sign-in stands for the account: it says how that title stands.
+  const account = offered && whole === '/';
+  const twin = TWINS[account ? '/signin' : whole];
   // Where the window has no such page, it shows the account.
-  const to = twin ?? TWINS['/'];
-  const query = new URLSearchParams(twin ? url.search : '');
+  const to = twin ?? TWINS[offered ? '/signin' : '/'];
+  const query = new URLSearchParams(twin && !account ? url.search : '');
   if (site) query.set('at', site);
   if (inside && !query.has('back') && !query.has('title')) query.set(to === TWINS['/'] ? 'back' : 'title', inside);
+  if (offered) {
+    query.set('have', '1');
+    const chapter = around.get('chapter');
+    if (chapter && !query.has('chapter')) query.set('chapter', chapter);
+  }
   return String(query) ? `${to}?${query}` : to;
 }
 
@@ -155,7 +168,8 @@ function measured() {
   new ResizeObserver(() => { if (shown) measure(); }).observe(document.body);
   // A state that only says to wait is not yet something to show.
   new MutationObserver(() => {
-    if (main.querySelector('[data-view]:not([hidden], [data-view="loading"], [data-view="working"]), #ready:not([hidden])')) {
+    const state = '[data-view]:not([hidden], [data-view="loading"], [data-view="working"])';
+    if (main.querySelector(`${state}, #ready:not([hidden]), #have:not([hidden])`)) {
       show();
     }
   }).observe(main, { subtree: true, attributeFilter: ['hidden'] });

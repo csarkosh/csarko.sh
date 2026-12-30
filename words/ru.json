@@ -287,5 +287,11 @@
   "Found footage": "Найденная плёнка",
   "Finish signing in in the other tab.": "Завершите вход в другой вкладке.",
   "Your browser blocked the new tab. Allow it and try again.": "Браузер заблокировал новую вкладку. Разрешите её и попробуйте снова.",
-  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Браузер заблокировал новую вкладку. Разрешите её и попробуйте снова или используйте свой адрес эл. почты."
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "Браузер заблокировал новую вкладку. Разрешите её и попробуйте снова или используйте свой адрес эл. почты.",
+  "Close": "Закрыть",
+  "This is taking too long.": "Это занимает слишком много времени.",
+  "Open it in a new tab": "Открыть в новой вкладке",
+  "You're signed in": "Вход выполнен",
+  "This account hasn't bought <1/>.": "На этом аккаунте нет покупки <1/>.",
+  "Use another account": "Использовать другой аккаунт"
 }

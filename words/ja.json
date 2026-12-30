@@ -287,5 +287,11 @@
   "Found footage": "ファウンドフッテージ",
   "Finish signing in in the other tab.": "もう一方のタブでログインを完了してください。",
   "Your browser blocked the new tab. Allow it and try again.": "ブラウザが新しいタブをブロックしました。許可して、もう一度お試しください。",
-  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "ブラウザが新しいタブをブロックしました。許可してもう一度お試しいただくか、メールアドレスをお使いください。"
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "ブラウザが新しいタブをブロックしました。許可してもう一度お試しいただくか、メールアドレスをお使いください。",
+  "Close": "閉じる",
+  "This is taking too long.": "時間がかかりすぎています。",
+  "Open it in a new tab": "新しいタブで開く",
+  "You're signed in": "ログインしています",
+  "This account hasn't bought <1/>.": "このアカウントでは <1/> を購入していません。",
+  "Use another account": "別のアカウントを使う"
 }

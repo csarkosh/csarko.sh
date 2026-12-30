@@ -17,6 +17,23 @@ required />
 <button class="btn quiet" id="send-code">Send me a code</button>
 </form>`;
 
+// What the window over a title's offer says to somebody who is signed in there: see client/signin.js.
+const HAVE = `<div id="have" class="stack" hidden>
+<p id="have-email" class="who" hidden translate="no"></p>
+<div id="have-number" class="who" hidden><p>Account number, for support</p><p class="number"></p></div>
+${says('have-says', {
+    none: "This account hasn't bought <span data-title></span>.",
+    bank: 'Your bank is still working on it. This opens by itself once it is paid.',
+    ...sentences('slow-down', 'moment', 'trouble'),
+  })}
+<p id="have-doubt" hidden>This browser also paid for something with <b id="doubt-address"></b>, which you get back to with
+a code we send there. If that address is right, press again.</p>
+<div>
+<button class="btn" type="button" id="have-back">Back to <span data-title></span></button>
+<button class="btn quiet" type="button" id="have-other">Use another account</button>
+</div>
+</div>`;
+
 // Google signs nobody in inside another app's own browser.
 export const ELSEWHERE = `<div id="elsewhere" class="stack" hidden>
 <h2>Open this in Safari or Chrome</h2>
@@ -48,10 +65,11 @@ export function signinPage({ copy, theme, scripts, scene, slim = false }) {
     css: `${CODE_CSS}
     #email-way { margin-top: 20px; }`,
     // The words that the landscape keeps quiet around: data-calm.
-    main: `<h1 data-calm>Sign in</h1>
+    main: `<h1 id="heading" data-calm>Sign in</h1>${slim
+    ? `\n<h1 id="have-heading" data-calm hidden>You're signed in</h1>` : ''}
 <div data-calm="box">
 <noscript><p>Signing in needs JavaScript.</p></noscript>
-<p id="loading" hidden>One moment.</p>
+<p id="loading" hidden>One moment.</p>${slim ? `\n${HAVE}` : ''}
 <div id="ready" class="swap" hidden>
 <div class="say first" id="why">
 ${WHY}

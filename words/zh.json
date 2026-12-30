@@ -287,5 +287,11 @@
   "Found footage": "伪纪录片",
   "Finish signing in in the other tab.": "请在另一个标签页中完成登录。",
   "Your browser blocked the new tab. Allow it and try again.": "你的浏览器拦截了新标签页。请允许后重试。",
-  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "你的浏览器拦截了新标签页。请允许后重试，或使用你的邮箱地址。"
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "你的浏览器拦截了新标签页。请允许后重试，或使用你的邮箱地址。",
+  "Close": "关闭",
+  "This is taking too long.": "耗时过长。",
+  "Open it in a new tab": "在新标签页中打开",
+  "You're signed in": "你已登录",
+  "This account hasn't bought <1/>.": "此账户尚未购买 <1/>。",
+  "Use another account": "使用其他账户"
 }

@@ -6,8 +6,8 @@
 import { call } from './call.js';
 import { wireForm } from './form.js';
 import {
-  at, change, doubtful, here, isShown, isSignedIn, linkSignIn, listed, onPress, rest, saveFile, say, slim, view,
-  withTitle,
+  at, change, doubtful, here, isShown, isSignedIn, linkSignIn, listed, offered, onPress, rest, saveFile, say, slim,
+  view, withTitle,
 } from './page.js';
 import {
   endTrip, finishTrip, forgetHere, frontPage, google, keepGo, keepTrip, note, readTrip,
@@ -204,6 +204,9 @@ async function send(sent) {
 }
 
 // ---- the page ---------------------------------------------------------------
+
+// The window over a title's offer has no way to the account.
+if (offered) document.querySelector('[data-view="other-account"] a').hidden = true;
 
 onPress(at('form'), () => {
   say('form-says');

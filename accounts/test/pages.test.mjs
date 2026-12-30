@@ -215,10 +215,14 @@ const slimPages = () => COPIES.flatMap((copy) => Object.keys(SLIM).map((address)
   { copy, address, page: read(copy, slimFile(address)), whole: html(copy, SLIM[address]), at: `${copy} ${address}` }
 )));
 
+// What the window's sign-in has beside the whole page's: how the title stands, over its offer.
+const OFFERED = ['doubt-address', 'have', 'have-back', 'have-doubt', 'have-email', 'have-heading', 'have-number',
+  'have-other', 'have-says'];
+
 test('a page of the window has no bar, no foot, no landscape and no address of its own, and keeps what its scripts go '
   + 'by', () => {
   const ids = (page) => tags(page).map((tag) => tag.attributes.id).filter((id) => id && id !== 'me').sort();
-  for (const { copy, page, whole, at } of slimPages()) {
+  for (const { copy, address, page, whole, at } of slimPages()) {
     const all = tags(page);
     const names = all.map((tag) => tag.name);
     for (const gone of ['header', 'footer', 'nav']) assert.ok(!names.includes(gone), `${at}: ${gone}`);
@@ -229,7 +233,7 @@ test('a page of the window has no bar, no foot, no landscape and no address of i
     const main = all.find((tag) => tag.name === 'main');
     assert.deepEqual([main.attributes['data-copy'], 'data-slim' in main.attributes], [copy, true], at);
     assert.ok(!('data-slim' in tags(whole).find((tag) => tag.name === 'main').attributes), at);
-    assert.deepEqual(ids(page), ids(whole), at);
+    assert.deepEqual(ids(page), [...ids(whole), ...(address === '/w/signin' ? OFFERED : [])].sort(), at);
     assert.match(page, /overscroll-behavior: contain/, at);
     for (const file of loadedFrom(page)) {
       assert.match(file, /^\/(?![/\\])/, at);
@@ -238,17 +242,21 @@ test('a page of the window has no bar, no foot, no landscape and no address of i
   }
 });
 
-test('a page of the window says what the whole page does, and besides that how a sign-in in another tab goes', () => {
+test('a page of the window says what the whole page does, and besides that how a sign-in in another tab goes and, over '
+  + 'an offer, how the title stands', () => {
   const sentencesOf = (page) => [...page.matchAll(/<p data-say="([^"]*)"[^>]*>([\s\S]*?)<\/p>/g)]
     .map(([, name, words]) => `${name}: ${plain(words)}`);
   const OTHER = 'other-tab: Finish signing in in the other tab.';
   const BLOCKED = 'blocked: Your browser blocked the new tab. Allow it and try again.';
   const WITH_EMAIL = 'blocked-email: Your browser blocked the new tab. Allow it and try again, or use your email address.';
+  const STANDS = ["none: This account hasn't bought .",
+    'bank: Your bank is still working on it. This opens by itself once it is paid.'];
   for (const { copy, address, page, whole, at } of slimPages()) {
     const own = new Set(sentencesOf(whole));
     const more = sentencesOf(page).filter((sentence) => !own.has(sentence));
     const byEmail = address === '/w/signin' && copy !== 'live';
-    assert.deepEqual(more, byEmail ? [OTHER, BLOCKED, WITH_EMAIL] : [OTHER, BLOCKED], at);
+    const signIns = byEmail ? [OTHER, BLOCKED, WITH_EMAIL] : [OTHER, BLOCKED];
+    assert.deepEqual(more, address === '/w/signin' ? [...STANDS, ...signIns] : signIns, at);
     assert.deepEqual([...own].filter((sentence) => !sentencesOf(page).includes(sentence)), [], at);
   }
 });

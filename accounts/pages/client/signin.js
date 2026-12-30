@@ -1,7 +1,8 @@
 /**
  * signin.js: the page that leads to Google. Before the button is pressed it asks the service only, in a browser
- * with a mark, whether somebody is signed in, and sends who is on to the account page. A tab that the window over
- * a title has opened goes on to Google without a press.
+ * with a mark, whether somebody is signed in, and sends who is on to the account page. Over a title's offer it tells
+ * them instead how the title stands for them. A tab that the window over a title has opened goes on to Google without
+ * a press.
  */
 
 import './back.js';
@@ -9,11 +10,13 @@ import { call } from './call.js';
 import { codeWay } from './code.js';
 import { keepStart } from './form.js';
 import {
-  at, change, formFirst, here, isBusy, isSignedIn, named, onPress, opened, say, slim, watchMark, withTitle,
+  at, change, copy, doubtful, formFirst, here, isBusy, isSignedIn, listed, named, offered, onPress, opened, say, slim,
+  tell, watchMark, withTitle,
 } from './page.js';
 import {
-  frontPage, google, inApp, keepWhy, keeps, offerElsewhere, readTrip, takeLeft, takeWhy,
+  forgetHere, frontPage, google, inApp, keepWhy, keeps, offerElsewhere, readTrip, takeLeft, takeWhy,
 } from './start.js';
+import { titleOf } from './titles.js';
 
 const WHY = ['cancelled', 'late', 'down', 'refused'];
 
@@ -67,6 +70,8 @@ addEventListener('pageshow', (event) => {
 // service is asked where there is one.
 let since = null;
 let person = null;
+let purchases = [];
+let unsure = false; // the service could not say who is signed in
 if (isSignedIn()) {
   at('loading').hidden = false;
   opened();
@@ -74,8 +79,9 @@ if (isSignedIn()) {
   if (status === 200 && body.person) {
     since = body.signedInAt;
     person = body.person;
+    purchases = body.purchases ?? [];
     if (person.country === null) await formFirst();
-  }
+  } else unsure = status !== 200 && status !== 401;
   // The service is woken as the page opens, so that a press does not wait for it to start.
 // Not with the offer of a title: only the buy page counts as opened.
 } else call('/api/me', {}, { wake: true });
@@ -83,8 +89,71 @@ if (isSignedIn()) {
 // not work out, the reason is said here and it can be tried again.
 const fresh = again(query.get('fresh')) ?? (person && again(left?.goal ?? trip?.goal));
 const goal = fresh ?? left?.goal ?? trip?.goal ?? (have && title ? 'have' : 'profile');
-// Somebody who is signed in is never offered a way to sign in, whatever brought them here: the account page is
-// theirs. Only to delete or download does one sign in once more, and nobody else can do that.
+
+/**
+ * Over a title's offer, for somebody who is signed in: how the title stands for them, with the way back to it and the
+ * way to another account. It does not come back.
+ */
+async function standing() {
+  const states = purchases.filter((entry) => entry.title === title).map((entry) => entry.state);
+  if (states.includes('owned')) {
+    tell({ cs: 'close' });
+    await new Promise(() => {});
+  }
+  for (const each of document.querySelectorAll('[data-title]')) each.textContent = titleOf(title, copy.name).name;
+  if (person?.email) at('have-email').textContent = person.email;
+  else if (person) at('have-number').querySelector('.number').textContent = person.number;
+  at('have-email').hidden = !person?.email;
+  at('have-number').hidden = !person || Boolean(person.email);
+  await say('have-says', (unsure && 'trouble') || (states.includes('processing') ? 'bank' : 'none'));
+
+  onPress(at('have-back'), () => tell({ cs: 'close' }));
+  let warned = false;
+  onPress(at('have-other'), async () => {
+    const doubts = doubtful(purchases);
+    if (!warned && doubts.length) {
+      warned = true;
+      at('doubt-address').textContent = listed([...new Set(doubts.map((entry) => entry.address))]);
+      await change(() => { at('have-doubt').hidden = false; });
+      return;
+    }
+    const { status } = await call('/api/signout');
+    if (status !== 200 && status !== 401) {
+      await say('have-says', status === 429 ? 'slow-down' : 'trouble');
+      return;
+    }
+    forgetHere();
+    location.reload();
+  }, 'have-says');
+  // Somebody signed in, or out, in another tab: the page is drawn anew for them.
+  watchMark(() => {
+    if (isBusy()) return false;
+    location.reload();
+    return true;
+  });
+
+  // The title may come to be owned while this stands, by a payment made elsewhere or one that the bank still works
+  // on: the window closes then.
+  const owned = async () => {
+    const { body } = await call('/api/me');
+    if (body.purchases?.some((entry) => entry.title === title && entry.state === 'owned')) tell({ cs: 'close' });
+    else setTimeout(owned, 8_000);
+  };
+  setTimeout(owned, 8_000);
+
+  await change(() => {
+    at('loading').hidden = true;
+    at('heading').hidden = true;
+    at('have-heading').hidden = false;
+    at('have').hidden = false;
+  });
+  opened();
+  return new Promise(() => {});
+}
+
+if (offered && !fresh && (person || unsure)) await standing();
+// Anywhere else, somebody who is signed in is never offered a way to sign in, whatever brought them here: the account
+// page is theirs. Only to delete or download does one sign in once more, and nobody else can do that.
 if (Boolean(person) !== Boolean(fresh)) {
   location.replace(here(person ? withTitle('/', 'back', { title, chapter }) : '/'));
   await new Promise(() => {});
