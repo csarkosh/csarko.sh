@@ -94,9 +94,9 @@ export function undatedParagraphs(body) {
 // Games, apps and films share one list, /projects (Cyrus, 2026-10-26). "order" places a project
 // in it, 1 first, across all three kinds; "alt" on a game describes its card's preview, which
 // comes from the same place as an app's (assets/apps/<slug>.png). "account" on a game or a film is
-// its title's id on the account site (accounts/titles.mjs), which says on the front pages of games.
-// and films. what it costs. "genres" are a game's tags on the front page of games., where a player
-// chooses what to play; its "tags" say on /projects what it is built with.
+// its title's id on the account site (accounts/titles.mjs), which says on the store what it costs.
+// "genres" are a game's tags on the store, where a player chooses what to play; its "tags" say on
+// /projects what it is built with.
 const GAME_FIELDS = { description: true, status: true, tags: true, genres: false, play: false, repo: false, released: false, playtime: false, order: false, alt: false, blurb: false, account: false };
 // An app is software to download or use: "page" is its own page (on apps.csarko.sh), "platforms"
 // what it runs on, "license" joins the status in the card's kicker when the app is open source,
@@ -504,7 +504,7 @@ const FIGURE_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.(png|svg)$/;
 // The site's own hosts. A link to one opens in the same tab and wears no external mark, so Back
 // returns the reader to their place in the doc (2026-11-13; half the assistant-referred readers
 // are on phones, where a new tab loses Back). Links to other sites still open a new tab.
-const OWN_HOST = /^https:\/\/(?:(?:www|apps|donate|games|films)\.)?csarko\.sh(?:[/?#]|$)/;
+const OWN_HOST = /^https:\/\/(?:(?:www|apps|donate|games|films|store)\.)?csarko\.sh(?:[/?#]|$)/;
 const DOC_LINK = new RegExp(`^/${DOCS_DIR}/([a-z0-9]+(?:-[a-z0-9]+)*)(?:#[\\w-]+)?$`);
 
 // The first "# H1" is the title (removed from the body); every "## H2" becomes a section and a

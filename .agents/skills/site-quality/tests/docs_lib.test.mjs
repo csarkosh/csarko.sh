@@ -1370,10 +1370,11 @@ test('What next in a series: the next part leads the questions as series-<slug>,
 });
 
 test('a link to one of the site\'s own hosts opens in the same tab, unmarked; a link to another site keeps its new tab', () => {
-  const d = load(longDoc('a', '2026-10-07', '', 'See [the game](https://games.csarko.sh/dayhike/), [the app](https://apps.csarko.sh/ide-arkos "Arkos"), [tips](https://donate.csarko.sh), [home](https://csarko.sh/) and [YouTube](https://www.youtube.com/@csarkosh), not [a lookalike](https://csarko.sh.example.com/).'));
+  const d = load(longDoc('a', '2026-10-07', '', 'See [the game](https://games.csarko.sh/dayhike/), [the app](https://apps.csarko.sh/ide-arkos "Arkos"), [tips](https://donate.csarko.sh), [the store](https://store.csarko.sh/#games), [home](https://csarko.sh/) and [YouTube](https://www.youtube.com/@csarkosh), not [a lookalike](https://csarko.sh.example.com/).'));
   assert.ok(d.html.includes('<a href="https://games.csarko.sh/dayhike/">the game</a>'));
   assert.ok(d.html.includes('<a href="https://apps.csarko.sh/ide-arkos" title="Arkos">the app</a>'));
   assert.ok(d.html.includes('<a href="https://donate.csarko.sh">tips</a>'));
+  assert.ok(d.html.includes('<a href="https://store.csarko.sh/#games">the store</a>'));
   assert.ok(d.html.includes('<a href="https://csarko.sh/">home</a>'));
   assert.ok(d.html.includes('<a class="external" href="https://www.youtube.com/@csarkosh" target="_blank" rel="noopener">YouTube</a>'));
   assert.ok(d.html.includes('<a class="external" href="https://csarko.sh.example.com/" target="_blank" rel="noopener">a lookalike</a>'));

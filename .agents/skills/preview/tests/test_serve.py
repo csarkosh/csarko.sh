@@ -44,9 +44,10 @@ class Route(unittest.TestCase):
         self.assertEqual(self.route("/docsx"), (404, self.public / "404.html"))
 
     def test_old_project_pages_redirect_as_on_firebase(self):
-        self.assertEqual(self.route("/film"), (301, "https://films.csarko.sh/"))
-        # The request's query goes along to the other host.
-        self.assertEqual(self.route("/film?ref=x"), (301, "https://films.csarko.sh/?ref=x"))
+        self.assertEqual(self.route("/film"), (301, "https://store.csarko.sh/#films"))
+        # The request's query goes along to the other host, behind the fragment, as Hosting puts it there; the
+        # store's page puts it right (fronts/sections.js).
+        self.assertEqual(self.route("/film?ref=x"), (301, "https://store.csarko.sh/#films?ref=x"))
         # A destination with its own query keeps the request's after it, joined with "&".
         self.assertEqual(self.route("/apps?ref=x"), (301, "/projects?filter=apps&ref=x"))
         # "**" catches everything under /apps; the regex rule before it keeps the pictures.
