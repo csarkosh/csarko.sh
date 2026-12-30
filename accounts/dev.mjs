@@ -53,19 +53,23 @@ const MAX_TOOL_BYTES = 10_240;
 // What Hosting sends with a file of the live site, by the rules of firebase.json: every rule that
 // matches the path counts, and the later one wins. The policy does not ask for https, which this
 // copy does not speak: its pages' own scripts would be asked for there.
-async function hostingHeaders() {
+async function hostingHeaders(copy) {
   const { hosting } = JSON.parse(await readFile(path.join(HERE, 'firebase.json'), 'utf8'));
   const rules = hosting.find((each) => each.public === 'public/live').headers.map(({ source, headers }) => {
-    // Only the two shapes of source the file uses are understood.
-    if (source !== '**' && !/^\/[^*?@{}()[\]]*\*\*$/.test(source)) throw new Error(`no way to match the header source ${source}`);
-    return { start: source.slice(0, -2), headers };
+    // Only the three shapes of source the file uses are understood: all, all under a path, and one path.
+    if (source !== '**' && !/^\/[^*?@{}()[\]]*(\*\*)?$/.test(source)) throw new Error(`no way to match the header source ${source}`);
+    const under = source.endsWith('**');
+    return { matches: (asked) => (under ? asked.startsWith(source.slice(0, -2)) : asked === source), headers };
   });
+  // The policy names the live copy's sites: here they are this copy's.
+  const live = copyOf('live');
   return (asked) => {
     const found = {};
-    for (const { start, headers } of rules.filter((rule) => asked.startsWith(rule.start))) {
+    for (const { headers } of rules.filter((rule) => rule.matches(asked))) {
       for (const { key, value } of headers) found[key.toLowerCase()] = value;
     }
-    found['content-security-policy'] &&= found['content-security-policy'].replace('; upgrade-insecure-requests', '');
+    found['content-security-policy'] &&= found['content-security-policy'].replace('; upgrade-insecure-requests', '')
+      .replace(live.games, copy.games).replace(live.films, copy.films);
     return found;
   };
 }
@@ -220,7 +224,7 @@ export async function startLocal({
     ['/', path.join(folder, '..', 'fronts', 'public', name)],
   ];
   const own = [['/', path.join(folder, 'public', 'local')]];
-  const headers = await hostingHeaders();
+  const headers = await hostingHeaders(copy);
   const handlers = {
     accounts: (req, res) => {
       if (req.url === '/local/tool') answerTool(req, res, { store, copy });

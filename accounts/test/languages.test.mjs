@@ -26,7 +26,10 @@ before(async () => {
   for (const copy of Object.keys(COPIES)) await build(copyOf(copy), pathToFileURL(`${scratch}/`));
 });
 
-const TRANSLATED = ['404.html', 'bought/index.html', 'finish/index.html', 'index.html', 'signin/index.html', 'v1/account.js'];
+const TRANSLATED = [
+  '404.html', 'bought/index.html', 'finish/index.html', 'index.html', 'signin/index.html', 'v1/account.js',
+  'w/finish/index.html', 'w/index.html', 'w/signin/index.html',
+];
 const BUY = ['buy/noisefloor/index.html', 'buy/sample/index.html'];
 
 test('every language has the translated pages and the script for titles, and no legal page', () => {

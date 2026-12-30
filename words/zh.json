@@ -284,5 +284,8 @@
   "AI generated": "AI 生成",
   "Length:": "片长：",
   "Analog horror": "模拟恐怖",
-  "Found footage": "伪纪录片"
+  "Found footage": "伪纪录片",
+  "Finish signing in in the other tab.": "请在另一个标签页中完成登录。",
+  "Your browser blocked the new tab. Allow it and try again.": "你的浏览器拦截了新标签页。请允许后重试。",
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "你的浏览器拦截了新标签页。请允许后重试，或使用你的邮箱地址。"
 }

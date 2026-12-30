@@ -24,6 +24,19 @@ const headersOf = (copy, source) => Object.fromEntries(
 const POLICY = "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; font-src 'self'; "
   + "style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
 
+// The pages of the window, which a front page or a title may hold in a frame, and no other address may be.
+const SLIM_POLICY = POLICY.replace("frame-ancestors 'none'", 'frame-ancestors https://games.csarko.sh https://films.csarko.sh');
+
+test('the pages under /w, and no other address, may stand in a frame, on games. and films. alone', () => {
+  for (const copy of ['test', 'live']) {
+    for (const source of ['/w', '/w/**']) {
+      assert.deepEqual(headersOf(copy, source), { 'Content-Security-Policy': SLIM_POLICY }, `${copy} ${source}`);
+    }
+    const framed = entry(copy).headers.filter((rule) => rule.headers.some(({ value }) => /frame-ancestors (?!'none')/.test(value)));
+    assert.deepEqual(framed.map((rule) => rule.source), ['/w', '/w/**'], copy);
+  }
+});
+
 test('firebase.json has the test and the live site, each with its folder and its service', () => {
   assert.deepEqual(hosting.map((each) => [each.site, each.public]), [
     ['csarko-accounts-test', 'public/test'],
@@ -85,7 +98,7 @@ test('the local copy sends the live headers with its files, without upgrading to
   const folder = mkdtempSync(path.join(tmpdir(), 'accounts-headers-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const name = 'probe';
-  for (const file of [`${name}.html`, `assets/${name}.js`, `v1/${name}.js`]) {
+  for (const file of [`${name}.html`, `assets/${name}.js`, `v1/${name}.js`, 'w/index.html', 'w/signin.html']) {
     mkdirSync(path.dirname(path.join(folder, 'public', 'local', file)), { recursive: true });
     writeFileSync(path.join(folder, 'public', 'local', file), 'probe');
   }
@@ -106,6 +119,15 @@ test('the local copy sends the live headers with its files, without upgrading to
   }
   assert.equal(page['access-control-allow-origin'], undefined);
   assert.equal(page['x-robots-tag'], undefined);
+
+  // The frame's pages name the local copy's own two sites.
+  const own = policy.replace("frame-ancestors 'none'",
+    `frame-ancestors http://games.csarko.localhost:${port} http://films.csarko.localhost:${port}`);
+  for (const framed of ['/w', '/w/?at=games', '/w/signin?at=films']) {
+    const headers = await get(framed);
+    assert.equal(headers['content-security-policy'], own, framed);
+    assert.equal(headers['x-frame-options'], 'DENY', framed);
+  }
 
   const asset = await get(`/assets/${name}.js`);
   assert.equal(asset['cache-control'], 'public, max-age=31536000, immutable');
@@ -135,7 +157,8 @@ const BUILT = [
   'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish/index.html', 'index.html', 'logo.svg',
   'privacy/index.html',
-  'refunds/index.html', 'signin/index.html', 'terms/index.html', 'v1/account.js',
+  'refunds/index.html', 'signin/index.html', 'terms/index.html', 'v1/account.js', 'w/finish/index.html', 'w/index.html',
+  'w/signin/index.html',
 ];
 // The page for the first tries on phones, which live does not have.
 const TRY = ['try/index.html', 'try/try.js'];
@@ -152,12 +175,13 @@ const ADDRESSES = [
   'client/signin.js', 'client/start.js',
   'client/titles.js', 'favicon-96x96.png', 'favicon.ico', 'favicon.svg', 'finish', '', 'logo.svg', 'privacy', 'refunds',
   'signin', 'terms',
-  'try', 'try/try.js', 'v1/account.js',
+  'try', 'try/try.js', 'v1/account.js', 'w/finish', 'w', 'w/signin',
 ];
 // What is written again for each language, at the addresses of the ordinary files, to a browser that asks for it.
 const CODES = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'ru', 'zh'];
 const inLanguages = (sold) => CODES.flatMap((code) => (
-  ['404', 'bought', ...sold, 'finish', '', 'signin', 'v1/account.js'].map((page) => `${page} [${code}]`)
+  ['404', 'bought', ...sold, 'finish', '', 'signin', 'v1/account.js', 'w/finish', 'w', 'w/signin']
+    .map((page) => `${page} [${code}]`)
 ));
 // Then the proof that a language is picked as it should be.
 const PROOF = ['signin', 'v1/account.js'].flatMap((page) => (

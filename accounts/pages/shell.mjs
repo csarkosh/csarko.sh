@@ -33,6 +33,9 @@ export const SENTENCES = {
   closed: "Accounts aren't open in your country yet. The free parts work everywhere.",
   'other-account': 'That is a different account. Nothing was changed.',
   moment: 'One moment.',
+  'other-tab': 'Finish signing in in the other tab.',
+  blocked: 'Your browser blocked the new tab. Allow it and try again.',
+  'blocked-email': 'Your browser blocked the new tab. Allow it and try again, or use your email address.',
 };
 
 // Last in a page that is nothing without its scripts. CSS alone shows it, for where one of them never arrives:
@@ -243,6 +246,16 @@ const SCENE_PAGE_CSS = `
       .hero [data-calm="box"]:has(#email-way) ~ #stuck { margin-top: -30.5rem; }
     }`;
 
+// What a page of the window wears besides. The window around it gives it the frame and the X in its corner, so it
+// has no bar, no foot and no height of its own, its ground is the window's and its heading leaves room for the X.
+const SLIM_CSS = `
+    html { scroll-padding-top: 0; }
+    html, body { background: var(--surface); overscroll-behavior: contain; }
+    body { display: flow-root; min-height: 0; }
+    main.wrap { max-width: none; padding: 18px 20px 20px; }
+    h1 { margin-bottom: 20px; padding-right: 48px; font-size: 1.9rem; }
+    [data-view="loading"] { min-height: 0; }`;
+
 // And what a page with states or controls wears besides.
 const CONTROLS = `
     .number { font-family: var(--mono); font-size: .95em; white-space: nowrap; user-select: all;
@@ -384,13 +397,14 @@ const CONTROLS = `
  * and then every file that one loads, each as its address. `controls` is false for a page that is only read,
  * `waits` for one that lacks nothing but the circle in its bar without its scripts, and `css` is what this page
  * alone needs. `scene` is the address of the script that draws a landscape behind the page, for a page that has one.
+ * `slim` is for a page of the window, under /w: the same page without what stands around it.
  */
 export function accountPage({
   title, description, path, noindex = false, copy, theme, main, scripts = [], head = '', controls = true,
-  waits = controls, css = '', scene = null,
+  waits = controls, css = '', scene = null, slim = false,
 }) {
-  const canonical = path === null ? null : `${copy.origin}${path}`;
-  const hiddenFromSearch = noindex || copy.name === 'test';
+  const canonical = path === null || slim ? null : `${copy.origin}${path}`;
+  const hiddenFromSearch = noindex || slim || copy.name === 'test';
   const [own, ...loaded] = scripts;
   const stuck = own && waits;
   const current = path === '/' ? ' aria-current="page"' : '';
@@ -402,7 +416,7 @@ export function accountPage({
     stuck && '<noscript><style>#stuck { display: none; }</style></noscript>',
     head,
   ].filter(Boolean);
-  const column = `  <main id="top" class="wrap" tabindex="-1" data-copy="${copy.name}">
+  const column = `  <main id="top" class="wrap" tabindex="-1" data-copy="${copy.name}"${slim ? ' data-slim' : ''}>
 ${main}${stuck ? STUCK : ''}
   </main>`;
   const landscape = `  <div class="hero">
@@ -415,7 +429,7 @@ ${column}
     description,
     canonical,
     extraMeta: lines.map((line) => `  ${line}\n`).join(''),
-    extraCss: CSS + (controls ? CONTROLS : '') + css + (scene ? SCENE_PAGE_CSS : ''),
+    extraCss: CSS + (controls ? CONTROLS : '') + css + (scene ? SCENE_PAGE_CSS : '') + (slim ? SLIM_CSS : ''),
     graph: hiddenFromSearch ? null : [{
       '@type': 'WebPage', '@id': canonical, url: canonical, name: title, description, inLanguage: 'en',
       isPartOf: { '@type': 'WebSite', '@id': `${SITE}#website`, name: 'csarko.sh', url: SITE },
@@ -430,5 +444,6 @@ ${column}
     main: scene ? landscape : column,
     bodyClass: scene ? 'scened' : '',
     sky: Boolean(scene),
+    bare: slim,
   });
 }

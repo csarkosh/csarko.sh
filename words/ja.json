@@ -284,5 +284,8 @@
   "AI generated": "AI生成",
   "Length:": "再生時間：",
   "Analog horror": "アナログホラー",
-  "Found footage": "ファウンドフッテージ"
+  "Found footage": "ファウンドフッテージ",
+  "Finish signing in in the other tab.": "もう一方のタブでログインを完了してください。",
+  "Your browser blocked the new tab. Allow it and try again.": "ブラウザが新しいタブをブロックしました。許可して、もう一度お試しください。",
+  "Your browser blocked the new tab. Allow it and try again, or use your email address.": "ブラウザが新しいタブをブロックしました。許可してもう一度お試しいただくか、メールアドレスをお使いください。"
 }

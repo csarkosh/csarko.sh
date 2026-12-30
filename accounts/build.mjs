@@ -372,6 +372,10 @@ export async function build(copy, base = from('./')) {
     googleLogos(), legalTexts(), readFile(from('script/account.js'), 'utf8'),
     readFile(from('pages/client/mark.js'), 'utf8'),
   ]);
+  // A copy that is served from other addresses than its own, as a test serves one, gives those to its scripts too.
+  if (JSON.stringify(copy) !== JSON.stringify(COPIES[copy.name])) {
+    client.set('copies.js', `${client.get('copies.js')}COPIES.${copy.name} = ${JSON.stringify(copy)};\n`);
+  }
   const cabin = sceneScript('cabin');
   const scene = hashed('scene-cabin', 'js', cabin);
   const site = siteHead(index);
@@ -382,6 +386,10 @@ export async function build(copy, base = from('./')) {
     'index.html': homePage({ copy, theme, scripts: loadedBy(client, 'home.js') }),
     'signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js'), scene }),
     'finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js') }),
+    // The pages of the window, which a front page or a title shows in a frame.
+    'w/index.html': homePage({ copy, theme, scripts: loadedBy(client, 'home.js'), slim: true }),
+    'w/signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js'), slim: true }),
+    'w/finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js'), slim: true }),
     'bought/index.html': boughtPage({ copy, theme, scripts: loadedBy(client, 'bought.js') }),
     ...Object.fromEntries(TITLES.filter((title) => title.copies.includes(copy.name) && wasSold(title, copy))
       .map((title) => [`buy/${title.id}/index.html`,

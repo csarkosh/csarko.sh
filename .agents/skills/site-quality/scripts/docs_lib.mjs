@@ -1910,15 +1910,22 @@ export const BAR_CSS = `
  *   barEnd     HTML that stands last in the bar
  *   footer     HTML in place of the two lines of the footer
  *   extraMeta, ogImage   as head() takes them
+ *   bare       true for a page that stands in another's frame: its own markup alone, without the bar and the footer
  *   canonical, graph     null for a page without an address of its own, or without data
  */
-export function standaloneShell({ title, ogTitle, description, canonical, ogType = 'website', ogImage = null, extraMeta = '', extraCss = '', graph, theme, name, nameHref = null, nameAction = null, logo = null, links = [], barEnd = '', licence = '', main, footer = null, bodyClass = '', analytics = '', compact = false, sky = false }) {
+export function standaloneShell({ title, ogTitle, description, canonical, ogType = 'website', ogImage = null, extraMeta = '', extraCss = '', graph, theme, name, nameHref = null, nameAction = null, logo = null, links = [], barEnd = '', licence = '', main, footer = null, bodyClass = '', analytics = '', compact = false, sky = false, bare = false }) {
   const bar = links?.map(([label, href, external, icon = '', current = false]) =>
     `        <li><a href="${escapeHtml(href)}"${external ? ' class="external" target="_blank" rel="noopener"' : ''}${current ? ' aria-current="page"' : ''}>${icon}${escapeHtml(label)}</a></li>`).join('\n');
   // A button says what it does, so its picture has nothing to add.
   const shown = logo === null ? escapeHtml(name) : `<span class="logo"><img src="${escapeHtml(logo)}" alt="${nameAction === null ? escapeHtml(name) : ''}" width="34" height="34" /></span>`;
-  return `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta, extraCss: `${sky ? SCENE_CSS : ''}${extraCss}\n    ${ICON_CSS}`, graph, theme, compact, sky })}
-<body${bodyClass ? ` class="${bodyClass}"` : ''}>
+  const top = `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta, extraCss: `${sky ? SCENE_CSS : ''}${extraCss}\n    ${ICON_CSS}`, graph, theme, compact, sky })}
+<body${bodyClass ? ` class="${bodyClass}"` : ''}>`;
+  if (bare) return `${top}
+${main}
+${analytics}</body>
+</html>
+`;
+  return `${top}
   <a class="skip-link" href="#top">Skip to content</a>
   <header class="app-bar">
     <div class="wrap">

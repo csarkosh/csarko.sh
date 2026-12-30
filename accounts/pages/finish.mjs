@@ -41,8 +41,9 @@ const again = '<button class="btn" type="button" data-try-again>Try again</butto
 const toSignIn = (words = 'Sign in') => `<a class="btn" data-sign-in href="/signin">${words}</a>`;
 const toAccount = '<a class="btn quiet" href="/">Your account</a>';
 
-export function finishPage({ copy, theme, scripts }) {
+export function finishPage({ copy, theme, scripts, slim = false }) {
   return accountPage({
+    slim,
     title: 'Signing in',
     description: 'The last step of signing in to your csarko.sh account.',
     path: '/finish',
@@ -64,7 +65,7 @@ ${again}`),
       view('other-account', 'Sign in again', `<p>${SENTENCES['other-account']}</p>
 <button class="btn" id="other" type="button">Choose another account</button>
 ${toAccount}
-${says('start-says', sentences('cookies', 'slow-down', 'moment', 'trouble'))}`),
+${says('start-says', sentences('cookies', 'slow-down', 'moment', 'trouble', ...(slim ? ['other-tab', 'blocked'] : [])))}`),
       view('out', "You're signed out", '<p>This browser has forgotten you. The free parts work as before.</p>'),
       view('deleted', 'Your account is deleted', `<p>Nobody is signed in here any more. The free parts work as
 before.</p>`),

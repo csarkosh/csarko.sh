@@ -30,6 +30,9 @@ const PAGES = {
 // One for each title that a copy sells. Live sells none.
 const BUY = { '/buy/noisefloor': 'buy/noisefloor/index.html', '/buy/sample': 'buy/sample/index.html' };
 const pagesOf = (copy) => ({ ...PAGES, ...(copy !== 'live' && BUY) });
+// The pages of the window, which a front page or a title shows in a frame: each beside the whole page it is a form of.
+const SLIM = { '/w': '/', '/w/signin': '/signin', '/w/finish': '/finish' };
+const slimFile = (address) => `${address.slice(1)}/index.html`;
 const source = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'accounts-pages-'));
@@ -139,7 +142,7 @@ test('the build writes these pages and no other', () => {
     const built = readdirSync(folder(copy), { recursive: true })
       .filter((name) => name.endsWith('.html') && !name.startsWith('l/')).sort();
     const tries = copy === 'live' ? [] : [TRY];
-    assert.deepEqual(built, [...Object.values(pagesOf(copy)), ...tries].sort(), copy);
+    assert.deepEqual(built, [...Object.values(pagesOf(copy)), ...Object.keys(SLIM).map(slimFile), ...tries].sort(), copy);
   }
   for (const { page, at } of andTries()) assert.match(page, /<h1[^>]*>[^<]+<\/h1>/, at);
 });
@@ -207,8 +210,51 @@ test('no page has an inline script, loads anything from another origin, or holds
   }
 });
 
+/** The pages of the window, of each copy. */
+const slimPages = () => COPIES.flatMap((copy) => Object.keys(SLIM).map((address) => (
+  { copy, address, page: read(copy, slimFile(address)), whole: html(copy, SLIM[address]), at: `${copy} ${address}` }
+)));
+
+test('a page of the window has no bar, no foot, no landscape and no address of its own, and keeps what its scripts go '
+  + 'by', () => {
+  const ids = (page) => tags(page).map((tag) => tag.attributes.id).filter((id) => id && id !== 'me').sort();
+  for (const { copy, page, whole, at } of slimPages()) {
+    const all = tags(page);
+    const names = all.map((tag) => tag.name);
+    for (const gone of ['header', 'footer', 'nav']) assert.ok(!names.includes(gone), `${at}: ${gone}`);
+    assert.doesNotMatch(page, /skip-link"|class="hero"|data-scene|scene-cabin|application\/ld\+json/, at);
+    assert.ok(!all.some((tag) => tag.attributes.rel === 'canonical'), at);
+    assert.deepEqual(all.filter((tag) => tag.name === 'meta' && tag.attributes.name === 'robots')
+      .map((tag) => tag.attributes.content), ['noindex'], at);
+    const main = all.find((tag) => tag.name === 'main');
+    assert.deepEqual([main.attributes['data-copy'], 'data-slim' in main.attributes], [copy, true], at);
+    assert.ok(!('data-slim' in tags(whole).find((tag) => tag.name === 'main').attributes), at);
+    assert.deepEqual(ids(page), ids(whole), at);
+    assert.match(page, /overscroll-behavior: contain/, at);
+    for (const file of loadedFrom(page)) {
+      assert.match(file, /^\/(?![/\\])/, at);
+      assert.ok(existsSync(path.join(folder(copy), file)), `${at}: ${file} is not in the folder`);
+    }
+  }
+});
+
+test('a page of the window says what the whole page does, and besides that how a sign-in in another tab goes', () => {
+  const sentencesOf = (page) => [...page.matchAll(/<p data-say="([^"]*)"[^>]*>([\s\S]*?)<\/p>/g)]
+    .map(([, name, words]) => `${name}: ${plain(words)}`);
+  const OTHER = 'other-tab: Finish signing in in the other tab.';
+  const BLOCKED = 'blocked: Your browser blocked the new tab. Allow it and try again.';
+  const WITH_EMAIL = 'blocked-email: Your browser blocked the new tab. Allow it and try again, or use your email address.';
+  for (const { copy, address, page, whole, at } of slimPages()) {
+    const own = new Set(sentencesOf(whole));
+    const more = sentencesOf(page).filter((sentence) => !own.has(sentence));
+    const byEmail = address === '/w/signin' && copy !== 'live';
+    assert.deepEqual(more, byEmail ? [OTHER, BLOCKED, WITH_EMAIL] : [OTHER, BLOCKED], at);
+    assert.deepEqual([...own].filter((sentence) => !sentencesOf(page).includes(sentence)), [], at);
+  }
+});
+
 test('a page asks at once for every script that its own script loads, and for no other', () => {
-  for (const { copy, page, at } of everyPage()) {
+  for (const { copy, page, at } of [...everyPage(), ...slimPages()]) {
     const all = tags(page);
     const own = all.filter((tag) => tag.name === 'script' && tag.attributes.type === 'module')
       .map((tag) => tag.attributes.src);

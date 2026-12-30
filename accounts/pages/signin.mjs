@@ -30,10 +30,13 @@ const WHY = Object.entries(sentences('cancelled', 'late', 'down', 'refused'))
   .map(([why, words]) => `  <p data-say="${why}" hidden>${words}</p>`)
   .join('\n');
 
-export function signinPage({ copy, theme, scripts, scene }) {
+export function signinPage({ copy, theme, scripts, scene, slim = false }) {
   // A code goes only to who has bought something, so a copy that never sold anything asks for no address.
   const byEmail = TITLES.some((title) => wasSold(title, copy));
+  // Only the window signs in with Google in another tab.
+  const tab = slim ? ['other-tab', 'blocked', ...(byEmail ? ['blocked-email'] : [])] : [];
   return accountPage({
+    slim,
     title: 'Sign in',
     description: 'Sign in to your csarko.sh account, for the games and the films.',
     path: '/signin',
@@ -59,7 +62,7 @@ ${ELSEWHERE}
 ${says('start-says', {
     'bad-address': 'That does not look like an email address. Please check it.',
     'codes-off': 'Codes by email are off for the moment.',
-    ...sentences('cookies', 'slow-down', 'moment', 'trouble', 'other-account'),
+    ...sentences('cookies', 'slow-down', 'moment', 'trouble', 'other-account', ...tab),
   })}
 </div>
 </div>`,

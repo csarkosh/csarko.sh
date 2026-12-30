@@ -136,7 +136,8 @@ ${words}<div data-when="stale"><p>${again}</p>
 <div data-when="fresh" hidden>${ready}${button}</div>${keep}
 </div>`;
 
-const ENDING = `<section class="group" aria-label="Signing out, your data and deleting">
+// `more` is what only the window has to say.
+const ending = (more) => `<section class="group" aria-label="Signing out, your data and deleting">
 <div class="links" id="ending-links">
 <button class="text" id="out" type="button">Sign out</button>
 <button class="text" id="everywhere" type="button">Sign out everywhere</button>
@@ -172,7 +173,7 @@ to that address. Is that address right?</p>
 ${says('ending-says', {
     downloaded: 'Your data is in the file csarko-sh-account.json.',
     unfinished: "It isn't certain that your account is deleted. Press Delete my account again to finish it.",
-    ...sentences('other-account', 'slow-down', 'cookies', 'moment', 'trouble'),
+    ...sentences('other-account', 'slow-down', 'cookies', 'moment', 'trouble', ...more),
   })}
 </section>`;
 
@@ -235,8 +236,9 @@ const PURCHASE_CSS = `
 
 const over = (name, heading, words, more = SIGN_IN) => view(name, heading, `<p>${words}</p>\n${more}`);
 
-export function homePage({ copy, theme, scripts }) {
+export function homePage({ copy, theme, scripts, slim = false }) {
   return accountPage({
+    slim,
     title: 'Your account',
     description: DESCRIPTION,
     path: '/',
@@ -248,7 +250,8 @@ export function homePage({ copy, theme, scripts }) {
     main: [
       INTRO,
       view('loading', 'Your account', '<p>One moment.</p>'),
-      view('account', 'Your account', [BACK, PURCHASES, WHOSE(countryOptions()), RECORDED, ENDING].join('\n')),
+      view('account', 'Your account', [BACK, PURCHASES, WHOSE(countryOptions()), RECORDED,
+        ending(slim ? ['other-tab', 'blocked'] : [])].join('\n')),
       PAID,
       REFUND,
       REFUNDED,
