@@ -451,7 +451,13 @@ async function createTab({ send, heard }, { sessionId, targetId, context }, opti
       }
       const up = mouse('mouseReleased');
       // All sent before the first of them is answered, so that nothing is waited for between the two presses.
-      await Promise.all(twice ? [up, mouse('mousePressed', 2), mouse('mouseReleased', 2)] : [up]);
+      let answered = false;
+      const all = Promise.all(twice ? [up, mouse('mousePressed', 2), mouse('mouseReleased', 2)] : [up])
+        .finally(() => { answered = true; });
+      // A press that closes its own tab is not always answered.
+      all.catch(() => {});
+      const gone = async () => { while (!answered && heard.has(sessionId)) await delay(10); };
+      await Promise.race([all, gone()]);
     },
 
     /** Touches there with a finger, for `ms` where it is held. */

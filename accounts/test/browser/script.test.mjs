@@ -448,6 +448,8 @@ test('nothing but pass.start sends start: true: not open, not { fresh: true }, n
   await tab.eval("window.ill = ['refused']; read('r1/two.txt')");
   assert.ok(asks(tab).length >= before + 3);
   assert.ok(asks(tab).every((call) => !('start' in call.body)));
+  // This test asks by itself while the script may still be looking after the coming back, as a title may.
+  tab.calls.length = 0;
 });
 
 test('pass.url gives an address a <video crossorigin="anonymous"> plays', LIMIT, async () => {
