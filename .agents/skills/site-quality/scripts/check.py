@@ -79,7 +79,7 @@ SCENE_PAGES = {"index.html": "city", "projects/index.html": "city"}
 # and the lists that the account service and its pages share are 7,200 bytes of it.
 BUDGET_SCRIPTS_ACCOUNTS = 32_000
 # What a page fetches only once somebody points at or presses the thing it is for, by the folder it is in:
-# the dancer in the front pages' logo (fronts/dance). It does not weigh on the page's load, so it has a budget
+# the dancer in the store's logo (fronts/dance). It does not weigh on the page's load, so it has a budget
 # of its own, compressed as it is sent. That it never comes by itself is checked in the browser, at each page.
 SCRIPTS_ASKED_FOR = {"dance/": 24_000}
 # The account pages' first page holds the profile with its purchases and the two screens of a refund (57,400 B).

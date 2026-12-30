@@ -1534,7 +1534,7 @@ test('a phone gets a tighter header and a series line without arrows, and wider 
   assert.ok(!/\.series-line[^{}]*\{[^}]*flex-wrap/.test(css), 'still one line at every width');
 });
 
-// The front pages of games. and films. (fronts/build.mjs): a title of the account site, and the cards' parts.
+// The store (fronts/build.mjs): a title of the account site, and the cards' parts.
 test('a game and a film may name their account title, and may go without', () => {
   assert.equal(game('day-hike', ['account: dayhike']).account, 'dayhike');
   assert.equal(film('hallway', ['account: hallway']).account, 'hallway');
@@ -1556,7 +1556,7 @@ test('a doc\'s link to films. opens in the same tab, as one to games. does', () 
   assert.ok(d.html.includes('<a class="external" href="https://films.csarko.sh.example.com/" target="_blank" rel="noopener">'));
 });
 
-test('what the front pages take from the projects page is exported', () => {
+test('what the store takes from the projects page is exported', () => {
   for (const name of ['preview', 'filmPoster', 'projectItem', 'cardLink']) assert.equal(typeof docsLib[name], 'function', name);
   assert.match(docsLib.PROJECTS_CSS, /\.project-card /);
   assert.match(docsLib.WARNING_ICON, /^<svg /);

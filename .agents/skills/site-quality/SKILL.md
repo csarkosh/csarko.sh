@@ -158,7 +158,7 @@ then heading links, which jump inside the current page and which only the home p
 (`Work · Education · Contact`), and at the far right the page links (`Projects · Research`, from
 `PAGE_LINKS` in `docs_lib.mjs`), the one you are on lit with `aria-current="page"`. On the home page
 and `/projects` it lies clear over the landscape and scrolls away with it; on the research pages it
-stays at the top. Nothing links home by name: the logo does that on every page. The front pages'
+stays at the top. Nothing links home by name: the logo does that on every page. The store's
 and the account pages' bar is `BAR_CSS`, the same height and the same lit link. Heading links are
 `li.heading-link` whose anchor carries `data-collapsible="true"`: at ≤ 640px they hide, leaving
 the page links alone. That attribute is also what lets the layout check accept a
@@ -238,7 +238,7 @@ This is the change most likely to regress everything above. In order:
 4. Stay within `BUDGET_SCRIPTS` (10,000 B). The lib-visits scripts already
    and `reading.js` take about 5,225 B of it on a doc page, so anything new displaces something or
    comes with a deliberate budget change, agreed with Cyrus. A script that a page fetches only once
-   somebody asks for it (the dancer in the front pages' logo) is measured apart, compressed, in
+   somebody asks for it (the dancer in the store's logo) is measured apart, compressed, in
    `SCRIPTS_ASKED_FOR`; the check opens each page and fails if it comes by itself.
 5. Run `check.py`, deploy, then `check.py --live --lighthouse --observatory`.
    Performance must stay ≥ 95 and Observatory A+.
