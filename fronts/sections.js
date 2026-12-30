@@ -23,9 +23,13 @@ const mark = (id) => links.forEach((link) => {
   else link.removeAttribute('aria-current');
 });
 
-// How far the page has yet to scroll to show `section` at its top, or as near to that as the page can.
-const away = (section) => Math.abs(Math.min(section.getBoundingClientRect().top + scrollY,
-  document.documentElement.scrollHeight - innerHeight) - scrollY);
+// How far the page has yet to scroll to show `section` where its link puts it: below the style sheet's padding
+// for a fragment, or as near to that as the page goes.
+function away(section) {
+  const root = document.documentElement;
+  const to = section.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0);
+  return Math.abs(Math.max(0, Math.min(to, root.scrollHeight - innerHeight)) - scrollY);
+}
 
 // Films is the section on screen once its top is above 40 % of the window, or the page is at its end.
 function look() {
@@ -65,7 +69,11 @@ addEventListener('scroll', () => {
   }
   look();
 }, { passive: true });
-for (const type of ['wheel', 'touchstart', 'popstate']) addEventListener(type, release, { passive: true });
+for (const type of ['wheel', 'touchstart']) addEventListener(type, release, { passive: true });
+// A press tells of its own new address this way too: only another one, as Back gives, ends the press.
+addEventListener('popstate', () => {
+  if (location.hash !== `#${pressed?.id}`) release();
+});
 addEventListener('keydown', (event) => {
   if (/^(Arrow|Page|Home|End| )/.test(event.key)) release();
 });

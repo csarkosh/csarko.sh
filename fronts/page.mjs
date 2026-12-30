@@ -208,9 +208,6 @@ const STORE_CSS = `
     /* Without scripts the page cannot tell whether it is scrolled, so the ground is always there. */
     @media (scripting: none) { .app-bar::before { opacity: 1; } }
     .app-bar ul a { transition: color var(--md-duration-short3) var(--md-easing-standard); }
-    /* A section reached by its link starts at the top of the window, and what is reached by Tab stays clear of the bar. */
-    html { scroll-padding-top: 76px; }
-    section { scroll-margin-top: -76px; }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .hero h2 { font-weight: 900; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
     #films .hero { margin-top: 0; }
