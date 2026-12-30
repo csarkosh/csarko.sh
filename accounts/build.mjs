@@ -291,8 +291,12 @@ export function fewerWords(code) {
 const ENGLISH = { html: 'en', words: SCRIPT_WORDS };
 
 /** The words of script/account.js in the language of `code`. */
-const scriptWords = (code) => Object.fromEntries(Object.entries(SCRIPT_WORDS)
-  .map(([name, english]) => [name, textIn(code, english)]));
+const scriptWords = (code) => Object.fromEntries(Object.entries(SCRIPT_WORDS).map(([name, english]) => {
+  const said = textIn(code, english);
+  // A translation that loses the place of the button's words would name no button.
+  if (english.includes('%') && !said.includes('%')) throw new Error(`words/${code}.json loses the % of ${JSON.stringify(english)}`);
+  return [name, said];
+}));
 
 /** `source` with each word of `language` in its place, and the language's own name. */
 function spoken(source, { html, words }) {
