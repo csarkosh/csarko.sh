@@ -27,6 +27,9 @@ bucket), `jose`, and for Cost Explorer `@aws-sdk/client-cost-explorer` and
 | `POST /admin/snapshot` | admin token, or Cloud Scheduler's OIDC token | runs every collector and merges `snapshots/<YYYY-MM-DD>` (UTC) |
 | `GET /arkos/admin/kpis` | admin token | Arkos IDE's index card: active Macs, new installs, sessions and crash-free sessions over 7 days, each with the 7 days before and a 12-week trend computed from the rows, plus the health dot |
 | `GET /arkos/admin/query/<name>?days=1\|7\|30\|90` | admin token | one of Arkos's `installs`, `journey`, `sessions`, `crashes`; same `days` rule |
+| `GET /games/admin/kpis` | admin token | the Games page's index card: people, people who played, typical minutes and people who couldn't start over 7 days, players only, with 12-week trends and the health dot |
+| `GET /games/admin/query/people?days=1\|7\|30\|90&tz=Zone` | admin token | who played any of the games, on what, from where and how far they got (`admin/CONTRACT.md`, Games) |
+| `POST /games/admin/manual/mark` body `{ "value": { id, mark } }` | admin token | `mark` `me`, `not` or `null`: a browser is the owner's, is not, or unsaid; kept in `gamesMarks/browsers` |
 | `GET /finance/admin/kpis` | admin token | the finance page's index card: month to date, the idle run-rate (a fact, there is no goal), the month's net donations and the month's forecast, in dollars, with 12-week trends from the snapshots and the health dot (the sources answered, no unexplained day) |
 | `GET /finance/admin/query/<name>?range=month\|last\|90\|13m` | admin token | one of `summary`, `categories`, `idle`, `daily`, `activity`, `sources`, `projects` (the spend by Films, Day Hike, the site and other), `films` (each film ledger's total against its cap, by provider and model), `claude` (Claude Code: the month's subscription fee, the transcripts' list-price value by model and by day), `income` (the donations through Stripe: the range's gross, fees, net, count and average, 60 days, 13 months, the newest 20 as amounts and days, the payouts and the balance); `range` defaults to `month`, anything else is 400 (`idle`, `daily` and `films` ignore it) |
 | `POST /finance/admin/manual/<key>` body `{ "value": n }` | admin token | appends `{ at, value }` to `manual/<key>` and answers `{ key, value, at }` (key: `claude-subscription`, the claude.ai plan's monthly fee in USD, applying from its month; `n` finite and 0 or more, else 400; any other key 404) |
@@ -240,6 +243,7 @@ variables from Secret Manager. A credential whose value is empty or the placehol
 | `ADMIN_EMAILS` | required | comma-separated Google accounts that may read the admin routes; empty means 503 on `/admin/*`, logged at startup |
 | `FIREBASE_PROJECT` | `GOOGLE_CLOUD_PROJECT` | the Firebase project whose Auth issues the shell's ID tokens (issuer `https://securetoken.google.com/<project>`, audience `<project>`) |
 | `VISITS_DATASET` | | the BigQuery dataset linked to the lib-visits log bucket (`csarko_visits`, table `_AllLogs`); empty means the visits parts, and every Arkos part, are not configured |
+| `GAMES_LOG` | | `<project>.<dataset>`, the linked dataset of the games' telemetry log (`fps-csarko.dayhike_telemetry`), read by the Games page; empty, or anything else (logged), means it is not configured |
 | `VISITS_HISTORY_DATASET`, `VISITS_HISTORY_UNTIL` | | the dataset holding GoatCounter's backfilled history (`csarko_history`) and the cutover instant (RFC 3339) where it hands over to the live rows; an empty instant means no history |
 | `GSC_SA_KEY`, `GSC_PROPERTY` | `sc-domain:csarko.sh` | the service account key's JSON content (not a path) and the Search Console property |
 | `YOUTUBE_KEY`, `YOUTUBE_HANDLE` | `csarkosh` | YouTube Data API key and the channel handle |
@@ -273,7 +277,10 @@ variables from Secret Manager. A credential whose value is empty or the placehol
 The service account reads with `roles/bigquery.jobUser` and `roles/logging.viewAccessor`
 on the project and `roles/bigquery.dataViewer` on the three datasets, `csarko_visits` (the
 Log Analytics linked dataset), `csarko_history` (`_infra/modules/gcp-visits`) and `billing` (the
-cost export, `_infra`), and `roles/storage.objectViewer` on the film ledgers' bucket. Each
+cost export, `_infra`), and `roles/storage.objectViewer` on the film ledgers' bucket. In the
+games' project it has `roles/bigquery.dataViewer` on their one dataset and
+`roles/logging.viewAccessor` on that log bucket's `_AllLogs` view alone (`_infra/modules/gcp-admin-api`);
+those queries run as jobs of this project. Each
 query in `queries/*.sql` is one BigQuery job (about a second of fixed overhead), run in
 parallel and cached five minutes by window. A file named `_<name>.sql` is a fragment, not a
 query: the runner puts it wherever a query says `{{<name>}}` (`renderSql` in
@@ -339,6 +346,8 @@ src/cache.mjs           TTL cache keyed by URL, shared by every collector
 src/config.mjs          environment with defaults; `unset` means not configured
 src/queries.mjs         the ten queries, kpis, snapshot (with the films step), manual
 src/films.mjs           the Films card: the film list (films.json, from docs/films), the snapshot's films step, the query's shaping
+src/games-queries.mjs   the Games page's kpis, people and marks
+src/games-people.mjs    the games' page loads to people: who is the owner, how far each got, the index card
 src/arkos-queries.mjs   Arkos IDE's kpis and four queries, their ranges and not-configured shapes
 src/arkos.mjs           Arkos rows to answers: journey (paths, milestones, next, features...), installs, crashes, kpis
 src/steps.mjs           the Arkos event-to-step table, restore folding and duplicate collapsing

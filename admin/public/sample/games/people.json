@@ -1,0 +1,1720 @@
+{
+ "app": "games",
+ "at": "2026-12-30T13:05:00.000Z",
+ "days": 30,
+ "games": [
+  {
+   "id": "dayhike",
+   "name": "Day Hike",
+   "short": "Day Hike",
+   "ending": true,
+   "page": "/game-dayhike/"
+  },
+  {
+   "id": "portashford",
+   "name": "Port Ashford",
+   "short": "Port Ashford",
+   "ending": false,
+   "page": "/game-portashford/"
+  },
+  {
+   "id": "ascentfromdarkness",
+   "name": "The Ascent from Darkness",
+   "short": "Ascent",
+   "ending": true,
+   "page": null
+  },
+  {
+   "id": "downbelow",
+   "name": "There's Something Down Below",
+   "short": "Down Below",
+   "ending": true,
+   "page": null
+  },
+  {
+   "id": "redhunt",
+   "name": "The Red Hunt",
+   "short": "The Red Hunt",
+   "ending": true,
+   "page": null
+  }
+ ],
+ "people": [
+  {
+   "id": "own-desk-01",
+   "game": "dayhike",
+   "own": "owner",
+   "place": {
+    "city": "Quillbrook",
+    "region": "Westshire",
+    "country": "GB",
+    "la": 52,
+    "lo": -2
+   },
+   "os": "Mac",
+   "graphics": "Apple M3 Max",
+   "kind": "played",
+   "finished": false,
+   "headline": "Reached the chase",
+   "why": null,
+   "minutes": 45.9,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 90,
+   "first": "2026-12-11T13:05:00.000Z",
+   "last": "2026-12-30T11:03:20.000Z",
+   "count": 3,
+   "days": 3,
+   "visits": [
+    {
+     "at": "2026-12-30T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 19,
+     "minutes": 22.3,
+     "fps": 90,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    },
+    {
+     "at": "2026-12-27T08:17:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 10,
+     "minutes": 9.3,
+     "fps": 88,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    },
+    {
+     "at": "2026-12-11T13:05:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 14,
+     "minutes": 14.3,
+     "fps": 91,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-7f3a91",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Vessby",
+    "region": "Norrmark",
+    "country": "SE",
+    "la": 60,
+    "lo": 15
+   },
+   "os": "Windows",
+   "graphics": "RTX 4070 Ti",
+   "kind": "played",
+   "finished": true,
+   "headline": "Finished it",
+   "why": null,
+   "minutes": 56.9,
+   "deaths": 4,
+   "errors": 0,
+   "fps": 118,
+   "first": "2026-12-22T01:05:00.000Z",
+   "last": "2026-12-30T08:48:20.000Z",
+   "count": 3,
+   "days": 3,
+   "visits": [
+    {
+     "at": "2026-12-30T08:17:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 26,
+     "minutes": 31.3,
+     "fps": 118,
+     "deaths": 3,
+     "errors": 0,
+     "finished": true
+    },
+    {
+     "at": "2026-12-28T05:53:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 17,
+     "minutes": 18.3,
+     "fps": 112,
+     "deaths": 1,
+     "errors": 0,
+     "finished": false
+    },
+    {
+     "at": "2026-12-22T01:05:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 9,
+     "minutes": 7.3,
+     "fps": 109,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-2b9d06",
+   "game": "portashford",
+   "own": null,
+   "place": {
+    "city": "Fernhollow",
+    "region": "Midland Vale",
+    "country": "US",
+    "la": 39,
+    "lo": -96
+   },
+   "os": "Windows",
+   "graphics": "RTX 4070 Ti",
+   "kind": "played",
+   "finished": false,
+   "headline": "Drove and walked around",
+   "why": null,
+   "minutes": 23.6,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 96,
+   "first": "2026-12-24T22:41:00.000Z",
+   "last": "2026-12-30T06:10:20.000Z",
+   "count": 2,
+   "days": 2,
+   "visits": [
+    {
+     "at": "2026-12-30T05:53:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 16,
+     "minutes": 17.3,
+     "fps": 96,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    },
+    {
+     "at": "2026-12-24T22:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 8,
+     "minutes": 6.3,
+     "fps": 93,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-b20c44",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Brennfeld",
+    "region": "Nordtal",
+    "country": "DE",
+    "la": 51,
+    "lo": 10
+   },
+   "os": "Windows",
+   "graphics": "RTX 3060",
+   "kind": "played",
+   "finished": false,
+   "headline": "Climbed 41% of the way",
+   "why": null,
+   "minutes": 12.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 61,
+   "first": "2026-12-30T03:29:00.000Z",
+   "last": "2026-12-30T03:41:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-30T03:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 12,
+     "minutes": 12.3,
+     "fps": 61,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "like-mac-01",
+   "game": "portashford",
+   "own": "like",
+   "place": {
+    "city": "Quillbrook",
+    "region": "Westshire",
+    "country": "GB",
+    "la": 52,
+    "lo": -2
+   },
+   "os": "Mac",
+   "graphics": "Apple M3 Max",
+   "kind": "played",
+   "finished": false,
+   "headline": "Drove and walked around",
+   "why": null,
+   "minutes": 3.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 80,
+   "first": "2026-12-29T22:41:00.000Z",
+   "last": "2026-12-29T22:44:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-29T22:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 6,
+     "minutes": 3.3,
+     "fps": 80,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-b7e119",
+   "game": "ascentfromdarkness",
+   "own": null,
+   "place": {
+    "city": "Hoshizaki",
+    "region": "Minami",
+    "country": "JP",
+    "la": 36,
+    "lo": 138
+   },
+   "os": "Windows",
+   "graphics": "Radeon RX 6700 XT",
+   "kind": "played",
+   "finished": true,
+   "headline": "Finished it",
+   "why": null,
+   "minutes": 17.6,
+   "deaths": 8,
+   "errors": 0,
+   "fps": 84,
+   "first": "2026-12-24T10:41:00.000Z",
+   "last": "2026-12-29T18:04:20.000Z",
+   "count": 2,
+   "days": 2,
+   "visits": [
+    {
+     "at": "2026-12-29T17:53:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 12,
+     "minutes": 11.3,
+     "fps": 84,
+     "deaths": 5,
+     "errors": 0,
+     "finished": true
+    },
+    {
+     "at": "2026-12-24T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 8,
+     "minutes": 6.3,
+     "fps": 82,
+     "deaths": 3,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-05de17",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Lumiere-sur-Aube",
+    "region": "Val Clair",
+    "country": "FR",
+    "la": 47,
+    "lo": 3
+   },
+   "os": "Mac",
+   "graphics": "Apple M1",
+   "kind": "played",
+   "finished": false,
+   "headline": "Climbed 66% of the way",
+   "why": null,
+   "minutes": 16.3,
+   "deaths": 1,
+   "errors": 1,
+   "fps": 34,
+   "first": "2026-12-29T14:17:00.000Z",
+   "last": "2026-12-29T15:45:20.000Z",
+   "count": 2,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-29T15:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 15,
+     "minutes": 16.3,
+     "fps": 34,
+     "deaths": 1,
+     "errors": 1,
+     "finished": false
+    },
+    {
+     "at": "2026-12-29T14:17:00.000Z",
+     "kind": "looked",
+     "pressed": true,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-d9134f",
+   "game": "redhunt",
+   "own": null,
+   "place": {
+    "city": "Vessby",
+    "region": "Norrmark",
+    "country": "SE",
+    "la": 60,
+    "lo": 15
+   },
+   "os": "Windows",
+   "graphics": "RTX 4070 Ti",
+   "kind": "played",
+   "finished": false,
+   "headline": "Reached checkpoint 3",
+   "why": null,
+   "minutes": 30.6,
+   "deaths": 8,
+   "errors": 0,
+   "fps": 120,
+   "first": "2026-12-22T20:17:00.000Z",
+   "last": "2026-12-29T11:02:20.000Z",
+   "count": 2,
+   "days": 2,
+   "visits": [
+    {
+     "at": "2026-12-29T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 19,
+     "minutes": 21.3,
+     "fps": 120,
+     "deaths": 6,
+     "errors": 0,
+     "finished": false
+    },
+    {
+     "at": "2026-12-22T20:17:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 10,
+     "minutes": 9.3,
+     "fps": 117,
+     "deaths": 2,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-12f7b4",
+   "game": "downbelow",
+   "own": null,
+   "place": {
+    "city": "Molenhaven",
+    "region": "Waterland",
+    "country": "NL",
+    "la": 52,
+    "lo": 5
+   },
+   "os": "Windows",
+   "graphics": "RTX 3060",
+   "kind": "played",
+   "finished": true,
+   "headline": "Finished it",
+   "why": null,
+   "minutes": 15.3,
+   "deaths": 2,
+   "errors": 0,
+   "fps": 67,
+   "first": "2026-12-29T08:17:00.000Z",
+   "last": "2026-12-29T08:32:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-29T08:17:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 15,
+     "minutes": 15.3,
+     "fps": 67,
+     "deaths": 2,
+     "errors": 0,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "id": "own-desk-01",
+   "game": "redhunt",
+   "own": "owner",
+   "place": {
+    "city": "Quillbrook",
+    "region": "Westshire",
+    "country": "GB",
+    "la": 52,
+    "lo": -2
+   },
+   "os": "Mac",
+   "graphics": "Apple M3 Max",
+   "kind": "played",
+   "finished": false,
+   "headline": "Reached checkpoint 2",
+   "why": null,
+   "minutes": 6.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 76,
+   "first": "2026-12-29T03:29:00.000Z",
+   "last": "2026-12-29T03:35:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-29T03:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 8,
+     "minutes": 6.3,
+     "fps": 76,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-c9a2f0",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Porto Claro",
+    "region": "Serra Alta",
+    "country": "BR",
+    "la": -20,
+    "lo": -45
+   },
+   "os": "Android phone",
+   "graphics": "Adreno 740",
+   "kind": "stopped",
+   "finished": false,
+   "headline": "Couldn't start",
+   "why": "no-adapter",
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-28T22:41:00.000Z",
+   "last": "2026-12-28T22:41:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-28T22:41:00.000Z",
+     "kind": "stopped",
+     "pressed": false,
+     "why": "no-adapter",
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "marked-phone-01",
+   "game": "portashford",
+   "own": "marked",
+   "place": {
+    "city": "Larkmouth",
+    "region": "Eastmarch",
+    "country": "GB",
+    "la": 54,
+    "lo": -1
+   },
+   "os": "iPhone",
+   "graphics": null,
+   "kind": "played",
+   "finished": false,
+   "headline": "Drove and walked around",
+   "why": null,
+   "minutes": 5.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 41,
+   "first": "2026-12-28T15:29:00.000Z",
+   "last": "2026-12-28T15:34:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-28T15:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 8,
+     "minutes": 5.3,
+     "fps": 41,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-aa08e5",
+   "game": "portashford",
+   "own": null,
+   "place": {
+    "city": "Soto del Faro",
+    "region": "La Ribera",
+    "country": "ES",
+    "la": 40,
+    "lo": -4
+   },
+   "os": "Mac",
+   "graphics": "Apple M2 Pro",
+   "kind": "played",
+   "finished": false,
+   "headline": "Drove and walked around",
+   "why": null,
+   "minutes": 9.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 57,
+   "first": "2026-12-28T10:41:00.000Z",
+   "last": "2026-12-28T10:50:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-28T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 10,
+     "minutes": 9.3,
+     "fps": 57,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "like-early-01",
+   "game": "downbelow",
+   "own": "like",
+   "place": {
+    "city": "Quillbrook",
+    "region": "Westshire",
+    "country": "GB",
+    "la": 52,
+    "lo": -2
+   },
+   "os": null,
+   "graphics": null,
+   "kind": "looked",
+   "finished": false,
+   "headline": "Pressed Play, left while loading",
+   "why": null,
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-28T08:17:00.000Z",
+   "last": "2026-12-28T08:17:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-28T08:17:00.000Z",
+     "kind": "looked",
+     "pressed": true,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-31bb8d",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Hoshizaki",
+    "region": "Minami",
+    "country": "JP",
+    "la": 36,
+    "lo": 138
+   },
+   "os": null,
+   "graphics": null,
+   "kind": "looked",
+   "finished": false,
+   "headline": "Looked at the title and left",
+   "why": null,
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-27T20:17:00.000Z",
+   "last": "2026-12-27T20:17:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-27T20:17:00.000Z",
+     "kind": "looked",
+     "pressed": false,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-4c71f9",
+   "game": "portashford",
+   "own": null,
+   "place": {
+    "city": "Haneul",
+    "region": "Dong",
+    "country": "KR",
+    "la": 37,
+    "lo": 128
+   },
+   "os": "iPhone",
+   "graphics": null,
+   "kind": "played",
+   "finished": false,
+   "headline": "Drove and walked around",
+   "why": null,
+   "minutes": 4.3,
+   "deaths": 0,
+   "errors": 1,
+   "fps": 29,
+   "first": "2026-12-27T10:41:00.000Z",
+   "last": "2026-12-27T10:45:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-27T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 7,
+     "minutes": 4.3,
+     "fps": 29,
+     "deaths": 0,
+     "errors": 1,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-8e4471",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Maple Narrows",
+    "region": "Lakehead",
+    "country": "CA",
+    "la": 49,
+    "lo": -85
+   },
+   "os": "Windows",
+   "graphics": "GTX 1660",
+   "kind": "played",
+   "finished": false,
+   "headline": "Reached the chase",
+   "why": null,
+   "minutes": 34.6,
+   "deaths": 4,
+   "errors": 0,
+   "fps": 47,
+   "first": "2026-12-20T17:53:00.000Z",
+   "last": "2026-12-26T23:05:20.000Z",
+   "count": 2,
+   "days": 2,
+   "visits": [
+    {
+     "at": "2026-12-26T22:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 21,
+     "minutes": 24.3,
+     "fps": 47,
+     "deaths": 4,
+     "errors": 0,
+     "finished": false
+    },
+    {
+     "at": "2026-12-20T17:53:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 11,
+     "minutes": 10.3,
+     "fps": 45,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-3d85c0",
+   "game": "ascentfromdarkness",
+   "own": null,
+   "place": {
+    "city": "Maple Narrows",
+    "region": "Lakehead",
+    "country": "CA",
+    "la": 49,
+    "lo": -85
+   },
+   "os": "Mac",
+   "graphics": "Apple M1",
+   "kind": "played",
+   "finished": false,
+   "headline": "Reached light 2",
+   "why": null,
+   "minutes": 4.3,
+   "deaths": 1,
+   "errors": 0,
+   "fps": 44,
+   "first": "2026-12-26T10:41:00.000Z",
+   "last": "2026-12-26T10:45:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-26T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 7,
+     "minutes": 4.3,
+     "fps": 44,
+     "deaths": 1,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "test-rack-01",
+   "game": "dayhike",
+   "own": "test",
+   "place": {
+    "city": "Fernhollow",
+    "region": "Midland Vale",
+    "country": "US",
+    "la": 39,
+    "lo": -96
+   },
+   "os": "Linux",
+   "graphics": "Tesla T4",
+   "kind": "played",
+   "finished": false,
+   "headline": "Stayed near the start",
+   "why": null,
+   "minutes": 1.8,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 24,
+   "first": "2026-12-19T05:53:00.000Z",
+   "last": "2026-12-26T05:54:50.000Z",
+   "count": 2,
+   "days": 2,
+   "visits": [
+    {
+     "at": "2026-12-26T05:53:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 5,
+     "minutes": 1.8,
+     "fps": 24,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    },
+    {
+     "at": "2026-12-19T05:53:00.000Z",
+     "kind": "looked",
+     "pressed": false,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-d0f653",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Kurrawong Flats",
+    "region": "Outer Plains",
+    "country": "AU",
+    "la": -31,
+    "lo": 147
+   },
+   "os": "iPhone",
+   "graphics": null,
+   "kind": "looked",
+   "finished": false,
+   "headline": "Pressed Play, left while loading",
+   "why": null,
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-25T17:53:00.000Z",
+   "last": "2026-12-25T17:53:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-25T17:53:00.000Z",
+     "kind": "looked",
+     "pressed": true,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "own-desk-01",
+   "game": "downbelow",
+   "own": "owner",
+   "place": {
+    "city": "Quillbrook",
+    "region": "Westshire",
+    "country": "GB",
+    "la": 52,
+    "lo": -2
+   },
+   "os": "Mac",
+   "graphics": "Apple M3 Max",
+   "kind": "played",
+   "finished": false,
+   "headline": "Got the lift working",
+   "why": null,
+   "minutes": 11.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 72,
+   "first": "2026-12-25T10:41:00.000Z",
+   "last": "2026-12-25T10:52:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-25T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 12,
+     "minutes": 11.3,
+     "fps": 72,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-ef20d9",
+   "game": "downbelow",
+   "own": null,
+   "place": {
+    "city": "Larkmouth",
+    "region": "Eastmarch",
+    "country": "GB",
+    "la": 54,
+    "lo": -1
+   },
+   "os": "Mac",
+   "graphics": "Apple M2 Pro",
+   "kind": "played",
+   "finished": false,
+   "headline": "Got the lift working",
+   "why": null,
+   "minutes": 7.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 55,
+   "first": "2026-12-24T15:29:00.000Z",
+   "last": "2026-12-24T15:36:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-24T15:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 9,
+     "minutes": 7.3,
+     "fps": 55,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "neighbour-01",
+   "game": "ascentfromdarkness",
+   "own": null,
+   "place": {
+    "city": "Quillbrook",
+    "region": "Westshire",
+    "country": "GB",
+    "la": 52,
+    "lo": -2
+   },
+   "os": "Mac",
+   "graphics": "Apple M3 Max",
+   "kind": "played",
+   "finished": false,
+   "headline": "Reached light 3",
+   "why": null,
+   "minutes": 8.3,
+   "deaths": 2,
+   "errors": 0,
+   "fps": 66,
+   "first": "2026-12-24T03:29:00.000Z",
+   "last": "2026-12-24T03:37:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-24T03:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 10,
+     "minutes": 8.3,
+     "fps": 66,
+     "deaths": 2,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-6a17ce",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Wierzbin",
+    "region": "Zachod",
+    "country": "PL",
+    "la": 52,
+    "lo": 19
+   },
+   "os": "Linux",
+   "graphics": "Radeon RX 7800 XT",
+   "kind": "played",
+   "finished": false,
+   "headline": "Reached the summit",
+   "why": null,
+   "minutes": 19.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 58,
+   "first": "2026-12-23T03:29:00.000Z",
+   "last": "2026-12-23T03:48:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-23T03:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 17,
+     "minutes": 19.3,
+     "fps": 58,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-e352a7",
+   "game": "portashford",
+   "own": null,
+   "place": {
+    "city": "Porto Claro",
+    "region": "Serra Alta",
+    "country": "BR",
+    "la": -20,
+    "lo": -45
+   },
+   "os": "Windows",
+   "graphics": "Radeon RX 6700 XT",
+   "kind": "played",
+   "finished": false,
+   "headline": "Drove and walked around",
+   "why": null,
+   "minutes": 13.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 71,
+   "first": "2026-12-21T15:29:00.000Z",
+   "last": "2026-12-21T15:42:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-21T15:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 13,
+     "minutes": 13.3,
+     "fps": 71,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-6078ba",
+   "game": "downbelow",
+   "own": null,
+   "place": {
+    "city": "Wierzbin",
+    "region": "Zachod",
+    "country": "PL",
+    "la": 52,
+    "lo": 19
+   },
+   "os": "Windows",
+   "graphics": "Iris Xe Graphics",
+   "kind": "played",
+   "finished": false,
+   "headline": "Went down the shaft",
+   "why": null,
+   "minutes": 3.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 26,
+   "first": "2026-12-21T10:41:00.000Z",
+   "last": "2026-12-21T10:44:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-21T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 6,
+     "minutes": 3.3,
+     "fps": 26,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-f4302b",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Nirmalpur",
+    "region": "Madhya Kshetra",
+    "country": "IN",
+    "la": 23,
+    "lo": 79
+   },
+   "os": "Windows",
+   "graphics": "Iris Xe Graphics",
+   "kind": "played",
+   "finished": false,
+   "headline": "Stayed near the start",
+   "why": null,
+   "minutes": 2.3,
+   "deaths": 0,
+   "errors": 2,
+   "fps": 19,
+   "first": "2026-12-20T08:17:00.000Z",
+   "last": "2026-12-20T08:19:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-20T08:17:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 5,
+     "minutes": 2.3,
+     "fps": 19,
+     "deaths": 0,
+     "errors": 2,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-25ac87",
+   "game": "redhunt",
+   "own": null,
+   "place": {
+    "city": "Kurrawong Flats",
+    "region": "Outer Plains",
+    "country": "AU",
+    "la": -31,
+    "lo": 147
+   },
+   "os": "Linux",
+   "graphics": "Radeon RX 7800 XT",
+   "kind": "played",
+   "finished": false,
+   "headline": "Walked the woods",
+   "why": null,
+   "minutes": 5.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 52,
+   "first": "2026-12-19T15:29:00.000Z",
+   "last": "2026-12-19T15:34:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-19T15:29:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 8,
+     "minutes": 5.3,
+     "fps": 52,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-93f01c",
+   "game": "portashford",
+   "own": null,
+   "place": null,
+   "os": null,
+   "graphics": null,
+   "kind": "looked",
+   "finished": false,
+   "headline": "Looked at the title and left",
+   "why": null,
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-18T03:29:00.000Z",
+   "last": "2026-12-18T03:29:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-18T03:29:00.000Z",
+     "kind": "looked",
+     "pressed": false,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-c41a68",
+   "game": "ascentfromdarkness",
+   "own": null,
+   "place": {
+    "city": "Soto del Faro",
+    "region": "La Ribera",
+    "country": "ES",
+    "la": 40,
+    "lo": -4
+   },
+   "os": "Windows",
+   "graphics": "GTX 1660",
+   "kind": "looked",
+   "finished": false,
+   "headline": "Pressed Play, left while loading",
+   "why": null,
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-16T20:17:00.000Z",
+   "last": "2026-12-16T20:17:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-16T20:17:00.000Z",
+     "kind": "looked",
+     "pressed": true,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-86b0e3",
+   "game": "redhunt",
+   "own": null,
+   "place": {
+    "city": "Fernhollow",
+    "region": "Midland Vale",
+    "country": "US",
+    "la": 39,
+    "lo": -96
+   },
+   "os": "iPhone",
+   "graphics": null,
+   "kind": "looked",
+   "finished": false,
+   "headline": "Pressed Play, left while loading",
+   "why": null,
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-15T22:41:00.000Z",
+   "last": "2026-12-15T22:41:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-15T22:41:00.000Z",
+     "kind": "looked",
+     "pressed": true,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-a4c935",
+   "game": "downbelow",
+   "own": null,
+   "place": {
+    "city": "Lumiere-sur-Aube",
+    "region": "Val Clair",
+    "country": "FR",
+    "la": 47,
+    "lo": 3
+   },
+   "os": null,
+   "graphics": null,
+   "kind": "looked",
+   "finished": false,
+   "headline": "Looked at the title and left",
+   "why": null,
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-14T17:53:00.000Z",
+   "last": "2026-12-14T17:53:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-14T17:53:00.000Z",
+     "kind": "looked",
+     "pressed": false,
+     "why": null,
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-1199ab",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "Molenhaven",
+    "region": "Waterland",
+    "country": "NL",
+    "la": 52,
+    "lo": 5
+   },
+   "os": "Mac",
+   "graphics": "Apple M2 Pro",
+   "kind": "played",
+   "finished": true,
+   "headline": "Finished it",
+   "why": null,
+   "minutes": 27.3,
+   "deaths": 2,
+   "errors": 0,
+   "fps": 60,
+   "first": "2026-12-14T01:05:00.000Z",
+   "last": "2026-12-14T01:32:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-14T01:05:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 23,
+     "minutes": 27.3,
+     "fps": 60,
+     "deaths": 2,
+     "errors": 0,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "id": "pl-58ad3e",
+   "game": "portashford",
+   "own": null,
+   "place": {
+    "city": "Nirmalpur",
+    "region": "Madhya Kshetra",
+    "country": "IN",
+    "la": 23,
+    "lo": 79
+   },
+   "os": "Android phone",
+   "graphics": "Adreno 740",
+   "kind": "stopped",
+   "finished": false,
+   "headline": "Couldn't start",
+   "why": "short",
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-13T08:17:00.000Z",
+   "last": "2026-12-13T08:17:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-13T08:17:00.000Z",
+     "kind": "stopped",
+     "pressed": false,
+     "why": "short",
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-995e2f",
+   "game": "ascentfromdarkness",
+   "own": null,
+   "place": {
+    "city": "Haneul",
+    "region": "Dong",
+    "country": "KR",
+    "la": 37,
+    "lo": 128
+   },
+   "os": "Android phone",
+   "graphics": "Mali-G715",
+   "kind": "stopped",
+   "finished": false,
+   "headline": "Couldn't start",
+   "why": "software",
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-10T05:53:00.000Z",
+   "last": "2026-12-10T05:53:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-10T05:53:00.000Z",
+     "kind": "stopped",
+     "pressed": false,
+     "why": "software",
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-f1c25a",
+   "game": "redhunt",
+   "own": null,
+   "place": {
+    "city": "Porto Claro",
+    "region": "Serra Alta",
+    "country": "BR",
+    "la": -20,
+    "lo": -45
+   },
+   "os": "Windows",
+   "graphics": "GTX 1660",
+   "kind": "played",
+   "finished": true,
+   "headline": "Finished it",
+   "why": null,
+   "minutes": 26.3,
+   "deaths": 7,
+   "errors": 0,
+   "fps": 49,
+   "first": "2026-12-08T10:41:00.000Z",
+   "last": "2026-12-08T11:07:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-08T10:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 22,
+     "minutes": 26.3,
+     "fps": 49,
+     "deaths": 7,
+     "errors": 0,
+     "finished": true
+    }
+   ]
+  },
+  {
+   "id": "pl-70c5d8",
+   "game": "dayhike",
+   "own": null,
+   "place": {
+    "city": "San Cenote",
+    "region": "El Valle",
+    "country": "MX",
+    "la": 21,
+    "lo": -101
+   },
+   "os": "Android phone",
+   "graphics": "Mali-G715",
+   "kind": "stopped",
+   "finished": false,
+   "headline": "Couldn't start",
+   "why": "no-webgpu",
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-07T13:05:00.000Z",
+   "last": "2026-12-07T13:05:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-07T13:05:00.000Z",
+     "kind": "stopped",
+     "pressed": false,
+     "why": "no-webgpu",
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-0c6b72",
+   "game": "portashford",
+   "own": null,
+   "place": {
+    "city": "Brennfeld",
+    "region": "Nordtal",
+    "country": "DE",
+    "la": 51,
+    "lo": 10
+   },
+   "os": "Windows",
+   "graphics": "RTX 3060",
+   "kind": "played",
+   "finished": false,
+   "headline": "Drove and walked around",
+   "why": null,
+   "minutes": 8.3,
+   "deaths": 0,
+   "errors": 0,
+   "fps": 63,
+   "first": "2026-12-05T22:41:00.000Z",
+   "last": "2026-12-05T22:49:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-05T22:41:00.000Z",
+     "kind": "played",
+     "pressed": true,
+     "why": null,
+     "loaded": 10,
+     "minutes": 8.3,
+     "fps": 63,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  },
+  {
+   "id": "pl-7be601",
+   "game": "downbelow",
+   "own": null,
+   "place": {
+    "city": "San Cenote",
+    "region": "El Valle",
+    "country": "MX",
+    "la": 21,
+    "lo": -101
+   },
+   "os": "Android phone",
+   "graphics": "Adreno 740",
+   "kind": "stopped",
+   "finished": false,
+   "headline": "Couldn't start",
+   "why": "no-adapter",
+   "minutes": 0,
+   "deaths": 0,
+   "errors": 0,
+   "fps": null,
+   "first": "2026-12-03T03:29:00.000Z",
+   "last": "2026-12-03T03:29:20.000Z",
+   "count": 1,
+   "days": 1,
+   "visits": [
+    {
+     "at": "2026-12-03T03:29:00.000Z",
+     "kind": "stopped",
+     "pressed": false,
+     "why": "no-adapter",
+     "loaded": null,
+     "minutes": 0,
+     "fps": null,
+     "deaths": 0,
+     "errors": 0,
+     "finished": false
+    }
+   ]
+  }
+ ],
+ "total": 39,
+ "capped": false
+}

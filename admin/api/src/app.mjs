@@ -13,13 +13,16 @@
  *   GET  /film/admin/query/<name>?days=N  films or channel, the Film page's two queries
  *   GET  /arkos/admin/kpis             Arkos IDE's index card
  *   GET  /arkos/admin/query/<name>?days=N[&who=users|me|all]   one of Arkos's four queries
+ *   GET  /games/admin/kpis             the Games page's index card
+ *   GET  /games/admin/query/people?days=N[&tz=Zone]   who played the games, and on what
+ *   POST /games/admin/manual/mark      { value: { id, mark } }: a browser is the owner's, is not, or unsaid
  *   GET  /finance/admin/kpis           the finance page's index card
  *   GET  /finance/admin/query/<name>?range=month|last|90|13m   one of the ten finance queries
  *   POST /finance/admin/manual/<key>   { value } appended to a finance series (claude-subscription)
  *   POST /finance/admin/refresh        rewrites the finance page's views (admin token or the scheduler's OIDC token)
  *
- * Arkos IDE is served under the prefix `/arkos`, the Film page under `/film`
- * and the finance page under `/finance`, so that each one's `api` in apps.json
+ * Arkos IDE is served under the prefix `/arkos`, the Games page under `/games`,
+ * the Film page under `/film` and the finance page under `/finance`, so that each one's `api` in apps.json
  * is `<service>/<prefix>` and the shell's two routes hold for it. Every prefix
  * goes through the same checks in the same order; only the route table differs.
  *
@@ -38,6 +41,7 @@ import { isQueryName, isFilmQueryName, isManualKey } from "./queries.mjs";
 import { REFERRER_GROUPS } from "./referrers.mjs";
 import { isArkosQueryName, parseWho } from "./arkos-queries.mjs";
 import { isFinanceQueryName, isFinanceManualKey, parseRange } from "./finance-queries.mjs";
+import { parseGameMark } from "./games-queries.mjs";
 import { savedId, SAVED_SLUGS } from "./saved.mjs";
 
 const MAX_BODY_BYTES = 1024;
@@ -45,10 +49,11 @@ const MAX_BODY_BYTES = 1024;
 const ARKOS_PREFIX = "/arkos";
 const FILM_PREFIX = "/film";
 const FINANCE_PREFIX = "/finance";
+const GAMES_PREFIX = "/games";
 /** The routes Cloud Scheduler calls with its OIDC token: the daily snapshot and the hourly finance views. */
 const SCHEDULED = ["/admin/snapshot", `${FINANCE_PREFIX}/admin/refresh`];
 
-export function createApp({ config, queries, arkos = null, finance = null, saver = null, limiter, adminAuth, oidc, now = Date.now, log = console }) {
+export function createApp({ config, queries, arkos = null, finance = null, games = null, saver = null, limiter, adminAuth, oidc, now = Date.now, log = console }) {
   const readersMissingLogged = { done: false };
 
   /** Saves a dashboard answer for the page to show first next time (saved.mjs), then answers it. */
@@ -68,7 +73,8 @@ export function createApp({ config, queries, arkos = null, finance = null, saver
     const isArkos = arkos !== null && path.startsWith(`${ARKOS_PREFIX}/admin/`);
     const isFinance = finance !== null && path.startsWith(`${FINANCE_PREFIX}/admin/`);
     const isFilm = path.startsWith(`${FILM_PREFIX}/admin/`);
-    if (!path.startsWith("/admin/") && !isArkos && !isFinance && !isFilm) return fail(res, 404, "not found");
+    const isGames = games !== null && path.startsWith(`${GAMES_PREFIX}/admin/`);
+    if (!path.startsWith("/admin/") && !isArkos && !isFinance && !isFilm && !isGames) return fail(res, 404, "not found");
 
     const origin = req.headers.origin;
     if (!isAllowedOrigin(origin, config.allowedOrigins)) return fail(res, 403, "origin not allowed");
@@ -101,6 +107,7 @@ export function createApp({ config, queries, arkos = null, finance = null, saver
         if (isArkos) await routeArkos(req, res, path.slice(ARKOS_PREFIX.length), url.searchParams, cors);
         else if (isFilm) await routeFilm(req, res, path.slice(FILM_PREFIX.length), url.searchParams, cors);
         else if (isFinance) await routeFinance(req, res, path.slice(FINANCE_PREFIX.length), url.searchParams, cors);
+        else if (isGames) await routeGames(req, res, path.slice(GAMES_PREFIX.length), url.searchParams, cors);
         else await route(req, res, path, url.searchParams, cors);
       } catch (error) {
         // The cause goes to the log, where it can be read later; the page gets the message.
@@ -187,6 +194,32 @@ export function createApp({ config, queries, arkos = null, finance = null, saver
       const who = parseWho(search.get("who"));
       if (who === null) return fail(res, 400, "who must be users, me or all", cors);
       return answerSaved(res, ARKOS_PREFIX, path, search, await arkos[query[1]](days, who), cors);
+    }
+
+    return fail(res, 404, "not found", cors);
+  }
+
+  /** The Games page's three routes, `path` with the prefix taken off: the index card, the people and the mark. */
+  async function routeGames(req, res, path, search, cors) {
+    if (path === "/admin/kpis") {
+      if (req.method !== "GET") return fail(res, 405, "method not allowed", { ...cors, allow: "GET, OPTIONS" });
+      return answerSaved(res, GAMES_PREFIX, path, search, await games.kpis(), cors);
+    }
+
+    if (path === "/admin/query/people") {
+      if (req.method !== "GET") return fail(res, 405, "method not allowed", { ...cors, allow: "GET, OPTIONS" });
+      const days = parseDays(search.get("days"));
+      if (days === null) return fail(res, 400, "days must be 1, 7, 30 or 90", cors);
+      const tz = parseTz(search.get("tz"));
+      if (tz === null) return fail(res, 400, "tz must be an IANA time zone", cors);
+      return answerSaved(res, GAMES_PREFIX, path, search, await games.people(days, tz), cors);
+    }
+
+    if (path === "/admin/manual/mark") {
+      if (req.method !== "POST") return fail(res, 405, "method not allowed", { ...cors, allow: "POST, OPTIONS" });
+      const value = parseGameMark(await readBody(req, MAX_BODY_BYTES));
+      if (value === null) return fail(res, 400, 'body must be JSON { value: { id, mark } } with mark "me", "not" or null', cors);
+      return answer(res, 200, await games.mark(value), cors);
     }
 
     return fail(res, 404, "not found", cors);

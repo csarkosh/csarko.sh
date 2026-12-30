@@ -17,12 +17,14 @@ import { createAdminAuth, createOidcVerifier } from "./auth.mjs";
 import { createApp } from "./app.mjs";
 import { createQueries } from "./queries.mjs";
 import { createArkosQueries } from "./arkos-queries.mjs";
+import { createGamesQueries } from "./games-queries.mjs";
 import { createFinanceQueries } from "./finance-queries.mjs";
 import { createMemoryStore, createFirestoreStore } from "./store.mjs";
 import { createSaver } from "./saved.mjs";
 import { BigQuery } from "@google-cloud/bigquery";
 import { createVisits } from "./collectors/visits.mjs";
 import { createArkos } from "./collectors/arkos.mjs";
+import { createGames } from "./collectors/games.mjs";
 import { createAwsCost } from "./collectors/aws-cost.mjs";
 import { createGcpBilling } from "./collectors/gcp-billing.mjs";
 import { createGitHubBilling } from "./collectors/github-billing.mjs";
@@ -50,9 +52,10 @@ const log = console;
 
 const store = process.env.ADMIN_STORE === "memory" ? createMemoryStore() : await createFirestoreStore({ projectId: config.projectId, log });
 
-// One client for the site's visits and Arkos's rows (both in the lib-visits log bucket's dataset)
-// and for the GCP billing export (its own dataset, the finance page).
-const bigquery = config.visits.dataset || config.finance.billingDataset ? new BigQuery({ projectId: config.projectId }) : null;
+// One client for the site's visits and Arkos's rows (both in the lib-visits log bucket's dataset),
+// for the GCP billing export (its own dataset, the finance page) and for the games' telemetry
+// (another project's dataset; the job runs here).
+const bigquery = config.visits.dataset || config.finance.billingDataset || config.games ? new BigQuery({ projectId: config.projectId }) : null;
 
 // The finance page's sources: Cost Explorer (called by the snapshot job only; $0.01 a call), the
 // billing export in BigQuery (live), GitHub's usage endpoint and fal's credit balance (the
@@ -102,6 +105,8 @@ const queries = createQueries({
 
 const arkos = createArkosQueries({ arkos: createArkos({ bigquery, projectId: config.projectId, dataset: config.visits.dataset, cache }), log });
 
+const games = createGamesQueries({ games: createGames({ bigquery, projectId: config.projectId, config: config.games, cache }), store, log });
+
 const limiter = new IpLimiter();
 const prune = setInterval(() => limiter.prune(), 60_000);
 prune.unref();
@@ -111,6 +116,7 @@ const app = createApp({
   queries,
   arkos,
   finance,
+  games,
   saver: createSaver({ store, log }),
   limiter,
   adminAuth: createAdminAuth({ projectId: config.firebaseProject, allowed: config.adminEmails }),
@@ -122,6 +128,7 @@ if (config.adminEmails.length === 0) log.error("admin: ADMIN_EMAILS is empty; /a
 else log.log(`admin: ${config.adminEmails.length} account(s) may sign in, through Firebase project ${config.firebaseProject}`);
 const unconfigured = [
   !config.visits.dataset && "VISITS_DATASET",
+  config.games === null && "GAMES_LOG",
   config.gsc.key === null && "GSC_SA_KEY",
   config.youtube.key === null && "YOUTUBE_KEY",
   config.youtubeAnalytics === null && "YOUTUBE_OAUTH",

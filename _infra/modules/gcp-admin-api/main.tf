@@ -133,6 +133,30 @@ resource "google_bigquery_dataset_iam_member" "admin_reads_billing" {
   member     = "serviceAccount:${google_service_account.admin.email}"
 }
 
+# ---- the games' telemetry (the Games page) ------------------------------------------
+
+# Another project's log, which its own repository's Terraform owns: these two grants add this
+# service as a reader and change nothing else. The narrow form gcp-visits uses for its outside
+# readers: the log bucket's view alone, not every log in that project, and the linked dataset,
+# which a query of the view is refused without. The queries run as jobs of this project
+# (roles/bigquery.jobUser, granted in gcp-visits).
+resource "google_bigquery_dataset_iam_member" "admin_reads_games" {
+  project    = var.games_project_id
+  dataset_id = var.games_dataset
+  role       = "roles/bigquery.dataViewer"
+  member     = "serviceAccount:${google_service_account.admin.email}"
+}
+
+resource "google_project_iam_member" "admin_reads_games_view" {
+  project = var.games_project_id
+  role    = "roles/logging.viewAccessor"
+  member  = "serviceAccount:${google_service_account.admin.email}"
+  condition {
+    title      = "games log view only"
+    expression = "resource.name == \"projects/${var.games_project_id}/locations/global/buckets/${var.games_log_bucket}/views/_AllLogs\""
+  }
+}
+
 # The snapshot job's identity. For the snapshot it holds no role: the service
 # is public (allUsers may invoke it), so the OIDC token Scheduler signs with
 # this account is not for Cloud Run's IAM but for the handler, which accepts a
@@ -354,6 +378,12 @@ resource "google_cloud_run_v2_service" "admin" {
       env {
         name  = "VISITS_HISTORY_UNTIL"
         value = var.visits_history_until
+      }
+
+      # The games' telemetry, read by the Games page (the grants are above).
+      env {
+        name  = "GAMES_LOG"
+        value = "${var.games_project_id}.${var.games_dataset}"
       }
 
       env {

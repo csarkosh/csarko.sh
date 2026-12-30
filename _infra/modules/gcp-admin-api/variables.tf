@@ -44,6 +44,21 @@ variable "visits_history_until" {
   type        = string
 }
 
+variable "games_project_id" {
+  description = "GCP project that holds the games' telemetry log (GAMES_LOG's first half)."
+  type        = string
+}
+
+variable "games_dataset" {
+  description = "BigQuery dataset linked to the games' log bucket (GAMES_LOG's second half), read by the Games page."
+  type        = string
+}
+
+variable "games_log_bucket" {
+  description = "The log bucket behind games_dataset: the admin service is granted its _AllLogs view alone."
+  type        = string
+}
+
 variable "gsc_property" {
   description = "Search Console property, e.g. sc-domain:csarko.sh."
   type        = string

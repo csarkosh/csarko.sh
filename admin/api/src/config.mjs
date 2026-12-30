@@ -82,12 +82,28 @@ export function parseOAuth(raw, log = console) {
   }
 }
 
+/**
+ * `GAMES_LOG`, the games' telemetry as `<project>.<dataset>` (a linked log dataset, its view
+ * `_AllLogs`): `{ project, dataset }`, or null when unset or, logged, when it is anything else.
+ */
+export function parseGamesLog(raw, log = console) {
+  const value = text(raw);
+  if (value === null) return null;
+  const match = /^([a-z][a-z0-9-]{4,28}[a-z0-9])\.([A-Za-z0-9_]+)$/.exec(value);
+  if (match === null) {
+    log.error("GAMES_LOG is not <project>.<dataset>; treating as unset");
+    return null;
+  }
+  return { project: match[1], dataset: match[2] };
+}
+
 export function readConfig(env = process.env, log = console) {
   const siteUrl = text(env.SITE_URL, "https://csarko.sh").replace(/\/+$/, "");
   return {
     adminEmails: parseAllowlist(env.ADMIN_EMAILS),
     firebaseProject: text(env.FIREBASE_PROJECT, text(env.GOOGLE_CLOUD_PROJECT)),
     visits: { dataset: text(env.VISITS_DATASET, ""), historyDataset: text(env.VISITS_HISTORY_DATASET, ""), historyUntil: text(env.VISITS_HISTORY_UNTIL, "") || null },
+    games: parseGamesLog(env.GAMES_LOG, log),
     gsc: { key: parseServiceAccountKey(env.GSC_SA_KEY, log), property: text(env.GSC_PROPERTY, "sc-domain:csarko.sh") },
     youtube: { key: secret(env.YOUTUBE_KEY), handle: text(env.YOUTUBE_HANDLE, "csarkosh") },
     // The channel owner's OAuth consent, for YouTube Analytics (the Films card, 2026-11-01).

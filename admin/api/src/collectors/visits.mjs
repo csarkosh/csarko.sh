@@ -37,13 +37,11 @@ export function renderSql(name, queriesDir = join(process.cwd(), "queries")) {
 /**
  * Runs a saved SQL file by name with string parameters, its table names
  * rewritten to the configured datasets, as plain rows; cached `ttlMs` by
- * name and parameters. The arkos collector runs its files through this too.
+ * name and parameters. The arkos collector runs its files through this too,
+ * and the games collector with `tables` of its own ([pattern, table] pairs).
  */
-export function createRunner({ bigquery, projectId, dataset, historyDataset, cache, ttlMs = 300_000, queriesDir = join(process.cwd(), "queries") }) {
-  const sqlOf = (name) => {
-    const sql = renderSql(name, queriesDir);
-    return sql.replace(LIVE_TABLE, `\`${projectId}.${dataset}._AllLogs\``).replace(HISTORY_TABLE, `\`${projectId}.${historyDataset}.goatcounter_history\``);
-  };
+export function createRunner({ bigquery, projectId, dataset, historyDataset, cache, ttlMs = 300_000, queriesDir = join(process.cwd(), "queries"), tables = [[LIVE_TABLE, `\`${projectId}.${dataset}._AllLogs\``], [HISTORY_TABLE, `\`${projectId}.${historyDataset}.goatcounter_history\``]] }) {
+  const sqlOf = (name) => tables.reduce((sql, [pattern, table]) => sql.replace(pattern, table), renderSql(name, queriesDir));
 
   return async function run(name, params) {
     const key = `visits:${name}:${JSON.stringify(params)}`;
