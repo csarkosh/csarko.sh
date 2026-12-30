@@ -744,7 +744,8 @@ Every game on one page (2026-12-30), served by `csarko-admin` under `/games` wit
 sign-in, CORS and rate limit as every route. It reads the games' own telemetry, a log of
 another project (`GAMES_LOG` = `<project>.<dataset>`, read-only), through one query,
 `admin/api/queries/games-visits.sql`: a row a page load over the last 98 days, one job cached
-five minutes. Both GETs are saved answers, and a mark deletes them all.
+five minutes. Both GETs are saved answers, and a mark deletes them all; an answer whose read a
+mark crossed, in the same instance, is not saved.
 
 - **A page load is out** when any of its rows: has `build` `verify`, or `verify`, `preview` or
   `wd` true; has `tester` true and no row has `owner` true; names a SwiftShader GPU; has a
@@ -761,7 +762,8 @@ five minutes. Both GETs are saved answers, and a mark deletes them all.
   checkpoint), else `stopped` (turned away: the browser or graphics card could not run it),
   else `looked`.
 - **Minutes** are the 30-second beats, raised for a started match to its length, by at most one
-  minute.
+  minute. A beat whose `fps` is 0 (nothing drawn: the tab is hidden) counts neither as play time
+  nor in the median of pictures a second.
 - **A finish**, by game: Day Hike sends `result` `won`, the Ascent a `win` event, Down Below
   `outcome` `escaped`. Port Ashford has no ending. The live build of The Red Hunt sends no
   finish, checkpoint or death, so it has `ending: false`; its earlier prototype sent `victory`
@@ -832,8 +834,10 @@ order, then any other the rows name; `page` is a game's own deeper page.
 }
 ```
 
-- `place` is the newest known, or `null`; `os` (`Windows`, `Mac`, `Linux`, `iPhone`,
-  `Android phone`) and `graphics` the newest the browser told, or `null`.
+- `place` is the newest known, or `null`; `os` (`Windows`, `Mac`, `Linux`, `iPhone`, `iPad`,
+  `iPhone or iPad`, `Android phone`) and `graphics` the newest the browser told, or `null`. A
+  phone or tablet is told by its user agent, so also when it left before its graphics were read;
+  `iPhone or iPad` is an Apple one whose user agent did not say which.
 - `headline` is how far they got, in words. `why` is the reason a `stopped` person was turned
   away (`no-webgpu`, `no-adapter`, `software`, `short`).
 - `minutes`, `deaths` and `errors` are sums; `fps` is from the newest visit with two beats or

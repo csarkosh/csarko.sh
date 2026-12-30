@@ -31,6 +31,8 @@ s AS (
     MAX(JSON_VALUE(j.browser)) AS browser,
     MAX(JSON_VALUE(j.gpu)) AS gpu,
     LOGICAL_OR(JSON_VALUE(j.mobile) = 'true') AS mobile,
+    -- The graphics, and `mobile` with them, are read later than the user agent is sent.
+    MAX(REGEXP_EXTRACT(IFNULL(JSON_VALUE(j.ua), ''), r'\b(iPhone|iPad|Android)\b')) AS handset,
     -- One row's place, whole: the first that has a country.
     ARRAY_AGG(
       IF(NULLIF(JSON_VALUE(j.cc), '') IS NULL, NULL, STRUCT(
@@ -41,8 +43,9 @@ s AS (
     LOGICAL_OR(n = 'match_start') AS started,
     LOGICAL_OR(n IN ('win', 'victory') OR IFNULL(JSON_VALUE(j.result), '') = 'won' OR IFNULL(JSON_VALUE(j.outcome), '') = 'escaped') AS finished,
     COUNTIF(n = 'death') AS deaths,
-    COUNTIF(n = 'hb') AS beats,
-    APPROX_QUANTILES(IF(n = 'hb', SAFE_CAST(JSON_VALUE(j.fps) AS FLOAT64), NULL), 2)[SAFE_OFFSET(1)] AS fps,
+    -- A beat at 0 fps drew nothing (the tab was hidden): neither play time nor in the median.
+    COUNTIF(n = 'hb' AND IFNULL(SAFE_CAST(JSON_VALUE(j.fps) AS FLOAT64), -1) != 0) AS beats,
+    APPROX_QUANTILES(IF(n = 'hb', NULLIF(SAFE_CAST(JSON_VALUE(j.fps) AS FLOAT64), 0), NULL), 2)[SAFE_OFFSET(1)] AS fps,
     MAX(SAFE_CAST(JSON_VALUE(j.p) AS FLOAT64)) AS far,
     MAX(IF(n = 'end', SAFE_CAST(JSON_VALUE(j.dur) AS FLOAT64), NULL)) AS dur_ms,
     MAX(IF(n = 'ready', SAFE_CAST(JSON_VALUE(j.ms) AS FLOAT64), NULL)) AS ready_ms,
@@ -66,7 +69,7 @@ SELECT
   sid, vid, game,
   FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%SZ', first_ts) AS first_at,
   FORMAT_TIMESTAMP('%Y-%m-%dT%H:%M:%SZ', last_ts) AS last_at,
-  owner, os, browser, gpu, mobile,
+  owner, os, browser, gpu, mobile OR handset IS NOT NULL AS mobile, handset,
   place.city AS city, place.region AS region, place.country AS country, place.la AS la, place.lo AS lo,
   pressed, started, finished, deaths, beats, fps, far, dur_ms, ready_ms, errors, away, why, light, checkpoint, phases, acts
 FROM g

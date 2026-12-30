@@ -588,7 +588,7 @@
     "lo": -1
    },
    "os": "iPhone",
-   "graphics": null,
+   "graphics": "Apple GPU",
    "kind": "played",
    "finished": false,
    "headline": "Drove and walked around",
@@ -748,7 +748,7 @@
     "lo": 128
    },
    "os": "iPhone",
-   "graphics": null,
+   "graphics": "Apple GPU",
    "kind": "played",
    "finished": false,
    "headline": "Drove and walked around",
@@ -932,7 +932,7 @@
     "lo": 147
    },
    "os": "iPhone",
-   "graphics": null,
+   "graphics": "Apple GPU",
    "kind": "looked",
    "finished": false,
    "headline": "Pressed Play, left while loading",
@@ -1172,7 +1172,7 @@
     "lo": 19
    },
    "os": "Windows",
-   "graphics": "Iris Xe Graphics",
+   "graphics": "Iris Xe",
    "kind": "played",
    "finished": false,
    "headline": "Stayed at the entrance",
@@ -1212,7 +1212,7 @@
     "lo": 79
    },
    "os": "Windows",
-   "graphics": "Iris Xe Graphics",
+   "graphics": "Iris Xe",
    "kind": "played",
    "finished": false,
    "headline": "Stayed near the start",
@@ -1366,7 +1366,7 @@
     "lo": -96
    },
    "os": "iPhone",
-   "graphics": null,
+   "graphics": "Apple GPU",
    "kind": "looked",
    "finished": false,
    "headline": "Pressed Play, left while loading",

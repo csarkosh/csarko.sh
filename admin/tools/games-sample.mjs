@@ -16,7 +16,7 @@ const DAY = 86_400_000;
 export const PEOPLE_FILE = fileURLToPath(new URL("../public/sample/games/people.json", import.meta.url));
 export const KPIS_FILE = fileURLToPath(new URL("../public/sample/kpis.json", import.meta.url));
 
-// Systems: [os, gpu, mobile].
+// Systems: [os, gpu, mobile, the user agent's handset].
 const S = {
   rtx3060: ["win32-x64", "NVIDIA GeForce RTX 3060", false],
   rtx4070: ["win32-x64", "NVIDIA GeForce RTX 4070 Ti", false],
@@ -27,7 +27,8 @@ const S = {
   m2: ["darwin-arm64", "Apple M2 Pro", false],
   m3: ["darwin-arm64", "Apple M3 Max", false],
   linux: ["linux-x64", "AMD Radeon RX 7800 XT", false],
-  iphone: ["darwin-arm64", "Apple GPU", true],
+  iphone: ["darwin-arm64", "Apple GPU", true, "iPhone"],
+  ipad: ["darwin-arm64", "Apple GPU", true, "iPad"],
   adreno: ["other", "Qualcomm Adreno 740", true],
   mali: ["other", "ARM Mali-G715", true],
   tesla: ["linux-x64", "NVIDIA Tesla T4", false],
@@ -63,13 +64,13 @@ const played = (minutes, fps, more = {}) => ({ pressed: true, started: true, bea
 
 /** One browser in one game: its loads as [days ago, what it did]. An id is of one game only. */
 const person = (id, game, system, place, loads, owner = false) => loads.map(([ago, did], i) => {
-  const [os, gpu, mobile] = S[system];
+  const [os, gpu, mobile, handset = null] = S[system];
   const [city, region, country, la, lo] = P[place];
   const start = NOW - Math.round(ago * DAY);
   return {
     sid: `${id}-${game}-${i}`, vid: id, game,
     first_at: new Date(start).toISOString(), last_at: new Date(start + (did.dur_ms ?? 20_000)).toISOString(),
-    owner, os, gpu, mobile, browser: null, city, region, country, la, lo,
+    owner, os, gpu, mobile, handset, browser: null, city, region, country, la, lo,
     pressed: false, started: false, finished: false, deaths: 0, beats: 0, fps: null, far: null, dur_ms: null, ready_ms: null,
     errors: 0, away: false, why: null, light: null, checkpoint: null, phases: null, acts: null, ...did,
   };

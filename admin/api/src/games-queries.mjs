@@ -41,8 +41,14 @@ export function createGamesQueries({ games, store, now = Date.now, log = console
     }
   }
 
+  // Counted as a mark's write begins and ends, in this instance: an answer whose read one of them
+  // crossed may hold the old marks, and is not saved after the deletion (saved.mjs).
+  let marking = 0;
+  const unsavedSince = (seen, answer) => (seen === marking ? answer : Object.defineProperty(answer, "unsaved", { value: true }));
+
   return {
     async kpis() {
+      const seen = marking;
       const t = now();
       const at = new Date(t).toISOString();
       // No numbers: every value and prev null, the trends zeros, as the shell expects.
@@ -69,23 +75,26 @@ export function createGamesQueries({ games, store, now = Date.now, log = console
         const back = Math.max(0, Math.floor((t - Date.parse(v.first_at)) / WEEK_MS));
         if (back < TREND_WEEKS) weeks[TREND_WEEKS - 1 - back].push(v);
       }
-      return { ...kpisOf(weeks.map((week) => peopleOf(week, { owners })), { app: GAMES_APP, at }), ...(errors ? { errors } : {}) };
+      return unsavedSince(seen, { ...kpisOf(weeks.map((week) => peopleOf(week, { owners })), { app: GAMES_APP, at }), ...(errors ? { errors } : {}) });
     },
 
     /** The people of the visits in the last `days` x 24 hours; who is the owner, from every day read. */
     async people(days, tz = "UTC") {
       const t = now();
+      const seen = marking;
       const head = { app: GAMES_APP, at: new Date(t).toISOString(), days };
       if (!games.configured) return { ...head, games: GAMES, people: null, total: null, capped: false, notConfigured: { games: "GAMES_LOG" } };
       const [visits, { marks, errors }] = await Promise.all([games.visits(), readMarks()]);
       const since = t - days * DAY_MS;
       const people = peopleOf(visits.filter((v) => Date.parse(v.first_at) >= since), { tz, owners: ownersOf(visits, marks) });
-      return { ...head, games: gamesOf(people), people: people.slice(0, PEOPLE_CAP), total: people.length, capped: people.length > PEOPLE_CAP, ...(errors ? { errors } : {}) };
+      return unsavedSince(seen, { ...head, games: gamesOf(people), people: people.slice(0, PEOPLE_CAP), total: people.length, capped: people.length > PEOPLE_CAP, ...(errors ? { errors } : {}) });
     },
 
     async mark({ id, mark }) {
       const at = new Date(now()).toISOString();
+      marking += 1;
       await store.setGameMark(id, mark, at);
+      marking += 1;
       // Every saved answer of this page (each range and zone, and the index card) has the old mark
       // in it, and would be drawn first. A failed delete leaves them until each is asked again.
       try {

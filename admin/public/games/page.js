@@ -15,9 +15,9 @@ import { loadApps, preview, readParam, source, viewerZone, writeParam } from '/d
 import { accordion, easeHeight, fadeIn, fadeOut, glideList, tokens } from '/motion.js';
 import { savedAll, savedThenLive } from '/instant.js';
 import {
-  DEFAULT_DAYS, GAMES, OWN_WORDS, PEOPLE_SHOWN, PICTURES, RANGES, VISITS_SHOWN, WHOS, byDay, count, countries, deeper, detailWords, devices,
-  gameOf, gameRows, graphicsFamilies, howItRan, keyOf, leftOut, leftOutWords, machineWords, minutesWords, ofGame, ofWhom, perGameWords, placeWords,
-  points, remarked, rowWords, runs, sentence, visitWords, visitsWords,
+  DEFAULT_DAYS, GAMES, OWN_WORDS, PEOPLE_SHOWN, PICTURES, RANGES, VISITS_SHOWN, WHOS, byDay, countries, deeper, detailWords, devices,
+  gameOf, gameRows, graphicsFamilies, howItRan, keyOf, leftOut, leftOutWords, machineWords, mapLabel, minutesWords, ofGame, ofWhom, perGameWords, placeWords,
+  points, remarked, rowFinished, rowWords, runs, sentence, spotWords, visitWords, visitsWords,
 } from '/games/people.js';
 
 const SLUG = 'games';
@@ -148,7 +148,7 @@ function summaryView() {
       row.name.textContent = r.name;
       row.words.textContent = rowWords(r);
       row.min.textContent = r.played ? minutesWords(r.minutes) : '';
-      row.fin.textContent = !r.ending ? 'no ending' : r.played ? String(r.finished) : '';
+      row.fin.textContent = rowFinished(r);
       row.minCell.firstChild.textContent = r.played ? ' Typical play ' : '';
       row.finCell.firstChild.textContent = r.ending && r.played ? ' Finished ' : ' ';
       row.ran.replaceChildren(r.played ? runsMark(r.fps) : '');
@@ -342,7 +342,7 @@ function whereView() {
 
   function mark(spot, project) {
     const [x, y] = project(spot.lo, spot.la);
-    const words = who === 'you' ? `${spot.n} of yours` : count(spot.n, 'person', 'people');
+    const words = spotWords(who, spot.n);
     const g = svgNode('g', { class: 'gm-pt', tabindex: 0, role: 'img', 'aria-label': `${spot.name}: ${words}` });
     g.append(svgNode('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: (5 + 3 * Math.sqrt(spot.n)).toFixed(1) }));
     const show = () => {
@@ -377,7 +377,7 @@ function whereView() {
   function update(animate) {
     const people = chosen().shown;
     spots = points(people);
-    svg.setAttribute('aria-label', `A map of the world with ${spots.length} cit${spots.length === 1 ? 'y' : 'ies'} marked`);
+    svg.setAttribute('aria-label', mapLabel(spots.length));
     draw(animate);
     list.update(countries(people), animate);
   }

@@ -33,14 +33,14 @@ export const savedPrefix = (slug) => encodeURIComponent(`${slug}/`);
 
 /**
  * `save(id, body)`: writes the answer unless it carries `errors` (a partial answer is not one to
- * show first) or is over SAVED_MAX_BYTES. Never throws: a failed write is a log line, and the reader
+ * show first), is marked `unsaved` (a change crossed its read) or is over SAVED_MAX_BYTES. Never throws: a failed write is a log line, and the reader
  * still gets the live answer.
  */
 export function createSaver({ store, now = Date.now, log = console }) {
   return {
     async save(id, body) {
       if (body === null || typeof body !== "object") return false;
-      if (body.errors && Object.keys(body.errors).length > 0) return false;
+      if (body.unsaved || (body.errors && Object.keys(body.errors).length > 0)) return false;
       const json = JSON.stringify(body);
       if (Buffer.byteLength(json) > SAVED_MAX_BYTES) {
         log.warn(`admin: not saving ${decodeURIComponent(id)} (${Buffer.byteLength(json)} B)`);

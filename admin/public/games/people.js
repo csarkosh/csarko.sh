@@ -39,7 +39,8 @@ export function gameOf(id, games = GAMES) {
 
 /** How many Players leaves out on a guess or a mark, not the ones a game itself says are the owner's. */
 export const leftOut = (people, game) => ofGame(people, game).filter((p) => p.own !== null && p.own !== 'owner').length;
-export const leftOutWords = (n) => `${n.toLocaleString('en-US')} of yours or tests left out.`;
+const num = (n) => n.toLocaleString('en-US');
+export const leftOutWords = (n) => `${num(n)} of yours or tests left out.`;
 
 /** The line that says people (and the map and machines) count a game at a time, when more than one is shown. */
 export const perGameWords = (shown, who) => (new Set(shown.map((p) => p.game)).size < 2 ? null
@@ -87,12 +88,12 @@ function playersSentence(people, { to, span, games }) {
   else {
     const typical = median(played.map((p) => p.minutes));
     if (played.length === 1) parts.push(' ', { b: '1 played' }, `, for ${minutesWords(typical)}.`);
-    else parts.push(' ', { b: `${played.length} played` }, typical < 1 ? ': half of them under 1 min.' : `: half of them ${minutesWords(typical)} or more.`);
+    else parts.push(' ', { b: `${num(played.length)} played` }, typical < 1 ? ': half of them under 1 min.' : `: half of them ${minutesWords(typical)} or more.`);
   }
 
-  if (stopped.length) parts.push(' ', { b: `${stopped.length} couldn't start` }, `: ${cantRun(stopped, 'their')}.`);
+  if (stopped.length) parts.push(' ', { b: `${num(stopped.length)} couldn't start` }, `: ${cantRun(stopped, 'their')}.`);
 
-  if (finished.length) parts.push(' ', { b: `${finished.length} finished.` });
+  if (finished.length) parts.push(' ', { b: `${num(finished.length)} finished.` });
   else if (played.some((p) => gameOf(p.game, games).ending)) parts.push(' Nobody finished.');
   return parts;
 }
@@ -155,9 +156,15 @@ export function gameRows(people, games) {
 /** The words beside a game's bar. */
 export function rowWords({ came, played, stopped }) {
   if (!came) return 'Nobody yet';
-  const n = (x) => x.toLocaleString('en-US');
-  return `${n(came)} came, ${n(played)} played${stopped ? `, ${n(stopped)} couldn't start` : ''}`;
+  return `${num(came)} came, ${num(played)} played${stopped ? `, ${num(stopped)} couldn't start` : ''}`;
 }
+
+/** A game's Finished cell: none for a game nobody played here. */
+export const rowFinished = ({ ending, played, finished }) => (!ending ? 'no ending' : played ? num(finished) : '');
+
+/** A dot of the map, in words, and the map's own label. */
+export const spotWords = (who, n) => (who === 'you' ? `${num(n)} of yours` : count(n, 'person', 'people'));
+export const mapLabel = (n) => `A map of the world with ${count(n, 'city', 'cities')} marked`;
 
 /** How it ran, by pictures a second: a tone for the mark and the word, or null when not told. */
 export function runs(fps) {
@@ -192,9 +199,10 @@ export const devices = (people) => tally(people.filter((p) => p.os).map((p) => p
 export function family(graphics) {
   if (/Apple/.test(graphics)) return 'Apple';
   if (/RTX/.test(graphics)) return 'NVIDIA RTX';
-  if (/GTX|GeForce/.test(graphics)) return 'NVIDIA, older';
+  if (/GTX|GeForce|Quadro|NVIDIA/.test(graphics)) return 'NVIDIA, older';
   if (/Radeon/.test(graphics)) return 'AMD';
-  return /Mali|Adreno|Xclipse|PowerVR/.test(graphics) ? 'Phone chip' : 'Other';
+  // An Adreno X is a laptop's chip, not a phone's.
+  return /Mali|Adreno \d|Xclipse|PowerVR/.test(graphics) ? 'Phone chip' : 'Other';
 }
 // All six of family()'s names shown, so that no "Others" stands beside "Other".
 export const graphicsFamilies = (people) => tally(people.filter((p) => p.graphics).map((p) => family(p.graphics)), 6);
@@ -229,12 +237,12 @@ export function byDay(people, timeZone) {
   return days;
 }
 
-export const visitsWords = (p) => (p.count > 1 ? `${p.count} visits${p.days > 1 ? ` on ${p.days} days` : ''}` : '1 visit');
+export const visitsWords = (p) => (p.count > 1 ? `${num(p.count)} visits${p.days > 1 ? ` on ${num(p.days)} days` : ''}` : '1 visit');
 
 /** The system, and the graphics card under it, or why neither is known. */
 export const machineWords = (p) => [p.os ?? 'System not told', p.graphics ?? (p.os ? 'graphics not told' : 'left before it was read')];
 
-const died = (n) => (n === 1 ? 'died once' : n === 2 ? 'died twice' : `died ${n} times`);
+const died = (n) => (n === 1 ? 'died once' : n === 2 ? 'died twice' : `died ${num(n)} times`);
 
 /** What stands under a person's headline. */
 export function detailWords(p) {
@@ -251,8 +259,8 @@ export function visitWords(v) {
     v.loaded ? `loaded in ${v.loaded} s` : '',
     v.minutes ? `played ${minutesWords(v.minutes)}` : '',
     v.fps !== null ? `${v.fps} pictures a second` : '',
-    v.deaths ? `died ${v.deaths}×` : '',
-    v.errors ? (v.errors === 1 ? 'met an error' : `met ${v.errors} errors`) : '',
+    v.deaths ? `died ${num(v.deaths)}×` : '',
+    v.errors ? (v.errors === 1 ? 'met an error' : `met ${num(v.errors)} errors`) : '',
     v.finished ? 'finished it' : '',
   ].filter(Boolean).join(', ');
 }

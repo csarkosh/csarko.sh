@@ -34,22 +34,31 @@ export function gamesOf(people) {
   return [...GAMES, ...others.map(gameOf)];
 }
 
-const GRAPHICS = /(RTX A?\d+( Ti)?|GTX \d+|GeForce \w+|Radeon RX \w+( XT)?|Radeon \w+|Radeon|Apple M\d( Pro| Max| Ultra)?|Mali-\w+|Xclipse \w+|PowerVR|Adreno[^,)]*\d+|Tesla T4|Basic Render|Iris[^,(]*|UHD Graphics \d*)/;
+// Read once the (TM) and (R) marks are off. The longer of two names that start alike comes first.
+const GRAPHICS = new RegExp(`(${[
+  "RTX A?\\d+( Ti)?( SUPER)?", "GTX \\d+( Ti)?( SUPER)?", "GeForce GT \\d+", "GeForce \\w+", "Quadro \\w+", "NVIDIA T\\d{3,4}",
+  "Radeon RX \\w+( XTX| XT)?", "Radeon (Pro|PRO) \\w+", "Radeon (HD|Vega|R\\d) \\d+", "Radeon \\w+", "Radeon",
+  "Apple M\\d( Pro| Max| Ultra)?", "Apple GPU", "Mali-\\w+", "Xclipse \\w+", "PowerVR", "Adreno (X\\d(-\\d+)?|\\d{3})",
+  "Tesla T4", "Basic Render", "Intel Arc( [AB]\\d{3}M?| \\d{3}[TV])?", "Intel HD Graphics( \\d+)?", "Iris Xe", "Iris[^,(]*", "UHD Graphics \\d*",
+].join("|")})`);
 /** A data centre's card: a machine nobody plays on. */
 const DATACENTRE = /\bTesla\b|\bGRID\b|vGPU/;
 const PLATFORMS = [["win32-", "Windows"], ["darwin-", "Mac"], ["linux-", "Linux"]];
+/** An Apple handheld whose user agent did not say which. */
+const EITHER_APPLE = "iPhone or iPad";
 
 /** The system and graphics card to show for what a browser told; null for what it did not. */
-export function systemOf({ os, mobile, gpu }) {
+export function systemOf({ os, mobile, gpu, handset }) {
   // "GeForce" goes first: the match is the leftmost one, and "GeForce RTX" alone names no card.
-  const found = GRAPHICS.exec(String(gpu ?? "").replace(/GeForce (?=RTX|GTX)/, ""));
+  const card = String(gpu ?? "").replace(/\((?:tm|r)\)/gi, "").replace(/\s+/g, " ").replace("RX RX ", "RX ").replace(/GeForce (?=RTX|GTX)/, "");
+  const found = GRAPHICS.exec(card);
   const graphics = found ? found[1].replace("Radeon Graphics", "Radeon").trim() : null;
-  // Before the platform: an iPhone's browser reports darwin, as a Mac's does.
-  if (mobile === true && /Apple/.test(gpu ?? "")) return { os: "iPhone", graphics };
-  const named = PLATFORMS.find(([prefix]) => os?.startsWith(prefix));
-  if (named) return { os: named[1], graphics };
-  if (mobile === true) return { os: "Android phone", graphics };
-  return { os: os ? "Linux" : null, graphics };
+  // The user agent's word first: it needs no graphics, and alone tells an iPhone from an iPad.
+  if (handset) return { os: handset === "Android" ? "Android phone" : handset, graphics };
+  const named = PLATFORMS.find(([prefix]) => os?.startsWith(prefix))?.[1];
+  // Before the platform: an iPhone's or iPad's browser reports darwin, as a Mac's does, and an Android's linux.
+  if (mobile === true && named !== "Windows") return { os: named === "Mac" || /Apple/.test(card) ? EITHER_APPLE : "Android phone", graphics };
+  return { os: named ?? (os ? "Linux" : null), graphics };
 }
 
 const tenth = (n) => Math.round(n * 10) / 10;
@@ -124,10 +133,10 @@ function placeOf(list) {
   return { city: v.city?.replace(/\s*\(.*\)\s*$/, "") || null, region: v.region ?? null, country: v.country, la: v.la ?? null, lo: v.lo ?? null };
 }
 
-/** The newest known system and graphics, each on its own. */
+/** The newest known system and graphics, each on its own; a named iPhone or iPad over either of the two. */
 function machineOf(list) {
   const told = list.map(systemOf);
-  return { os: told.find((s) => s.os)?.os ?? null, graphics: told.find((s) => s.graphics)?.graphics ?? null };
+  return { os: told.find((s) => s.os && s.os !== EITHER_APPLE)?.os ?? told.find((s) => s.os)?.os ?? null, graphics: told.find((s) => s.graphics)?.graphics ?? null };
 }
 
 const placed = (p) => Boolean(p?.country && p.region && p.city);
@@ -220,8 +229,9 @@ const median = (values) => (values.length ? [...values].sort((a, b) => a - b)[va
 function healthOf({ people, played, stopped, errored }) {
   if (people === 0) return { status: "good", note: "Nobody came this week." };
   const parts = [];
-  if (stopped * 5 >= people) parts.push(`${stopped} of ${people} people couldn't start`);
-  if (errored > 0) parts.push(`${errored} of ${played} who played met an error`);
+  const n = (x) => x.toLocaleString("en-US");
+  if (stopped * 5 >= people) parts.push(`${n(stopped)} of ${n(people)} people couldn't start`);
+  if (errored > 0) parts.push(`${n(errored)} of ${n(played)} who played met an error`);
   return parts.length ? { status: "warning", note: `${parts.join(", and ")}.` } : { status: "good", note: "No trouble this week." };
 }
 

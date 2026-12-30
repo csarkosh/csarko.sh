@@ -214,3 +214,28 @@ test("each known game has a small picture, and the page's styles hold to the tok
   assert.doesNotMatch(css, /font-size:\s*[\d.]+px/);
   assert.match(css, /\.gm-gr b, #game button \{[^}]*overflow-wrap: anywhere/, "a long unknown name wraps");
 });
+
+test('every count on the page is written with its thousands', async () => {
+  const { sentence, visitsWords, detailWords, visitWords, rowFinished, spotWords, mapLabel } = await import('../public/games/people.js');
+  const person = (o) => ({ game: 'dayhike', kind: 'played', finished: true, minutes: 1, count: 1, days: 1, deaths: 0, errors: 0, visits: [], ...o });
+  const many = [...Array.from({ length: 1200 }, () => person()), ...Array.from({ length: 1100 }, () => person({ kind: 'stopped', finished: false, why: 'short' }))];
+  const text = sentence(many, { who: 'players', game: '', days: 30 }).map((p) => (typeof p === 'string' ? p : p.b)).join('');
+  for (const words of ['2,300 people came', '1,200 played', "1,100 couldn't start", '1,200 finished']) assert.ok(text.includes(words), `${words} in ${text}`);
+  assert.equal(visitsWords({ count: 1200, days: 1100 }), '1,200 visits on 1,100 days');
+  assert.equal(detailWords(person({ deaths: 1200 })), '1 min of play, died 1,200 times');
+  assert.equal(visitWords({ kind: 'played', pressed: true, minutes: 0, fps: null, deaths: 1200, errors: 1100 }), 'pressed Play, died 1,200×, met 1,100 errors');
+  assert.equal(rowFinished({ ending: true, played: 1300, finished: 1200 }), '1,200');
+  assert.equal(rowFinished({ ending: false, played: 3, finished: 0 }), 'no ending');
+  assert.equal(rowFinished({ ending: true, played: 0, finished: 0 }), '');
+  assert.equal(spotWords('you', 1200), '1,200 of yours');
+  assert.equal(spotWords('players', 1200), '1,200 people');
+  const { family } = await import('../public/games/people.js');
+  assert.deepEqual(['Adreno X1-85', 'Adreno 740', 'Quadro P3200', 'NVIDIA T1000', 'Apple GPU'].map(family), ['Other', 'Phone chip', 'NVIDIA, older', 'NVIDIA, older', 'Apple']);
+  assert.equal(mapLabel(1), 'A map of the world with 1 city marked');
+  assert.equal(mapLabel(1200), 'A map of the world with 1,200 cities marked');
+});
+
+test('AGENTS.md points at no spec that git does not hold', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.ok(!readFileSync(new URL('../../AGENTS.md', import.meta.url), 'utf8').includes('2026-12-30-games-page'));
+});

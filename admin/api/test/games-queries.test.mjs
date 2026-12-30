@@ -7,7 +7,7 @@ import { createGames, GAMES_DAYS } from "../src/collectors/games.mjs";
 import { createMemoryStore, withGameMark } from "../src/store.mjs";
 import { createCache } from "../src/cache.mjs";
 import { GAMES } from "../src/games-people.mjs";
-import { savedId } from "../src/saved.mjs";
+import { savedId, createSaver } from "../src/saved.mjs";
 
 // Made-up places and ids throughout.
 const NOW = Date.parse("2026-12-30T12:00:00Z");
@@ -171,4 +171,57 @@ test("the collector: one job over the last 98 days, its table rewritten, cached"
 
   assert.equal(createGames({ bigquery, projectId: "here", config: null, cache: createCache() }).configured, false);
   assert.equal(createGames({ bigquery: null, projectId: "here", config: { project: "p", dataset: "d" }, cache: createCache() }).configured, false);
+});
+
+const sqlText = () => readFileSync(new URL("../queries/games-visits.sql", import.meta.url), "utf8");
+
+test("a beat that drew nothing (fps 0, a hidden tab) is neither play time nor in the median", () => {
+  const sql = sqlText();
+  assert.ok(sql.includes("COUNTIF(n = 'hb' AND IFNULL(SAFE_CAST(JSON_VALUE(j.fps) AS FLOAT64), -1) != 0) AS beats"));
+  assert.ok(sql.includes("APPROX_QUANTILES(IF(n = 'hb', NULLIF(SAFE_CAST(JSON_VALUE(j.fps) AS FLOAT64), 0), NULL), 2)"));
+});
+
+test("a phone is told by its user agent, whether or not its graphics were read", () => {
+  const sql = sqlText();
+  const [, words] = /REGEXP_EXTRACT\(IFNULL\(JSON_VALUE\(j\.ua\), ''\), r'([^']+)'\)\) AS handset/.exec(sql);
+  const handset = (ua) => new RegExp(words).exec(ua)?.[1] ?? null;
+  // Made-up user agents.
+  assert.equal(handset("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Safari/605.1"), "iPhone");
+  assert.equal(handset("Mozilla/5.0 (iPad; CPU OS 19_0 like Mac OS X) Safari/605.1"), "iPad");
+  assert.equal(handset("Mozilla/5.0 (Linux; Android 16; K) Chrome/150.0 Mobile Safari/537.36"), "Android");
+  assert.equal(handset("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1"), null);
+  assert.ok(sql.includes("mobile OR handset IS NOT NULL AS mobile, handset,"));
+});
+
+test("a read that began before a mark, or during it, is not saved after it", async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let held = true;
+  const store = createMemoryStore();
+  const queries = createGamesQueries({ games: { configured: true, async visits() { if (held) await gate; return [visit("alpha", 1)]; } }, store, now: () => NOW, log: quiet });
+  const saver = createSaver({ store, log: quiet });
+  const people = queries.people(30, "UTC");
+  const card = queries.kpis();
+  await queries.mark({ id: "alpha", mark: "me" });
+  release();
+  assert.equal(await saver.save("people", await people), false);
+  assert.equal(await saver.save("card", await card), false);
+  assert.ok(!Object.keys(await people).includes("unsaved"), "the answer itself is as before");
+  held = false;
+  assert.equal(await saver.save("people", await queries.people(30, "UTC")), true);
+  assert.equal(await saver.save("card", await queries.kpis()), true);
+
+  // While the mark is being written: the read sees the old marks and ends after the deletion.
+  let written;
+  const slow = { ...store, getGameMarks: store.getGameMarks, async setGameMark() { await new Promise((resolve) => { written = resolve; }); } };
+  const during = createGamesQueries({ games: { configured: true, async visits() { if (held) await gate2; return [visit("alpha", 1)]; } }, store: slow, now: () => NOW, log: quiet });
+  let free;
+  const gate2 = new Promise((resolve) => { free = resolve; });
+  held = true;
+  const marking = during.mark({ id: "alpha", mark: "not" });
+  const read = during.people(30, "UTC");
+  written();
+  await marking;
+  free();
+  assert.equal(await saver.save("people", await read), false);
 });

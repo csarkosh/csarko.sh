@@ -31,8 +31,8 @@ test("the system and graphics a browser told", () => {
   assert.equal(systemOf({ gpu: "NVIDIA GeForce MX450" }).graphics, "GeForce MX450");
   assert.deepEqual(systemOf({ os: "darwin-arm64", mobile: false, gpu: M2 }), { os: "Mac", graphics: "Apple M2 Pro" });
   assert.deepEqual(systemOf({ os: "linux-x64", mobile: false, gpu: "AMD Radeon Graphics" }), { os: "Linux", graphics: "Radeon" });
-  assert.deepEqual(systemOf({ os: "other", mobile: true, gpu: "Apple GPU" }), { os: "iPhone", graphics: null });
-  assert.deepEqual(systemOf({ os: "darwin-arm64", mobile: true, gpu: "Apple GPU" }), { os: "iPhone", graphics: null }, "an iPhone's browser reports darwin");
+  assert.deepEqual(systemOf({ os: "other", mobile: true, gpu: "Apple GPU" }), { os: "iPhone or iPad", graphics: "Apple GPU" });
+  assert.deepEqual(systemOf({ os: "darwin-arm64", mobile: true, gpu: "Apple GPU" }), { os: "iPhone or iPad", graphics: "Apple GPU" }, "an iPhone's browser reports darwin");
   assert.deepEqual(systemOf({ os: "other", mobile: true, gpu: "ARM, Mali-G710" }), { os: "Android phone", graphics: "Mali-G710" });
   assert.deepEqual(systemOf({ os: null, mobile: true, gpu: null }), { os: "Android phone", graphics: null });
   assert.deepEqual(systemOf({ os: "other", mobile: false, gpu: null }), { os: "Linux", graphics: null });
@@ -227,4 +227,67 @@ test("the health dot", () => {
   assert.deepEqual(health([...fine.slice(0, 4), player({ vid: "s", away: true })]), { status: "warning", note: "1 of 5 people couldn't start." });
   assert.deepEqual(health([...fine, player({ vid: "e", started: true, errors: 2 })]), { status: "warning", note: "1 of 6 who played met an error." });
   assert.deepEqual(health([...fine, player({ vid: "e", pressed: true, errors: 2 })]), { status: "good", note: "No trouble this week." }, "an error on a visit with no play");
+});
+
+// The engine's own fixture strings (its test/game/gpuFixtures.ts and gpuClass.test.ts).
+const angle = (vendor, card) => `ANGLE (${vendor}, ${card} Direct3D11 vs_5_0 ps_5_0, D3D11)`;
+
+test("graphics names, from the engine's fixture strings", () => {
+  const of = (gpu) => systemOf({ gpu }).graphics;
+  for (const [gpu, name] of [
+    ["ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)", "Apple M3 Max"],
+    ["Apple GPU", "Apple GPU"],
+    ["Apple M1, or similar", "Apple M1"],
+    [angle("NVIDIA", "NVIDIA GeForce RTX 3060 (0x00002503)"), "RTX 3060"],
+    [angle("NVIDIA", "NVIDIA GeForce GTX 1060 6GB (0x00001C03)"), "GTX 1060"],
+    [angle("NVIDIA", "NVIDIA GeForce GT 730 (0x00001287)"), "GeForce GT 730"],
+    [angle("NVIDIA", "NVIDIA GeForce GTX 980 Ti (0x000017C8)"), "GTX 980 Ti"],
+    [angle("NVIDIA", "NVIDIA GeForce GTX 1660 SUPER (0x000021C4)"), "GTX 1660 SUPER"],
+    [angle("NVIDIA", "NVIDIA GeForce RTX 4070 Ti SUPER (0x00002705)"), "RTX 4070 Ti SUPER"],
+    [angle("NVIDIA", "NVIDIA GeForce MX450 (0x00001F97)"), "GeForce MX450"],
+    [angle("NVIDIA", "NVIDIA Quadro P3200 (0x00001BBB)"), "Quadro P3200"],
+    [angle("NVIDIA", "NVIDIA T1000 8GB (0x00001FF0)"), "NVIDIA T1000"],
+    [angle("AMD", "AMD Radeon RX 6700 XT (0x000073DF)"), "Radeon RX 6700 XT"],
+    [angle("AMD", "AMD Radeon RX 7900 XTX (0x0000744C)"), "Radeon RX 7900 XTX"],
+    [angle("AMD", "Radeon RX 580 Series (0x000067DF)"), "Radeon RX 580"],
+    [angle("AMD", "Radeon (TM) RX 470 Graphics (0x000067DF)"), "Radeon RX 470"],
+    [angle("AMD", "Radeon RX(TM) RX 460 Graphics"), "Radeon RX 460"],
+    [angle("AMD", "AMD Radeon 780M Graphics (0x000015BF)"), "Radeon 780M"],
+    [angle("AMD", "AMD Radeon(TM) Graphics (0x00001681)"), "Radeon"],
+    [angle("AMD", "AMD Radeon(TM) Vega 8 Graphics (0x000015D8)"), "Radeon Vega 8"],
+    [angle("AMD", "AMD Radeon PRO W6800 (0x000073A3)"), "Radeon PRO W6800"],
+    ["ANGLE (AMD, ANGLE Metal Renderer: AMD Radeon Pro 5500M, Unspecified Version)", "Radeon Pro 5500M"],
+    [angle("AMD", "ATI Radeon HD 5850"), "Radeon HD 5850"],
+    [angle("Intel", "Intel(R) UHD Graphics 620 (0x00005917)"), "UHD Graphics 620"],
+    [angle("Intel", "Intel(R) HD Graphics 400"), "Intel HD Graphics 400"],
+    [angle("Intel", "Intel(R) Iris(R) Xe Graphics (0x00009A49)"), "Iris Xe"],
+    ["ANGLE (Intel, ANGLE Metal Renderer: Intel(R) Iris(TM) Plus Graphics 655, Unspecified Version)", "Iris Plus Graphics 655"],
+    [angle("Intel", "Intel(R) Arc(TM) Graphics (0x00007D55)"), "Intel Arc"],
+    [angle("Intel", "Intel(R) Arc(TM) A770 Graphics (0x000056A0)"), "Intel Arc A770"],
+    [angle("Intel", "Intel(R) Arc(TM) 140V GPU (16GB) (0x000064A0)"), "Intel Arc 140V"],
+    ["ANGLE (Intel, Mesa Intel(R) Arc(tm) Graphics (MTL), OpenGL 4.6)", "Intel Arc"],
+    [angle("Qualcomm", "Qualcomm(R) Adreno(TM) X1-85 GPU"), "Adreno X1-85"],
+    // As Android names it, not one of the engine's.
+    ["Adreno (TM) 740", "Adreno 740"],
+    ["llvmpipe (LLVM 15.0.7, 256 bits)", null],
+  ]) assert.equal(of(gpu), name, gpu);
+});
+
+test("a phone with no graphics read is still a phone; iPhone or iPad only where they cannot be told apart", () => {
+  const os = (o) => systemOf({ gpu: null, ...o }).os;
+  assert.equal(os({ os: "darwin-arm64", mobile: true }), "iPhone or iPad");
+  assert.equal(os({ os: "other", mobile: true, gpu: "Apple GPU" }), "iPhone or iPad");
+  assert.equal(os({ os: "darwin-arm64", mobile: true, handset: "iPhone" }), "iPhone");
+  assert.equal(os({ os: "darwin-arm64", mobile: true, handset: "iPad" }), "iPad");
+  assert.equal(os({ os: "linux-arm64", mobile: true, handset: "Android" }), "Android phone");
+  assert.equal(os({ os: "linux-arm64", mobile: true }), "Android phone");
+  assert.equal(os({ os: "darwin-arm64", mobile: false }), "Mac");
+  assert.equal(os({ os: "win32-x64", mobile: true }), "Windows");
+  const [p] = peopleOf([visit({ os: "darwin-arm64", gpu: null, mobile: true, handset: "iPhone" })], {});
+  assert.deepEqual([p.os, p.graphics], ["iPhone", null]);
+});
+
+test("the health note's counts are written as the page writes numbers", () => {
+  const people = Array.from({ length: 1200 }, () => ({ own: null, kind: "stopped", minutes: 0, visits: [] }));
+  assert.equal(kpisOf([[], people], { at: "t" }).health.note, "1,200 of 1,200 people couldn't start.");
 });
