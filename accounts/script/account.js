@@ -26,9 +26,10 @@ const SPARE = 6 * 3600;
 // accounts/test/phones.md names a kind. Until then every browser is tried with a new tab.
 const SAME_TAB = null;
 const MOST_MINUTES = 24 * 60;
-// The no-break space has the line break between its two sentences.
-const FAILED = "That didn't work. Try\xa0again in a moment.";
-const ASK = 'Sign out in your profile.';
+// What it says. The build writes the words of one language in the places, those of script/words.mjs.
+const FAILED = __FAILED__;
+const ASK = __ASK__;
+const SIGN_IN = __SIGN_IN__;
 // Every event of a press. None of them on the menu's layer is the title's.
 const PRESSES = 'click auxclick dblclick contextmenu pointerdown pointermove pointerup pointercancel mousedown '
   + 'mousemove mouseup touchstart touchmove touchend touchcancel';
@@ -149,7 +150,7 @@ function look(event) {
       letters.set(element, letter);
       const button = element.shadowRoot.querySelector('button');
       draw(button, drawing(letter));
-      button.ariaLabel = button.title = letter === null ? 'Sign in' : 'Your account';
+      button.ariaLabel = button.title = letter === null ? SIGN_IN : __YOUR_ACCOUNT__;
     }
   }
 
@@ -302,10 +303,10 @@ function keys(event) {
 // its first line where `byKey`.
 function menuOf(root, button, title) {
   const layer = make('div', { className: 'layer', hidden: true, popover: 'manual' });
-  const box = make('div', { className: 'box', id: 'm', role: 'group', ariaLabel: 'Account' });
+  const box = make('div', { className: 'box', id: 'm', role: 'group', ariaLabel: __ACCOUNT__ });
   const line = make('p', { ariaLive: 'polite' });
   const go = item('');
-  const out = item('Sign out');
+  const out = item(__SIGN_OUT__);
   const away = shape('svg', { viewBox: '0 0 14 14', 'aria-hidden': 'true' },
     shape('path', { d: 'M5 2.5H2.5v9h9V9M8 2.5h3.5V6M11.5 2.5 6.5 7.5' }));
   layer.append(box);
@@ -329,10 +330,10 @@ function menuOf(root, button, title) {
     close();
     look();
     const somebody = isSomebody(read());
-    const name = somebody ? 'View profile' : 'Sign in';
-    go.ariaLabel = `${name}, opens in a new tab`;
+    const name = somebody ? __VIEW_PROFILE__ : SIGN_IN;
+    go.ariaLabel = __AWAY__.replace('%', name);
     go.replaceChildren(name, away);
-    line.textContent = `You're ${somebody ? '' : 'not '}signed in.`;
+    line.textContent = somebody ? __SIGNED_IN__ : __SIGNED_OUT__;
     out.ariaDisabled = leaving || null;
     box.replaceChildren(line, go, somebody ? out : '');
     let before = document.activeElement;
@@ -366,7 +367,7 @@ function menuOf(root, button, title) {
 }
 
 function markFor(title) {
-  const element = make('span');
+  const element = make('span', { lang: __LANG__ });
   const root = element.attachShadow({ mode: 'open' });
   dress(root);
   const button = make('button', { type: 'button', className: 'c', ariaExpanded: 'false' });

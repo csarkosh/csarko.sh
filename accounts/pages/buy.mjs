@@ -64,8 +64,8 @@ required />
 <p class="fine">This is how you open it on another device.</p>
 <div id="near" role="group" aria-labelledby="near-question" hidden>
 <p id="near-question">Did you mean <b id="near-domain"></b>?</p>
-<button class="btn quiet" id="near-use" type="button"></button>
-<button class="btn quiet" id="near-keep" type="button"></button>
+<button class="btn quiet" id="near-use" type="button">Use <span id="near-use-address" translate="no"></span></button>
+<button class="btn quiet" id="near-keep" type="button">Keep <span id="near-keep-address" translate="no"></span></button>
 </div>
 ${formFields(AWAY)}
 <label class="check"><input id="keep-email" type="checkbox" /> Keep me signed in</label>
@@ -81,7 +81,7 @@ ${says('form-says', {
 </form>
 </div>`;
 
-const priced = (title) => `<p class="price"><b><span id="price">${priceText(title, false)}</span>, one time. Tax is included.</b>
+const priced = (title) => `<p class="price"><b><span id="price" translate="no">${priceText(title, false)}</span>, one time. Tax is included.</b>
 <span id="currency">The payment page may show it in your currency.</span></p>`;
 
 export function buyPage({ copy, theme, scripts, title }) {
@@ -129,6 +129,7 @@ ${MAIL}
 <button class="btn" id="pay-same" type="button">Continue to payment</button>
 <button class="text" id="other-email" type="button">Not you? Use another account</button>
 </div>
+<p id="numbered" hidden>account <span translate="no"></span></p>
 <div id="account" class="stack" hidden>
 <p>Signed in as <b id="who"></b></p>
 <button class="btn" id="pay" type="button">Continue to payment</button>

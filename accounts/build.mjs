@@ -1,6 +1,7 @@
 /**
  * build.mjs: writes the pages of the account sites into accounts/public/<copy>, which git ignores, and the script
- * that titles load, v1/account.js.
+ * that titles load, v1/account.js. Under l/<code>/ it writes, for each language, those that have words to
+ * translate: the legal texts stay English. words/README.md says where the words are.
  *
  *   node accounts/build.mjs [local|test|live]     without a name, all three
  *
@@ -18,6 +19,9 @@ import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promi
 import { pathToFileURL } from 'node:url';
 import { logoSvg, siteHead } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { sceneScript } from '../look/build.mjs';
+import { LANGUAGES } from '../words/languages.mjs';
+import { titlesToKeep } from '../words/missing.mjs';
+import { textIn, translatePage } from '../words/translate.mjs';
 import { COPIES, copyOf } from './copies.mjs';
 import { US_ZONES } from './countries.mjs';
 import { boughtPage } from './pages/bought.mjs';
@@ -26,8 +30,9 @@ import { finishPage } from './pages/finish.mjs';
 import { homePage } from './pages/home.mjs';
 import { LEGAL, legalPages } from './pages/legal.mjs';
 import { notFoundPage } from './pages/notfound.mjs';
-import { wasSold, withGoogle } from './pages/shell.mjs';
+import { countryOptions, wasSold, withGoogle } from './pages/shell.mjs';
 import { signinPage } from './pages/signin.mjs';
+import { SCRIPT_WORDS } from './script/words.mjs';
 import { TITLES } from './titles.mjs';
 
 const from = (file) => new URL(file, import.meta.url);
@@ -196,7 +201,16 @@ export function shortNames(code) {
     uses.push({ n, name, shorthand });
   }
 
-  const taken = new Set([...all.filter((each) => NAME.test(each)), ...RESERVED]);
+  // A new name must differ from each name that stays: not from those that are renamed, nor from a property or
+  // a key, which is never mistaken for a name.
+  const renamed = new Set(uses.filter(({ shorthand }) => !shorthand).map(({ n }) => n));
+  const stays = at.map((i, n) => {
+    if (renamed.has(n) || token(n - 1) === '.' || token(n - 1) === '?.') return null;
+    const key = inside[n]?.object && ['{', ','].includes(token(n - 1)) && token(n + 1) === ':';
+    return key ? null : all[i];
+  });
+  // The code in a template is read apart from where it stands, so what is written there counts as well.
+  const taken = new Set([...stays.filter((each) => each !== null && NAME.test(each)), ...RESERVED]);
   const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const spare = [...letters, ...[...letters].flatMap((a) => [...letters].map((b) => a + b))]
     .filter((each) => !taken.has(each));
@@ -237,16 +251,75 @@ function tableOf({ name, origin, hintCookie, prefix }) {
   return { origin, hintCookie, prefix, cents, zones };
 }
 
-/** The script for titles as one file: `source` with the code of `marks` in the place of its import. */
-export function accountScript(source, marks, copy) {
-  const parts = source.split(COPY_PLACE);
+// The words before which the end of a line after a `}` can go: each begins a statement of its own. An export
+// keeps its line.
+const STATEMENT = new Set(['async', 'const', 'for', 'function', 'if', 'let', 'return', 'try']);
+
+/**
+ * The last bytes, which the words of other languages need: `true` and `false` in two letters, one `const` or `let`
+ * for the declarations that follow each other, and no space or end of line where none is needed. A statement is
+ * taken to end at its `;` alone; at the end of a line nothing is joined.
+ */
+export function fewerWords(code) {
+  const out = tokensOf(code);
+  const next = (i) => out.findIndex((token, j) => j > i && token.trim());
+  const declaring = [null];
+  for (let i = 0; i < out.length; i += 1) {
+    const here = out[i];
+    if (here === '{' || here === '${' || here === '(' || here === '[') declaring.push(null);
+    else if (here === '}' || here === ')' || here === ']') declaring.pop();
+    else if (here === '\n') {
+      declaring[declaring.length - 1] = null;
+      if (out[i - 1] === '}' && STATEMENT.has(out[next(i)])) out[i] = '';
+    } else if ((here === '+=' || here === '-=') && !out[i - 1].trim()) out[i - 1] = '';
+    else if (here === 'const' || here === 'let') declaring[declaring.length - 1] = here;
+    else if (here === ';') {
+      const after = next(i);
+      if (declaring.at(-1) !== null && out[after] === declaring.at(-1)) {
+        out[i] = ',';
+        for (let j = i + 1; j <= after + 1; j += 1) if (j <= after || !out[j].trim()) out[j] = '';
+      } else {
+        declaring[declaring.length - 1] = null;
+      }
+    } else if ((here === 'true' || here === 'false') && out[i - 1] !== '.' && out[next(i)] !== ':') {
+      out[i] = here === 'true' ? '!0' : '!1';
+    }
+  }
+  return out.join('');
+}
+
+const ENGLISH = { html: 'en', words: SCRIPT_WORDS };
+
+/** The words of script/account.js in the language of `code`. */
+const scriptWords = (code) => Object.fromEntries(Object.entries(SCRIPT_WORDS)
+  .map(([name, english]) => [name, textIn(code, english)]));
+
+/** `source` with each word of `language` in its place, and the language's own name. */
+function spoken(source, { html, words }) {
+  const values = { ...words, LANG: html };
+  // The no-break space has the line break between the two sentences.
+  if (html === 'en') values.FAILED = words.FAILED.replace('Try ', 'Try\u00a0');
+  const out = source.replace(/__([A-Z_]+)__/g, (all, name) => (
+    Object.hasOwn(values, name) ? JSON.stringify(values[name]) : all
+  ));
+  const left = out.replaceAll(COPY_PLACE, '').match(/__[A-Z_]+__/);
+  if (left) throw new Error(`script/words.mjs has no words for ${left[0]}`);
+  return out;
+}
+
+/**
+ * The script for titles as one file: `source` with the code of `marks` in the place of its import, in the words
+ * of `language`.
+ */
+export function accountScript(source, marks, copy, language = ENGLISH) {
+  const parts = spoken(source, language).split(COPY_PLACE);
   if (parts.length !== 2) throw new Error(`script/account.js needs its marked place, ${COPY_PLACE}, exactly once`);
   // Its own keys need no quotes. Those of `cents` are ids, which may need them.
   const table = JSON.stringify(tableOf(copy)).replace(/"(origin|hintCookie|prefix|cents|zones)":/g, '$1:');
   const script = parts.join(table)
     .replace(MARK_IMPORT, () => marks.replace(/^export /gm, ''));
   if (/^\s*import\b/m.test(script)) throw new Error('script/account.js has an import that the build cannot take in');
-  return small(script);
+  return fewerWords(small(script));
 }
 
 /** The addresses of a script and of all that it loads, itself first, so that a page can ask for them at once. */
@@ -297,7 +370,6 @@ export async function build(copy, base = from('./')) {
   ]);
   const cabin = sceneScript('cabin');
   const scene = hashed('scene-cabin', 'js', cabin);
-  const script = accountScript(titles, marks, copy);
   const site = siteHead(index);
   const theme = withGoogle(site.theme, { dark: logos.dark.address, light: logos.light.address });
   // All that a page which is only read runs: it draws the circle in the bar.
@@ -315,15 +387,54 @@ export async function build(copy, base = from('./')) {
       .map(({ name, html }) => [`${name}/index.html`, html])),
   };
 
-  await rm(folder, { recursive: true, force: true });
-  await mkdir(folder, { recursive: true });
   // The styles go without their comments and indentation, which only weigh on a page.
   const flush = (html) => html.replace(/<style>[\s\S]*?<\/style>/g, (css) => (
     css.replace(/\/\*[\s\S]*?\*\/\n?/g, '').replace(/\n[ \t]+/g, '\n')
   ));
-  for (const [file, html] of Object.entries(pages)) await write(file, flush(site.fill(html)));
+
+  // Everything is put into words before anything is written, so that what is missing stops the build whole.
+  const keep = titlesToKeep();
+  const missing = new Map();
+  const attempt = (code, run) => {
+    try {
+      return run();
+    } catch (error) {
+      if (!error.missing) throw error;
+      const lacks = missing.get(code) ?? new Set();
+      for (const key of [...error.missing, ...error.invalid]) lacks.add(key);
+      missing.set(code, lacks);
+      return null;
+    }
+  };
+  const written = Object.entries(pages).map(([file, html]) => [file, flush(site.fill(html))]);
+  const translated = [];
+  for (const { code, html: lang } of LANGUAGES) {
+    for (const [file, html] of written) {
+      // The legal texts stay English.
+      if (LEGAL.some((name) => file === `${name}/index.html`)) continue;
+      const page = attempt(code, () => translatePage(html, code, { keep }));
+      if (page === null) continue;
+      translated.push([`l/${code}/${file}`, page
+        .replace(countryOptions(), () => countryOptions(lang))
+        .replace('"inLanguage": "en"', () => `"inLanguage": "${lang}"`)]);
+    }
+    const words = attempt(code, () => scriptWords(code));
+    if (words) {
+      const script = accountScript(titles, marks, copy, { html: lang, words });
+      translated.push([`l/${code}/v1/account.js`, script]);
+    }
+  }
+  if (missing.size) {
+    throw new Error([...missing].flatMap(([code, keys]) => [
+      `words/${code}.json is missing or refuses ${keys.size}:`, ...[...keys].map((key) => `  ${JSON.stringify(key)}`),
+    ]).join('\n'));
+  }
+
+  await rm(folder, { recursive: true, force: true });
+  await mkdir(folder, { recursive: true });
+  for (const [file, html] of [...written, ...translated]) await write(file, html);
   for (const [name, code] of client) await write(`client/${name}`, code);
-  await write('v1/account.js', script);
+  await write('v1/account.js', accountScript(titles, marks, copy));
   await write(scene.slice(1), cabin);
   await write('logo.svg', logoSvg(favicon));
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);

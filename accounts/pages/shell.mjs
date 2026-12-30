@@ -127,13 +127,13 @@ export const GOOGLE_BUTTON = '<button class="google" id="google" type="button"><
 
 /**
  * Every country, written here and not by the browser: one with other names for countries, or more of them,
- * would offer some that the service refuses.
+ * would offer some that the service refuses. `lang` is the page's, and names and order go by it.
  */
-export function countryOptions() {
-  const names = new Intl.DisplayNames('en', { type: 'region' });
+export function countryOptions(lang = 'en') {
+  const names = new Intl.DisplayNames(lang, { type: 'region' });
   return allCountries()
     .map((code) => ({ code, name: names.of(code) }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+    .sort((a, b) => a.name.localeCompare(b.name, lang))
     .map(({ code, name }) => `<option value="${code}">${name.replaceAll('&', '&amp;')}</option>`)
     .join('\n');
 }

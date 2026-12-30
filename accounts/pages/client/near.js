@@ -35,8 +35,8 @@ export function nearMiss(address) {
 /** Shows the question of the page for `typed`, with `meant` as the other answer. `at` gives a part of the page. */
 export function question(at, typed, meant) {
   at('near-domain').textContent = meant.slice(meant.lastIndexOf('@') + 1);
-  at('near-use').textContent = `Use ${meant}`;
-  at('near-keep').textContent = `Keep ${typed}`;
+  at('near-use-address').textContent = meant;
+  at('near-keep-address').textContent = typed;
   at('near').hidden = false;
   // It stands above the button that was pressed, which can be off the screen by now.
   at('near').scrollIntoView({ block: 'nearest' });

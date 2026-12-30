@@ -43,7 +43,8 @@ const PURCHASES = `<section class="group" id="mine" aria-labelledby="purchases">
 
 const ENTRY = `<template id="purchase-entry"><article class="purchase">
 <h3 data-part="name" tabindex="-1"></h3>
-<p class="fine"><span data-part="paid"></span></p>
+<p class="fine" data-part="paid"><span data-part="price"></span><span data-part="paid-on"><span data-part="paid-amount" translate="no"></span>, paid on <span
+data-part="paid-day" translate="no"></span></span></p>
 <div data-part="bought-with">
 <p class="fine">Bought with <b data-part="address"></b><br />Account number, for support <span class="number" data-part="number"></span></p>
 <div class="links">
@@ -162,6 +163,11 @@ ${panel('delete', 'Delete account', {
 to that address. Is that address right?</p>
 <button class="btn quiet" id="ending-change" type="button">Change the address</button>
 <button class="btn quiet" id="ending-go" type="button"></button>
+</div>
+<div hidden>
+<p id="sure-out">It's right, sign out</p>
+<p id="sure-everywhere">It's right, sign out everywhere</p>
+<p id="sure-delete">It's right, delete my account</p>
 </div>
 ${says('ending-says', {
     downloaded: 'Your data is in the file csarko-sh-account.json.',

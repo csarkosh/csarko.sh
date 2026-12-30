@@ -10,6 +10,8 @@ import { isSomebody, markIn } from './mark.js';
 import { chapterOk, titleOf } from './titles.js';
 
 export const at = (id) => document.getElementById(id);
+/** Several of a thing named in one sentence, joined as the page's language joins them. */
+export const listed = (names) => new Intl.ListFormat(document.documentElement.lang).format(names);
 export const rest = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 // Every script has arrived, so the line that is there for when one does not is not wanted.

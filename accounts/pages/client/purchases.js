@@ -14,9 +14,9 @@ import { isUsBrowser } from './place.js';
 import { at, copy, onPress, place, say, view } from './page.js';
 import { titleOf } from './titles.js';
 
-// Days and times are the reader's own: every one on a page is written by these two.
-const DAY = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
-const TIME = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' });
+// Days and times are written in the page's language: every one on a page is written by these two.
+const DAY = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'long' });
+const TIME = new Intl.DateTimeFormat(document.documentElement.lang, { timeStyle: 'short' });
 // How many places Stripe's smallest unit has, where it is not two.
 const PLACES = {
   bif: 0, clp: 0, djf: 0, gnf: 0, jpy: 0, kmf: 0, krw: 0, mga: 0, pyg: 0, rwf: 0, vnd: 0, vuv: 0, xaf: 0, xof: 0,
@@ -65,7 +65,11 @@ function entryOf(entry) {
   const open = entry.state === 'owned' || entry.state === 'processing';
   const started = owned && !failed && entry.startEnds && Boolean(entry.startedAt);
   put('name', entry.name);
-  put('paid', entry.paidAt ? `${money(entry.paid)}, paid on ${day(entry.paidAt)}` : money(entry.paid));
+  // The sentence with its day, or the price alone.
+  put('price', entry.paidAt ? '' : money(entry.paid));
+  put('paid-amount', money(entry.paid));
+  put('paid-day', entry.paidAt ? day(entry.paidAt) : '');
+  only('paid-on', entry.paidAt);
   only('bought-with', entry.address && entry.state !== 'failed');
   put('address', entry.address ?? '');
   put('number', entry.number ?? '');

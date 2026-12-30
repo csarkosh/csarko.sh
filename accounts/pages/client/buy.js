@@ -55,8 +55,11 @@ async function off() {
   await say('start-says', 'off');
 }
 
+// Who has no address is named by the number, in the page's words.
 function shownAs({ email, number }) {
-  return email ?? `account ${number}`;
+  if (email) return email;
+  at('numbered').querySelector('span').textContent = number;
+  return at('numbered').textContent;
 }
 
 // The tabs of a browser go one after another from the checkout until the page is left: each then holds what the
@@ -275,7 +278,7 @@ const goOn = () => {
   return send();
 };
 onPress(at('near-use'), () => {
-  address.value = at('near-use').textContent.slice('Use '.length);
+  address.value = at('near-use-address').textContent;
   answered = address.value;
   return goOn();
 }, 'form-says');

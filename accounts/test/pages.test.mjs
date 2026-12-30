@@ -135,7 +135,9 @@ test('what a page loads is found, a poster and a picture in a set among them', (
 
 test('the build writes these pages and no other', () => {
   for (const copy of COPIES) {
-    const built = readdirSync(folder(copy), { recursive: true }).filter((name) => name.endsWith('.html')).sort();
+    // Those of the languages, under l/, are languages.test.mjs's.
+    const built = readdirSync(folder(copy), { recursive: true })
+      .filter((name) => name.endsWith('.html') && !name.startsWith('l/')).sort();
     const tries = copy === 'live' ? [] : [TRY];
     assert.deepEqual(built, [...Object.values(pagesOf(copy)), ...tries].sort(), copy);
   }
@@ -334,6 +336,10 @@ const HOME = {
       'Stripe and Link keep their own record of a payment. Ask them at link.com/privacy.',
       'First sign in once more, so that nobody else can delete it.',
       'Bought in this browser with . You get back to it with a code we send to that address. Is that address right?',
+      // What the script writes on the button that goes on.
+      "It's right, sign out",
+      "It's right, sign out everywhere",
+      "It's right, delete my account",
     ],
     paid: [
       'What you bought here',
@@ -372,7 +378,8 @@ const HOME = {
   },
   // The entry for one purchase, which client/purchases.js copies.
   outside: [
-    '', 'Bought with Account number, for support', 'Your email address', 'This purchase was refunded.',
+    // The price alone, or this with its day, which the script chooses between.
+    ', paid on', 'Bought with Account number, for support', 'Your email address', 'This purchase was refunded.',
     'The bank took this payment back. Write to support@csarko.sh.', 'This sale was not taken. Your money goes back to you.',
     'The bank did not make this payment. Nothing was charged.',
     'Your bank is still working on it. This opens by itself once it is paid.',

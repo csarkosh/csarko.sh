@@ -6,7 +6,7 @@
 import { call } from './call.js';
 import { wireForm } from './form.js';
 import {
-  at, change, doubtful, isShown, isSignedIn, linkSignIn, onPress, saveFile, say, view, withTitle,
+  at, change, doubtful, isShown, isSignedIn, linkSignIn, listed, onPress, saveFile, say, view, withTitle,
 } from './page.js';
 import {
   begin, endTrip, finishTrip, forgetHere, keepGo, keepTrip, note, readTrip,
@@ -99,7 +99,7 @@ async function named(me) {
   const entries = doubtful(me.purchases);
   if (warned || !entries.length) return false;
   warned = true;
-  at('doubt-address').textContent = [...new Set(entries.map((entry) => entry.address))].join(' and ');
+  at('doubt-address').textContent = listed([...new Set(entries.map((entry) => entry.address))]);
   await change(() => { at('doubt').hidden = false; });
   return true;
 }

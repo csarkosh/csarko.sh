@@ -6,7 +6,8 @@
 import { call, quietFor } from './call.js';
 import { isUsBrowser } from './place.js';
 import {
-  at, change, copy, doubtful, formFirst, gpc, hasMark, isBusy, isShown, linkSignIn, named, onPress, place, rest, saveFile,
+  at, change, copy, doubtful, formFirst, gpc, hasMark, isBusy, isShown, linkSignIn, listed as joined, named, onPress, place,
+  rest, saveFile,
   say, saying, view,
 } from './page.js';
 import { begin, forgetHere, note, takeGoal } from './start.js';
@@ -337,14 +338,14 @@ function question(stands) {
   at('delete-now').hidden = stands;
 }
 
-/** Does `run`, or first asks about the address, with `words` on the button that goes on. */
+/** Does `run`, or first asks about the address, with the words of `words` on the button that goes on. */
 async function sure(words, run, { deletes = false } = {}) {
   say('ending-says');
   const entries = doubtful(account.purchases);
   if (!entries.length) return run();
   doubt = { run, deletes };
-  at('ending-address').textContent = [...new Set(entries.map((entry) => entry.address))].join(' and ');
-  at('ending-go').textContent = words;
+  at('ending-address').textContent = joined([...new Set(entries.map((entry) => entry.address))]);
+  at('ending-go').textContent = at(words).textContent;
   return change(() => {
     question(true);
     at('ending-unconfirmed').scrollIntoView({ block: 'nearest' });
@@ -362,7 +363,7 @@ async function signOut() {
   if (answer.status === 200) await leave('out');
   else await failed(answer, 'ending-says');
 }
-onPress(at('out'), () => sure("It's right, sign out", signOut), 'ending-says');
+onPress(at('out'), () => sure('sure-out', signOut), 'ending-says');
 
 async function signOutEverywhere() {
   const answer = await call('/api/signout', { number: account.person.number, everywhere: true });
@@ -372,7 +373,7 @@ async function signOutEverywhere() {
   unsure ||= status === 0 || status >= 500;
   return failed(answer, 'ending-says');
 }
-onPress(at('everywhere'), () => sure("It's right, sign out everywhere", signOutEverywhere), 'ending-says');
+onPress(at('everywhere'), () => sure('sure-everywhere', signOutEverywhere), 'ending-says');
 
 async function download() {
   say('ending-says');
@@ -424,7 +425,7 @@ async function remove() {
   return failed(answer, 'ending-says', { deleting: answer.lost });
 }
 onPress(at('delete-now'), () => (meant
-  ? sure("It's right, delete my account", remove, { deletes: true }) : undefined), 'ending-says');
+  ? sure('sure-delete', remove, { deletes: true }) : undefined), 'ending-says');
 onPress(at('keep-account'), async () => {
   say('ending-says');
   noDoubt();
