@@ -25,29 +25,30 @@ export function priceLine(title, copy) {
 // Keeps a number apart from the words around it, so that a translation leaves it as it is.
 const number = (value) => `<span translate="no">${value}</span>`;
 
+/** What a card's tags are: a game's genres, a film's own tags. */
+const tagsOf = (project) => (project.kind === 'game' ? project.genres : project.tags) ?? [];
+
 /**
- * The line of facts of a card, or nothing: how long a game takes and when the project came out, its date
- * written in `lang`. Each part is a whole text of its own, and the line wraps only between them.
+ * The facts of a card, a line each, or nothing: when the project came out, its date written in `lang`, and
+ * how long a game takes, about, or a film runs, exactly. Each label and each value is a whole text of its own.
  */
-export function factsLine({ playtime, released }, lang = 'en') {
-  const parts = [];
-  if (playtime) {
-    const [from, to] = playtime;
-    parts.push(to === undefined ? `About ${number(from)} min` : `${number(from)} to ${number(to)} min`);
-  }
+export function factLines({ released, playtime, runtime }, lang = 'en') {
+  const lines = [];
   if (released) {
     const date = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(released))
       .replace(/\s(?=г\.$)/, '&nbsp;'); // The Russian word for the year never stands alone on a line.
-    parts.push(`Released <time datetime="${released}" translate="no">${date}</time>`);
+    lines.push(['Release date:', `<time datetime="${released}" translate="no">${date}</time>`]);
   }
-  return parts.length ? `<p class="facts">${parts.map((part) => `<span>${part}</span>`).join(' ')}</p>` : '';
+  if (playtime) lines.push(['Play time:', `~${number(playtime.join('-'))} min`]);
+  if (runtime) lines.push(['Length:', number(runtime)]);
+  return lines.length ? `<dl class="facts">${lines.map(([label, value]) => `<div><dt>${label}</dt> <dd>${value}</dd></div>`).join('')}</dl>` : '';
 }
 
 // The colours these pages have and the site has none for: the shadow under the menu of the account's mark,
-// and the dancer's teal, which stays whatever the accent is.
+// the dancer's teal, which stays whatever the accent is, and the black below a game's cover.
 const OWN_COLOURS = {
-  dark: { 'menu-shadow': 'rgba(0, 0, 0, 0.5)', dancer: '#7dd3c0' },
-  light: { 'menu-shadow': 'rgba(18, 48, 42, 0.16)', dancer: '#0a735f' },
+  dark: { 'menu-shadow': 'rgba(0, 0, 0, 0.5)', dancer: '#7dd3c0', 'cover-ground': '#050607' },
+  light: { 'menu-shadow': 'rgba(18, 48, 42, 0.16)', dancer: '#0a735f', 'cover-ground': '#050607' },
 };
 
 /** The site's colour blocks, each with these pages' own colours of its theme. */
@@ -60,11 +61,9 @@ function withOwnColours(theme) {
   }, theme);
 }
 
-// How wide a card's picture is, for the browser to pick a file by (the grids of LAYOUT).
-const SIZES = {
-  game: '(max-width: 640px) calc(50vw - 32px), (max-width: 900px) calc(50vw - 37px), (max-width: 1120px) calc(25vw - 32px), 249px',
-  film: '(max-width: 640px) 120px, 240px',
-};
+// How wide a card's picture is, for the browser to pick a file by (`.project-media`). A film's is wider than its
+// frame, which cuts it at the sides.
+const SIZES = { game: '(max-width: 640px) 128px, 212px', film: '(max-width: 640px) 170px, 310px' };
 
 /**
  * The finished <picture> of /projects as a card here frames it. /projects gives a phone its wide picture, and
@@ -78,7 +77,8 @@ export function fitPicture(picture, kind) {
 }
 
 // What these pages have besides the rules of every page and of the bar. The words over the landscape are in
-// --text. A card has no box: its picture, its words and one link over all of it.
+// --text. A card is laid out as Steam's are (Cyrus, 2026-12-30): the tall picture at its left, the words, the tags
+// and the facts beside it, and a darker foot with where to play it and the price. One link lies over all of it.
 const CSS = `
     .app-name { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 0 0 -6px; padding: 0; border: 0;
       background: none; cursor: pointer; touch-action: manipulation; }
@@ -96,35 +96,42 @@ const CSS = `
     .hero h1 { margin: 0; font-size: clamp(2.52rem, 6.14vw, 5.04rem); line-height: .95; }
     .hero .lead { margin: 18px 0 0; max-width: 28em; font-size: 1.15rem; line-height: 1.45; color: var(--text); }
     .cards { padding-block: 24px 72px; }
-    .card, .card:hover, .card:focus-within { padding: 0; border: 0; border-radius: 0; background: none; transform: none; }
-    .card .stretch::before { border-radius: 6px; }
-    .project-media { flex: none; overflow: hidden; border-radius: 6px; background: var(--surface-2); line-height: 0; }
-    .project-media picture { display: block; height: 100%; }
-    .project-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
-    .project-body { display: flex; flex-direction: column; min-width: 0; }
-    .project-kicker { margin: 0 0 4px; font-size: .875rem; font-weight: 700; color: var(--accent); }
-    .project-title { margin: 0 0 8px; line-height: 1.1; letter-spacing: -0.01em; font-weight: 800; overflow-wrap: break-word; }
+    .project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .card { flex-direction: row; padding: 0; overflow: hidden; border-radius: 6px; }
+    .card .stretch::before { border-radius: 5px; }
+    .project-media { position: relative; flex: none; width: 212px; background: var(--surface-2); }
+    /* The picture takes its own shape at least, and fills the card's height where the words are taller. */
+    .project-media picture { display: block; aspect-ratio: var(--shape); }
+    .project-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .project-body { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .card-words { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 16px; }
+    .card-words > * { margin: 0; }
+    .project-kicker { font-size: .875rem; font-weight: 700; color: var(--accent); }
+    .project-title { font-size: 1.42rem; line-height: 1.1; letter-spacing: -0.01em; font-weight: 800; overflow-wrap: break-word; }
     .project-desc { font-size: .93rem; line-height: 1.42; }
     .project-desc p { margin: 0; }
-    /* A dot before every fact, and the one at the start of a line cut away, so that none is left hanging. */
-    .facts { margin: 10px 0 0 -1em; clip-path: inset(0 0 0 1em); font-size: .8125rem; color: var(--muted); }
-    .facts > span { position: relative; display: inline-block; padding-left: 1em; white-space: nowrap; }
-    .facts > span::before { content: "·"; position: absolute; left: .3em; }
-    .price { margin: 12px 0 0; font-size: .93rem; font-weight: 700; color: var(--text); }
-    .card-links { margin-top: 8px; }
+    .card-tags { display: flex; align-items: baseline; gap: 12px; }
+    .tags-label, .facts dt { font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .tags-label { flex: none; hyphens: manual; }
+    .card .tags { z-index: auto; gap: 5px; position: static; }
+    .tags li { padding: 2px 9px; border: 0; border-radius: 3px; font-size: .8125rem; color: var(--text); }
+    .facts { display: grid; gap: 3px; margin-top: auto; }
+    .facts div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+    .facts dd { margin: 0; font-size: .875rem; font-weight: 700; color: var(--text); }
+    .card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; min-height: 48px; padding: 8px 20px;
+      background: var(--surface-2); }
+    .price { margin: 0 0 0 auto; font-size: 1.04rem; font-weight: 700; color: var(--text); }
     .card-link { display: block; font-size: .93rem; font-weight: 700; color: var(--accent); }
     /* The arrow stays with the last word where a narrow card breaks the line. */
     .card-link .last { white-space: nowrap; }
     .card-link svg { width: 14px; height: 14px; margin-left: 2px; vertical-align: -.1em; }
-    /* As tall as the price line it takes the place of, so that nothing below moves. */
+    /* A price has a row of its own, and the pill that takes its place is as tall, so that nothing below moves. */
+    .card[data-paid] .price { flex-basis: 100%; text-align: right; }
     .yours { display: inline-block; padding: 0 10px; border: 1px solid var(--accent-border); border-radius: 999px;
       background: var(--accent-soft); color: var(--accent); font-size: .8125rem; line-height: 1.5;
       animation: yours var(--md-duration-short4) var(--md-easing-emphasized-decelerate); }
     @keyframes yours { from { opacity: 0; } }
-    @media (prefers-reduced-motion: no-preference) {
-      .project-media { transition: transform var(--md-duration-short4) var(--md-easing-standard); }
-      .card:hover .project-media, .card:focus-within .project-media { transform: translateY(-6px); }
-    }
+    @media (prefers-reduced-motion: reduce) { .card:hover, .card:focus-within { transform: none; } }
     footer { padding-block: 8px 20px; }
     .legal { display: flex; flex-wrap: wrap; gap: 0 20px; }
     .legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted);
@@ -135,11 +142,23 @@ const CSS = `
       .hero { min-height: 0; padding-bottom: 330px; }
       .hero .wrap { padding-top: 88px; }
       .hero .lead { font-size: 1.04rem; }
+      /* The picture has its tags and facts beside it, the words below them take the whole width, and the foot ends
+         the card: its parts stand in one grid. */
+      .card:has(.project-media) { display: grid; grid-template-columns: 128px minmax(0, 1fr); grid-template-rows: repeat(4, auto) 1fr repeat(3, auto); column-gap: 14px; }
+      .card:has(.project-media) :is(.project-body, .card-words) { display: contents; }
+      .project-media { width: 128px; grid-area: 1 / 1 / 6 / 2; }
+      .card:has(.project-media) .card-words > * { grid-column: 2; margin: 14px 14px 0 0; }
+      .card:has(.project-media) .film-notice { grid-area: 6 / 1 / 7 / 3; margin: 14px 14px 0; }
+      .card:has(.project-media) .project-desc { grid-area: 7 / 1 / 8 / 3; margin: 14px; }
+      .card:has(.project-media) .card-foot { grid-area: 8 / 1 / 9 / 3; }
+      .card-foot { padding-inline: 14px; }
+      .project-title { font-size: 1.15rem; }
+      .tags-label { position: absolute; clip-path: inset(50%); }
+      .facts { align-self: start; }
     }
     /* The page's own font has no Cyrillic, and the face that stands in while it loads has no real bold. */
     :root:lang(ru) { --sans: "Alegreya Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     /* Other languages run longer: their lines may wrap, and their words break, where the English never needs to. */
-    :root:not([lang="en"]) .facts > span { white-space: normal; }
     :root:not([lang="en"]) .project-body { overflow-wrap: break-word; hyphens: auto; }
     /* Titles stay English, so another language's rules must not divide them. */
     :root:not([lang="en"]) .project-title { hyphens: manual; }
@@ -150,29 +169,22 @@ const CSS = `
       :root:not([lang="en"]) .app-bar ul a { padding: 0 8px; }
     }`;
 
-// The games stand in a grid of tall pictures; a film's poster stands beside its words.
+// A game's cover carries its title, so the heading is there for a screen reader alone. A film's poster has none.
 const LAYOUT = {
   games: `
-    .project-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 26px; }
-    .project-media { width: 100%; aspect-ratio: 2 / 3; }
-    .project-kicker { margin-top: 14px; }
-    .project-title { margin-top: 14px; font-size: 1.32rem; }
-    .project-kicker + .project-title { margin-top: 0; }
-    @media (max-width: 900px) { .project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 640px) { .project-list { gap: 28px 16px; } }`,
+    /* Where the words are taller than a cover, the frame goes on in black below it, as Steam's does. */
+    .project-media { --shape: 2 / 3; background: var(--cover-ground); }
+    /* Only so tall that no letter of the cover's title is cut off at the sides. */
+    .project-media img { max-height: 340px; }
+    @media (max-width: 640px) { .project-media img { max-height: 205px; } }
+    .project-media ~ .project-body .project-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+    @media (max-width: 1120px) { .project-list { grid-template-columns: minmax(0, 1fr); } }`,
   films: `
-    .project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
-    .card { flex-direction: row; align-items: flex-start; gap: 18px; }
-    .project-media { width: 240px; aspect-ratio: 3 / 4; }
+    .project-media { --shape: 3 / 4; }
     .project-media img { object-position: center var(--focus, 50%); }
-    .project-title { font-size: 1.64rem; }
-    .film-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; color: var(--warning); font-size: .875rem; font-weight: 700; line-height: 1.4; }
+    .film-notice { display: flex; align-items: flex-start; gap: 8px; color: var(--warning); font-size: .875rem; font-weight: 700; line-height: 1.4; }
     .film-notice svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
-    @media (max-width: 900px) { .project-list { grid-template-columns: minmax(0, 1fr); } }
-    @media (max-width: 640px) {
-      .project-media { width: 120px; }
-      .project-title { font-size: 1.15rem; }
-    }`,
+    @media (max-width: 1120px) { .project-list { grid-template-columns: minmax(0, 1fr); } }`,
 };
 
 // Paper gets no landscape (SCENE_CSS), so the room it took goes too.
@@ -198,17 +210,22 @@ function card(project, copy, picture, first, lang) {
   const price = priceLine(title, copy);
   // front.js goes by this, for a card with a price.
   const paid = price === 'Free' ? '' : ` data-paid="${title.id}"`;
-  const facts = factsLine(project, lang);
+  const facts = factLines(project, lang);
+  const tags = tagsOf(project);
   // A price is marked off from the words around it, for a translation and for front.js.
   const shown = escapeHtml(price).replace(/\$[\d.]+/, '<span class="amount" translate="no">$&</span>');
   return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}"${paid}>
 ${media ? `${media}\n` : ''}        <div class="project-body">
-${project.status === 'in-development' ? `          <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}          <h2 class="project-title" id="${project.slug}-title">${project.titleHtml}</h2>
-${film ? `          <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}          <div class="project-desc prose">
-            <p>${escapeHtml(project.description)}</p>
+          <div class="card-words">
+${project.status === 'in-development' ? `            <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}            <h2 class="project-title" id="${project.slug}-title">${project.titleHtml}</h2>
+${film ? `            <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}            <div class="project-desc prose">
+              <p>${escapeHtml(project.description)}</p>
+            </div>
+${tags.length ? `            <div class="card-tags"><span class="tags-label" id="${project.slug}-tags">Tags</span> <ul class="tags" role="list" aria-labelledby="${project.slug}-tags">${tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul></div>\n` : ''}${facts ? `            ${facts}\n` : ''}          </div>
+          <div class="card-foot">
+${link ? `            <div class="card-links">${link}</div>\n` : ''}            <p class="price">${shown}</p>
           </div>
-${facts ? `          ${facts}\n` : ''}          <p class="price">${shown}</p>
-${link ? `          <div class="card-links">${link}</div>\n` : ''}        </div>
+        </div>
       </li>`;
 }
 

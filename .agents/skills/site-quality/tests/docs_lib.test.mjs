@@ -488,6 +488,12 @@ test('loadGame reads playtime, the minutes of a first play: a number or a range'
   }
 });
 
+test('loadGame reads genres, a game\'s tags on the front page of games.', () => {
+  assert.deepEqual(game('x', ['genres: Stealth, Online co-op']).genres, ['Stealth', 'Online co-op']);
+  assert.equal(game('x').genres, undefined);
+  for (const bad of [',', 'a, b, c, d, e, f, g']) rejectsGame('x', [`genres: ${bad}`], /genres must be 1 to 6/);
+});
+
 test('a game\'s VideoGame says when it came out and, for the longer end, how long it takes', () => {
   const [a, b] = [game('a', ['released: 2026-12-16', 'playtime: 5-10']), game('b')].map(projectItem);
   assert.equal(a.datePublished, '2026-12-16');

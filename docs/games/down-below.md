@@ -4,6 +4,7 @@ status: playable
 play: https://games.csarko.sh/downbelow/
 repo: https://github.com/csarkosh/game-portashford
 tags: TypeScript, WebGPU, WebRTC, Codex
+genres: Psychological horror, Exploration, First-person, Single-player, Online co-op
 released: 2026-12-16
 playtime: 15
 order: 2

@@ -13,7 +13,7 @@ import { copyOf } from '../../accounts/copies.mjs';
 import { titleOf } from '../../accounts/titles.mjs';
 import { sceneScript } from '../../look/build.mjs';
 import { build } from '../build.mjs';
-import { factsLine, fitPicture, frontPage, priceLine } from '../page.mjs';
+import { factLines, fitPicture, frontPage, priceLine } from '../page.mjs';
 import { LANGUAGES } from '../../words/languages.mjs';
 import { segmentsOf } from '../../words/translate.mjs';
 
@@ -110,9 +110,9 @@ test('a card of games. is tall at every width, a phone too, and no wide picture 
     assert.ok(!picture.includes('max-width: 640px)"'), `${project.slug}: no source for a phone alone`);
     const shown = [...picture.matchAll(/\/assets\/([\w-]+?)(?:-\d+)?\.[0-9a-f]{8}\./g)].map((match) => match[1]);
     assert.ok(shown.length > 0 && shown.every((name) => name.includes('portrait')), `${project.slug}: ${shown}`);
-    // The browser picks the file by how wide the card is: two to a row on a phone, four on a desktop.
+    // The browser picks the file by how wide the picture stands in the card.
     for (const [, sizes] of picture.matchAll(/sizes="([^"]*)"/g)) {
-      assert.match(sizes, /^\(max-width: 640px\) calc\(50vw - 32px\), .*, 249px$/, project.slug);
+      assert.equal(sizes, '(max-width: 640px) 128px, 212px', project.slug);
     }
   }
   const files = readdirSync(path.join(site('games'), 'home/assets')).filter((name) => /\.(avif|webp|jpg)$/.test(name));
@@ -129,7 +129,7 @@ test('a picture of /projects is fitted to its card: a tall one for every game, a
   // A game with no tall picture keeps its own, which the card crops.
   const wide = '<picture>\n<source srcset="/wide.avif 480w" sizes="calc(100vw - 94px)" />\n<img src="/wide.jpg" alt="x" />\n</picture>';
   assert.equal(fitPicture(wide, 'game'), wide);
-  assert.ok(fitPicture(wide, 'film').includes('sizes="(max-width: 640px) 120px, 240px"'));
+  assert.ok(fitPicture(wide, 'film').includes('sizes="(max-width: 640px) 170px, 310px"'));
 });
 
 test('the first card\'s picture is not lazy, and the others are', () => {
@@ -200,44 +200,44 @@ test('the price line: free, or the price of all of it when the title has one and
   assert.equal(priceLine(null, live), 'Free'); // a film without an account title
 });
 
-// The words of a facts line, its markup aside.
+// The words of a card's facts, their markup aside.
 const textOf = (html) => html.replace(/<[^>]*>/g, '').replaceAll('&nbsp;', ' ').trim();
+const linesOf = (html) => [...html.matchAll(/<div>([\s\S]*?)<\/div>/g)].map((match) => textOf(match[1]));
 
-test('the facts line: how long a game takes and when a project came out, either left out', () => {
+test('the facts: when a project came out, how long a game takes, about, and how long a film runs', () => {
   const game = { kind: 'game', playtime: [15], released: '2026-12-16' };
-  assert.equal(textOf(factsLine(game)), 'About 15 min Released Dec 16, 2026');
-  assert.equal(textOf(factsLine({ ...game, playtime: [5, 10] })), '5 to 10 min Released Dec 16, 2026');
-  assert.equal(textOf(factsLine({ kind: 'game', released: '2026-12-16' })), 'Released Dec 16, 2026');
-  assert.equal(textOf(factsLine({ kind: 'game', playtime: [15] })), 'About 15 min');
-  assert.equal(factsLine({ kind: 'game' }), '');
-  assert.equal(textOf(factsLine({ kind: 'film', released: '2026-10-29' })), 'Released Oct 29, 2026');
-  // The numbers are marked off from the words, for a later translation.
-  assert.equal(factsLine({ ...game, playtime: [5, 10] }),
-    '<p class="facts"><span><span translate="no">5</span> to <span translate="no">10</span> min</span> '
-    + '<span>Released <time datetime="2026-12-16" translate="no">Dec 16, 2026</time></span></p>');
+  assert.deepEqual(linesOf(factLines(game)), ['Release date: Dec 16, 2026', 'Play time: ~15 min']);
+  assert.deepEqual(linesOf(factLines({ playtime: [5, 10] })), ['Play time: ~5-10 min']);
+  assert.deepEqual(linesOf(factLines({ kind: 'film', released: '2026-10-29', runtime: '0:56' })), ['Release date: Oct 29, 2026', 'Length: 0:56']);
+  assert.equal(factLines({ kind: 'game' }), '');
+  // The numbers are marked off from the words, for a translation.
+  assert.equal(factLines(game), '<dl class="facts"><div><dt>Release date:</dt> <dd><time datetime="2026-12-16" translate="no">Dec 16, 2026</time></dd></div>'
+    + '<div><dt>Play time:</dt> <dd>~<span translate="no">15</span> min</dd></div></dl>');
 });
 
-test('the date of a facts line is written in the page\'s language', () => {
+test('the date of the facts is written in the page\'s language', () => {
   const film = { kind: 'film', released: '2026-10-29' };
   const date = new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-10-29'));
-  assert.ok(factsLine(film, 'de').includes(`>${date}</time>`), date);
+  assert.ok(factLines(film, 'de').includes(`>${date}</time>`), date);
   const projects = projectsOf('films');
   const html = frontPage('films', { projects, copy: copyOf('live'), theme: ':root { color-scheme: dark; } :root { color-scheme: light; }', pictures: new Map(), scene: '/s.js', lang: 'de' });
-  assert.ok(html.includes(factsLine(projects[0], 'de')));
+  assert.ok(html.includes(factLines(projects[0], 'de')));
 });
 
-test('each card has its facts under its description and above its price', () => {
+test('each card has its description, its tags and its facts, then a foot with its link and its price', () => {
   for (const which of Object.keys(PAGES)) {
     for (const project of projectsOf(which)) {
       assert.ok(project.released, `${project.slug} has a release date`);
       assert.equal(Boolean(project.playtime), which === 'games', project.slug);
       const card = cardOf(page(which), project.slug);
-      assert.ok(card.includes(`</div>\n          ${factsLine(project)}\n          <p class="price">`), project.slug);
+      // A game shows its genres, not what it is built with, which is for /projects.
+      const tags = which === 'games' ? project.genres : project.tags;
+      const list = tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('');
+      const places = ['<div class="project-desc', `aria-labelledby="${project.slug}-tags">${list}</ul>`, factLines(project), '<div class="card-foot">', '<div class="card-links">', '<p class="price">']
+        .map((part) => card.indexOf(part));
+      assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), `${project.slug}: ${places}`);
     }
   }
-  const styles = page('games');
-  assert.match(styles, /\.facts\s*\{[^}]*color:\s*var\(--muted\)/);
-  assert.match(styles, /\.facts > span\s*\{[^}]*white-space:\s*nowrap/);
 });
 
 test('an account key that names no title stops the build and names the file', async () => {
@@ -515,7 +515,7 @@ test('a card\'s facts and price need one entry each, whatever their numbers, and
   await build('games', copyOf('local'), folder('words'), docs);
   const keys = segmentsOf(page('games', 'words'));
   assert.ok(keys.includes('Free to start, <1/> for all of it'), keys.join('\n'));
-  assert.ok(keys.includes('<1><2/> to <3/> min</1> <4>Released <5/></4>'), keys.join('\n'));
+  for (const key of ['Release date:', 'Play time:', '~<1/> min']) assert.ok(keys.includes(key), keys.join('\n'));
   assert.ok(keys.includes('Yours'));
   assert.ok(page('games', 'words').includes('<template id="yours"><span class="yours">Yours</span></template>'));
 });

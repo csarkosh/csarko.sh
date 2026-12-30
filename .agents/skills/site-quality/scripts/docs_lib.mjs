@@ -95,8 +95,9 @@ export function undatedParagraphs(body) {
 // in it, 1 first, across all three kinds; "alt" on a game describes its card's preview, which
 // comes from the same place as an app's (assets/apps/<slug>.png). "account" on a game or a film is
 // its title's id on the account site (accounts/titles.mjs), which says on the front pages of games.
-// and films. what it costs.
-const GAME_FIELDS = { description: true, status: true, tags: true, play: false, repo: false, released: false, playtime: false, order: false, alt: false, blurb: false, account: false };
+// and films. what it costs. "genres" are a game's tags on the front page of games., where a player
+// chooses what to play; its "tags" say on /projects what it is built with.
+const GAME_FIELDS = { description: true, status: true, tags: true, genres: false, play: false, repo: false, released: false, playtime: false, order: false, alt: false, blurb: false, account: false };
 // An app is software to download or use: "page" is its own page (on apps.csarko.sh), "platforms"
 // what it runs on, "license" joins the status in the card's kicker when the app is open source,
 // and "alt" describes its card's preview image (assets/apps/<slug>.png, and <slug>-dark.png for
@@ -256,8 +257,10 @@ export function parseGameFrontMatter(text, file) {
   }
   const tags = meta.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
   if (!tags.length || tags.length > 5) throw new DocError(`${file}: tags must be 1 to 5 comma-separated names`);
+  const genres = meta.genres?.split(',').map((genre) => genre.trim()).filter(Boolean);
+  if (genres && (!genres.length || genres.length > 6)) throw new DocError(`${file}: genres must be 1 to 6 comma-separated names`);
   checkAccount(meta, file);
-  return { meta: { ...meta, tags, playtime: parsePlaytime(meta, file), order: parseOrder(meta, file) }, body };
+  return { meta: { ...meta, tags, genres, playtime: parsePlaytime(meta, file), order: parseOrder(meta, file) }, body };
 }
 
 // The minutes a first play takes, as [minutes] or [from, to].

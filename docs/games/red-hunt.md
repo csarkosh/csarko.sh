@@ -4,6 +4,7 @@ status: playable
 play: https://games.csarko.sh/redhunt/
 repo: https://github.com/csarkosh/game-portashford
 tags: TypeScript, WebGL2, WebRTC, Codex
+genres: Psychological horror, Survival, First-person, Single-player, Online co-op
 released: 2026-12-17
 playtime: 15
 order: 4
