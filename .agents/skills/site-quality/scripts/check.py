@@ -65,8 +65,8 @@ BUDGET_HTML = 50_000
 # Other languages run longer than English and take more bytes a letter: how far a page of theirs may go over
 # its budget, in per cent.
 LANGUAGE_ALLOWANCE = 15
-# Where a folder keeps its pages in other languages, one folder a code (games. shares its host, so under home/).
-LANGUAGE_ROOTS = ("l", "home/l")
+# Where a folder keeps its pages in other languages, one folder a code.
+LANGUAGE_ROOT = "l"
 BUDGET_FONTS = 100_000
 BUDGET_PORTRAIT_AVIF_480 = 25_000
 BUDGET_ANY_PORTRAIT = 90_000
@@ -98,15 +98,16 @@ BUILD_DOCS = SKILL / "scripts/build_docs.mjs"
 DOCS_DIR = "research"
 # /projects, built from docs/games/, docs/apps/ and docs/films/ with each card's stable picture in
 # public/projects/ (docs_lib.mjs, build_assets.py). It replaced /games, /apps and /film on
-# 2026-10-26. firebase.json 301s /apps here, and since 2026-12-27 /games and /film to the front pages
-# below; --live checks that it still does.
+# 2026-10-26. firebase.json 301s /apps here, and /games and /film to their sections of the store;
+# --live checks that it still does.
 PROJECTS_DIR = "projects"
 LEGACY_PROJECT_DIRS = ("games", "apps", "film")
-# Where each leads, and its front page's own address. /games names the page's second address and not the
-# root: a Day Hike release from before 2026-12-27 would put its 301 from the root to /games back, and the two
-# would send a visitor round in a circle.
-FRONT_PAGES = (("games", "https://games.csarko.sh/home/", "https://games.csarko.sh/"),
-               ("film", "https://films.csarko.sh/", "https://films.csarko.sh/"))
+# Where each leads, and the host whose front page it was, which leads there too. A Day Hike release from before
+# 2026-12-27 would put its 301 from games.'s root to /games back over that: it would end at the store all the
+# same, a step longer, and fronts/deploy.sh games puts the root right.
+STORE = "https://store.csarko.sh/"
+OLD_FRONTS = (("games", f"{STORE}#games", "https://games.csarko.sh/"),
+              ("film", f"{STORE}#films", "https://films.csarko.sh/"))
 LEGACY_DOCS_DIR = "docs"
 
 REQUIRED_HEADERS = {
@@ -1576,6 +1577,16 @@ def fetch(url):
         return 0, {"location": f"unreachable: {getattr(e, 'reason', e)}"}, b""
 
 
+def old_front_checks(base):
+    """Games and films are in the store: their old addresses lead there for good, and it answers for itself."""
+    for d, target, host in OLD_FRONTS:
+        for url in (f"{base}/{d}", host):
+            s, h, _ = fetch(url)
+            check(s == 301 and h.get("location") == target, f"{url} -> {s} {h.get('location', '')}")
+    s, h, _ = fetch(STORE)
+    check(s == 200 and "location" not in h, f"{STORE} -> {s} {h.get('location', '')}")
+
+
 def live_checks(base):
     base = base.rstrip("/")
     print(f"live: {base}")
@@ -1632,13 +1643,7 @@ def live_checks(base):
         for path in ("/apps", "/apps/some-app"):
             s, h, _ = fetch(base + path)
             check(s == 301 and h.get("location", "").endswith(f"/{PROJECTS_DIR}?filter=apps"), f"{path} -> {s} {h.get('location', '')}")
-    # Games and films have front pages of their own, which answer for themselves and send nobody on.
-    for d, target, front in FRONT_PAGES:
-        s, h, _ = fetch(f"{base}/{d}")
-        check(s == 301 and h.get("location") == target, f"/{d} -> {s} {h.get('location', '')}")
-        for url in dict.fromkeys((target, front)):
-            s, h, _ = fetch(url)
-            check(s == 200 and "location" not in h, f"{url} -> {s} {h.get('location', '')}")
+    old_front_checks(base)
     # The old site's /contact page (still in Google's results, 2026-11-12) is the home page's Contact section.
     s, h, _ = fetch(f"{base}/contact")
     check(s == 301 and h.get("location", "").endswith("/#contact"), f"/contact -> {s} {h.get('location', '')}")
@@ -2686,7 +2691,7 @@ def folder_pages(public, *excluded):
         fail(f"{public} is not a folder")
         return []
     pages = sorted(p.relative_to(public).as_posix() for p in public.rglob("*.html") if p.is_file())
-    pages = [rel for rel in pages if not rel.startswith(tuple(f"{root}/" for root in LANGUAGE_ROOTS))]
+    pages = [rel for rel in pages if not rel.startswith(f"{LANGUAGE_ROOT}/")]
     absent = [rel for rel in excluded if rel not in pages]
     for rel in absent:
         fail(f"--except {rel} names no page of {shown(public)}")
@@ -2702,14 +2707,13 @@ def folder_pages(public, *excluded):
 def language_copy(public, code):
     """A copy of `public` as a visitor of the language `code` gets it, its files laid over the ordinary ones.
     It is made beside the folder, so that what goes by where a folder lies holds for it too."""
-    others = {(public / root).resolve() for root in LANGUAGE_ROOTS}
+    others = (public / LANGUAGE_ROOT).resolve()
     with tempfile.TemporaryDirectory(dir=public.parent, prefix=f".{public.name}-{code}-") as tmp:
         copy = Path(tmp).resolve() / public.name
         shutil.copytree(public, copy, ignore=lambda folder, names: [
-            name for name in names if (Path(folder) / name).resolve() in others])
-        for root in LANGUAGE_ROOTS:
-            if (public / root / code).is_dir():
-                shutil.copytree(public / root / code, copy, dirs_exist_ok=True)
+            name for name in names if (Path(folder) / name).resolve() == others])
+        if (public / LANGUAGE_ROOT / code).is_dir():
+            shutil.copytree(public / LANGUAGE_ROOT / code, copy, dirs_exist_ok=True)
         yield copy
 
 
@@ -2790,7 +2794,7 @@ def pages_checks(argv):
     language = options.get("--language")
     if language is None:
         folder_checks(public, excluded, options)
-    elif not any((public / root / language).is_dir() for root in LANGUAGE_ROOTS):
+    elif not (public / LANGUAGE_ROOT / language).is_dir():
         fail(f"{shown(public)} has no pages of the language {language}")
     else:
         with language_copy(public, language) as copy:

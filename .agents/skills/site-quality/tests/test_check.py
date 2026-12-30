@@ -14,6 +14,7 @@ import types
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 _spec = importlib.util.spec_from_file_location("check", Path(__file__).resolve().parents[1] / "scripts/check.py")
 check = importlib.util.module_from_spec(_spec)
@@ -219,25 +220,58 @@ class FolderPages(Folder):
             self.assertIn(words, failed[0])
 
 
+class OldFrontPages(unittest.TestCase):
+    """/games and /film, and the hosts that had their front pages, lead to their section of the store."""
+
+    MOVED = {"https://csarko.sh/games": "https://store.csarko.sh/#games", "https://csarko.sh/film": "https://store.csarko.sh/#films",
+             "https://games.csarko.sh/": "https://store.csarko.sh/#games", "https://films.csarko.sh/": "https://store.csarko.sh/#films"}
+
+    def checked(self, moved, store=(200, {})):
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            if url == "https://store.csarko.sh/":
+                return store[0], store[1], b""
+            to = moved.get(url)
+            return (301, {"location": to}, b"") if to else (200, {}, b"")
+
+        with mock.patch.object(check, "fetch", fetch):
+            failed = outcome(check.old_front_checks, "https://csarko.sh")[0]
+        return failed, asked
+
+    def test_every_old_address_leads_there_for_good_and_the_store_answers_itself(self):
+        failed, asked = self.checked(self.MOVED)
+        self.assertEqual(failed, [])
+        self.assertEqual(sorted(asked), sorted([*self.MOVED, "https://store.csarko.sh/"]))
+
+    def test_an_old_address_that_answers_itself_or_leads_elsewhere_fails(self):
+        for url in self.MOVED:
+            for to in (None, "https://csarko.sh/games"):
+                failed = self.checked({**self.MOVED, url: to})[0]
+                self.assertEqual(len(failed), 1, (url, to, failed))
+
+    def test_a_store_that_is_not_there_or_sends_on_fails(self):
+        for store in ((404, {}), (301, {"location": "https://csarko.sh/"})):
+            self.assertEqual(len(self.checked(self.MOVED, store)[0]), 1, store)
+
+
 class Languages(Folder):
-    """A folder whose pages also stand in other languages, under l/<code>/, games.' under home/l/<code>/."""
+    """A folder whose pages also stand in other languages, under l/<code>/."""
 
     FILES = {"index.html": "English", "signin/index.html": "Sign in", "client/a.js": "", "l/de/index.html": "Deutsch",
-             "l/de/v1/account.js": "de", "l/fr/index.html": "Francais", "home/index.html": "Home",
-             "home/l/de/home/index.html": "Zuhause"}
+             "l/de/v1/account.js": "de", "l/fr/index.html": "Francais"}
 
     def test_the_pages_of_a_language_are_not_pages_of_the_folder(self):
         root = self.folder(self.FILES)
-        self.assertEqual(outcome(check.folder_pages, root)[2],
-                         ["home/index.html", "index.html", "signin/index.html"])
+        self.assertEqual(outcome(check.folder_pages, root)[2], ["index.html", "signin/index.html"])
 
     def test_the_folder_as_a_visitor_of_a_language_gets_it(self):
         root = self.folder({f"site/{name}": text for name, text in self.FILES.items()}) / "site"
         with check.language_copy(root, "de") as copy:
             read = lambda name: (copy / name).read_text()
-            self.assertEqual([read(n) for n in ("index.html", "signin/index.html", "v1/account.js", "home/index.html")],
-                             ["Deutsch", "Sign in", "de", "Zuhause"])
-            self.assertFalse((copy / "l").exists() or (copy / "home/l").exists())
+            self.assertEqual([read(n) for n in ("index.html", "signin/index.html", "v1/account.js")], ["Deutsch", "Sign in", "de"])
+            self.assertFalse((copy / "l").exists())
             # Beside the folder, so that what goes by where a folder lies holds for it too.
             self.assertEqual(copy.parent.parent, root.parent)
         self.assertEqual(sorted(p.name for p in root.parent.iterdir()), ["site"])
