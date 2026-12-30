@@ -92,18 +92,13 @@ export function firRow(s, count, from, to, yOf, size, colour) {
   }
 }
 
-/** A lit window. On Friday the 13th only the first one burns, red. */
+/** A lit window. On Friday the 13th all are dark, and at the end `paint` lights the first of `marks.win`, red. */
 export function lit(s, x, y, width, height, colour) {
   const { ctx, marks } = s;
   const friday = s.m.id === 'friday';
-  if (friday && marks.win.length) {
-    ctx.fillStyle = s.L(0.9);
-    ctx.fillRect(x, y, width, height);
-    return;
-  }
-  ctx.fillStyle = friday ? RED : colour;
+  ctx.fillStyle = friday ? s.L(0.9) : colour;
   ctx.fillRect(x, y, width, height);
-  marks.win.push([x, y, width, height, colour]);
+  if (!friday || !marks.win.length) marks.win.push([x, y, width, height, friday ? RED : colour]);
 }
 
 /** Returns [left, eaves, ridge x, ridge y, right]. */
@@ -124,7 +119,8 @@ export function house(s, x, y, width, height, colour, windows = 2) {
     ctx.globalAlpha = 1;
   }
   for (let i = 0; i < windows; i++) {
-    if (r() < 0.78) lit(s, x + width * (0.2 + i * 0.6 / windows + 0.02), y - height * 0.72, width * 0.17, height * 0.3, r() < 0.4 ? RED : s.warm);
+    // On Friday the 13th none is missing, so that there is one to burn.
+    if (r() < 0.78 || m.id === 'friday') lit(s, x + width * (0.2 + i * 0.6 / windows + 0.02), y - height * 0.72, width * 0.17, height * 0.3, r() < 0.4 ? RED : s.warm);
   }
   return [x, y - height, x + width / 2, y - height - width * 0.42, x + width];
 }
@@ -206,7 +202,7 @@ export function openWater(s, { from, reflects, after }) {
   ctx.globalAlpha = 1;
   for (const [x, y, width, , colour] of s.marks.win) {
     if (y > H - h * 0.12 && r() < reflects) {
-      ctx.fillStyle = m.id === 'friday' ? RED : colour;
+      ctx.fillStyle = colour;
       for (let i = 0; i < 6; i++) {
         ctx.globalAlpha = 0.3 - i * 0.045;
         ctx.fillRect(x - 1 + (i % 2) * 2, y0 + 5 + i * h * 0.013, width + 1, 2);
@@ -285,6 +281,11 @@ export function paint(place, ctx, w, h, m, dark, ground, box) {
   if (m.id === 'spring') cherries(s, place);
   nearGround(s);
   place.front(s);
+  if (m.id === 'friday') {
+    ctx.fillStyle = RED;
+    // A canvas passes over the colour, the fifth.
+    ctx.fillRect(...s.marks.win[0]);
+  }
   if (m.snow) snowLine(s);
   return s.marks;
 }

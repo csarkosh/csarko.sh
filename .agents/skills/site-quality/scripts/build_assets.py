@@ -70,7 +70,7 @@ PUBLIC = ROOT / "public"
 OUT = PUBLIC / "assets"
 
 WIDTHS = (240, 360, 480, 720)
-# Rendered size: 230px wide on desktop, a 120px circle at <=640px viewports.
+# Rendered size: a circle, 112px across, and 92px at <=640px viewports.
 SIZES = "(max-width: 640px) 92px, 112px"
 FALLBACK_WIDTH = 480
 # A film poster is 240px wide in its card, and the card's full width (a 16 / 9 crop) once it stacks

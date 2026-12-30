@@ -95,7 +95,8 @@ it in the font stack — without them the font swap re-wrapped the hero and
 measured **CLS 0.125**; Lighthouse CLS must stay ≤ 0.05; the
 portrait is a `<picture>` with AVIF + WebP, `srcset`/`sizes`/`width`/`height`,
 `fetchpriority="high"`, never lazy; 480w AVIF ≤ 25 KB and no variant > 90 KB;
-**no animation on the hero** (it once delayed LCP by ~0.7s); **no third-party
+**no animation on the hero's words or portrait** (it once delayed LCP by ~0.7s; the
+landscape behind them, `look/`, may fade in and move); **no third-party
 resources** except origins in `THIRD_PARTY` in `check.py`; scripts must be
 `async`/`defer`; JavaScript ≤ 10 KB (third-party measured with `--live`), and beside it one
 landscape at most, `scene-*`, ≤ 9,000 B compressed (`BUDGET_SCENE`; AGENTS.md, `look/`). Doc

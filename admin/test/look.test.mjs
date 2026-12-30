@@ -22,7 +22,7 @@ test("the monospace face is for code, addresses and figures, not for labels", ()
 
 test("each page's theme-color is the page's background in both themes", () => {
   const [dark, light] = [...css.matchAll(/--bg:\s*(#[0-9a-f]{6})/g)].map((m) => m[1]);
-  for (const page of ["index.html", "csarko.sh/index.html", "film/index.html", "ide-arkos/index.html", "finance/index.html"]) {
+  for (const page of ["index.html", "csarko.sh/index.html", "film/index.html", "ide-arkos/index.html", "finance/index.html", "game-ascentfromdarkness/index.html", "game-downbelow/index.html"]) {
     const html = read(page);
     assert.ok(html.includes(`content="${dark}" media="(prefers-color-scheme: dark)"`), `${page}: dark`);
     assert.ok(html.includes(`content="${light}" media="(prefers-color-scheme: light)"`), `${page}: light`);

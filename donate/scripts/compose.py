@@ -84,7 +84,7 @@ CARDS = [
     },
     {   # Arkos IDE, 16:10, the hero's centre window above its label, in front.
         "source": "apps/ide-arkos.png",
-        "crop": (516, 76, 1283, 550),
+        "crop": (520, 354, 1280, 824),
         "width": 640,
         "center": (962, 640),
         "angle": -1.5,

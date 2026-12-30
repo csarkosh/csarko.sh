@@ -17,10 +17,9 @@ function middle(s) {
     if (last) marks.string.push([last[2], last[3], q[2], q[3]]);
     last = q;
   }
-  const px = x0 + W * 0.16;
   pier(s);
-  lit(s, px + W * 0.31 - 2, H - h * 0.032, 7, 7, s.warm);
-  marks.spot = [px + W * 0.2, H + h * 0.055];
+  lit(s, x0 + W * 0.47 - 2, H - h * 0.032, 7, 7, s.warm);
+  marks.spot = [x0 + W * 0.36, H + h * 0.055];
 }
 
 // Drawn with the town, and again once the water lies over it.
@@ -29,7 +28,7 @@ function pier(s) {
   const px = x0 + W * 0.16;
   ctx.fillStyle = s.L(0.86);
   ctx.fillRect(px, H + h * 0.055, W * 0.34, 4);
-  for (let i = 0; i < 9; i++) ctx.fillRect(px + 5 + i * W * 0.34 / 9, H + h * 0.055, 3, h * 0.05);
+  for (let i = 0; i < 9; i++) ctx.fillRect(px + 5 + i * W * 0.038, H + h * 0.055, 3, h * 0.05);
   ctx.fillRect(px + W * 0.31, H - h * 0.02, 3, h * 0.08);
 }
 

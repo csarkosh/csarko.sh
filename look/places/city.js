@@ -1,5 +1,5 @@
 // Home: New York across the water, with the sun between the towers at Manhattanhenge.
-import { lit, nearY, openWater, poly } from '../draw.js';
+import { RED, lit, nearY, openWater, poly } from '../draw.js';
 
 function blocks(s, gap, gapWidth) {
   const { ctx, w, h, m, dark, r, small, x0, W, U, H } = s;
@@ -22,7 +22,7 @@ function blocks(s, gap, gapWidth) {
       }
       if (r() < 0.3) {
         ctx.fillStyle = colour;
-        ctx.fillRect(x + width * 0.3, H - height - h * 0.012, width * 0.3, h * 0.013);
+        ctx.fillRect(x + width * 0.3, H - height - h * 0.012, width * 0.3, h * 0.012 + 1);
       }
       for (let y = H - height + 7; y < H - 6; y += 8) {
         for (let q = x + 4; q < x + width - 4; q += 6) if (r() < (dark ? 0.17 : 0.1)) lit(s, q, y, 2, 3, s.warm);
@@ -37,7 +37,7 @@ function tower(s) {
   const x = small ? w * 0.74 : w * 0.8;
   const colour = s.L(0.74);
   const u = U * (small ? 0.0085 : 0.01);
-  for (const [k, y] of [[5.2, 20], [4, 29], [2.8, 34.5], [1.5, 37]]) {
+  for (const [k, y] of [[5.2, 20], [4, 29], [2.8, 34], [1.5, 37]]) {
     ctx.fillStyle = colour;
     ctx.fillRect(x - k * u, H - y * u, k * u * 2, y * u + 2);
   }
@@ -46,6 +46,8 @@ function tower(s) {
   for (let y = H - 27 * u; y < H - 4; y += 8) {
     for (let q = x - 3.4 * u; q < x + 3.4 * u; q += 6) if (r() < (dark ? 0.3 : 0.16)) lit(s, q, y, 2, 3, s.warm);
   }
+  // The one that burns on Friday the 13th, large enough to be found.
+  if (s.m.id === 'friday') s.marks.win = [[x - u, H - 10 * u, 6, 8, RED]];
 }
 
 function middle(s) {
@@ -61,16 +63,16 @@ function middle(s) {
 function front(s) {
   const { ctx, w, m, dark, small, U, obj, marks } = s;
   const u = U * 0.01;
-  const tx = small ? w * 0.93 : w * 0.925;
+  const tx = w * 0.925;
   const ty = nearY(s, tx);
   ctx.fillStyle = obj;
   for (const k of [-4.6, -1.6, 1.6, 4.6]) ctx.fillRect(tx + k * u - 1.5, ty - 15 * u, 3, 16 * u);
-  ctx.fillRect(tx - 6 * u, ty - 15.6 * u, 12 * u, u);
+  ctx.fillRect(tx - 6 * u, ty - 15 * u, 12 * u, u);
   ctx.fillRect(tx - 5.4 * u, ty - 27 * u, 10.8 * u, 12 * u);
   poly(s, obj, [[tx - 6.2 * u, ty - 26.8 * u], [tx, ty - 32.5 * u], [tx + 6.2 * u, ty - 26.8 * u]]);
   if (m.snow) {
     ctx.globalAlpha = dark ? 0.75 : 1;
-    poly(s, s.snowColour, [[tx - 6.2 * u, ty - 26.8 * u], [tx, ty - 32.7 * u], [tx + 6.2 * u, ty - 26.8 * u], [tx + 3 * u, ty - 28.4 * u], [tx, ty - 30 * u], [tx - 3 * u, ty - 28.4 * u]]);
+    poly(s, s.snowColour, [[tx - 6.2 * u, ty - 26.8 * u], [tx, ty - 32.5 * u], [tx + 6.2 * u, ty - 26.8 * u], [tx + 3 * u, ty - 28.4 * u], [tx, ty - 30 * u], [tx - 3 * u, ty - 28.4 * u]]);
     ctx.globalAlpha = 1;
   }
   const px = small ? w * 0.3 : w * 0.62;
@@ -79,9 +81,9 @@ function front(s) {
   if (m.lights) {
     ctx.fillRect(px - 2, py - 15 * u, 4, 16 * u);
     ctx.fillRect(px - 2, py - 15 * u, u * 2.4, 3);
-    ctx.fillRect(px + u * 1.3, py - 15 * u, u * 1.9, u * 0.7);
+    ctx.fillRect(px + u * 1.3, py - 15 * u, u * 2, u);
     ctx.fillStyle = s.warm;
-    ctx.fillRect(px + u * 1.55, py - 14.3 * u, u * 1.4, u * 0.8);
+    ctx.fillRect(px + u * 1.5, py - 14 * u, u * 1.4, u * 0.8);
   }
   marks.string.push([px, py - 15 * u, tx - 5.4 * u, ty - 24 * u]);
   marks.spot = [small ? w * 0.55 : w * 0.75, nearY(s, w * 0.75) + 2];
@@ -90,7 +92,7 @@ function front(s) {
 const CROWN = {
   december: ['#ff7466', '#8fd6c2'],
   stpat: ['#7ee08a'],
-  july: ['#ff6a5e', '#f6efe4', '#7fa9ff'],
+  july: ['#ff6a5e', '#f6efe4'],
   halloween: ['#ff8a1f'],
   valentine: ['#ff8fab'],
   fall: ['#ffb066'],
@@ -100,8 +102,9 @@ const CROWN = {
 
 // The lit crown of the tower, and at Manhattanhenge the sun in the street.
 function glow(ctx, h, t, m, dark, marks) {
+  if (m.id === 'friday') return;
   const [cx, cy, u] = marks.crown;
-  const colours = CROWN[m.id] || ['#ffe3b8'];
+  const colours = CROWN[m.id] || ['#ffd9a0'];
   [[1.5, 0], [2.8, 3.4]].forEach(([k, dy], i) => {
     ctx.fillStyle = colours[i % colours.length];
     ctx.globalAlpha = dark ? 0.85 : 0.7;

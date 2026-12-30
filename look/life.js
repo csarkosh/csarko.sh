@@ -3,6 +3,14 @@ import { calm, rng } from './draw.js';
 
 const LIGHTS = { december: ['#ff7466', '#ffd27a', '#8fd6c2', '#f6efe4'], newyear: ['#ffd27a', '#f6efe4'] };
 const loop = (v, n) => ((v % n) + n) % n;
+// A line as strong as `alpha`, and as weak as its spot nearest to the middle of the words asks for.
+function dash(ctx, box, alpha, x1, y1, x2, y2) {
+  ctx.globalAlpha = alpha * Math.min(...[0, 0.3, 0.7, 1].map((q) => calm(box, x1 + (x2 - x1) * q, y1 + (y2 - y1) * q, 20)));
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
 
 /** Draws one picture of the life of `place`. `mouse` is [x, y] in the scene, or null. */
 export function live(place, ctx, w, h, t, m, dark, marks, mouse, box) {
@@ -64,6 +72,7 @@ function strings({ ctx, t, id, dark }, spans) {
 
 function fireworks({ ctx, w, h, t, id, dark, box }) {
   const sparks = id === 'july' ? ['#ff8a7d', '#f7f2ea', '#9fc0ff'] : ['#ffd98f', '#f7f2ea', '#9adcc9'];
+  ctx.lineWidth = 1.6;
   for (let k = 0; k < 3; k++) {
     const life = 5.4;
     const q = t + 2.6 + k * 1.8;
@@ -75,38 +84,28 @@ function fireworks({ ctx, w, h, t, id, dark, box }) {
     let R = h * (0.085 + rr() * 0.075);
     // On a phone they burst below the words.
     if (w < 760 && box) {
-      const top = box[3];
-      const low = h - Math.min(h, 560) * 0.45;
-      R = Math.max(30, (low - top) * 0.5);
-      y = Math.max(top + R * 0.8, (top + low) / 2 + (rr() - 0.5) * 14);
+      R = Math.max(30, (h - Math.min(h, 560) * 0.45 - box[3]) / 2);
+      y = box[3] + R;
     }
     if (s > 1) continue;
     if (s < 0.18) {
       ctx.strokeStyle = sparks[k];
-      ctx.globalAlpha = dark ? 0.5 : 0.7;
-      ctx.lineWidth = 1.4;
       const v = s / 0.18;
-      ctx.beginPath();
-      ctx.moveTo(x, h * 0.7 + (y - h * 0.7) * v);
-      ctx.lineTo(x, h * 0.7 + (y - h * 0.7) * Math.max(0, v - 0.12));
-      ctx.stroke();
+      const from = h * 0.7;
+      dash(ctx, box, 0.6, x, from + (y - from) * v, x, from + (y - from) * (v - 0.12));
       continue;
     }
     const v = (s - 0.18) / 0.82;
     const out = 1 - (1 - v) ** 3;
     ctx.strokeStyle = dark ? sparks[(k + n) % 3] : ['#c4483f', '#3a5f8f', '#a4761d'][(k + n) % 3];
-    ctx.lineWidth = 1.7;
-    ctx.globalAlpha = Math.min(1, v * 6) ** 2 * (1 - v) ** 1.2 * 0.85;
+    const glow = Math.min(1, v * 6) ** 2 * (1 - v) ** 1.2 * 0.85;
     for (const [count, f] of [[22, 1], [12, 0.55]]) {
       for (let i = 0; i < count; i++) {
         const angle = i / count * 6.283 + n;
         const d = R * f * out;
         const e = Math.max(0, d - R * 0.3 * f * (1 - v * 0.6));
         const fall = R * 0.35 * v * v;
-        ctx.beginPath();
-        ctx.moveTo(x + Math.cos(angle) * e, y + Math.sin(angle) * e + fall * 0.7);
-        ctx.lineTo(x + Math.cos(angle) * d, y + Math.sin(angle) * d + fall);
-        ctx.stroke();
+        dash(ctx, box, glow, x + Math.cos(angle) * e, y + Math.sin(angle) * e + fall * 0.7, x + Math.cos(angle) * d, y + Math.sin(angle) * d + fall);
       }
     }
   }
@@ -165,7 +164,7 @@ function fireflies({ ctx, w, h, t, dark, many, flock }) {
   });
 }
 
-function meteors({ ctx, w, h, t, dark }) {
+function meteors({ ctx, w, h, t, dark, box }) {
   for (let k = 0; k < 3; k++) {
     const life = 4.6;
     const q = t + 1 + k * 1.9;
@@ -177,15 +176,13 @@ function meteors({ ctx, w, h, t, dark }) {
     const y = h * rr() * 0.28;
     const d = h * 0.55 * s;
     const length = h * 0.2 * Math.sin(s * Math.PI);
-    const g = ctx.createLinearGradient(x - d, y + d * 0.5, x - d + length, y + (d - length) * 0.5);
+    const line = [x - d, y + d * 0.5, x - d + length, y + (d - length) * 0.5];
+    const g = ctx.createLinearGradient(...line);
     g.addColorStop(0, dark ? 'rgba(255,255,255,.95)' : 'rgba(30,60,80,.8)');
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.strokeStyle = g;
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x - d, y + d * 0.5);
-    ctx.lineTo(x - d + length, y + (d - length) * 0.5);
-    ctx.stroke();
+    dash(ctx, box, 1, ...line);
   }
 }
 
@@ -272,7 +269,8 @@ function watcher({ ctx, h, dark }, marks, mouse) {
   const [x, y] = marks.spot;
   const s = h * 0.1;
   const near = mouse && Math.hypot(mouse[0] - x, mouse[1] - y + s / 2) < 170;
-  marks.seen = (marks.seen ?? 1) + ((near ? 0 : 1) - (marks.seen ?? 1)) * 0.06;
+  marks.seen ??= 1;
+  marks.seen += (!near - marks.seen) * 0.06;
   ctx.globalAlpha = marks.seen;
   ctx.fillStyle = dark ? '#0b1110' : '#1a2b27';
   ctx.beginPath();
@@ -288,7 +286,7 @@ function watcher({ ctx, h, dark }, marks, mouse) {
   ctx.fill();
 }
 
-function geese({ ctx, w, h, t, dark }) {
+function geese({ ctx, w, h, t, dark, box }) {
   const x = loop(t * 20 + w * 0.62, w + 260) - 130;
   const y = h * (w < 760 ? 0.56 : 0.17) + Math.sin(t * 0.3) * 8;
   ctx.strokeStyle = dark ? '#14201e' : '#2c423d';
@@ -298,6 +296,7 @@ function geese({ ctx, w, h, t, dark }) {
     const px = x - k * 19;
     const py = y + i * 9 + k * 1.5;
     const f = Math.sin(t * 5 + i * 0.8) * 4;
+    ctx.globalAlpha = calm(box, px, py, 14);
     ctx.beginPath();
     ctx.moveTo(px - 8, py - 2 - f);
     ctx.quadraticCurveTo(px - 3, py - 3, px, py);

@@ -122,6 +122,24 @@ test('a press leads nowhere: he comes out, is drawn, and is gone again, and noth
   }
 });
 
+test('scrolling while he dances changes neither his size nor his place on the page', async () => {
+  for (const which of Object.keys(PAGES)) {
+    const tab = await open(which);
+    await tab.click(LOGO);
+    await tab.wait(OUT);
+    await tab.eval('play(2)');
+    const canvas = `(() => {
+      const { left, top, width, height } = document.querySelector('${CANVAS}').getBoundingClientRect();
+      return [left + scrollX, top + scrollY, width, height].map(Math.round).join();
+    })()`;
+    const before = await tab.eval(canvas);
+    await tab.eval("scrollTo({ top: 110, behavior: 'instant' }); play(0.1)");
+    assert.equal(await tab.eval('scrollY'), 110, which);
+    assert.equal(await tab.eval(canvas), before, which);
+    await tab.close();
+  }
+});
+
 test('the logo works by Enter and by Space', async () => {
   for (const key of ['Enter', 'Space']) {
     const tab = await open();

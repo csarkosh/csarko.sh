@@ -30,11 +30,11 @@ function stage(button, ctx) {
   const em = parseFloat(fontSize);
   const width = document.documentElement.clientWidth;
   const bar = button.closest('header');
-  const sky = bar.getBoundingClientRect().bottom;
+  const { top: roof, bottom: sky } = bar.getBoundingClientRect();
   const beside = word.right + 0.1 * em;
-  // Beside the links of the bar nothing is over him. Under them his floor is low enough for him to stand.
+  // Beside the links of the bar he has its height too (it scrolls with the page). Under them his floor is low enough for him to stand.
   const links = Math.max(0, ...[...bar.querySelectorAll('a')].map((a) => a.getBoundingClientRect().right));
-  const over = beside > links ? 0 : sky;
+  const over = beside > links ? roof : sky;
   let floor = Math.max(word.bottom - letters.fontBoundingBoxDescent, sky + 1.12 * LEAST + 4);
   const size = (room, wide = Infinity) => Math.min(MOST, (room - 4) / 1.12, wide / (2 * BOX.half));
   let high = size(floor - over, width - beside);

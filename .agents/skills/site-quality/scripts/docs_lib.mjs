@@ -1128,7 +1128,8 @@ const SKY_CSS = `
     .sky .eyebrow, .sky .lead { color: inherit; }
     .docs-index { padding-top: 12px; }
     .docs-index > svg { position: absolute; }
-    @media (max-width: 640px) { .sky { padding: 130px 0 320px; } }`;
+    @media (max-width: 759px) { .sky { padding-bottom: 320px; } } /* As far as the scene's narrow form goes. */
+    @media (max-width: 640px) { .sky { padding-top: 130px; } }`;
 
 export const PROJECTS_CSS = `
     .project-card { flex-direction: row; align-items: flex-start; gap: 24px; }

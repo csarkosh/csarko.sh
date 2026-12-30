@@ -42,6 +42,79 @@ test('every place paints and lives on every kind of day, the same each time', ()
   }
 });
 
+// The lines are the fireworks', the shooting stars' and the geese's. The strings of lights hang below, and are left out.
+test('no line is drawn strongly through the words', () => {
+  const inside = ([x, y], [left, top, right, bottom]) => x > left && x < right && y > top && y < bottom;
+  for (const [name, place] of places) {
+    for (const day of ['2026-07-04', '2026-12-31', '2026-08-12', '2026-11-26']) {
+      const [year, month, date] = day.split('-').map(Number);
+      const m = momentOf(new Date(year, month - 1, date, 12));
+      for (const [w, h, box] of [[390, 760, [6, 90, 384, 400]], [768, 720, [10, 120, 600, 380]], [1280, 720, [80, 120, 670, 380]]]) {
+        // The words themselves: `box` has 14 around them.
+        const words = [box[0] + 14, box[1] + 14, box[2] - 14, box[3] - 14];
+        const marks = paint(place, recording().ctx, w, h, m, true, '#16231f', box);
+        for (let t = 9; t < 45; t += 0.4) {
+          const { ctx, log } = recording();
+          live(place, ctx, w, h, t, { ...m, lights: 0 }, true, marks, null, box);
+          let alpha = 1;
+          let path = [];
+          for (const [what, ...values] of log) {
+            if (what === 'globalAlpha') [alpha] = values;
+            else if (what === 'beginPath') path = [];
+            else if (what === 'moveTo' || what === 'lineTo') path.push(values);
+            else if (what === 'stroke' && path.length === 2) {
+              const [[x1, y1], [x2, y2]] = path;
+              for (let q = 0; q <= 1; q += 0.1) {
+                if (inside([x1 + (x2 - x1) * q, y1 + (y2 - y1) * q], words)) assert.ok(alpha <= 0.3, `${name} ${day} ${w} ${t}: ${alpha}`);
+              }
+            } else if (what === 'stroke') assert.ok(!path.some((point) => inside(point, words)) || alpha <= 0.3, `${name} ${day} ${w} ${t}: ${alpha}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('on Friday the 13th every width has a picture', () => {
+  const m = momentOf(new Date(2027, 7, 13, 12));
+  // Takes everything and keeps nothing: the recording one would need minutes.
+  const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+  for (const [name, place] of places) {
+    for (let w = 280; w < 2600; w += 7) {
+      for (const dark of [true, false]) assert.ok(paint(place, ctx, w, 720, m, dark, dark ? '#16231f' : '#dbe5dc', null).win.length, `${name} ${w}`);
+    }
+  }
+});
+
+test('on Friday the 13th one red window burns, and nothing stands in front of it', () => {
+  const m = momentOf(new Date(2027, 7, 13, 12));
+  assert.equal(m.id, 'friday');
+  for (const [name, place] of places) {
+    for (const w of [320, 375, 412, 430, 600, 768, 820, 1024, 1280, 1440, 1728, 1920]) {
+      for (const dark of [true, false]) {
+        const { ctx, log } = recording();
+        paint(place, ctx, w, 720, m, dark, dark ? '#16231f' : '#dbe5dc', null);
+        let colour;
+        let alpha = 1;
+        let red = null;
+        for (const [what, ...values] of log) {
+          if (what === 'fillStyle') [colour] = values;
+          if (what === 'globalAlpha') [alpha] = values;
+          if (what !== 'fillRect' || alpha < 1) continue;
+          const [x, y, width, height] = values;
+          if (colour === '#ff5c4a') {
+            assert.equal(red, null, `${name} ${w}: only one`);
+            red = values;
+          } else if (red) {
+            assert.ok(x > red[0] || y > red[1] || x + width < red[0] + red[2] || y + height < red[1] + red[3], `${name} ${w} ${dark}`);
+          }
+        }
+        assert.ok(red, `${name} ${w}`);
+      }
+    }
+  }
+});
+
 // The least of a page that scene.js asks for.
 function page({ date, less = false, scene = '' }) {
   const state = { frames: new Map(), timers: [], listeners: {}, asked: 0, hat: null, canvases: [], classes: new Set() };
