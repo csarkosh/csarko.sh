@@ -23,7 +23,7 @@ no date prefix, with front matter `description` (70–160 characters), `status`
 (`playable` or `in-development`, which becomes the kicker line), `tags` (1 to 5,
 comma-separated), and optional `play`, `repo`, `released` (`YYYY-MM-DD`) and `blurb` (below). The
 H1 is the game's name and the body is its card copy. The same
-`generate-assets.sh` run builds both directories, with the same refusals
+`generate-assets.sh` run reads it, with the same refusals
 (em-dashes, images, links that aren't `https://`, `#anchor` or root-relative),
 and the games land on the store, https://store.csarko.sh, which is published on its own, with
 `fronts/deploy.sh store`.
@@ -32,8 +32,9 @@ and the games land on the store, https://store.csarko.sh, which is published on 
 with no date prefix, with front matter `description` (70–160 characters), `watch`
 (the `youtube.com/shorts/<id>` or `youtube.com/watch?v=<id>` URL), `released`
 (`YYYY-MM-DD`), `runtime` (`m:ss`), `alt` (what the poster shows, for screen
-readers), `tags` (1 to 5, comma-separated) and an optional `warning`, one
-sentence shown on the card above the watch link (horror films get one). The H1 is the film's title and the
+readers), `tags` (1 to 5, comma-separated) and `model` (the film's one main AI model, written as
+its tag reads; AGENTS.md's `docs/films/` row says what may be named). There is no `warning`: every
+film card carries the same horror notice. The H1 is the film's title and the
 body is its card copy. Its poster is a portrait (9:16) JPEG committed at
 `.agents/skills/site-quality/assets/films/<slug>.jpg`, which the same
 `generate-assets.sh` run turns into the hashed responsive images; without it the

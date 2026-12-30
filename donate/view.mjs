@@ -84,7 +84,7 @@ export function buttonLabel(tierKey, prices) {
   return tier ? `Tip $${tier.usd}` : 'Tip what you like';
 }
 
-/** The thanks page's one link: the door's own when `door` names one in `doors`, else the projects page. */
+/** The thanks page's one link: the door's own when `door` names one in `doors`, else the store. */
 export function backLink(door, doors) {
   const back = own(doors, door) ? doors[door].back : null;
   if (isObject(back) && typeof back.label === 'string' && typeof back.href === 'string' && back.href.startsWith('https://')) return back;

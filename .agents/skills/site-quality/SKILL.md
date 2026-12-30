@@ -33,7 +33,7 @@ $S/check.py --lighthouse       # + Lighthouse on the home page and the newest do
 $S/check.py --observatory      # + Mozilla HTTP Observatory (must be A+)
 $S/check.py --pages DIR        # only another folder's pages, script errors too; --except FILE (again for another), --no-404, --lighthouse URL
 $S/generate-assets.sh          # rebuild EVERYTHING generated (see below) — deterministic
-node $S/build_docs.mjs         # just the pages built from Markdown: docs/published/*.md → public/research/, docs/games/*.md → public/games/ and docs/films/*.md → public/film/, plus the sitemap and the home sections (generate-assets.sh runs it)
+node $S/build_docs.mjs         # just the pages built from Markdown: docs/published/*.md → public/research/ and public/sitemap.xml; it checks docs/games, docs/films and docs/apps too (generate-assets.sh runs it)
 ```
 
 Unit tests: `node --test .agents/skills/site-quality/tests/*.test.mjs` and

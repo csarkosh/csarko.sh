@@ -971,7 +971,7 @@ def served_dom(public, harness):
 
 
 def layout_checks(public=PUBLIC, pages=None):
-    """Measure pages at each of LAYOUT_WIDTHS: the site's home page, its two lists and its newest
+    """Measure pages at each of LAYOUT_WIDTHS: the site's home page, /research and its newest
     doc, or every one of `pages` of another folder."""
     print("layout (headless Chrome)")
     site = public == PUBLIC
@@ -1735,7 +1735,7 @@ def analytics_checks(pages):
     # A doc page's own script (assets/reading.js), hashed the same way, on doc pages only.
     reading_data = strip_comments((SKILL / "assets/reading.js").read_bytes())
     want_reading = f"reading.{hashlib.sha256(reading_data).hexdigest()[:8]}.js"
-    # The two list pages' own script (assets/filters.js: a link's ?filter= checks the chips).
+    # /research's own script (assets/filters.js: a link's ?filter= checks the chips).
     filters_data = strip_comments((SKILL / "assets/filters.js").read_bytes())
     want_filters = f"filters.{hashlib.sha256(filters_data).hexdigest()[:8]}.js"
     for name, (page, html) in pages.items():

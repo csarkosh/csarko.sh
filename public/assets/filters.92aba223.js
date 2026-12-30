@@ -32,7 +32,7 @@
     reset();
   });
 
-  var list = document.querySelector('.project-list, .all-docs');
+  var list = document.querySelector('.all-docs');
   if (!list || !list.animate) return;
   var items = [].slice.call(list.children), cache = new Map(), listH = 0, run = [], grow;
   var place = (li) => [li.offsetLeft, li.offsetTop, li.offsetWidth, li.offsetHeight];

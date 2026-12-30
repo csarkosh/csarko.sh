@@ -57,7 +57,7 @@
   // resize: a ResizeObserver) and after each glide. Every timing is a motion token; under reduced
   // motion they read 0ms and the filter is simply instant. The ?filter= applied above never
   // glides: nothing has changed yet when the cache is first taken.
-  var list = document.querySelector('.project-list, .all-docs');
+  var list = document.querySelector('.all-docs');
   if (!list || !list.animate) return;
   var items = [].slice.call(list.children), cache = new Map(), listH = 0, run = [], grow;
   var place = (li) => [li.offsetLeft, li.offsetTop, li.offsetWidth, li.offsetHeight];

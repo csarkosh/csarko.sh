@@ -32,8 +32,8 @@ refuse a stale `public/`.
    SEO, performance budgets, accessibility, security headers, 404, layout), or if
    `firebase.json` / `.firebaserc` disagree with Terraform about the site or
    project. A live deploy also refuses while https://store.csarko.sh/ does not answer
-   with the store's page: `/games` and `/film` lead there with a 301, which browsers
-   keep. A preview does not ask.
+   with the store's page: `/projects`, `/apps`, `/games` and `/film` lead there with a
+   301, which browsers keep. A preview does not ask.
 2. **Reads every identifier from Terraform outputs** (`_infra`), never from
    memory.
 3. Runs `npx firebase-tools deploy --only hosting`.
@@ -97,8 +97,8 @@ https://store.csarko.sh, the one front page of games and films, deploys with `fr
 whenever a game's or a film's card changed. `fronts/deploy.sh films` and `fronts/deploy.sh games`
 publish what films.csarko.sh and games.csarko.sh still hold, the redirects of their old front pages
 among it: run one when its redirects, its 404 or stray page or its `robots.txt` changed, or a deploy of
-a game took games.' redirects away. Both refuse to publish while the store does not answer, and so does
-a live `deploy.sh` of csarko.sh.
+a game took games.' redirects away. Both refuse to publish while the store does not answer, and so do
+`apps/deploy.sh` and a live `deploy.sh` of csarko.sh.
 
 **The store's first publishing goes in this order**, since browsers keep a 301 and none may lead to
 nothing:
@@ -108,7 +108,14 @@ nothing:
 2. The account service, `accounts/deploy.sh test`, then `accounts/deploy.sh live`, so that it lets the
    store's pages ask it who is signed in.
 3. `fronts/deploy.sh store`, and wait until https://store.csarko.sh/ answers.
-4. csarko.sh, whose `/games` and `/film` lead there (`deploy.sh`; its live check warns of games. and
-   films. until the next two steps).
-5. `fronts/deploy.sh films`.
-6. `fronts/deploy.sh games`.
+4. csarko.sh, whose `/projects`, `/apps`, `/games` and `/film` lead there (`deploy.sh`; its live check
+   warns of apps., films. and games. until the next three steps).
+5. `apps/deploy.sh`, right after: until then apps.csarko.sh/ goes through csarko.sh/projects, two
+   steps.
+6. `fronts/deploy.sh films`.
+7. `fronts/deploy.sh games`.
+8. `donate/deploy.sh`, for its "Back to the store" links. It does not ask whether the store answers, so
+   never before step 3.
+9. The dashboard: `gcloud run deploy csarko-admin --source admin/api --region us-west1 --project
+   csarko-sh` (old visits to the addresses that moved are no 404s), then `admin/deploy.sh` (the Games
+   card leads to the store).

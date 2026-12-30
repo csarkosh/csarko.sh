@@ -6,8 +6,8 @@
 #   preview.sh            open public/index.html in Chrome (file://)
 #   preview.sh --serve    serve public/ on http://localhost:4173 (Firebase-style clean URLs) and open it
 #   preview.sh --stop     stop a server started with --serve
-#   preview.sh --shots    write desktop + mobile screenshots, dark and light, of the home page,
-#                         /research and the newest doc, to /tmp/csarko-sh-preview/
+#   preview.sh --shots    write desktop + mobile screenshots, dark and light, of the home page
+#                         and the newest doc, to /tmp/csarko-sh-preview/
 #
 # Flags combine, e.g. `preview.sh --shots` alone does not open Chrome.
 

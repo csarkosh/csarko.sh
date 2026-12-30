@@ -141,7 +141,7 @@ ${rows.join('\n')}
 /**
  * The page Stripe sends a payer back to, /thanks?door=<door>. `doors` maps each door key to its
  * { back, thanks }; without a script (or for a door it does not know) the page thanks plainly and
- * links to the projects page, and /app.js puts in the door's own line and link.
+ * links to the store, and /app.js puts in the door's own line and link.
  */
 export function thanksPage({ theme, doors, analytics = '', scene = '' }) {
   const canonical = `${DONATE_URL}/thanks`;
