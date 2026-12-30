@@ -1,33 +1,39 @@
 #!/usr/bin/env bash
 #
-# fronts/deploy.sh: build the front page of films.csarko.sh or games.csarko.sh (fronts/build.mjs),
-# publish it, then prove it is live.
+# fronts/deploy.sh: build what one of the front sites holds (fronts/build.mjs), publish it, then prove it is
+# live: the front page of games and films on store.csarko.sh, or what films.csarko.sh and games.csarko.sh
+# still hold, which is where their old front pages' addresses lead to the store.
 #
 # Usage:
+#   fronts/deploy.sh store
 #   fronts/deploy.sh films
 #   fronts/deploy.sh games [--channel <name>] [--dry-run]
 #
-# films. has a Firebase Hosting site of its own, csarko-sh-films. games. is one site that several games
-# share, so its front page goes there with the engine's site tool (tools/site), which replaces the site's
-# root and /home/ and keeps every game. The tool is taken from the engine checkout in $ENGINE, by default
-# $HOME/Projects/engine, at the commit below. --channel releases to a preview channel in place of live, and
-# --dry-run reads the live site, prints what would change and writes nothing to it.
+# The store and films. have a Firebase Hosting site of their own, csarko-sh-store and csarko-sh-films, and
+# their redirects stand in firebase.json. games. is one site that several games share, so its files go there
+# with the engine's site tool (tools/site), which replaces the site's root and /home/, keeps every game, and
+# publishes the redirects of fronts/site.rules.json. The tool is taken from the engine checkout in $ENGINE, by
+# default $HOME/Projects/engine, at the commit below. --channel releases to a preview channel in place of live,
+# and --dry-run reads the live site, prints what would change and writes nothing to it.
 #
-# The pages in other languages stand under l/ (games.: home/l/). films. names that folder in firebase.json;
-# for games. fronts/languages.mjs puts it into the live site's config, once, after the pages are published.
+# films. and games. are published live only once https://store.csarko.sh/ answers with the store's page: their
+# redirects are kept by browsers, and may not lead to nothing. So the store goes out first.
 #
-# Exit status is non-zero if the build or a guard fails, the deploy fails, or, after a live deploy, a
-# file is not served byte for byte, or, after a live deploy, a page does not come in the language asked for.
+# Exit status is non-zero if the build or a guard fails, the store does not answer, the deploy fails, or, after
+# a live deploy, a file is not served byte for byte, a page does not come in the language asked for, or an old
+# address is not moved to the store for good.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 die() { echo "error: $*" >&2; exit 1; }
-usage() { die "usage: fronts/deploy.sh films | games [--channel <name>] [--dry-run]"; }
+usage() { die "usage: fronts/deploy.sh store | films | games [--channel <name>] [--dry-run]"; }
+# The address the old front pages' redirects name (firebase.json, fronts/site.rules.json).
+STORE=https://store.csarko.sh
 
 WHICH="${1:-}"
-[[ $WHICH == films || $WHICH == games ]] || usage
+[[ $WHICH == store || $WHICH == films || $WHICH == games ]] || usage
 shift
 CHANNEL=""
 DRY_RUN=""
@@ -44,51 +50,57 @@ done
 [[ -z ${WORDS_MISSING:-} ]] || die "WORDS_MISSING is set: unset it, or pages with untranslated words would be published"
 command -v node >/dev/null || die "node not found"
 
-if [[ $WHICH == films ]]; then
-  command -v terraform >/dev/null || die "terraform is not installed"
-  command -v npx >/dev/null || die "npx not found"
-  [[ -d _infra/.terraform ]] || terraform -chdir=_infra init -input=false >/dev/null
-  tf() { terraform -chdir=_infra output -raw "$1"; }
-  PROJECT="$(tf gcp_project_id)"
-  SITE="$(tf films_hosting_site_id)"
-  DEFAULT_URL="$(tf films_hosting_default_url)"
-  SITE_URL="$(tf films_site_url)"
-  grep -q "\"site\": \"$SITE\"" firebase.json || die "firebase.json has no hosting entry for site \"$SITE\" (Terraform's films_hosting_site_id)"
-  # Where the page's files stand, and where it sends its visits.
-  UNDER=/
-  BEACON=/v
-else
+if [[ $WHICH == games ]]; then
   # The site of the games is another project's (Day Hike's Terraform), and public.
   PROJECT=fps-csarko
   SITE=fps-csarko
   DEFAULT_URL=https://fps-csarko.web.app
   SITE_URL=https://games.csarko.sh
-  UNDER=/home/
-  BEACON=https://csarko.sh/v
   ENGINE="${ENGINE:-$HOME/Projects/engine}"
   ENGINE_COMMIT=715a979f3aa348abf669d387647b8713abdcb59f
   command -v gcloud >/dev/null || die "gcloud not found (the site tool asks it for a token)"
   # Before anything is built: without that commit there is no tool to publish with.
   git -C "$ENGINE" cat-file -e "$ENGINE_COMMIT^{commit}" 2>/dev/null \
     || die "the engine checkout at $ENGINE has no commit $ENGINE_COMMIT (fetch it there, or point ENGINE at a checkout that has it)"
+else
+  command -v terraform >/dev/null || die "terraform is not installed"
+  command -v npx >/dev/null || die "npx not found"
+  [[ -d _infra/.terraform ]] || terraform -chdir=_infra init -input=false >/dev/null
+  tf() { terraform -chdir=_infra output -raw "$1"; }
+  PROJECT="$(tf gcp_project_id)"
+  SITE="$(tf "${WHICH}_hosting_site_id")"
+  DEFAULT_URL="$(tf "${WHICH}_hosting_default_url")"
+  SITE_URL="$(tf "${WHICH}_site_url")"
+  grep -q "\"site\": \"$SITE\"" firebase.json || die "firebase.json has no hosting entry for site \"$SITE\" (Terraform's ${WHICH}_hosting_site_id)"
 fi
 echo "→ project  $PROJECT"
 echo "→ site     $SITE"
 
+# Without -L: the page has to be there itself.
+if [[ $WHICH != store && -z $CHANNEL && -z $DRY_RUN ]]; then
+  answer="$(curl -sS --compressed -m 20 -H 'Cache-Control: no-cache' -w '\n%{http_code}' "$STORE/")" \
+    || die "$STORE/ does not answer: publish the store first (fronts/deploy.sh store)"
+  [[ ${answer##*$'\n'} == 200 && $answer == *"<link rel=\"canonical\" href=\"$STORE/\""* ]] \
+    || die "$STORE/ does not answer 200 with the store's page: publish the store first (fronts/deploy.sh store)"
+  echo "✓ $STORE/ answers with the store's page"
+fi
+
 OUT="fronts/public/$WHICH"
 node fronts/build.mjs "$WHICH"
 
-# The site's own guards: no email address or phone number, no em-dash, no script but JSON data, the
-# modules front.js and the landscape's, and the two visit scripts.
+# The site's own guards: no email address or phone number, no em-dash, no script but JSON data, the store's
+# modules, front.js and the landscapes', and its two visit scripts.
 PAGES=()
 while IFS= read -r page; do PAGES+=("$page"); done < <(find "$OUT" -name '*.html' | sort)
 [[ ${#PAGES[@]} -gt 0 ]] || die "the build produced no $WHICH pages"
 # Without its English copy under l/, a browser that asks for English first would be given another language.
-for code in en de es fr ja ko ru zh; do
-  if [[ $WHICH == films ]]; then wanted=("l/$code/index.html" "l/$code/404.html")
-  else wanted=("home/l/$code/index.html" "home/l/$code/home/index.html"); fi
-  for page in "${wanted[@]}"; do [[ -f $OUT/$page ]] || die "the build did not write $OUT/$page"; done
-done
+if [[ $WHICH != games ]]; then
+  for code in en de es fr ja ko ru zh; do
+    wanted=("l/$code/404.html")
+    [[ $WHICH != store ]] || wanted+=("l/$code/index.html")
+    for page in "${wanted[@]}"; do [[ -f $OUT/$page ]] || die "the build did not write $OUT/$page"; done
+  done
+fi
 if grep -nEio 'mailto:[^"]*|[a-z0-9._%+-]+@[a-z0-9-]+\.[a-z]{2,}' "${PAGES[@]}" | grep -v '@font-face\|@media\|@2x'; then
   die "a $WHICH page contains an email address; refusing to deploy"
 fi
@@ -100,20 +112,20 @@ if grep -n $'\xe2\x80\x94' "${PAGES[@]}"; then die "a $WHICH page contains an em
 SCRIPTED=()
 for page in "${PAGES[@]}"; do [[ $page == "$OUT/stray.html" ]] || SCRIPTED+=("$page"); done
 ALLOWED='<script type="application/(ld\+)?json"[^>]*>$'
-ALLOWED+="|<script type=\"module\" src=\"${UNDER}front\.js\">\$"
-ALLOWED+="|<script type=\"module\" src=\"${UNDER}assets/scene-(harbor|drivein)\.[0-9a-f]{8}\.js\">\$"
-ALLOWED+="|<script defer src=\"${UNDER}assets/(visits|vitals)\.[0-9a-f]{8}\.js\"( data-visits=\"$BEACON\")?>\$"
+if [[ $WHICH == store ]]; then
+  ALLOWED+='|<script type="module" src="/front\.js">$'
+  ALLOWED+='|<script type="module"( fetchpriority="low")? src="/assets/scene-(harbor|drivein)\.[0-9a-f]{8}\.js">$'
+  ALLOWED+='|<script defer src="/assets/(visits|vitals)\.[0-9a-f]{8}\.js"( data-visits="/v")?>$'
+fi
 if grep -noE '<script\b[^>]*>?' "${SCRIPTED[@]}" | grep -vE "$ALLOWED"; then
-  die "a $WHICH page carries a script other than a JSON type (application/json, application/ld+json), src=\"${UNDER}front.js\", the landscape's or the two visit scripts; refusing to deploy"
+  die "a $WHICH page carries a script it may not: only JSON data and, on the store, front.js, the landscapes' and the two visit scripts; refusing to deploy"
 fi
 if [[ $WHICH == games && $(grep -oE '<script\b[^>]*>?' "$OUT/stray.html") != '<script>' ]]; then
   die "stray.html carries a script other than its one inline one; refusing to deploy"
 fi
 echo
 
-if [[ $WHICH == films ]]; then
-  npx -y firebase-tools deploy --only "hosting:$SITE" --project "$PROJECT" --non-interactive
-else
+if [[ $WHICH == games ]]; then
   TOOL=fronts/.site-tool
   rm -rf "$TOOL"
   # The site's top-level files, in a folder of their own: the tool takes no folder among them.
@@ -126,71 +138,90 @@ else
   [[ -z $CHANNEL ]] || ARGS+=(--channel "$CHANNEL")
   [[ -z $DRY_RUN ]] || ARGS+=(--dry-run)
   node "$TOOL/tools/site/deploy.mjs" "${ARGS[@]}"
-  # The site tool keeps the config's i18n and cannot set it. A dry run and a channel only print what would change.
-  LANG_ARGS=(--project "$PROJECT" --site "$SITE")
-  [[ -z $CHANNEL && -z $DRY_RUN ]] || LANG_ARGS+=(--dry-run)
-  node fronts/languages.mjs "${LANG_ARGS[@]}"
   # A dry run changed nothing and a channel is not the live site: there is nothing live to prove.
   [[ -z $CHANNEL && -z $DRY_RUN ]] || exit 0
+else
+  npx -y firebase-tools deploy --only "hosting:$SITE" --project "$PROJECT" --non-interactive
 fi
 
-serves_local() { # serves_local <base url> <path> <local file> [Accept-Language]
-  local got want
-  want="$(shasum -a 256 "$3" | cut -d' ' -f1)"
-  got="$(curl -fsSL --compressed -m 20 -H 'Cache-Control: no-cache' ${4:+-H} ${4:+"Accept-Language: $4"} "$1$2" | shasum -a 256 | cut -d' ' -f1)" || return 1
-  [[ "$got" == "$want" ]]
+fetch() { curl -sS --compressed -m 20 -H 'Cache-Control: no-cache' "$@"; }
+# Each proof is tried for half a minute, while the release spreads.
+prove() { # prove <what it shows> <command ...>
+  local what="$1"
+  shift
+  for _ in 1 2 3 4 5 6; do
+    if "$@"; then echo "✓ $what"; return 0; fi
+    sleep 5
+  done
+  echo "✗ not $what (yet)"
+  return 1
 }
-PROVE=("$OUT/index.html" "$OUT${UNDER}front.js" "$OUT${UNDER}assets/scene-"*.js "$OUT${UNDER}dance/"*.js)
-PROVE+=("$OUT/robots.txt")
-[[ $WHICH == games ]] || PROVE+=("$OUT/sitemap.xml")
+same() { [[ "$(shasum -a 256)" == "$1" ]]; }
+serves_local() { # serves_local <url> <local file> [Accept-Language]
+  fetch -fL ${3:+-H} ${3:+"Accept-Language: $3"} "$1" | same "$(shasum -a 256 <"$2")"
+}
+# An address nobody has: the 404 page's own words, with its status.
+missing_local() { # missing_local <url> <local file> [Accept-Language]
+  fetch -w '%{http_code}' ${3:+-H} ${3:+"Accept-Language: $3"} "$1" | same "$({ cat "$2"; printf 404; } | shasum -a 256)"
+}
+moved() { # moved <url> <to>: the status and the address it names, as they are sent
+  [[ "$(fetch -o /dev/null -w '%{http_code} %header{location}' "$1")" == "301 $2" ]]
+}
+answers() { [[ "$(fetch -o /dev/null -w '%{http_code}' "$1")" == 200 ]]; }
+
 # Each language is served where it is asked for, as a browser in China asks for Chinese, and English where it is
 # asked for first, though German follows.
 SPOKEN=()
-[[ $WHICH == films ]] || SPOKEN+=("/home/|home/index.html|")
 for code in en de es fr ja ko ru zh; do
   case $code in
-    en) language='en-US,en;q=0.9,de;q=0.8' ;;
-    zh) language='zh-CN,zh;q=0.9,en;q=0.8' ;;
-    *) language=$code ;;
+    en) SPOKEN+=("en|en-US,en;q=0.9,de;q=0.8") ;;
+    zh) SPOKEN+=("zh|zh-CN,zh;q=0.9,en;q=0.8") ;;
+    *) SPOKEN+=("$code|$code") ;;
   esac
-  if [[ $WHICH == films ]]; then SPOKEN+=("/|l/$code/index.html|$language")
-  else SPOKEN+=("/|home/l/$code/index.html|$language" "/home/|home/l/$code/home/index.html|$language"); fi
 done
-verify() {
-  local url="$1" file rel path
-  for file in "${PROVE[@]}"; do
-    rel="${file#"$OUT"/}"
-    case "$rel" in
-      index.html) path="/" ;;
-      *) path="/$rel" ;;
-    esac
-    for _ in 1 2 3 4 5 6; do
-      if serves_local "$url" "$path" "$file"; then echo "✓ $url$path serves $file"; continue 2; fi
-      sleep 5
-    done
-    echo "✗ $url$path does not serve $file (yet)"
-    return 1
+
+verify_store() {
+  local url="$1" file rel entry
+  for file in "$OUT/index.html" "$OUT/front.js" "$OUT/assets/scene-"*.js "$OUT/dance/"*.js "$OUT/robots.txt" "$OUT/sitemap.xml"; do
+    rel="/${file#"$OUT"/}"
+    [[ $rel != /index.html ]] || rel=/
+    prove "$url$rel serves $file" serves_local "$url$rel" "$file" || return 1
   done
-  local entry language
   for entry in "${SPOKEN[@]}"; do
-    IFS='|' read -r path file language <<<"$entry"
-    for _ in 1 2 3 4 5 6; do
-      if serves_local "$url" "$path" "$OUT/$file" "$language"; then echo "✓ $url$path serves $OUT/$file ${language:+for $language}"; continue 2; fi
-      sleep 5
-    done
-    echo "✗ $url$path does not serve $OUT/$file ${language:+for $language} (yet)"
-    return 1
+    file="$OUT/l/${entry%%|*}/index.html"
+    prove "$url/ serves $file for ${entry#*|}" serves_local "$url/" "$file" "${entry#*|}" || return 1
   done
-  # The new config is for the whole site, so a game is asked for too.
-  [[ $WHICH == games ]] || return 0
-  [[ "$(curl -sS -o /dev/null -m 20 -w '%{http_code}' "$url/dayhike/")" == 200 ]] || { echo "✗ $url/dayhike/ does not answer 200"; return 1; }
-  echo "✓ $url/dayhike/ answers"
+}
+
+verify_films() {
+  local url="$1" to="$STORE/#films" path entry file
+  for path in / /index.html /l/de/index.html; do
+    prove "$url$path answers 301 to $to" moved "$url$path" "$to" || { echo "✗ $url$path is not 301 to $to"; return 1; }
+  done
+  prove "$url/robots.txt serves $OUT/robots.txt" serves_local "$url/robots.txt" "$OUT/robots.txt" || return 1
+  prove "$url/no-such-page answers 404 with $OUT/404.html" missing_local "$url/no-such-page" "$OUT/404.html" || return 1
+  for entry in "${SPOKEN[@]}"; do
+    file="$OUT/l/${entry%%|*}/404.html"
+    prove "$url/no-such-page answers 404 with $file for ${entry#*|}" missing_local "$url/no-such-page" "$file" "${entry#*|}" || return 1
+  done
+}
+
+verify_games() {
+  local url="$1" to="$STORE/#games" path
+  for path in / /index.html /home /home/ /home/l/de/index.html; do
+    prove "$url$path answers 301 to $to" moved "$url$path" "$to" || { echo "✗ $url$path is not 301 to $to"; return 1; }
+  done
+  prove "$url/robots.txt serves $OUT/robots.txt" serves_local "$url/robots.txt" "$OUT/robots.txt" || return 1
+  prove "$url/no-such-page serves $OUT/stray.html" serves_local "$url/no-such-page" "$OUT/stray.html" || return 1
+  # The new rules are for the whole site, so a game is asked for too.
+  prove "$url/dayhike/ answers 200" answers "$url/dayhike/" || return 1
 }
 
 echo
-verify "$DEFAULT_URL" || die "the deploy did not land on $DEFAULT_URL"
-if [[ $WHICH == films ]]; then
-  verify "$SITE_URL" || echo "  (the custom domain may still be propagating or its certificate may still be issuing; check \`terraform -chdir=_infra output films_custom_domain_state\`)"
+"verify_$WHICH" "$DEFAULT_URL" || die "the deploy did not land on $DEFAULT_URL"
+if [[ $WHICH == store ]]; then
+  # The store's domain is the newest: on its first deploy it may not be up yet.
+  verify_store "$SITE_URL" || echo "  (the custom domain may still be propagating or its certificate may still be issuing; check \`terraform -chdir=_infra output store_custom_domain_state\`)"
 else
-  verify "$SITE_URL" || die "the deploy did not land on $SITE_URL"
+  "verify_$WHICH" "$SITE_URL" || die "the deploy did not land on $SITE_URL"
 fi

@@ -28,13 +28,12 @@ test("the apps site rewrites /v to the visits collector beside Arkos's report ro
   assert.ok(csp.includes("script-src 'self';") && csp.includes("connect-src 'self';"), "the beacon is same-origin: nothing new in the CSP");
 });
 
-test("the old project pages land on /projects, or on their kind's own front page", () => {
-  // Games and films each have a front page of their own since 2026-12-27; apps stay on /projects.
+test("the old project pages land on /projects, or on their kind's section of the store", () => {
+  // Games and films are in the store; apps stay on /projects.
   for (const [source, destination] of [
     ["/apps", "/projects?filter=apps"],
-    // The page's second address: from the root an old Day Hike release could send a visitor back here.
-    ["/games", "https://games.csarko.sh/home/"],
-    ["/film", "https://films.csarko.sh/"],
+    ["/games", "https://store.csarko.sh/#games"],
+    ["/film", "https://store.csarko.sh/#films"],
   ]) {
     assert.deepEqual(site.redirects.find((r) => r.source === source), { source, destination, type: 301 });
   }
@@ -69,14 +68,26 @@ test("the donate site: its own entry, a CSP that reaches only the prices bucket,
   assert.ok(!csp.includes("stripe"), "Stripe is a navigation, not a request from the page");
 });
 
-test("the films site: its own entry, a CSP that reaches only the accounts host, the beacon rewrite and no redirect", () => {
+test("the films site: its old page leads to the store's films, and nothing else there is redirected", () => {
+  const films = fb.hosting.find((h) => h.site === "csarko-sh-films");
+  assert.deepEqual(films.redirects, ["/", "/index.html", "/l/**"].map((source) => ({ source, destination: "https://store.csarko.sh/#films", type: 301 })));
+});
+
+test("the store site is films' but for its folder, its name and the redirects", () => {
+  const films = fb.hosting.find((h) => h.site === "csarko-sh-films");
+  const store = fb.hosting.find((h) => h.site === "csarko-sh-store");
+  assert.ok(store, "firebase.json has an entry for csarko-sh-store");
+  const { redirects, ...plain } = films;
+  assert.deepEqual(store, { ...plain, site: "csarko-sh-store", public: "fronts/public/store" });
+});
+
+test("the films site: its own entry, a CSP that reaches only the accounts host and the beacon rewrite", () => {
   const films = fb.hosting.find((h) => h.site === "csarko-sh-films");
   assert.ok(films, "firebase.json has an entry for csarko-sh-films");
   assert.equal(films.public, "fronts/public/films");
   assert.equal(films.cleanUrls, true);
   assert.equal(films.trailingSlash, false);
   assert.deepEqual(films.rewrites, [{ source: "/v", run: { serviceId: "csarko-visits", region: "us-west1" } }]);
-  assert.equal(films.redirects, undefined);
   // The pages in other languages stand under /l/, and Hosting picks one by Accept-Language.
   assert.deepEqual(films.i18n, { root: "/l" });
   const csp = films.headers.find((h) => h.source === "**").headers.find((h) => h.key === "Content-Security-Policy").value;

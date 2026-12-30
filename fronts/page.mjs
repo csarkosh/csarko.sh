@@ -1,9 +1,8 @@
 /**
- * page.mjs: the front page of games and films on store.csarko.sh, and those of games.csarko.sh and
- * films.csarko.sh, which it takes the place of. A page wears the site's head, colours and type, under a clear bar
- * with the account's mark, over a landscape of its own for each kind (look/), and ends with the account site's
- * legal links. Everything but the landscape is written at build time, so it is whole without
- * scripts and without the account site.
+ * page.mjs: the front page of games and films, store.csarko.sh. It wears the site's head, colours and type, under
+ * a clear bar with the account's mark, has a section each for games and films with a landscape of its own (look/),
+ * and ends with the account site's legal links. Everything but the landscapes is written at build time, so it is
+ * whole without scripts and without the account site.
  */
 
 import { BAR_CSS, cardLink, escapeHtml, FILM_NOTICE, filmPoster, preview, projectItem, standaloneShell, WARNING_ICON } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
@@ -11,13 +10,14 @@ import { isOnSale, priceText, titleOf } from '../accounts/titles.mjs';
 
 const SITE = 'https://csarko.sh/';
 
-// In the order of the bar. `kind` is the projects a page or section lists, and `place` its landscape of look/.
+// The page's sections, in the order of the bar. `kind` is the projects a section lists, and `place` its
+// landscape of look/.
 export const PAGES = {
   games: { name: 'Games', lead: "Horror games to play in your browser, alone or with a friend.", kind: 'game', place: 'harbor' },
   films: { name: 'Films', lead: "Short horror films I've created with AI.", kind: 'film', place: 'drivein' },
 };
 
-// The one page of both, a section each under the name its own page had.
+// The page's own words.
 export const STORE = {
   name: 'Games and films',
   title: 'Games and films by Cyrus Sarkosh',
@@ -52,14 +52,14 @@ export function factLines({ released, playtime, runtime }, lang = 'en') {
   return lines.length ? `<dl class="facts">${lines.map(([label, value]) => `<div><dt>${label}</dt> <dd>${value}</dd></div>`).join('')}</dl>` : '';
 }
 
-// The colours these pages have and the site has none for: the shadow under the menu of the account's mark,
+// The colours the page has and the site has none for: the shadow under the menu of the account's mark,
 // the dancer's teal, which stays whatever the accent is, and the black below a game's cover.
 const OWN_COLOURS = {
   dark: { 'menu-shadow': 'rgba(0, 0, 0, 0.5)', dancer: '#7dd3c0', 'cover-ground': '#050607' },
   light: { 'menu-shadow': 'rgba(18, 48, 42, 0.16)', dancer: '#0a735f', 'cover-ground': '#050607' },
 };
 
-/** The site's colour blocks, each with these pages' own colours of its theme. */
+/** The site's colour blocks, each with the page's own colours of its theme. */
 function withOwnColours(theme) {
   return Object.entries(OWN_COLOURS).reduce((out, [scheme, colours]) => {
     const start = `color-scheme: ${scheme};`;
@@ -84,7 +84,7 @@ export function fitPicture(picture, kind) {
     .replace(/sizes="[^"]*"/g, `sizes="${SIZES[kind]}"`);
 }
 
-// What these pages have besides the rules of every page and of the bar. The words over the landscape are in
+// What the page has besides the rules of every page and of the bar. The words over the landscape are in
 // --text. A card is laid out as Steam's are (Cyrus, 2026-12-30): the tall picture at its left, the words, the tags
 // and the facts beside it, and a darker foot with where to play it and the price. One link lies over all of it.
 const CSS = `
@@ -101,7 +101,8 @@ const CSS = `
       --acct-menu-muted: var(--muted); --acct-menu-lit: var(--accent-soft); --acct-menu-shadow: var(--menu-shadow); }
     .hero { position: relative; margin-top: -68px; min-height: clamp(560px, 78vh, 720px); }
     .hero .wrap { position: relative; z-index: 1; padding-top: 104px; }
-    .hero :is(h1, h2) { margin: 0; font-size: clamp(2.52rem, 6.14vw, 5.04rem); line-height: .95; }
+    .hero h2 { margin: 0; font-size: clamp(2.52rem, 6.14vw, 5.04rem); line-height: .95; font-weight: 900; letter-spacing: -0.02em; text-wrap: balance;
+      overflow-wrap: anywhere; }
     .hero .lead { margin: 18px 0 0; max-width: 28em; font-size: 1.15rem; line-height: 1.45; color: var(--text); }
     .cards { padding-block: 24px 72px; }
     .project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
@@ -178,9 +179,9 @@ const CSS = `
     }`;
 
 // A game's cover carries its title, so the heading is there for a screen reader alone. A film's poster has none.
-// `on` is the section whose cards a layout is for, on a page that has both.
+// `on` is the section whose cards a layout is for.
 const LAYOUT = {
-  games: (on = '') => `
+  games: (on) => `
     /* Where the words are taller than a cover, the frame goes on in black below it, as Steam's does. */
     ${on}.project-media { --shape: 2 / 3; background: var(--cover-ground); }
     /* Only so tall that no letter of the cover's title is cut off at the sides. */
@@ -188,7 +189,7 @@ const LAYOUT = {
     @media (max-width: 640px) { ${on}.project-media img { max-height: 205px; } }
     ${on}.project-media ~ .project-body .project-title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
     @media (max-width: 1120px) { ${on}.project-list { grid-template-columns: minmax(0, 1fr); } }`,
-  films: (on = '') => `
+  films: (on) => `
     ${on}.project-media { --shape: 3 / 4; }
     ${on}.project-media img { object-position: center var(--focus, 50%); }
     ${on}.film-notice { display: flex; align-items: flex-start; gap: 8px; color: var(--warning); font-size: .875rem; font-weight: 700; line-height: 1.4; }
@@ -196,8 +197,8 @@ const LAYOUT = {
     @media (max-width: 1120px) { ${on}.project-list { grid-template-columns: minmax(0, 1fr); } }`,
 };
 
-// What only the page of both has: a bar that stays, two headings to be seen under one that is not, and the second
-// landscape, which fades in from the cards above it.
+// The bar that stays, the page's heading that is not seen, and the second landscape, which fades in from the
+// cards above it.
 const STORE_CSS = `
     /* The bar stays at the top of the window, bare over the landscape there, with a ground once the page is scrolled. */
     .app-bar { position: sticky; top: 0; z-index: 10; }
@@ -218,7 +219,6 @@ const STORE_CSS = `
     :is(main, footer), :is(main, footer) * { scroll-margin-top: 92px; }
     .app-bar ul a { transition: color var(--md-duration-short3) var(--md-easing-standard); }
     .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .hero h2 { font-weight: 900; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
     #films .hero { margin-top: 0; }
     #films .scene { -webkit-mask-image: linear-gradient(transparent, var(--bg) 150px); mask-image: linear-gradient(transparent, var(--bg) 150px); }
     @media print {
@@ -236,10 +236,9 @@ const PRINT = `
     }`;
 
 /**
- * `picture` is the project's finished <picture>, or nothing. The first card's is near the first screen. `level` is
- * that of the card's heading, one below its page's or section's.
+ * `picture` is the project's finished <picture>, or nothing. The first card's is near the first screen.
  */
-function card(project, copy, picture, first, lang, level) {
+function card(project, copy, picture, first, lang) {
   const film = project.kind === 'film';
   // The frame that /projects gives a picture, with the finished one in the place of its plain <img>.
   const media = picture ? (film ? filmPoster : preview)(project, '        ')
@@ -259,7 +258,7 @@ function card(project, copy, picture, first, lang, level) {
   return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}"${paid}>
 ${media ? `${media}\n` : ''}        <div class="project-body">
           <div class="card-words">
-${project.status === 'in-development' ? `            <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}            <h${level} class="project-title" id="${project.slug}-title">${project.titleHtml}</h${level}>
+${project.status === 'in-development' ? `            <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}            <h3 class="project-title" id="${project.slug}-title">${project.titleHtml}</h3>
 ${film ? `            <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}            <div class="project-desc prose">
               <p>${escapeHtml(project.description)}</p>
             </div>
@@ -272,49 +271,41 @@ ${link ? `            <div class="card-links">${link}</div>\n` : ''}            
 }
 
 /**
- * The page of `which` ('store', 'games' or 'films') for the copy of accounts it is used with. `projects` are those
- * of docs/, in their order; the page takes those of its kinds. `pictures` has each one's finished <picture> by its
- * slug, `theme` the site's colour blocks, `scene` the addresses of the landscapes' scripts, one or a list, and
- * `analytics` the visits scripts. Dates are written in `lang`.
+ * The page for the copy of accounts it is used with. `projects` are those of docs/, in their order. `pictures` has
+ * each one's finished <picture> by its slug, `theme` the site's colour blocks, `scene` the addresses of the
+ * landscapes' scripts, in the order of the sections, and `analytics` the visits scripts. Dates are written in `lang`.
  */
-export function frontPage(which, { projects, copy, theme, pictures, scene, analytics = '', lang = 'en' }) {
-  const store = which === 'store';
-  const url = `${copy[which]}/`;
-  const { name, title, description } = store ? STORE
-    : { name: PAGES[which].name, title: `${PAGES[which].name} · csarko.sh`, description: PAGES[which].lead };
-  const sections = (store ? Object.keys(PAGES) : [which])
-    .map((id) => ({ id, ...PAGES[id], listed: projects.filter((project) => project.kind === PAGES[id].kind) }));
-  // The games page's files stand under /home/, since the games have the root of their host.
-  const own = which === 'games' ? '/home/' : '/';
+export function frontPage({ projects, copy, theme, pictures, scene, analytics = '', lang = 'en' }) {
+  const url = `${copy.store}/`;
+  const { name, title, description } = STORE;
+  const sections = Object.entries(PAGES)
+    .map(([id, page]) => ({ id, ...page, listed: projects.filter((project) => project.kind === page.kind) }));
   // A landscape with its heading, and the cards under it. `top` is the page's first section.
-  const part = ({ id, name: heading, lead, place, listed }, top) => {
-    const level = store ? 2 : 1;
-    return `    <header class="hero">
-      <div class="scene" data-scene${store ? ` data-place="${place}"` : ''} aria-hidden="true"></div>
+  const part = ({ id, name: heading, lead, place, listed }, top) => `    <header class="hero">
+      <div class="scene" data-scene data-place="${place}" aria-hidden="true"></div>
       <div class="wrap">
-        <h${level}${store ? ` id="${id}-heading"` : ''} data-calm>${heading}</h${level}>
+        <h2 id="${id}-heading" data-calm>${heading}</h2>
         <p class="lead" data-calm>${lead}</p>
       </div>
     </header>
     <div class="wrap cards">
     <ul class="project-list" role="list">
-${listed.map((project, i) => card(project, copy, pictures.get(project.slug), top && i === 0, lang, level + 1)).join('\n')}
+${listed.map((project, i) => card(project, copy, pictures.get(project.slug), top && i === 0, lang)).join('\n')}
     </ul>
     </div>`;
-  };
   const lists = sections.map(({ listed }) => ({
     '@type': 'ItemList',
     itemListElement: listed.map((project, i) => ({ '@type': 'ListItem', position: i + 1, item: projectItem(project) })),
   }));
   return standaloneShell({
     title,
-    ogTitle: store ? title : name,
+    ogTitle: title,
     description,
     canonical: url,
     // A second landscape is below the first screen: its script does not take the line from what is on it.
-    extraMeta: [`${own}front.js`, ...[scene].flat()]
+    extraMeta: ['/front.js', ...scene]
       .map((src, i) => `  <script type="module"${i > 1 ? ' fetchpriority="low"' : ''} src="${src}"></script>\n`).join(''),
-    extraCss: BAR_CSS + CSS + (store ? STORE_CSS : '') + sections.map(({ id }) => LAYOUT[id](store ? `#${id} ` : '')).join('') + PRINT,
+    extraCss: BAR_CSS + CSS + STORE_CSS + sections.map(({ id }) => LAYOUT[id](`#${id} `)).join('') + PRINT,
     compact: true,
     sky: true,
     graph: [{
@@ -324,27 +315,25 @@ ${listed.map((project, i) => card(project, copy, pictures.get(project.slug), top
       name,
       description,
       isPartOf: { '@type': 'WebSite', '@id': `${SITE}#website`, name: 'csarko.sh', url: SITE },
-      mainEntity: store ? lists : lists[0],
+      mainEntity: lists,
     }],
     theme: withOwnColours(theme),
     name: 'csarko.sh',
     // front.js has him dance (dance/show.js).
     nameAction: 'csarko.sh: make the logo dance',
-    logo: `${own}logo.svg`,
-    // On the store a link leads to its section, and the page's script marks the one on screen.
-    links: Object.entries(PAGES).map(([page, { name: label }], i) => (store
-      ? [label, `#${page}`, false, '', i === 0 && 'true']
-      : [label, `${copy[page]}/`, false, '', page === which])),
-    barEnd: `<span class="mark" id="mark" data-title="${which}"></span>`,
+    logo: '/logo.svg',
+    // A link leads to its section, and the page's script marks the one on screen; the first until then.
+    links: sections.map(({ id, name: label }, i) => [label, `#${id}`, false, '', i === 0 && 'true']),
+    barEnd: '<span class="mark" id="mark" data-title="store"></span>',
     footer: `<nav class="legal" aria-label="Legal and support">
         <a href="${copy.origin}/terms">Terms</a> <a href="${copy.origin}/privacy">Privacy</a>
         <a href="${copy.origin}/terms#support">Support</a>
       </nav>`,
     main: `  <main id="top" tabindex="-1">
-${store ? `    <h1 class="sr-only">${name}</h1>
+    <h1 class="sr-only">${name}</h1>
 ${sections.map((section, i) => `    <section id="${section.id}" aria-labelledby="${section.id}-heading">
 ${part(section, i === 0)}
-    </section>`).join('\n')}` : part(sections[0], true)}
+    </section>`).join('\n')}
     <template id="yours"><span class="yours">Yours</span></template>
   </main>`,
     analytics,

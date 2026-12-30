@@ -38,7 +38,7 @@
         },
         {
           "source": "/film",
-          "destination": "https://films.csarko.sh/",
+          "destination": "https://store.csarko.sh/#films",
           "type": 301
         },
         {
@@ -48,7 +48,7 @@
         },
         {
           "source": "/games",
-          "destination": "https://games.csarko.sh/home/",
+          "destination": "https://store.csarko.sh/#games",
           "type": 301
         },
         {
@@ -430,6 +430,89 @@
     {
       "site": "csarko-sh-films",
       "public": "fronts/public/films",
+      "ignore": [
+        "**/.*"
+      ],
+      "cleanUrls": true,
+      "trailingSlash": false,
+      "i18n": {
+        "root": "/l"
+      },
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            },
+            {
+              "key": "Content-Security-Policy",
+              "value": "default-src 'none'; script-src 'self' https://accounts.csarko.sh; connect-src 'self' https://accounts.csarko.sh; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Referrer-Policy",
+              "value": "strict-origin-when-cross-origin"
+            },
+            {
+              "key": "Permissions-Policy",
+              "value": "accelerometer=(), browsing-topics=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+            },
+            {
+              "key": "Cross-Origin-Opener-Policy",
+              "value": "same-origin"
+            },
+            {
+              "key": "Accept-CH",
+              "value": "ECT, RTT, Downlink, Save-Data"
+            }
+          ]
+        },
+        {
+          "source": "**/*.@(jpg|jpeg|png|webp|avif|svg|ico)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=86400"
+            }
+          ]
+        },
+        {
+          "source": "/assets/**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "public, max-age=31536000, immutable"
+            }
+          ]
+        }
+      ],
+      "redirects": [
+        { "source": "/", "destination": "https://store.csarko.sh/#films", "type": 301 },
+        { "source": "/index.html", "destination": "https://store.csarko.sh/#films", "type": 301 },
+        { "source": "/l/**", "destination": "https://store.csarko.sh/#films", "type": 301 }
+      ],
+      "rewrites": [
+        {
+          "source": "/v",
+          "run": {
+            "serviceId": "csarko-visits",
+            "region": "us-west1"
+          }
+        }
+      ]
+    },
+    {
+      "site": "csarko-sh-store",
+      "public": "fronts/public/store",
       "ignore": [
         "**/.*"
       ],

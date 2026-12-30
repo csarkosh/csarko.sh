@@ -22,16 +22,18 @@ test('an old invitation still joins', () => {
   assert.equal(at('games.csarko.sh', INVITE, '?cmd=x'), `https://games.csarko.sh/dayhike${INVITE}?cmd=x`);
 });
 
-test('any other address nobody has leads to the front page, on this site only', () => {
-  assert.equal(at('games.csarko.sh', '/nope'), 'https://games.csarko.sh/');
-  assert.equal(at('games.csarko.sh', '//evil.example/x'), 'https://games.csarko.sh/');
+const STORE = 'https://store.csarko.sh/#games';
+
+test('any other address nobody has leads to the games of the store, and nowhere else', () => {
+  assert.equal(at('games.csarko.sh', '/nope'), STORE);
+  assert.equal(at('games.csarko.sh', '//evil.example/x'), STORE);
 });
 
 test('the page is not for search engines, and has a plain link for people without scripts', () => {
   const html = strayPage('');
   assert.ok(html.includes('<meta name="robots" content="noindex" />'));
-  assert.ok(html.includes('<meta http-equiv="refresh" content="0;url=https://games.csarko.sh/" />'));
-  assert.ok(/<a href="https:\/\/games\.csarko\.sh\/">/.test(html));
+  assert.ok(html.includes(`<meta http-equiv="refresh" content="0;url=${STORE}" />`));
+  assert.ok(html.includes(`<a href="${STORE}">`));
 });
 
 // The function goes into the page as its own text, so it must need nothing from this module.

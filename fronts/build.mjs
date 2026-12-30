@@ -1,33 +1,34 @@
 #!/usr/bin/env node
 /**
- * build.mjs: writes a front page into fronts/public/<store|games|films>, which git ignores.
+ * build.mjs: writes a front's files into fronts/public/<store|games|films>, which git ignores.
  *
  *   node fronts/build.mjs <store|games|films> [--copy local|test|live]     the copy of accounts it uses; live
  *
- * The store's page lists games and then films, and takes the place of the two pages of games. and films.
- * The cards come from docs/games and docs/films, what a title costs from accounts/titles.mjs, and the
- * pictures, fonts, colours, icons and visit scripts from the site's own public/ folder, as it is committed
- * (generate-assets.sh). The script of each landscape comes from look/. The page of games. and all its files
- * but the icons stand under /home/, since that host is shared with the games themselves. Its root gets a copy
- * of the page, the page for unknown addresses (stray.mjs) and robots.txt. store. and films. have a 404 page, a
- * robots.txt and a sitemap.xml.
+ * The store is the one front page: games and then films. Its cards come from docs/games and docs/films, what a
+ * title costs from accounts/titles.mjs, and the pictures, fonts, colours, icons and visit scripts from the site's
+ * own public/ folder, as it is committed (generate-assets.sh). The script of each landscape comes from look/. It
+ * has a 404 page, a robots.txt and a sitemap.xml too.
  *
- * Each page is written in English, and again in every language of words/ under l/<code>/ (for games., home/l/),
- * from where Hosting serves it at the same address to a browser that asks for that language. A sentence
- * without its translation stops the build; WORDS_MISSING=mark, for development, marks it instead.
+ * games. and films. had front pages of their own, whose addresses now lead to the store. What they still hold:
+ * games. has a small page at its root and at /home/ that leads on, the page for unknown addresses (stray.mjs)
+ * and robots.txt; films. has a 404 page and robots.txt. Both keep the icons.
+ *
+ * The store's page and the 404 pages are written in English, and again in every language of words/ under
+ * l/<code>/, from where Hosting serves them at the same address to a browser that asks for that language. A
+ * sentence without its translation stops the build; WORDS_MISSING=mark, for development, marks it instead.
  */
 
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { escapeHtml, loadFilm, loadGame, logoSvg, siteHead, sortProjects } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
+import { escapeHtml, loadFilm, loadGame, logoSvg, siteHead, sortProjects, themeBlocks } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../accounts/copies.mjs';
 import { TITLES, titleOf } from '../accounts/titles.mjs';
 import { sceneScript } from '../look/build.mjs';
 import { LANGUAGES } from '../words/languages.mjs';
 import { translatePage } from '../words/translate.mjs';
 import { fitPicture, frontPage, PAGES, STORE } from './page.mjs';
-import { strayPage } from './stray.mjs';
+import { leadPage, strayPage } from './stray.mjs';
 
 const from = (file) => new URL(file, import.meta.url);
 const SITE_PUBLIC = from('../public/');
@@ -35,9 +36,11 @@ const ICONS = ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-i
 // The robots.txt of games. names Day Hike's sitemap. The root has no sitemap.xml of its own: admin would
 // judge every path visited on the host against it, those of the games among them.
 const ROBOTS = 'User-agent: *\nAllow: /\n\nSitemap: https://games.csarko.sh/dayhike/sitemap.xml\n';
-// store. and films. have a sitemap of their one page, since csarko.sh's admin checks the paths visited on a host
-// against that host's sitemap. Both files name the copy's own address.
-const ownRobots = (url) => `User-agent: *\nAllow: /\n\nSitemap: ${url}/sitemap.xml\n`;
+// films. has no page to list, and everything there may be read, so that search engines see the redirects.
+const OPEN_ROBOTS = 'User-agent: *\nAllow: /\n';
+// The store has a sitemap of its one page, since csarko.sh's admin checks the paths visited on a host against that
+// host's sitemap. Both files name the copy's own address.
+const ownRobots = (url) => `${OPEN_ROBOTS}\nSitemap: ${url}/sitemap.xml\n`;
 const ownSitemap = (url) => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
@@ -50,13 +53,6 @@ const ACCOUNT_PLACE = '__ACCOUNT_JS__';
 // The dancer in the bar's logo, which front.js fetches once somebody points at it.
 const DANCE = readdirSync(from('dance/')).filter((name) => name.endsWith('.js'));
 
-// What differs between the builds: `under` is the page's path below the root, `beacon` where visits go (the
-// games' host is another project's Hosting, with no rewrite of its own) and `lists` whose projects it has.
-const BUILDS = {
-  store: { under: '', beacon: '/v', lists: ['games', 'films'] },
-  games: { under: 'home/', beacon: 'https://csarko.sh/v', lists: ['games'] },
-  films: { under: '', beacon: '/v', lists: ['films'] },
-};
 // By the folder of docs/: how a project of the kind is read, and what /projects calls its pictures.
 const KINDS = {
   games: { load: loadGame, marker: 'app-preview' },
@@ -91,10 +87,9 @@ function loadProjects(kind, copy, docs) {
 }
 
 /**
- * Each project's finished <picture> as /projects has it, fitted to a card here, its files named under
- * `assets`, and the names of those files. A film without a source picture has no finished one, and stops the build.
+ * Each project's finished <picture> as /projects has it, fitted to a card here, and the names of its files. A film without a source picture has no finished one, and stops the build.
  */
-function pictures(projects, assets) {
+function pictures(projects) {
   const html = readFileSync(new URL('projects/index.html', SITE_PUBLIC), 'utf8');
   const found = new Map();
   const files = new Set();
@@ -110,28 +105,27 @@ function pictures(projects, assets) {
     }
     found.set(slug, fitPicture(block[1], kind).replace(/(?<=["\s])\/assets\/([\w.-]+)/g, (_, name) => {
       files.add(name);
-      return `${assets}${name}`;
+      return `/assets/${name}`;
     }));
   }
   return { found, files };
 }
 
 /**
- * front.js as the copy's page loads it. The store's page has the code of its sections ahead of it, in the one
- * file, so that what is first there runs before the visit counter reads the address. The lines that are only a
- * comment are left out, for the page's budget of script.
+ * front.js as the copy's page loads it: the code of the page's sections ahead of it, in the one file, so that
+ * what is first there runs before the visit counter reads the address. The lines that are only a comment are
+ * left out, for the page's budget of script.
  */
-function frontScript(which, copy) {
-  const sources = which === 'store' ? ['sections.js', 'front.js'] : ['front.js'];
-  const parts = sources.map((name) => readFileSync(from(name), 'utf8')).join('\n').split(ACCOUNT_PLACE);
+function frontScript(copy) {
+  const parts = ['sections.js', 'front.js'].map((name) => readFileSync(from(name), 'utf8')).join('\n').split(ACCOUNT_PLACE);
   if (parts.length !== 2) throw new Error(`front.js needs its marked place, ${ACCOUNT_PLACE}, exactly once`);
   return parts.join(`${copy.origin}/v1/account.js`).replace(/^\s*\/\/.*\n/gm, '');
 }
 
-// The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to this
-// host's own page. Its sentence about csarko.sh's home page goes, its analytics tags go, and any other link
+// The site's 404 page, so a wrong address here looks like one on csarko.sh, but its button leads to `to`,
+// named `name`. Its sentence about csarko.sh's home page goes, its analytics tags go, and any other link
 // of it is made absolute.
-function notFoundPage(name) {
+function notFoundPage(to, name) {
   const html = readFileSync(new URL('404.html', SITE_PUBLIC), 'utf8');
   const button = /<a class="home" href="\/">[^<]*<\/a>/;
   if (!button.test(html)) throw new Error('public/404.html has no button that leads home');
@@ -139,7 +133,7 @@ function notFoundPage(name) {
     .replace(/<p>The link may be old[^<]*<\/p>/, '<p>The link may be old.</p>')
     .replace(/(<!-- generated:analytics -->)[\s\S]*?(\s*<!-- \/generated:analytics -->)/, '$1$2')
     .replace(/href="\/(?!assets\/|favicon|apple-touch)/g, 'href="https://csarko.sh/')
-    .replace(/<a class="home" href="[^"]*">[^<]*<\/a>/, `<a class="home" href="/">${name}</a>`);
+    .replace(/<a class="home" href="[^"]*">[^<]*<\/a>/, `<a class="home" href="${to}">${name}</a>`);
   if (/<script\b(?![^>]*application\/ld\+json)/.test(out)) throw new Error('404.html: a script survived the copy');
   return out;
 }
@@ -164,74 +158,78 @@ function translations(render, keep) {
   return pages;
 }
 
-/**
- * Empties public/<which> and writes its page and files. `copy` is the copy of accounts it uses, `base` the
- * folder that holds public/, and `docs` the one that holds games/ and films/, both file: addresses.
- */
-export async function build(which, copy, base = from('./'), docs = from('../docs/')) {
-  const { under, beacon, lists } = BUILDS[which];
-  const assets = `/${under}assets/`;
-  const projects = lists.flatMap((kind) => loadProjects(kind, copy, docs));
-  const site = siteHead(readFileSync(new URL('index.html', SITE_PUBLIC), 'utf8'), { assets });
-  const { found, files } = pictures(projects, assets);
+// A title's name is the same in every language. "Games" and "Films" are words.
+const TITLE_NAMES = TITLES.filter((title) => title.kind !== 'front').map((title) => title.name);
+
+/** What the store holds: `files` to write, by name, and `taken` from the site's public/, each to where. */
+function storeFiles(copy, docs) {
+  const projects = Object.keys(KINDS).flatMap((kind) => loadProjects(kind, copy, docs));
+  const site = siteHead(readFileSync(new URL('index.html', SITE_PUBLIC), 'utf8'), { assets: '/assets/' });
+  const { found, files: pictured } = pictures(projects);
   const siteAssets = readdirSync(new URL('assets/', SITE_PUBLIC));
   // lib-visits, the same hashed files csarko.sh serves (check.py holds them to the vendored bytes).
   const visits = siteAssets.find((name) => /^visits\.[0-9a-f]{8}\.js$/.test(name));
   const vitals = siteAssets.find((name) => /^vitals\.[0-9a-f]{8}\.js$/.test(name));
   if (!visits || !vitals) throw new Error('public/assets has no hashed visits.js and vitals.js (run generate-assets.sh)');
-  const analytics = `  <script defer src="${assets}${visits}" data-visits="${beacon}"></script>\n  <script defer src="${assets}${vitals}"></script>\n`;
-  const scenes = lists.map((list) => {
-    const { place } = PAGES[list];
+  const analytics = `  <script defer src="/assets/${visits}" data-visits="/v"></script>\n  <script defer src="/assets/${vitals}"></script>\n`;
+  const scenes = Object.values(PAGES).map(({ place }) => {
     const code = sceneScript(place);
-    return { code, file: `scene-${place}.${createHash('sha256').update(code).digest('hex').slice(0, 8)}.js` };
+    return { code, file: `assets/scene-${place}.${createHash('sha256').update(code).digest('hex').slice(0, 8)}.js` };
   });
-  const scene = scenes.map(({ file }) => `${assets}${file}`);
-  const render = (lang) => site.fill(frontPage(which, { projects, copy, theme: site.theme, pictures: found, scene, analytics, lang }));
+  const scene = scenes.map(({ file }) => `/${file}`);
+  const render = (lang) => site.fill(frontPage({ projects, copy, theme: site.theme, pictures: found, scene, analytics, lang }));
   const html = render('en');
-  const script = frontScript(which, copy);
-  const logo = logoSvg(readFileSync(new URL('favicon.svg', SITE_PUBLIC), 'utf8'));
-  // The hosts that are this repository's alone. games. has stray.html in the place of a 404 page.
-  const own = which !== 'games';
-  const notFound = own ? notFoundPage((which === 'store' ? STORE : PAGES[which]).name) : null;
-  // Names that are the same in every language. "Games" and "Films" are words.
-  const keep = [...TITLES.filter((title) => title.kind !== 'front').map((title) => title.name), ...projects.map((project) => project.title)];
-  // Before anything is emptied, so that a missing translation leaves the last build as it was.
-  const translated = translations((lang) => {
-    const page = lang === 'en' ? html : render(lang);
-    // games. serves its page at / and at /home/, and the site tool publishes only what stands under home/.
-    return own ? { 'index.html': page, '404.html': notFound } : { 'index.html': page, 'home/index.html': page };
-  }, keep);
+  const notFound = notFoundPage('/', STORE.name);
+  const translated = translations((lang) => ({ 'index.html': lang === 'en' ? html : render(lang), '404.html': notFound }),
+    [...TITLE_NAMES, ...projects.map((project) => project.title)]);
+  const files = new Map([
+    ['index.html', html],
+    ['404.html', notFound],
+    ['front.js', frontScript(copy)],
+    ['logo.svg', logoSvg(readFileSync(new URL('favicon.svg', SITE_PUBLIC), 'utf8'))],
+    ['robots.txt', ownRobots(copy.store)],
+    ['sitemap.xml', ownSitemap(copy.store)],
+    ...scenes.map(({ code, file }) => [file, code]),
+    ...DANCE.map((name) => [`dance/${name}`, readFileSync(from(`dance/${name}`))]),
+    ...translated,
+  ]);
+  return { files, taken: [...ICONS, ...[...new Set([...site.fontFiles, ...pictured, visits, vitals])].map((name) => `assets/${name}`)] };
+}
 
+/** What films. holds: the 404 page, with its way on to the store's films, in every language. */
+function filmsFiles(copy) {
+  const notFound = notFoundPage(`${copy.store}/#films`, PAGES.films.name);
+  const fonts = new Set([...notFound.matchAll(/\/(assets\/[\w.-]+)/g)].map((match) => match[1]));
+  const files = new Map([['404.html', notFound], ['robots.txt', OPEN_ROBOTS], ...translations(() => ({ '404.html': notFound }), TITLE_NAMES)]);
+  return { files, taken: [...ICONS, ...fonts] };
+}
+
+/** What games. holds. The site tool publishes only what stands under home/, and the root's files. */
+function gamesFiles(copy) {
+  const theme = themeBlocks(readFileSync(new URL('index.html', SITE_PUBLIC), 'utf8'));
+  const lead = leadPage(theme, `${copy.store}/#games`);
+  const files = new Map([['index.html', lead], ['home/index.html', lead], ['stray.html', strayPage(theme)], ['robots.txt', ROBOTS]]);
+  return { files, taken: ICONS };
+}
+
+const BUILDS = { store: storeFiles, games: gamesFiles, films: filmsFiles };
+
+/**
+ * Empties public/<which> and writes its files. `copy` is the copy of accounts it uses, `base` the folder that
+ * holds public/, and `docs` the one that holds games/ and films/, both file: addresses.
+ */
+export async function build(which, copy, base = from('./'), docs = from('../docs/')) {
+  // Everything is made before anything is emptied, so that a missing translation leaves the last build as it was.
+  const { files, taken } = BUILDS[which](copy, docs);
   const folder = new URL(`public/${which}/`, base);
   rmSync(folder, { recursive: true, force: true });
-  for (const part of ['assets/', 'dance/']) mkdirSync(new URL(under + part, folder), { recursive: true });
-  writeFileSync(new URL(`${under}index.html`, folder), html);
-  writeFileSync(new URL(`${under}front.js`, folder), script);
-  for (const { code, file } of scenes) writeFileSync(new URL(`${under}assets/${file}`, folder), code);
-  writeFileSync(new URL(`${under}logo.svg`, folder), logo);
-  for (const name of DANCE) copyFileSync(from(`dance/${name}`), new URL(`${under}dance/${name}`, folder));
-  // The 404 page names the site's fonts where the films page has them.
-  if (notFound) writeFileSync(new URL('404.html', folder), notFound);
-  if (own) {
-    writeFileSync(new URL('robots.txt', folder), ownRobots(copy[which]));
-    writeFileSync(new URL('sitemap.xml', folder), ownSitemap(copy[which]));
-  }
-  for (const [name, page] of translated) {
-    const file = new URL(under + name, folder);
+  const into = (name) => {
+    const file = new URL(name, folder);
     mkdirSync(new URL('./', file), { recursive: true });
-    writeFileSync(file, page);
-  }
-  if (which === 'games') {
-    writeFileSync(new URL('index.html', folder), html);
-    // The page's own font rules, whose files stand under /home/.
-    const fonts = /\/\* generated:fonts \*\/[\s\S]*?\/\* \/generated:fonts \*\//.exec(html)[0];
-    writeFileSync(new URL('stray.html', folder), strayPage(site.theme, fonts));
-    writeFileSync(new URL('robots.txt', folder), ROBOTS);
-  }
-  for (const name of new Set([...site.fontFiles, ...files, visits, vitals])) {
-    copyFileSync(new URL(`assets/${name}`, SITE_PUBLIC), new URL(`${under}assets/${name}`, folder));
-  }
-  for (const icon of ICONS) copyFileSync(new URL(icon, SITE_PUBLIC), new URL(icon, folder));
+    return file;
+  };
+  for (const [name, content] of files) writeFileSync(into(name), content);
+  for (const name of taken) copyFileSync(new URL(name, SITE_PUBLIC), into(name));
 }
 
 // The real path, or a run through a symbolic link would quietly build nothing.

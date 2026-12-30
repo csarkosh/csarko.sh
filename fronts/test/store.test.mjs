@@ -1,5 +1,5 @@
-// The one page of games and films on store., as the build writes it. Its cards are held to those of the two pages
-// it takes the place of, so that nothing of a card changes on the way but the level of its heading.
+// The one page of games and films on store., as a whole, as the build writes it. Its cards are held in
+// page.test.mjs.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -13,20 +13,17 @@ import { build } from '../build.mjs';
 
 const out = mkdtempSync(path.join(tmpdir(), 'fronts-store-'));
 const folder = (copy) => pathToFileURL(`${out}/${copy}/`);
-const SECTIONS = { games: { old: 'home/index.html', place: 'harbor' }, films: { old: 'index.html', place: 'drivein' } };
+const SECTIONS = { games: { place: 'harbor' }, films: { place: 'drivein' } };
 
 before(async () => {
   for (const copy of ['live', 'local']) await build('store', copyOf(copy), folder(copy));
-  for (const which of Object.keys(SECTIONS)) await build(which, copyOf('live'), folder('live'));
 });
 after(() => rmSync(out, { recursive: true, force: true }));
 
-const site = (which = 'store', copy = 'live') => path.join(out, copy, 'public', which);
-const file = (name, which, copy) => readFileSync(path.join(site(which, copy), name), 'utf8');
-const page = (copy) => file('index.html', 'store', copy);
-const oldPage = (which) => file(SECTIONS[which].old, which);
+const site = (copy = 'live') => path.join(out, copy, 'public/store');
+const file = (name, copy) => readFileSync(path.join(site(copy), name), 'utf8');
+const page = (copy) => file('index.html', copy);
 const sectionOf = (html, id) => new RegExp(`<section id="${id}"[\\s\\S]*?</section>`).exec(html)[0];
-const cardsOf = (html) => [...html.matchAll(/<li class="card[^"]*" id="[^"]+"[\s\S]*?\n {6}<\/li>/g)].map((match) => match[0]);
 const dataOf = (html) => JSON.parse(/<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/.exec(html)[1])['@graph'];
 
 test('the page is games and then films, with one heading for a screen reader and one to be seen for each', () => {
@@ -40,19 +37,6 @@ test('the page is games and then films, with one heading for a screen reader and
       + `<div class="scene" data-scene data-place="${SECTIONS[id].place}" aria-hidden="true"></div>\\s*<div class="wrap">\\s*`
       + `<h2 id="${id}-heading" data-calm>`), id);
     assert.ok(section.includes(`<p class="lead" data-calm>${lead}</p>`), id);
-  }
-});
-
-test('each section has the cards its old page has, their titles a level down and their files at the root', () => {
-  for (const which of Object.keys(SECTIONS)) {
-    const old = cardsOf(oldPage(which)).map((card) => card
-      .replace(/<h2 class="project-title"([^>]*)>([\s\S]*?)<\/h2>/, '<h3 class="project-title"$1>$2</h3>')
-      .replaceAll('/home/assets/', '/assets/'));
-    // Only the first game's picture is near the first screen.
-    if (which === 'films') old[0] = old[0].replace('decoding="async"', 'loading="lazy" decoding="async"');
-    const cards = cardsOf(sectionOf(page(), which));
-    assert.ok(cards.length >= 1, which);
-    assert.deepEqual(cards.map((card) => card.replace(/\s*loading="lazy"/g, '')), old.map((card) => card.replace(/\s*loading="lazy"/g, '')), which);
   }
 });
 
@@ -77,9 +61,13 @@ test('its own title and description, the store\'s address, and structured data t
     assert.deepEqual([shown['@type'], shown.url, shown.name], ['CollectionPage', url, 'Games and films'], copy);
     assert.equal(shown.mainEntity.length, 2);
   }
+  // Each list names its section's cards, in their order.
   const lists = dataOf(page())[0].mainEntity;
   Object.keys(SECTIONS).forEach((which, i) => {
-    assert.deepEqual(lists[i], dataOf(oldPage(which))[0].mainEntity, which);
+    const cards = [...sectionOf(page(), which).matchAll(/<li class="card[^"]*" id="([^"]+)"/g)].map((match) => match[1]);
+    assert.ok(cards.length >= 1, which);
+    assert.equal(lists[i].itemListElement.length, cards.length, which);
+    assert.deepEqual(lists[i].itemListElement.map((entry) => entry.position), cards.map((_, n) => n + 1), which);
   });
 });
 
@@ -109,7 +97,7 @@ test('one script of its own, a landscape\'s script for each section, and visits 
 
 test('the query of an old address is put right before anything else in the page\'s script', () => {
   for (const copy of ['live', 'local']) {
-    const code = file('front.js', 'store', copy).replace(/^\s*\/\/.*\n/gm, '').trimStart();
+    const code = file('front.js', copy).replace(/^\s*\/\/.*\n/gm, '').trimStart();
     assert.ok(code.startsWith('const late = '), copy);
     assert.deepEqual(code.match(/(?:https?:)?\/\/[\w-]+\.[^\s'"`)]+/g), [`${copyOf(copy).origin}/v1/account.js`], copy);
   }
@@ -125,8 +113,8 @@ test('every file the page names is in its folder, and the dancer\'s with them', 
 test('a robots.txt and a sitemap of its one page, and a page for unknown addresses that leads home', () => {
   for (const copy of ['live', 'local']) {
     const { store } = copyOf(copy);
-    assert.equal(file('robots.txt', 'store', copy), `User-agent: *\nAllow: /\n\nSitemap: ${store}/sitemap.xml\n`);
-    assert.deepEqual([...file('sitemap.xml', 'store', copy).matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]), [`${store}/`]);
+    assert.equal(file('robots.txt', copy), `User-agent: *\nAllow: /\n\nSitemap: ${store}/sitemap.xml\n`);
+    assert.deepEqual([...file('sitemap.xml', copy).matchAll(/<loc>([^<]*)<\/loc>/g)].map((match) => match[1]), [`${store}/`]);
   }
   const missing = file('404.html');
   assert.ok(missing.includes('<meta name="robots" content="noindex" />'));
