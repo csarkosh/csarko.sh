@@ -32,10 +32,10 @@ function broughtTrip() {
   }
 }
 
-// Only somebody who comes back from a sign-in that did not work out goes on with it. The box keeps what this tab
-// last chose, also after Back.
+// Only somebody who comes back from a sign-in that did not work out goes on with it, and a tab that a window opened,
+// at its bare address: there, Back from Google ends. The box keeps what this tab last chose, also after Back.
 const tabTrip = broughtTrip();
-const trip = why ? tabTrip : null;
+const trip = why || (!location.search && tabTrip?.tab) ? tabTrip : null;
 // A sign-in that a front page's window began is said there.
 if (!slim && why && tabTrip?.from) {
   keepWhy(why);

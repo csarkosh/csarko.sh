@@ -6,7 +6,7 @@
 import { call, quietFor } from './call.js';
 import { isUsBrowser } from './place.js';
 import {
-  at, change, copy, doubtful, formFirst, gpc, hasMark, here, isBusy, isShown, linkSignIn, listed as joined, named,
+  at, change, copy, doubtful, formFirst, go, gpc, hasMark, isBusy, isShown, linkSignIn, listed as joined, named,
   onPress, place, rest, saveFile, say, saying, slim, view, watchMark,
 } from './page.js';
 import { forgetHere, google, note, takeGoal } from './start.js';
@@ -155,6 +155,8 @@ function take(answer) {
   unsure = false;
   // The button that this sentence names is there only with a fresh sign-in.
   if (!answer.fresh && saying('ending-says') === 'unfinished') say('ending-says');
+  // With one, the sign-in in another tab, or the tab for it, is no longer waited for.
+  if (answer.fresh && ['other-tab', 'blocked'].includes(saying('ending-says'))) say('ending-says');
   if (answer.person.record) asking = false;
   // A choice that is not saved yet stays, unless what is stored has changed.
   if (other || before?.country !== answer.person.country) country.value = answer.person.country;
@@ -450,7 +452,7 @@ for (const button of document.querySelectorAll('[data-code]')) {
   onPress(button, () => {
     const { title, chapter } = from;
     const about = { fresh: button.dataset.code, ...(title && { title }), ...(chapter && { chapter }) };
-    location.assign(here(`/signin?${new URLSearchParams(about)}`));
+    go(`/signin?${new URLSearchParams(about)}`);
   });
 }
 

@@ -92,6 +92,14 @@ export function here(address) {
   return String(query) ? `${to}?${query}` : to;
 }
 
+/**
+ * Goes on to `address`, one of this site's. In the window the page takes the place of the one before it: an entry in
+ * the history there would be one of the page around too, whose Back is to close the window.
+ */
+export function go(address) {
+  location[slim ? 'replace' : 'assign'](here(address));
+}
+
 /** Says something to the page around the window, at the address of this copy's site and to nobody else. */
 export function tell(message) {
   if (slim && site) window.parent.postMessage(message, copy[site]);
@@ -116,7 +124,7 @@ function follow(event) {
   const url = new URL(link.href);
   if (url.origin === location.origin && Object.hasOwn(TWINS, wholePath(url.pathname))) {
     event.preventDefault();
-    location.assign(here(url));
+    go(url);
     return;
   }
   const title = playedAt(url);

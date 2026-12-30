@@ -164,6 +164,49 @@ test('the pages of the window lead to each other, and stay what they were', LIMI
   assert.deepEqual(await said(tab, 'leave'), []);
 });
 
+test('moving between the pages of the window adds nothing to the history, so one Back of the page around it is '
+  + 'enough to close it', LIMIT, async () => {
+  const tab = await around();
+  // As a front page does: its own entry, with the hash, and then the window.
+  await tab.eval("history.pushState(null, '', '#signin')");
+  await frame(tab, '/w/signin?at=games&title=dayhike');
+  await heard(tab, 'ready');
+  const entries = await tab.eval('history.length');
+  // By a link.
+  await link(tab, '/signin?title=noisefloor');
+  await onFrame(tab, '/w/signin?title=noisefloor&at=games');
+  // By a code, from the sign-in to where it ends and back.
+  tab.answer('/api/start', SENT);
+  tab.answer('/api/code', { status: 200, body: { v: 'v'.repeat(43) } });
+  await showing(tab, '#email-address');
+  await inside(tab, "document.querySelector('#email-address').value = 'ada@example.com'");
+  await press(tab, '#send-code');
+  await showing(tab, '#code');
+  await inside(tab, "document.querySelector('#code').value = '123456'");
+  await press(tab, '#code-send');
+  await onFrame(tab, '/w/signin?why=late&at=games&title=noisefloor');
+  await saysIn(tab, 'why', 'late');
+  assert.equal(await tab.eval('history.length'), entries);
+  // By the account's "Send me a code", for somebody who signs in that way alone.
+  const ada = await member();
+  const { body } = await ada.call('/api/me', {});
+  tab.answer('/api/me', {
+    status: 200, body: { ...body, fresh: false, person: { ...body.person, ways: ['address'] } },
+  });
+  await give(tab, ada);
+  await viewIn(tab, 'account');
+  await press(tab, '#delete');
+  await press(tab, '[data-code="delete"]');
+  await onFrame(tab, '/w/signin?fresh=delete&title=noisefloor&at=games');
+  await showing(tab, '#send-code');
+  assert.equal(await tab.eval('history.length'), entries);
+
+  await tab.eval('history.back()');
+  await tab.wait("location.hash === ''");
+  await showing(tab, '#send-code');
+  assert.equal(await path(tab), '/w/signin?fresh=delete&title=noisefloor&at=games');
+});
+
 test('signed out, or in, in another tab: the window follows', LIMIT, async () => {
   const tab = await around();
   const ada = await member();
@@ -346,6 +389,26 @@ test('where the other tab cannot close itself, it shows the account with its way
   assert.equal(await made.text('#close'), 'Back to Day Hike');
 });
 
+test('Back from Google in that tab, and Google again: it still knows its title, what it is for, and to close', LIMIT,
+  async () => {
+    const tab = await around();
+    await member();
+    await frame(tab, '/w/signin?at=games&title=noisefloor&have=1');
+    await showing(tab, '#google');
+    const before = await tabsOf(tab);
+    await press(tab, '#google');
+    const made = await newTab(tab, before);
+    await made.wait("location.hostname === 'google.csarko.localhost' && document.readyState === 'complete'");
+    assert.equal(await made.back(), true);
+    await made.wait("location.pathname === '/signin' && document.querySelector('#ready')?.hidden === false");
+    await made.click('#google');
+    await made.wait("location.hostname === 'google.csarko.localhost'");
+    assert.deepEqual(bodies(made, '/api/start').map((body) => [body.goal, body.title]),
+      [['have', 'noisefloor'], ['have', 'noisefloor']]);
+    await choose(made);
+    await until(async () => (await tabsOf(tab)).length === 1, 'the tab closes itself');
+  });
+
 test('where no tab opens, the window says so and leaves nothing behind', LIMIT, async () => {
   const tab = await around();
   await frame(tab, '/w/signin?at=games&title=dayhike');
@@ -392,8 +455,22 @@ test('over a title, signing in again to delete is a tab too, which stays with th
   await press(tab, '[data-again="delete"]');
   const made = await newTab(tab, before);
   await saysIn(tab, 'ending-says', 'other-tab');
+  // Come back to before the other tab is done, the window still waits for it.
+  const comeBack = async () => {
+    const asked = () => tab.calls.filter((call) => call.path === '/api/me' && call.to !== null).length;
+    const count = asked();
+    await tab.front();
+    await inside(tab, "window.ahead += 3000; window.dispatchEvent(new Event('focus'))");
+    await until(() => asked() > count, 'the window asks who is signed in');
+    await still(tab);
+  };
+  await comeBack();
+  await saysIn(tab, 'ending-says', 'other-tab');
   await choose(made);
   await made.wait("document.querySelector('[data-panel=delete] [data-when=fresh]')?.checkVisibility() === true");
   assert.equal((await tabsOf(tab)).length, 2);
   assert.equal((await stored.rows('people')).length, 1);
+  await comeBack();
+  await showing(tab, '#delete-now');
+  await saysIn(tab, 'ending-says', '');
 });

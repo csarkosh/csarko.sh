@@ -5,7 +5,7 @@
  */
 
 import { call } from './call.js';
-import { at, here, onPress, rest, say } from './page.js';
+import { at, go, here, onPress, rest, say } from './page.js';
 import { CODE, keepTrip, keeps, newKept, signedInSince } from './start.js';
 
 const LASTS = 10 * 60_000;
@@ -93,7 +93,7 @@ export function codeWay({ show, hide, changed }) {
       const { kept, goal, keep, title, chapter, number, before, tab, id } = held;
       keepTrip({ kept, goal, keep, title, chapter, number, before, tab, a: id, v: body.v, answeredAt: Date.now() });
       forget();
-      location.assign(here('/finish'));
+      go('/finish');
       await rest(10_000);
       return;
     }
