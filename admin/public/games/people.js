@@ -40,7 +40,7 @@ export function gameOf(id, games = GAMES) {
 /** How many Players leaves out on a guess or a mark, not the ones a game itself says are the owner's. */
 export const leftOut = (people, game) => ofGame(people, game).filter((p) => p.own !== null && p.own !== 'owner').length;
 const num = (n) => n.toLocaleString('en-US');
-export const leftOutWords = (n) => `${num(n)} of yours or tests left out.`;
+export const leftOutWords = (n) => n === 1 ? '1 more looks like you or a test, so it is not counted.' : `${num(n)} more look like you or tests, so they are not counted.`;
 
 /** The line that says people (and the map and machines) count a game at a time, when more than one is shown. */
 export const perGameWords = (shown, who) => (new Set(shown.map((p) => p.game)).size < 2 ? null
@@ -63,7 +63,7 @@ export function minutesWords(m) {
 
 export const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-const WHY = { 'no-webgpu': 'no WebGPU graphics', 'no-adapter': 'no graphics card it could use', software: 'graphics in software only', short: 'graphics card falls short' };
+const WHY = { 'no-webgpu': 'no WebGPU graphics', 'no-adapter': 'no graphics access', software: 'graphics in software only', short: 'graphics card falls short' };
 export const whyWords = (why) => (Object.hasOwn(WHY, why) ? WHY[why] : "it couldn't run");
 
 const times = (n) => (n === 1 ? 'once' : `${n.toLocaleString('en-US')} times`);

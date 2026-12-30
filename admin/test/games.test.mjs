@@ -41,7 +41,8 @@ test("the note counts the lines left out on a guess or a mark, not the owner's o
   ];
   assert.equal(leftOut(people, ""), 4);
   assert.equal(leftOut(people, "redhunt"), 1);
-  assert.equal(leftOutWords(12), "12 of yours or tests left out.");
+  assert.equal(leftOutWords(12), "12 more look like you or tests, so they are not counted.");
+  assert.equal(leftOutWords(1), "1 more looks like you or a test, so it is not counted.");
 });
 
 test("a browser counts once in each game, said only when more than one game is shown", () => {

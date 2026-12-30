@@ -836,7 +836,8 @@ order, then any other the rows name; `page` is a game's own deeper page.
 
 - `place` is the newest known, or `null`; `os` (`Windows`, `Mac`, `Linux`, `iPhone`, `iPad`,
   `iPhone or iPad`, `Android phone`) and `graphics` the newest the browser told, or `null`. A
-  phone or tablet is told by its user agent, so also when it left before its graphics were read;
+  phone or tablet is told by its user agent, so mostly also when it left before its graphics were read (an iPad that asks for the
+  desktop site then reads as a Mac);
   `iPhone or iPad` is an Apple one whose user agent did not say which.
 - `headline` is how far they got, in words. `why` is the reason a `stopped` person was turned
   away (`no-webgpu`, `no-adapter`, `software`, `short`).
