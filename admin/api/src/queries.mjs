@@ -205,6 +205,9 @@ export function createQueries({ visits, gsc, youtube, youtubeAnalytics = null, g
     }
   }
 
+  // Pages csarko.sh had that now redirect to the store (firebase.json): visits from before are no 404s.
+  const MOVED_PATHS = new Set(["/projects", "/apps", "/games", "/film"]);
+
   const requireVisits = () => (visits.configured ? null : { notConfigured: { visits: "VISITS_DATASET" } });
 
   async function sitemapPaths(h) {
@@ -216,7 +219,7 @@ export function createQueries({ visits, gsc, youtube, youtubeAnalytics = null, g
    * Whether a pages row's path is in its host's sitemap: csarko.sh's for a plain path, and for
    * a path named with another of our hosts (`apps.csarko.sh/ide-arkos`) that host's own
    * sitemap, fetched through `sitemapFor(host)` when the server gives one; null when it cannot
-   * be read, as the contract says.
+   * be read, or for an address that moved to the store, as the contract says.
    */
   async function inSitemapOf(rows, h) {
     const paths = await sitemapPaths(h);
@@ -236,7 +239,10 @@ export function createQueries({ visits, gsc, youtube, youtubeAnalytics = null, g
     };
     return Promise.all(rows.map(async (r) => {
       const path = String(r.path);
-      if (path.startsWith("/")) return paths === null ? null : paths.has(normalizePath(path));
+      if (path.startsWith("/")) {
+        const bare = normalizePath(path);
+        return paths === null || (MOVED_PATHS.has(bare) && !paths.has(bare)) ? null : paths.has(bare);
+      }
       const slash = path.indexOf("/");
       const host = slash < 0 ? path : path.slice(0, slash);
       const own = await hostPaths(host);
