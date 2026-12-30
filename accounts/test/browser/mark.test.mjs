@@ -812,7 +812,7 @@ test('the record is emptied on the account page in another tab: back on the titl
   await see(tab);
   await pass(tab, 4);
 
-  const account = await open('/', { beside: tab });
+  const account = await open('/?back=sample', { beside: tab });
   await shown(account, 'account');
   await account.click('#forget');
   await says(account, 'record-says', 'forgotten');
@@ -847,7 +847,7 @@ test('the record is switched off, or they sign out, in another tab during a visi
       await answered(tab, 2);
       await see(tab);
       await pass(tab, 4);
-      const account = await open('/', { beside: tab });
+      const account = await open('/?back=sample', { beside: tab });
       await shown(account, 'account');
       await how(account);
       // This page has not looked since: the note is the first to.
@@ -1663,7 +1663,10 @@ test('a browser without popovers gets the menu as a fixed box with a high z-inde
 
 // ---- the account pages -------------------------------------------------------
 
-const PAGES = ['/', '/signin', '/terms', '/nowhere'];
+// The first page and /signin as a title links to them: without that they are the store's window now.
+const HOME = '/?back=dayhike';
+const SIGNIN = '/signin?title=dayhike';
+const PAGES = [HOME, SIGNIN, '/terms', '/nowhere'];
 
 /** A tab on an account page with this mark, or with somebody signed in. */
 async function accountPageAt(pathname, { value, as, ...options } = {}) {
@@ -1671,7 +1674,7 @@ async function accountPageAt(pathname, { value, as, ...options } = {}) {
   const tab = await open('/privacy', { as, ...options });
   if (value !== undefined) await setMark(tab, value);
   await tab.go(`${origin()}${pathname}`);
-  if (pathname === '/') await tab.wait("!document.querySelector('[data-view=\"loading\"]:not([hidden])')");
+  if (pathname === HOME) await tab.wait("!document.querySelector('[data-view=\"loading\"]:not([hidden])')");
   // A missing address is answered with 404, which the browser says in its console.
   if (pathname === '/nowhere') {
     tab.problems.splice(0, Infinity, ...tab.problems.filter((each) => !/status of 404.*\/nowhere/.test(each)));
@@ -1771,7 +1774,7 @@ test('the ring of the keyboard is round at the circle', LIMIT, async () => {
 
 test('after "Sign out" the circle is gone', LIMIT, async () => {
   const cleo = await member('Cleo');
-  const tab = await accountPageAt('/', { as: cleo });
+  const tab = await accountPageAt(HOME, { as: cleo });
   await shown(tab, 'account');
   assert.deepEqual(await bar(tab), inBar);
   await tab.click('#out');
@@ -1783,11 +1786,11 @@ test('the bar and the page below it have the same places with and without the ci
   const places = (tab) => at(tab, `[...document.querySelectorAll('.app-bar, .app-name, main h1, footer')]
     .filter((each) => each.checkVisibility()).map((each) => JSON.stringify(each.getBoundingClientRect()))`);
   for (const width of [320, 1280]) {
-    for (const pathname of ['/signin', '/terms', '/nowhere']) {
+    for (const pathname of [SIGNIN, '/terms', '/nowhere']) {
       const without = await accountPageAt(pathname, { width });
       // /signin asks who is signed in where there is a mark, and a mark that nobody holds would go. That of a
       // browser that has only paid stays, and so does the page.
-      const answers = pathname === '/signin' ? { '/api/me': { status: 200, body: { person: null } } } : {};
+      const answers = pathname === SIGNIN ? { '/api/me': { status: 200, body: { person: null } } } : {};
       const withIt = await accountPageAt(pathname, { width, value: 'C.0.5', answers });
       await settled(without);
       await settled(withIt);
@@ -1807,7 +1810,7 @@ test('the mark of a browser that is paying keeps /signin where it is and brings 
     // Only the call that wakes the service.
     assert.deepEqual(paths(tab), ['me']);
     // At / the service is asked for whoever has any mark.
-    await tab.go(`${origin()}/`);
+    await tab.go(`${origin()}${HOME}`);
     await shown(tab, 'ended');
     assert.equal(paths(tab)[0], 'me');
   });

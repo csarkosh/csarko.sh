@@ -13,7 +13,7 @@
 <div id="slot"></div>
 <script type="module">
   // As a title does: from the accounts host, beside the page. The test reaches it as window.account.
-  const accounts = location.origin.replace('//games.', '//accounts.').replace('//films.', '//accounts.');
+  const accounts = location.origin.replace(/\/\/(games|films|store)\./, '//accounts.');
   window.account = await import(`${accounts}/v1/account.js`);
   window.account.mark('dayhike', document.querySelector('#slot'));
 </script>

@@ -49,6 +49,11 @@ const TYPES = {
 };
 const TOOLS = { switch: runSwitch, people: runPeople };
 const MAX_TOOL_BYTES = 10_240;
+// The policy of the store page, which Hosting sends by the rules of the store's site in the firebase.json at the root:
+// the account pages stand in a frame there. Without `upgrade-insecure-requests`, which this copy does not speak.
+const STORE_POLICY = "default-src 'none'; script-src 'self' https://accounts.csarko.sh; "
+  + "connect-src 'self' https://accounts.csarko.sh; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; "
+  + "frame-src https://accounts.csarko.sh; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 // What Hosting sends with a file of the live site, by the rules of firebase.json: every rule that
 // matches the path counts, and the later one wins. The policy does not ask for https, which this
@@ -69,7 +74,7 @@ async function hostingHeaders(copy) {
       for (const { key, value } of headers) found[key.toLowerCase()] = value;
     }
     found['content-security-policy'] &&= found['content-security-policy'].replace('; upgrade-insecure-requests', '')
-      .replace(live.games, copy.games).replace(live.films, copy.films);
+      .replace(live.games, copy.games).replace(live.films, copy.films).replace(live.store, copy.store);
     return found;
   };
 }
@@ -123,7 +128,7 @@ async function named(asked, folders) {
   return null;
 }
 
-// `hosting` gives the headers of firebase.json for a path, where the site is one of its sites. There a
+// `hosting` gives the headers for a path, where this file knows those that Hosting sends there. There a
 // missing address gets the folder's 404.html, as on Hosting, with the headers that every page has. `root` is
 // the site's i18n root.
 async function sendFile(req, res, folders, root, hosting) {
@@ -225,6 +230,9 @@ export async function startLocal({
   ];
   const own = [['/', path.join(folder, 'public', 'local')]];
   const headers = await hostingHeaders(copy);
+  const policy = STORE_POLICY.replaceAll(copyOf('live').origin, copy.origin);
+  // The titles that stand in here for real ones are none of the store's, and keep their own rules.
+  const storeHeaders = (asked) => (/^\/(test|account-sample)\//.test(asked) ? {} : { 'content-security-policy': policy });
   const handlers = {
     accounts: (req, res) => {
       if (req.url === '/local/tool') answerTool(req, res, { store, copy });
@@ -233,7 +241,7 @@ export async function startLocal({
     },
     games: (req, res) => sendFile(req, res, front('games'), '/home/l'),
     films: (req, res) => sendFile(req, res, front('films'), '/l'),
-    store: (req, res) => sendFile(req, res, front('store'), '/l'),
+    store: (req, res) => sendFile(req, res, front('store'), '/l', storeHeaders),
     google: fakes.google.handle,
     checkout: fakes.stripe.handle,
     mail: fakes.mail.handle,

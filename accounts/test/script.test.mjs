@@ -38,7 +38,7 @@ test('the window is one file under 12,000 bytes, with the words and the theme of
     const script = readFileSync(path.join(scratch, 'public', copy, 'v1', 'window.js'), 'utf8');
     assert.ok(Buffer.byteLength(script) < 12_000, `${copy}: ${Buffer.byteLength(script)} bytes`);
     assert.deepEqual(script.match(/^export\b[^(]*/gm).map((line) => line.trim().split(' ').at(-1)).sort(),
-      ['closed', 'fits', 'show'], copy);
+      ['closed', 'fits', 'show', 'shut'], copy);
     assert.doesNotMatch(script, /__[A-Z_]+__/, copy);
     assert.match(script, /--scrim:color-mix/, copy);
     assert.ok(script.includes(copyOf(copy).origin), copy);

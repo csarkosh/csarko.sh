@@ -27,9 +27,9 @@ beforeEach(async () => {
 });
 
 /** The test's title in a tab, with its mark drawn. */
-async function page(options = {}) {
+async function page({ on: host = 'games', ...options } = {}) {
   await ready();
-  const tab = await open(title, options);
+  const tab = await open(title.replace('//games.', `//${host}.`), options);
   await tab.wait('window.account !== undefined');
   return tab;
 }
@@ -461,18 +461,19 @@ test('messages are taken from the frame alone, and leave from that of a front pa
   assert.deepEqual([await isOpen(tab), await tab.eval('location.href')], [true, title]);
 });
 
-test('on a front page the window goes to Google in the page itself', LIMIT, async () => {
-  const tab = await page();
+test('on the store the window goes to Google in the page itself', LIMIT, async () => {
+  const tab = await page({ on: 'store' });
   await tab.eval(`(() => {
     const slot = document.querySelector('#slot');
     slot.replaceChildren();
-    window.account.mark('games', slot);
+    window.account.mark('store', slot);
   })()`);
   await openWindow(tab);
-  await onFrame(tab, '/w/signin?at=games&title=games');
+  await onFrame(tab, '/w/signin?at=store&title=store');
   await pressIn(tab, '#google');
   await choose(tab);
-  await tab.wait("location.pathname === '/home/' && location.hash === '#finish'");
+  await tab.wait(`location.origin === '${games().replace('//games.', '//store.')}' && location.hash === '#finish'`);
+  // The store page is not built here.
   pass(tab, /404|Failed to load|favicon/);
 });
 
@@ -483,7 +484,7 @@ test('a front page that opens the window itself is asked at the press', LIMIT, a
       window.presses = [];
       const slot = document.querySelector('#slot');
       slot.replaceChildren();
-      window.account.mark('games', slot, { window: (account) => window.presses.push(account) > 0 });
+      window.account.mark('store', slot, { window: (account) => window.presses.push(account) > 0 });
     })()`);
     await withWindow(tab);
     await tab.click(line());
@@ -750,7 +751,7 @@ test('signed out elsewhere while it says how the title stands: the ways to sign 
   await offer(tab);
   await signIn(tab);
   await standingFor(tab);
-  const other = await open('/', { beside: tab });
+  const other = await open('/?back=dayhike', { beside: tab });
   await shown(other, 'account');
   await other.click('#out');
   await shown(other, 'out');

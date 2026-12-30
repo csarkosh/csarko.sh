@@ -25,7 +25,7 @@ const PURCHASES_GO = 'Your purchases go with the account. Buying them again is t
 const ADA = 'ada@example.com';
 const BEN = 'ben@example.com';
 // Without modal dialogs a title has no window over it.
-const NO_WINDOW = "if (location.hostname.startsWith('games.')) delete HTMLDialogElement.prototype.showModal;";
+const NO_WINDOW = 'delete HTMLDialogElement.prototype.showModal;';
 
 // ---- what a person does ------------------------------------------------------
 
@@ -465,10 +465,10 @@ for (const [what, how] of [['gives no answer', 'cut'], ["answers with a page of 
     const page = () => at(game, 'document.documentElement.outerHTML');
     const before = await page();
     await account.front();
-    // A sign-in begun in one more tab, from a typed address. /signin sends on who it knows to be signed in, so it
-    // is told that nobody is, as where she signed in elsewhere after it had asked.
+    // A sign-in begun in one more tab, at /signin as a title links to it. It sends on who it knows to be signed in, so
+    // it is told that nobody is, as where she signed in elsewhere after it had asked.
     const unheard = { '/api/me': nth({ 1: { status: 200, body: { person: null } } }) };
-    const atGoogle = await open('/signin', { beside: game, answers: unheard, patience: true });
+    const atGoogle = await open('/signin?title=dayhike', { beside: game, answers: unheard, patience: true });
     await visible(atGoogle, '#ready');
     await atGoogle.click('#google');
     await atGoogle.wait("location.hostname === 'google.csarko.localhost'");
@@ -482,19 +482,19 @@ for (const [what, how] of [['gives no answer', 'cut'], ["answers with a page of 
     assert.equal(await atGoogle.text(`${VIEW} button`), 'Try again');
 
     await account.front();
-    await account.go(`${origin()}/`);
+    await account.go(`${origin()}/?back=dayhike`);
     await shown(account, 'trouble');
     assert.equal(await account.text(`${VIEW} p`), TROUBLE);
 
     // As somebody who is signed in, whose press asks since when, and as somebody who is not.
     for (const where of [{ beside: game }, {}]) {
-      const signin = await open('/signin', { ...where, answers, patience: true });
+      const signin = await open('/signin?title=dayhike', { ...where, answers, patience: true });
       await visible(signin, '#ready');
       await signin.click('#google');
       await says(signin, 'start-says', 'trouble');
       assert.equal(await signin.text('#start-says'), TROUBLE);
       assert.equal(await at(signin, 'location.origin'), origin());
-      assert.equal(await address(signin), '/signin');
+      assert.equal(await address(signin), '/signin?title=dayhike');
     }
 
     const told = noted(game).length;

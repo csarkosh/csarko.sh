@@ -6,11 +6,11 @@
 import { call } from './call.js';
 import { wireForm } from './form.js';
 import {
-  at, change, doubtful, here, isShown, isSignedIn, linkSignIn, listed, offered, onPress, rest, saveFile, say, slim,
+  at, change, copy, doubtful, here, isShown, isSignedIn, linkSignIn, listed, offered, onPress, rest, saveFile, say, slim,
   view, withTitle,
 } from './page.js';
 import {
-  endTrip, finishTrip, forgetHere, frontPage, google, keepGo, keepTrip, note, readTrip,
+  endTrip, finishTrip, forgetHere, google, keepGo, keepTrip, note, readTrip,
 } from './start.js';
 
 const query = new URLSearchParams(location.search);
@@ -250,8 +250,8 @@ async function arrive() {
   }
   try {
     trip = carried();
-    // What Google answered to a front page's window goes back to it: that page opens the window, which does the rest.
-    if (!slim && trip?.from && trip.a) return location.replace(`${frontPage(trip.from)}#finish`);
+    // What Google answered to the store's window goes back to it: that page opens the window, which does the rest.
+    if (!slim && trip?.from && trip.a) return location.replace(`${copy.store}/#finish`);
     // Google's answer is kept for a page that the phone has thrown away, not for later.
     if (trip?.a && Date.now() - trip.answeredAt > 10 * 60_000) {
       // The way back to /signin keeps the title and chapter of this sign-in.

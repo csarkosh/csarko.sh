@@ -56,8 +56,8 @@ export function watchMark(run) {
 // ---- a page of the window -----------------------------------------------------
 
 /**
- * Whether this is a page under /w, which the window of a front page or of a title shows in a frame. Its address says
- * which of the two sites is around it, and which title that is.
+ * Whether this is a page under /w, which the window on the store page or of a title shows in a frame. Its address says
+ * which of the three sites is around it, and which title that is.
  */
 export const slim = 'slim' in main.dataset;
 // The pages that the window has, by the address of the whole page of each.
@@ -73,16 +73,16 @@ if (slim && window.parent === window) {
 }
 
 const around = new URLSearchParams(location.search);
-/** The site around the window, 'games' or 'films', or null: a name, whose address comes from the copy. */
-export const site = ['games', 'films'].find((name) => name === around.get('at')) ?? null;
+/** The site around the window, 'games', 'films' or 'store', or null: a name, whose address comes from the copy. */
+export const site = ['games', 'films', 'store'].find((name) => name === around.get('at')) ?? null;
 const inside = named(around, 'back').title ?? named(around, 'title').title;
-/** Whether the window is that of a front page, which itself goes to Google and is come back to. */
-export const onFront = Boolean(slim && site) && titleOf(inside, copy.name)?.kind === 'front';
+/** Whether the window is that of the store page, which itself goes to Google and is come back to. */
+export const onStore = slim && site === 'store';
 /**
  * Whether this is the window that a title's offer opens for somebody who says they have bought it: it signs in to
  * that title, and never shows the account.
  */
-export const offered = slim && !onFront && Boolean(inside) && around.get('have') === '1';
+export const offered = slim && !onStore && Boolean(inside) && around.get('have') === '1';
 
 /** `address`, one of this site's, as this page goes to it: the whole pages stay, and the window keeps to its own. */
 export function here(address) {
@@ -128,7 +128,7 @@ function playedAt(url) {
 }
 
 /**
- * Where a link pressed in the window leads: to another of its pages in the window; into a title, in place of the front
+ * Where a link pressed in the window leads: to another of its pages in the window; into a title, in place of the store
  * page, or over a title by closing the window where it is that title; and anywhere else in a tab of its own.
  */
 function follow(event) {
@@ -141,7 +141,7 @@ function follow(event) {
     return;
   }
   const title = playedAt(url);
-  if (title && onFront) link.target = '_top';
+  if (title && onStore) link.target = '_top';
   else if (title && title.id === inside) {
     event.preventDefault();
     tell({ cs: 'close' });

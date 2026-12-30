@@ -25,9 +25,9 @@ const POLICY = "default-src 'none'; script-src 'self'; connect-src 'self'; img-s
   + "style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
 
 // The pages of the window, which a front page or a title may hold in a frame, and no other address may be.
-const SLIM_POLICY = POLICY.replace("frame-ancestors 'none'", 'frame-ancestors https://games.csarko.sh https://films.csarko.sh');
+const SLIM_POLICY = POLICY.replace("frame-ancestors 'none'", 'frame-ancestors https://games.csarko.sh https://films.csarko.sh https://store.csarko.sh');
 
-test('the pages under /w, and no other address, may stand in a frame, on games. and films. alone', () => {
+test('the pages under /w, and no other address, may stand in a frame, on games., films. and store. alone', () => {
   for (const copy of ['test', 'live']) {
     for (const source of ['/w', '/w/**']) {
       assert.deepEqual(headersOf(copy, source), { 'Content-Security-Policy': SLIM_POLICY }, `${copy} ${source}`);
@@ -120,9 +120,9 @@ test('the local copy sends the live headers with its files, without upgrading to
   assert.equal(page['access-control-allow-origin'], undefined);
   assert.equal(page['x-robots-tag'], undefined);
 
-  // The frame's pages name the local copy's own two sites.
-  const own = policy.replace("frame-ancestors 'none'",
-    `frame-ancestors http://games.csarko.localhost:${port} http://films.csarko.localhost:${port}`);
+  // The frame's pages name the local copy's own three sites.
+  const own = policy.replace("frame-ancestors 'none'", `frame-ancestors ${['games', 'films', 'store']
+    .map((name) => `http://${name}.csarko.localhost:${port}`).join(' ')}`);
   for (const framed of ['/w', '/w/?at=games', '/w/signin?at=films']) {
     const headers = await get(framed);
     assert.equal(headers['content-security-policy'], own, framed);

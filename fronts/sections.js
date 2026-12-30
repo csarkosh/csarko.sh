@@ -80,9 +80,10 @@ addEventListener('scroll', () => {
 }, { passive: true });
 // A finger that drags scrolls, one that only taps does not.
 for (const type of ['wheel', 'touchmove']) addEventListener(type, release, { passive: true });
-// A press tells of its own new address this way too: only another one, as Back gives, ends the press.
-addEventListener('popstate', () => {
-  if (location.hash !== `#${pressed?.id}`) release();
+// A press tells of its own new address this way too: only another one, as Back gives, ends the press. The entries
+// that the account's window is opened and closed by have a state of their own, and move nothing on the page.
+addEventListener('popstate', (event) => {
+  if (!event.state && location.hash !== `#${pressed?.id}`) release();
 });
 addEventListener('keydown', (event) => {
   if (/^(Arrow|Page|Home|End| )/.test(event.key)) release();

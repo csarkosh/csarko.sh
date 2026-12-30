@@ -182,7 +182,7 @@ function quiet(tab) {
 
 /** Cancel on the account page of this browser, confirmed, and back in the sample. */
 async function refund(tab) {
-  await tab.go(`${origin()}/`);
+  await tab.go(`${origin()}/?back=sample`);
   await tab.wait("Boolean(document.querySelector('#bought-list [data-part=\"cancel\"]:not([hidden]), "
     + "#paid-list [data-part=\"cancel\"]:not([hidden])'))");
   await visible(tab, '[data-part="cancel"]:not([hidden])');
@@ -329,7 +329,7 @@ for (const how of Object.keys(WAYS)) {
     // Somebody who is back and has not pressed, and somebody who plays the free part again: nothing has started.
     const notStarted = async () => {
       await section(tab, 'carry');
-      await tab.go(`${origin()}/`);
+      await tab.go(`${origin()}/?back=sample`);
       await visible(tab, '[data-part="cancel"]');
       assert.equal((await orders())[0].startedAt, null);
     };
@@ -343,7 +343,7 @@ for (const how of Object.keys(WAYS)) {
     await notStarted();
     await resume(tab);
     await carryOn(tab);
-    await tab.go(`${origin()}/`);
+    await tab.go(`${origin()}/?back=sample`);
     await tab.wait("document.body.innerText.includes('You started the paid part on ')");
     assert.equal(await tab.eval("Boolean(document.querySelector('[data-part=\"cancel\"]:not([hidden])'))"), false);
   });

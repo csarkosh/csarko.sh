@@ -14,7 +14,7 @@ import {
   tell, watchMark, withTitle,
 } from './page.js';
 import {
-  forgetHere, frontPage, google, inApp, keepWhy, keeps, offerElsewhere, readTrip, takeLeft, takeWhy,
+  forgetHere, google, inApp, keepWhy, keeps, offerElsewhere, readTrip, takeLeft, takeWhy,
 } from './start.js';
 import { titleOf } from './titles.js';
 
@@ -23,7 +23,7 @@ const WHY = ['cancelled', 'late', 'down', 'refused'];
 const query = new URLSearchParams(location.search);
 // What a window left for this tab. Only the bare address takes it: no address that says anything begins a sign-in.
 const left = !slim && !location.search ? takeLeft() : null;
-// In a front page's window, why its sign-in did not work out is in this tab's storage.
+// In the store's window, why its sign-in did not work out is in this tab's storage.
 const said = query.get('why') ?? (slim ? takeWhy() : null);
 const why = WHY.includes(said) ? said : null;
 
@@ -39,10 +39,10 @@ function broughtTrip() {
 // at its bare address: there, Back from Google ends. The box keeps what this tab last chose, also after Back.
 const tabTrip = broughtTrip();
 const trip = why || (!location.search && tabTrip?.tab) ? tabTrip : null;
-// A sign-in that a front page's window began is said there.
+// A sign-in that the store's window began is said there.
 if (!slim && why && tabTrip?.from) {
   keepWhy(why);
-  location.replace(`${frontPage(tabTrip.from)}#signin`);
+  location.replace(`${copy.store}/#signin`);
   await new Promise(() => {});
 }
 const inAddress = named(query, 'title');

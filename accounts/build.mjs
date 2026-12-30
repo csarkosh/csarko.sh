@@ -349,9 +349,10 @@ export function windowTokens(theme) {
 
 /** The window's script as one file: `source` with its copy, the tokens of `theme` and the words of `language`. */
 export function windowScript(source, copy, theme, language = ENGLISH) {
-  const { origin, games, films } = copy;
+  const { origin, games, films, store } = copy;
   const filled = source
-    .replace(COPY_PLACE, () => JSON.stringify({ origin, games, films }).replace(/"(origin|games|films)":/g, '$1:'))
+    .replace(COPY_PLACE, () => JSON.stringify({ origin, games, films, store })
+      .replace(/"(origin|games|films|store)":/g, '$1:'))
     .replace('__TOKENS__', () => JSON.stringify(windowTokens(theme)));
   return fewerWords(small(spoken(filled, language)));
 }

@@ -4,7 +4,7 @@
  */
 
 import { call } from './call.js';
-import { at, copy, isSignedIn, onFront, onPress, rest, say, site, slim, tell } from './page.js';
+import { at, copy, isSignedIn, onPress, onStore, rest, say, slim, tell } from './page.js';
 
 const TRIP = `${copy.prefix}trip`;
 const GOAL = `${copy.prefix}goal`;
@@ -24,10 +24,7 @@ export function endTrip() {
 const LEFT = `${copy.prefix}tab`;
 const WHY_KEPT = `${copy.prefix}why`;
 
-/** The front page of games. or films., which `name` says. */
-export const frontPage = (name) => `${copy[name]}${name === 'games' ? '/home/' : '/'}`;
-
-/** Keeps why a sign-in from a front page's window did not work out, for that window to say. */
+/** Keeps why a sign-in from the store's window did not work out, for that window to say. */
 export function keepWhy(why) {
   try {
     sessionStorage.setItem(WHY_KEPT, why);
@@ -221,7 +218,7 @@ function inTab({ goal, keep, title, chapter, number }) {
  * the press is being handled, so this waits for nothing before. Gives what to say: what `begin` gives, 'other-tab'
  * or 'blocked'.
  */
-export const google = (way) => (slim && !onFront ? Promise.resolve(inTab(way)) : begin(way));
+export const google = (way) => (slim && !onStore ? Promise.resolve(inTab(way)) : begin(way));
 
 /**
  * Leaves for Google. Comes back only if it cannot, with what stands in the way: 'cookies', 'slow-down',
@@ -241,10 +238,38 @@ export async function begin({ goal, keep, title, chapter, number, before, tab })
   if (status === 401) return 'signed-out';
   if (body.error === 'other-account') return body.error;
   if (status !== 200) return 'trouble';
-  // `from` says which front page's window the answer goes back to.
-  keepTrip({ kept, goal, keep, title, chapter, number, before: since, tab, ...(onFront && { from: site }) });
+  // `from` says that the answer goes back to the window on the store page.
+  keepTrip({ kept, goal, keep, title, chapter, number, before: since, tab, ...(onStore && { from: 'store' }) });
   if (slim) tell({ cs: 'leave', url: body.url });
   else location.assign(body.url);
   await rest(10_000);
   return null;
+}
+
+// ---- the whole first page and sign-in -----------------------------------------
+
+// Somebody signs in and sees their account on the store page, in its window. The whole page of either goes on to it,
+// without an entry in the history, unless a title led to it or this browser has something to finish on it. The
+// test copy's store page is the live one, and a page that is served from another address than its copy's has none.
+const IN_WINDOW = { '/': '#account', '/signin': '#signin' };
+
+/** Whether the page stays as it is, for what its address or the browser's storage says. */
+function toFinish() {
+  const query = new URLSearchParams(location.search);
+  if (['back', 'title', 'have', 'fresh', 'why'].some((name) => query.has(name))) return true;
+  try {
+    const trip = readTrip();
+    // A trip or a code of the store's window is that window's own to finish.
+    return Boolean(localStorage.getItem(LEFT) || sessionStorage.getItem(GOAL) || (trip && !trip.from)
+      || JSON.parse(sessionStorage.getItem(CODE))?.page === location.pathname);
+  } catch {
+    return true; // Storage is refused, which the page itself says.
+  }
+}
+
+const hash = IN_WINDOW[location.pathname];
+if (hash && !slim && copy.name !== 'test' && location.origin === copy.origin
+  && window.HTMLDialogElement?.prototype.showModal && !toFinish()) {
+  location.replace(`${copy.store}/${location.search}${hash}`);
+  await new Promise(() => {});
 }

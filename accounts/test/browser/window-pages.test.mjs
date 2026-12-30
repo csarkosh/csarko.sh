@@ -1,5 +1,5 @@
-// The pages of the window, /w, in a real browser: each in a bare frame on a page of games. or films., which stands
-// in for the window around it.
+// The pages of the window, /w, in a real browser: each in a bare frame on a page of games., films. or store., which
+// stands in for the window around it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { copyOf } from '../../copies.mjs';
@@ -85,9 +85,9 @@ const pass = (tab, pattern) => {
   tab.problems.push(...left);
 };
 
-test('a page of the window stands in a frame on games. and on films., says that it is ready and how tall it is, and '
-  + 'says so anew as it changes', LIMIT, async () => {
-  for (const [at, query] of [['games', 'title=dayhike'], ['films', 'back=films']]) {
+test('a page of the window stands in a frame on games., films. and store., says that it is ready and how tall it is, '
+  + 'and says so anew as it changes', LIMIT, async () => {
+  for (const [at, query] of [['games', 'title=dayhike'], ['films', 'title=dayhike'], ['store', 'back=store']]) {
     const tab = await around({ answers: { '/api/start': SENT } }, at);
     await frame(tab, `/w/signin?at=${at}&${query}`);
     await heard(tab, 'ready');
@@ -124,8 +124,8 @@ test('the whole pages of the account stand in no frame', LIMIT, async () => {
 test('a page of the window that is opened by itself is the whole page', LIMIT, async () => {
   for (const [asked, whole] of [
     ['/w/signin?at=games&title=dayhike', '/signin?title=dayhike'],
-    ['/w?at=films&back=films', '/?back=films'],
-    ['/w/?at=films', '/'],
+    ['/w?at=films&back=dayhike', '/?back=dayhike'],
+    ['/w/?at=store&back=store', '/?back=store'],
   ]) {
     const tab = await open(asked);
     await onPath(tab, whole);
@@ -213,7 +213,7 @@ test('signed out, or in, in another tab: the window follows', LIMIT, async () =>
   await give(tab, ada);
   await frame(tab, '/w?at=games&back=dayhike');
   await viewIn(tab, 'account');
-  const other = await open('/', { beside: tab });
+  const other = await open('/?back=dayhike', { beside: tab });
   await shown(other, 'account');
   await other.click('#out');
   await shown(other, 'out');
@@ -286,7 +286,8 @@ test('a link in the window: its pages stay, its own title closes it, a front pag
   await onFrame(tab, '/w/signin?title=dayhike&at=games');
   assert.equal((await said(tab, 'close')).length, 1);
 
-  await frame(tab, '/w/signin?at=games&back=games');
+  await tab.go(title.replace(site('games'), site('store')));
+  await frame(tab, '/w/signin?at=store&title=store');
   await heard(tab, 'ready');
   await link(tab, `${site('games')}/noisefloor/`);
   await tab.wait(`location.href === ${JSON.stringify(`${site('games')}/noisefloor/`)}`);
@@ -303,51 +304,51 @@ async function leaves(tab) {
   return url;
 }
 const atFront = async (tab, hash) => {
-  await tab.wait(`location.href === ${JSON.stringify(`${site('games')}/home/${hash}`)}
+  await tab.wait(`location.href === ${JSON.stringify(`${site('store')}/${hash}`)}
     && document.readyState === 'complete'`);
-  // The front page of this copy is not built here.
+  // The store page is not built here.
   pass(tab, /404|Failed to load/);
 };
 
-test('Google from a front page: the page around is asked to go there, and the answer comes back to it, for somebody '
+test('Google from the store: the page around is asked to go there, and the answer comes back to it, for somebody '
   + 'new too', LIMIT, async () => {
-  const tab = await around();
-  await frame(tab, '/w/signin?at=games&back=games');
+  const tab = await around({}, 'store');
+  await frame(tab, '/w/signin?at=store&title=store');
   await press(tab, '#google');
   const url = await leaves(tab);
   assert.equal(new URL(url).host.split('.')[0], 'google');
-  assert.equal((await inside(tab, `JSON.parse(sessionStorage.getItem('${TRIP}'))`)).from, 'games');
+  assert.equal((await inside(tab, `JSON.parse(sessionStorage.getItem('${TRIP}'))`)).from, 'store');
   assert.equal((await tabsOf(tab)).length, 1);
   await tab.eval(`location.assign(${JSON.stringify(url)})`);
   await choose(tab);
   await atFront(tab, '#finish');
   assert.deepEqual(bodies(tab, '/api/finish'), []);
 
-  await tab.go(title);
-  await frame(tab, '/w/finish?at=games&back=games');
+  await tab.go(title.replace(site('games'), site('store')));
+  await frame(tab, '/w/finish?at=store&back=store');
   await viewIn(tab, 'form');
   await heard(tab, 'ready');
   await press(tab, '#agreed');
   await press(tab, '#make');
   await viewIn(tab, 'account');
-  assert.equal(await path(tab), '/w?at=games&back=games');
+  assert.equal(await path(tab), '/w?back=store&at=store');
   assert.equal(await inside(tab, `sessionStorage.getItem('${TRIP}')`), null);
   pass(tab, /favicon\.ico/);
 });
 
-test('a sign-in from a front page that did not work out goes back to it, and the window says why', LIMIT, async () => {
-  const tab = await around();
-  await frame(tab, '/w/signin?at=games&back=games');
+test('a sign-in from the store that did not work out goes back to it, and the window says why', LIMIT, async () => {
+  const tab = await around({}, 'store');
+  await frame(tab, '/w/signin?at=store&title=store');
   await press(tab, '#google');
   const state = new URL(await leaves(tab)).searchParams.get('state');
   await tab.eval(`location.assign('${origin()}/auth/google?error=access_denied&state=${state}')`);
   await atFront(tab, '#signin');
-  await tab.go(title);
-  await frame(tab, '/w/signin?at=games&back=games');
+  await tab.go(title.replace(site('games'), site('store')));
+  await frame(tab, '/w/signin?at=store&title=store');
   await showing(tab, '#google');
   await saysIn(tab, 'why', 'cancelled');
   // Once.
-  await frame(tab, '/w/signin?at=games&back=games');
+  await frame(tab, '/w/signin?at=store&title=store');
   await showing(tab, '#google');
   await saysIn(tab, 'why', '');
   pass(tab, /favicon\.ico/);
@@ -422,7 +423,7 @@ test('where no tab opens, the window says so and leaves nothing behind', LIMIT, 
 
 test('only the bare address takes what a window left, and only within a minute of it', LIMIT, async () => {
   await ready();
-  const tab = await open('/signin');
+  const tab = await open('/signin?title=dayhike');
   const leave = (age) => tab.eval(`localStorage.setItem('${LEFT}', JSON.stringify({ goal: 'profile', keep: true,
     title: 'dayhike', chapter: null, time: Date.now() - ${age} }))`);
   const starts = () => bodies(tab, '/api/start').filter((body) => body.provider === 'google');

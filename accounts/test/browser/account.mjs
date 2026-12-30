@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build as buildFront } from '../../../fronts/build.mjs';
 import { build } from '../../build.mjs';
 import { copyOf } from '../../copies.mjs';
 import { startLocal } from '../../dev.mjs';
@@ -21,7 +22,9 @@ const { hintCookie: MARK, prefix } = copyOf('local');
 export const TRIP = `${prefix}trip`;
 export const GOAL = `${prefix}goal`;
 
-export const folder = mkdtempSync(path.join(tmpdir(), 'accounts-scripts-'));
+// The accounts folder has a fronts folder beside it, as in the repository, where the store page is served from.
+const root = mkdtempSync(path.join(tmpdir(), 'accounts-scripts-'));
+export const folder = path.join(root, 'accounts');
 let local;
 let chrome;
 let tabs = [];
@@ -41,7 +44,9 @@ export const stored = lookInto(running, now);
 export const origin = () => local.origin;
 
 export let title; // the address of the test's title, once `ready` has been asked
+export let store; // the address of the store page, once `storePage` has been asked
 let built;
+let copied; // the copy as the pages were built for this file's port
 
 /**
  * The script for titles opens tabs on its copy's origin, which here has a port of its own: once the local copy is
@@ -51,13 +56,21 @@ export const ready = () => {
   built ??= (async () => {
     const { port } = new URL(origin());
     const host = (name) => `http://${name}.csarko.localhost:${port}`;
-    const copy = { ...copyOf('local'), origin: origin(), games: host('games'), films: host('films') };
-    await build(copy, pathToFileURL(`${folder}/`));
+    copied = { ...copyOf('local'), origin: origin(), games: host('games'), films: host('films'), store: host('store') };
+    await build(copied, pathToFileURL(`${folder}/`));
     cpSync(fileURLToPath(new URL('../site', import.meta.url)), path.join(folder, 'test', 'site'), { recursive: true });
-    title = `${copy.games}/test/`;
+    title = `${copied.games}/test/`;
   })();
   return built;
 };
+
+/** Builds the store page too, with its account.js at this file's port. */
+export async function storePage() {
+  await ready();
+  if (store) return;
+  await buildFront('store', copied, pathToFileURL(`${root}/fronts/`));
+  store = `${copied.store}/`;
+}
 
 before(async () => {
   await build(copyOf('local'), pathToFileURL(`${folder}/`));
@@ -71,7 +84,7 @@ after(async () => {
   await local?.close();
   nowhere.closeAllConnections();
   nowhere.close();
-  rmSync(folder, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
 });
 
 beforeEach(async () => {

@@ -1,5 +1,5 @@
 /**
- * window.js: the window over a front page or a title that holds the account site's pages for it, under /w, in a
+ * window.js: the window over the store page or a title that holds the account site's pages for it, under /w, in a
  * frame. account.js loads it from its own copy as its menu opens, and as a title asks what is owned, so that it is there
  * at the press; accounts/CONTRACT.md says what a title sees of it.
  *
@@ -9,7 +9,7 @@
  * and the words.
  */
 
-const { origin, games, films } = __COPY__;
+const { origin, games, films, store } = __COPY__;
 const THEME = __TOKENS__;
 // Milliseconds without a word from the frame until the window says so, and gives the whole page instead.
 const SLOW_AFTER = 10_000;
@@ -119,12 +119,17 @@ function goes(url) {
 }
 
 /**
- * Whether the window can be shown here: on games. or films., in a browser that has modal dialogs, on a page that is
- * not cut off from other origins.
+ * Whether the window can be shown here: on games., films. or store., in a browser that has modal dialogs, on a page
+ * that is not cut off from other origins.
  */
 export function fits() {
-  return !refused && !window.crossOriginIsolated && [games, films].includes(location.origin)
+  return !refused && !window.crossOriginIsolated && [games, films, store].includes(location.origin)
     && Boolean(window.HTMLDialogElement?.prototype.showModal);
+}
+
+/** Closes the window that is open, if one is. */
+export function shut() {
+  shown?.close();
 }
 
 /**
@@ -137,21 +142,23 @@ export function closed(title) {
 
 /**
  * Opens the window for `title`: the account page where `what.view`, else the ways to sign in, with `what.have` for
- * somebody who says they have bought it, at `what.chapter`. `redraw` is run once a second while it is open.
+ * somebody who says they have bought it, at `what.chapter`; with `what.finish`, the page where what Google answered
+ * to the store page is taken, which ends on the account. `redraw` is run once a second while it is open.
  * Gives what resolves once the window is closed and gone, or null where none can be shown.
  */
 export function show(title, what, redraw) {
   if (shown) return shown.gone;
   if (!fits()) return null;
-  const at = location.origin === films ? 'films' : 'games';
+  const at = location.origin === films ? 'films' : location.origin === store ? 'store' : 'games';
+  const account = what.view || what.finish;
   const query = new URLSearchParams();
   query.set('at', at);
-  query.set(what.view ? 'back' : 'title', title);
+  query.set(account ? 'back' : 'title', title);
   if (what.chapter) query.set('chapter', what.chapter);
   if (what.have) query.set('have', '1');
-  const address = `${origin}/w${what.view ? '' : '/signin'}?${query}`;
+  const address = `${origin}/w${what.finish ? '/finish' : what.view ? '' : '/signin'}?${query}`;
   query.delete('at');
-  const whole = `${origin}/${what.view ? '' : 'signin'}?${query}`;
+  const whole = `${origin}/${account ? '' : 'signin'}?${query}`;
 
   let before = document.activeElement;
   while (before?.shadowRoot?.activeElement) before = before.shadowRoot.activeElement;
@@ -195,8 +202,8 @@ export function show(title, what, redraw) {
       // The key that closed it went down in the frame, and may come up here.
       for (const key of ['Escape', 'Enter', ' ']) held.add(key);
       close();
-    } else if (said === 'leave' && title === at && goes(event.data.url)) {
-      // A front page goes to Google itself, and is come back to.
+    } else if (said === 'leave' && at === 'store' && goes(event.data.url)) {
+      // The store page goes to Google itself, and is come back to.
       location.assign(event.data.url);
     }
   };
