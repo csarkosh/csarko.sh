@@ -10,16 +10,18 @@ Usage:
   check.py --lighthouse [URL]     + Lighthouse, dark and light themes: SEO, Accessibility, Best Practices 100; Performance >= 95
   check.py --observatory [HOST]   + Mozilla HTTP Observatory: grade must be A+
   check.py --admin                instead of the site, the checks of the admin pages
-  check.py --pages DIR [--except FILE]... [--no-404] [--lighthouse URL]
+  check.py --pages DIR [--except FILE]... [--no-404] [--language CODE] [--lighthouse URL]
                                   instead of the site, the checks any folder of pages takes: performance,
                                   accessibility, theme, internal links, 404, assets, layout, motion, and no
                                   script that ends in an error; --no-404 says the folder has no 404.html
+                                  --language CODE checks the folder as a visitor of that language gets it
 
 Exit status is non-zero if any check FAILs. WARNs are printed but don't fail.
 The rules each check protects are explained in .agents/skills/site-quality/SKILL.md.
 """
 
 import base64
+import contextlib
 import gzip
 import hashlib
 import html as htmllib
@@ -60,6 +62,11 @@ ACCOUNT_SCRIPTS = ("https://accounts.csarko.sh/v1/account.js", "https://accounts
 
 # Performance budgets (bytes).
 BUDGET_HTML = 50_000
+# Other languages run longer than English and take more bytes a letter: how far a page of theirs may go over
+# its budget, in per cent.
+LANGUAGE_ALLOWANCE = 15
+# Where a folder keeps its pages in other languages, one folder a code (games. shares its host, so under home/).
+LANGUAGE_ROOTS = ("l", "home/l")
 BUDGET_FONTS = 100_000
 BUDGET_PORTRAIT_AVIF_480 = 25_000
 BUDGET_ANY_PORTRAIT = 90_000
@@ -597,7 +604,7 @@ def scene_checks(pages):
             fail(f"{name}: this page has no scene, so no scene script {[a['src'] for a in tags]}")
 
 
-def performance_checks(page, html, name, public=PUBLIC):
+def performance_checks(page, html, name, public=PUBLIC, language=None):
     print(f"performance ({name})")
     address = served_address(name)
     size = len(html.encode())
@@ -607,6 +614,8 @@ def performance_checks(page, html, name, public=PUBLIC):
               "projects-index": BUDGET_HTML_PROJECTS}.get(kind, BUDGET_HTML)
     if of_accounts(public) and name == "index.html":
         budget = BUDGET_HTML_ACCOUNT_HOME
+    if language not in (None, "en"):
+        budget = budget * (100 + LANGUAGE_ALLOWANCE) // 100
     check(size <= budget, f"HTML {size:,} B (budget {budget:,})")
 
     scripts = page_scripts(page, public, address)
@@ -2289,7 +2298,7 @@ def admin_checks():
 
 # ---- --pages: the checks any folder of pages takes, on a folder of its own
 
-PAGES_OPTIONS = ("--pages", "--except", "--no-404", "--lighthouse")
+PAGES_OPTIONS = ("--pages", "--except", "--no-404", "--language", "--lighthouse")
 
 
 def pages_options(argv):
@@ -2299,7 +2308,7 @@ def pages_options(argv):
     values, rest = {}, iter(argv)
     for flag in rest:
         if flag not in PAGES_OPTIONS:
-            fail(f"--pages takes --except, --no-404 and --lighthouse, not {flag}")
+            fail(f"--pages takes --except, --no-404, --language and --lighthouse, not {flag}")
             continue
         if flag == "--no-404":
             values[flag] = True
@@ -2317,12 +2326,14 @@ def pages_options(argv):
 
 
 def folder_pages(public, *excluded):
-    """Every *.html below `public` by its path from there, without those `excluded`. Finding nothing to
-    check is a failure."""
+    """Every *.html below `public` by its path from there, without those `excluded` and those of the other
+    languages: their links and budgets are those of the site with them laid over it (--language). Finding
+    nothing to check is a failure."""
     if not public.is_dir():
         fail(f"{public} is not a folder")
         return []
     pages = sorted(p.relative_to(public).as_posix() for p in public.rglob("*.html") if p.is_file())
+    pages = [rel for rel in pages if not rel.startswith(tuple(f"{root}/" for root in LANGUAGE_ROOTS))]
     absent = [rel for rel in excluded if rel not in pages]
     for rel in absent:
         fail(f"--except {rel} names no page of {shown(public)}")
@@ -2332,6 +2343,21 @@ def folder_pages(public, *excluded):
     if not pages:
         fail(f"no page to check in {shown(public)}")
     return pages
+
+
+@contextlib.contextmanager
+def language_copy(public, code):
+    """A copy of `public` as a visitor of the language `code` gets it, its files laid over the ordinary ones.
+    It is made beside the folder, so that what goes by where a folder lies holds for it too."""
+    others = {(public / root).resolve() for root in LANGUAGE_ROOTS}
+    with tempfile.TemporaryDirectory(dir=public.parent, prefix=f".{public.name}-{code}-") as tmp:
+        copy = Path(tmp).resolve() / public.name
+        shutil.copytree(public, copy, ignore=lambda folder, names: [
+            name for name in names if (Path(folder) / name).resolve() in others])
+        for root in LANGUAGE_ROOTS:
+            if (public / root / code).is_dir():
+                shutil.copytree(public / root / code, copy, dirs_exist_ok=True)
+        yield copy
 
 
 def _moved_js(url):
@@ -2408,12 +2434,24 @@ def pages_checks(argv):
     if public == PUBLIC:
         fail("public/ is the site itself: run check.py without --pages")
         return
+    language = options.get("--language")
+    if language is None:
+        folder_checks(public, excluded, options)
+    elif not any((public / root / language).is_dir() for root in LANGUAGE_ROOTS):
+        fail(f"{shown(public)} has no pages of the language {language}")
+    else:
+        with language_copy(public, language) as copy:
+            folder_checks(copy, excluded, options, language)
+
+
+def folder_checks(public, excluded, options, language=None):
+    """The checks of --pages on the folder `public`."""
     names = folder_pages(public, *excluded)
     if not names:
         return
     pages = {rel: parse(public / rel) for rel in names}
     for rel, (page, html) in pages.items():
-        performance_checks(page, html, rel, public)
+        performance_checks(page, html, rel, public, language)
         accessibility_checks(page, rel)
         theme_checks(html, rel)
     # A folder without a 404 page says so, so that a forgotten one still fails.
@@ -2433,7 +2471,7 @@ def pages_checks(argv):
 
 
 # Every option in the usage above.
-OPTIONS = ("--newest-doc", "--live", "--lighthouse", "--observatory", "--admin", "--pages", "--except", "--no-404")
+OPTIONS = ("--newest-doc", "--live", "--lighthouse", "--observatory", "--admin", "--pages", "--except", "--no-404", "--language")
 
 
 def main(argv):

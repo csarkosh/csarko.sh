@@ -219,6 +219,44 @@ class FolderPages(Folder):
             self.assertIn(words, failed[0])
 
 
+class Languages(Folder):
+    """A folder whose pages also stand in other languages, under l/<code>/, games.' under home/l/<code>/."""
+
+    FILES = {"index.html": "English", "signin/index.html": "Sign in", "client/a.js": "", "l/de/index.html": "Deutsch",
+             "l/de/v1/account.js": "de", "l/fr/index.html": "Francais", "home/index.html": "Home",
+             "home/l/de/home/index.html": "Zuhause"}
+
+    def test_the_pages_of_a_language_are_not_pages_of_the_folder(self):
+        root = self.folder(self.FILES)
+        self.assertEqual(outcome(check.folder_pages, root)[2],
+                         ["home/index.html", "index.html", "signin/index.html"])
+
+    def test_the_folder_as_a_visitor_of_a_language_gets_it(self):
+        root = self.folder({f"site/{name}": text for name, text in self.FILES.items()}) / "site"
+        with check.language_copy(root, "de") as copy:
+            read = lambda name: (copy / name).read_text()
+            self.assertEqual([read(n) for n in ("index.html", "signin/index.html", "v1/account.js", "home/index.html")],
+                             ["Deutsch", "Sign in", "de", "Zuhause"])
+            self.assertFalse((copy / "l").exists() or (copy / "home/l").exists())
+            # Beside the folder, so that what goes by where a folder lies holds for it too.
+            self.assertEqual(copy.parent.parent, root.parent)
+        self.assertEqual(sorted(p.name for p in root.parent.iterdir()), ["site"])
+        self.assertEqual((root / "index.html").read_text(), "English")
+
+    def test_a_language_the_folder_does_not_have_fails(self):
+        root = self.folder(self.FILES)
+        failed = outcome(check.pages_checks, ["--pages", str(root), "--language", "ja"])[0]
+        self.assertEqual(len(failed), 1)
+        self.assertIn("no pages of the language ja", failed[0])
+
+    def test_a_translated_page_may_be_15_per_cent_over_the_budget_and_no_more(self):
+        for more, language, fails in ((1.15, "de", False), (1.16, "de", True), (1.15, None, True), (1.15, "en", True)):
+            words = page("x" * (int(check.BUDGET_HTML * more) - len(page())))
+            root = self.folder({"index.html": words})
+            failed = outcome(check.performance_checks, *check.parse(root / "index.html"), "index.html", root, language)[0]
+            self.assertEqual(any("HTML" in each for each in failed), fails, (more, language))
+
+
 class PagesOptions(Folder):
     def test_the_values(self):
         argv = ["--pages", "a", "--except", "b.html", "--lighthouse", "http://127.0.0.1:1"]
