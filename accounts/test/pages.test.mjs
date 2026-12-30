@@ -355,7 +355,7 @@ const HOME = {
   views: {
     intro: [
       'Your csarko.sh account',
-      'One account for the games on games.csarko.sh and the films on films.csarko.sh. The free parts never ask '
+      'One account for the games and films on store.csarko.sh. The free parts never ask '
         + 'for one. Make one when you want the rest of a game or film, and it opens on every device you sign in on.',
       'What it keeps',
       'Your email address, your country, what you buy and, only while that is switched on, a record of what you '
@@ -781,7 +781,7 @@ test('the bar of every page has the logo, leading to csarko.sh, and then the gam
     const picture = tags(name.inside).find((tag) => tag.name === 'img').attributes;
     assert.deepEqual([picture.src, picture.alt], ['/logo.svg', 'csarko.sh'], at);
     assert.deepEqual(links.slice(0, 2).map((link) => [/href="([^"]*)"/.exec(link.attributes)[1], link.words]), [
-      [copyOf(copy).games, 'Games'], [copyOf(copy).films, 'Films'],
+      [`${copyOf(copy).store}/#games`, 'Games'], [`${copyOf(copy).store}/#films`, 'Films'],
     ], at);
     assert.equal(read(copy, 'logo.svg'), logo, at);
   }

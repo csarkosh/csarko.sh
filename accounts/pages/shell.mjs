@@ -438,7 +438,7 @@ ${column}
     name: 'csarko.sh',
     nameHref: SITE,
     logo: '/logo.svg',
-    links: [['Games', copy.games], ['Films', copy.films]],
+    links: [['Games', `${copy.store}/#games`], ['Films', `${copy.store}/#films`]],
     barEnd: `<a class="me" id="me" href="/" aria-label="Your account" title="Your account"${current}></a>`,
     footer: FOOTER,
     main: scene ? landscape : column,

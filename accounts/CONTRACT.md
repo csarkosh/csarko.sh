@@ -1,6 +1,7 @@
 # Accounts and sales: what a game or film has to do
 
-One account serves games.csarko.sh and films.csarko.sh. This is what a title does to use it.
+One account serves the games on games.csarko.sh and the films on films.csarko.sh. store.csarko.sh is the front page of
+both, and has the mark in its bar. This is what a title does to use the account.
 The real script, `script/account.js`, is served by each copy of the account site as `/v1/account.js`, and has every
 call below. A title can be built against the stand-in, `script/standin.js`, which has the same calls and answers: what
 runs against one runs against the other. The stand-in's mark is a plain circle that cannot be pressed, so try the mark

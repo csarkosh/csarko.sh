@@ -241,7 +241,7 @@ test('a script that does come takes that away, and without scripts it is never t
 test('without scripts / says what an account is for, and /signin and /finish say that signing in needs '
   + 'them', async () => {
   const home = await open('/', { scripts: false });
-  const about = 'One account for the games on games.csarko.sh and the films on films.csarko.sh.';
+  const about = 'One account for the games and films on store.csarko.sh.';
   assert.ok((await home.text()).replace(/\s+/g, ' ').includes(about));
   for (const pathname of ['/signin', '/finish']) {
     const tab = await open(pathname, { scripts: false });

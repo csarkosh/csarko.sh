@@ -13,7 +13,7 @@ const DESCRIPTION = 'One account for the games and films of csarko.sh. See what 
 const SIGN_IN = '<a class="btn" data-sign-in href="/signin">Sign in</a>';
 
 const INTRO = view('intro', 'Your csarko.sh account', `
-<p class="lead">One account for the games on games.csarko.sh and the films on films.csarko.sh. The free parts never
+<p class="lead">One account for the games and films on store.csarko.sh. The free parts never
 ask for one. Make one when you want the rest of a game or film, and it opens on every device you sign in on.</p>
 ${SIGN_IN}
 <div class="group">
