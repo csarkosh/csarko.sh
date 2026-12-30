@@ -575,7 +575,6 @@ const signin = (copy) => ({
     'Sign in',
     'Signing in needs JavaScript.',
     MOMENT,
-    "You're signed in here already. Open your account",
     'Keep me signed in',
     ...(copy === 'live' ? [] : ['Your email address']),
     'If something here was bought with this address, a code is on its way. Bought it with Google? Go back and use Google.',
@@ -584,7 +583,6 @@ const signin = (copy) => ({
     'Open this in Safari or Chrome',
     'Google does not sign people in inside other apps. Copy the address and open it there.',
     '(The address to open)',
-    `No Google account?${copy === 'live' ? '' : ' Your first purchase makes your account.'} The free parts need none.`,
     STUCK,
   ],
   places: {
@@ -620,7 +618,6 @@ const signin = (copy) => ({
     },
   },
   controls: [
-    ['here /', 'Open your account', '/'],
     ['google', 'Continue with Google'],
     ...(copy === 'live' ? [] : [['send-code', 'Send me a code']]),
     ['code-send', 'Sign in'],

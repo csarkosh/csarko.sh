@@ -350,10 +350,9 @@ test('/signin: if its script never comes, that is said where the form would stan
 // Runs in the page: puts /signin into one of the states that its script has, with all that it can say there.
 function state(name) {
   const at = (id) => document.getElementById(id);
-  for (const id of ['ways', 'email-way', 'no-google']) at(id).hidden = name !== 'ways';
+  for (const id of ['ways', 'email-way']) at(id).hidden = name !== 'ways';
   at('code-block').hidden = name !== 'code';
   at('elsewhere').hidden = name !== 'elsewhere';
-  at('here').hidden = false;
   // The longest sentence of each place.
   for (const place of document.querySelectorAll('main .say')) {
     const said = [...place.children].sort((a, b) => b.textContent.length - a.textContent.length);

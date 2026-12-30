@@ -11,6 +11,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   VIEW, address, at, becomes, choose, circle, drawn, folder, later, line, noted, onPath, open, opened, origin, outline,
   pressDelete, ready, says, seenView, settled, shown, stored, tabsOf, ticked, title, until, visible, watch,
+  nth,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -18,7 +19,6 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const CALLS = ['me', 'settings', 'signout', 'delete', 'download', 'start', 'finish', 'note'];
 const TROUBLE = 'Something is not working here right now. Try again in a minute.';
-const HERE = "You're signed in here already. Open your account";
 const PURCHASES_GO = 'Your purchases go with the account. Buying them again is the only way back.';
 const ADA = 'ada@example.com';
 const BEN = 'ben@example.com';
@@ -269,25 +269,18 @@ test('Cancel at Google says that nothing happened, keeps the title, the chapter 
 });
 
 /**
- * A page of ours as somebody who is signed in comes to it: the account, or /signin saying so. No error is said there
- * and there is no form. Gives which of the two it was.
+ * A page of ours as somebody who is signed in comes to it, which ends at the account: /signin only sends them on. No
+ * error is said there and there is no form.
  */
 async function unharmed(tab) {
-  await tab.wait(`document.querySelector('#ready')?.checkVisibility() || ['account', 'trouble', 'late', 'cookies',
-    'gone', 'ended', 'intro', 'form'].includes(document.querySelector('${VIEW}')?.dataset.view)`);
-  const signin = await at(tab, "location.pathname === '/signin'");
-  if (signin) {
-    await visible(tab, '#here');
-    assert.equal(await tab.text('#here'), HERE);
-  } else {
-    assert.equal(await seenView(tab), 'account');
-    assert.equal(await email(tab), ADA);
-  }
+  await tab.wait(`location.pathname !== '/signin' && ['account', 'trouble', 'late', 'cookies', 'gone', 'ended',
+    'intro', 'form'].includes(document.querySelector('${VIEW}')?.dataset.view)`);
+  assert.equal(await seenView(tab), 'account');
+  assert.equal(await email(tab), ADA);
   const said = await at(tab, `[...document.querySelectorAll('main [data-say]')].filter((each) => each.checkVisibility())
     .map((each) => each.innerText)`);
   assert.deepEqual(said, []);
   assert.equal(await at(tab, "Boolean(document.querySelector('#form')?.checkVisibility())"), false);
-  return signin ? 'signin' : 'account';
 }
 
 test('after the account is made, /finish typed anew, a reload, Back and Google a second time show no error and no '
@@ -298,33 +291,33 @@ test('after the account is made, /finish typed anew, a reload, Back and Google a
 
   await tab.go(`${origin()}/finish`);
   await onPath(tab, '/');
-  assert.equal(await unharmed(tab), 'account');
+  await unharmed(tab);
   await tab.reload();
-  assert.equal(await unharmed(tab), 'account');
+  await unharmed(tab);
 
   // Back as far as Google, past what of ours lies before it, and her there again.
   const atGoogle = () => at(tab, "location.hostname === 'google.csarko.localhost'");
   for (let i = 0; i < 5 && !await atGoogle(); i += 1) {
     assert.equal(await tab.back(), true);
-    if (!await atGoogle()) assert.equal(await unharmed(tab), 'account');
+    if (!await atGoogle()) await unharmed(tab);
   }
   assert.equal(await atGoogle(), true);
   await choose(tab);
   await tab.wait("location.hostname.startsWith('accounts.') && document.readyState === 'complete'");
-  // Google's answer is used up, so it is /signin that says she is signed in, one press from the account.
-  assert.equal(await unharmed(tab), 'signin');
-  await tab.click('#here a');
+  // Google's answer is used up, so it is /signin that hears of it, and it sends her on to the account.
+  await unharmed(tab);
   await onPath(tab, '/');
-  assert.equal(await unharmed(tab), 'account');
 
   // And Back from there, for as long as there is a page before.
-  const seen = [];
+  let pastGoogle = false;
   for (let i = 0; i < 8 && await tab.back(); i += 1) {
     await tab.wait("document.readyState === 'complete'");
-    seen.push(await atGoogle() ? 'google' : await unharmed(tab));
+    if (await atGoogle()) pastGoogle = true;
+    else await unharmed(tab);
   }
-  assert.ok(seen.includes('signin') && seen.includes('google'), seen.join());
-  assert.equal(await address(tab), '/signin?title=dayhike');
+  assert.ok(pastGoogle);
+  // The page it all began at was /signin, which sends her on.
+  await onPath(tab, '/?back=dayhike');
   assert.deepEqual(await theAccount(), made);
 });
 
@@ -370,10 +363,13 @@ test('after Cancel and then a sign-in, Back says nothing of the Cancel to her', 
   await choose(tab, 'Cancel');
   await tab.wait("location.pathname === '/signin' && document.readyState === 'complete'");
   await joins(tab);
-  for (let i = 0; i < 5 && await at(tab, 'location.pathname') !== '/signin'; i += 1) {
-    assert.equal(await tab.back(), true);
+  const atGoogle = () => at(tab, "location.hostname === 'google.csarko.localhost'");
+  for (let i = 0; i < 5 && await tab.back(); i += 1) {
+    await tab.wait("document.readyState === 'complete'");
+    if (!await atGoogle()) await unharmed(tab);
   }
-  assert.equal(await unharmed(tab), 'signin');
+  // Back ends at /signin, where it began, which sends her on.
+  await onPath(tab, '/?back=dayhike');
 });
 
 test('a double click on Continue with Google makes one attempt, one session and one account', LIMIT, async () => {
@@ -445,8 +441,10 @@ for (const [what, how] of [['gives no answer', 'cut'], ["answers with a page of 
     const page = () => at(game, 'document.documentElement.outerHTML');
     const before = await page();
     await account.front();
-    // Signed in as she is, a sign-in begun in one more tab, from a typed address.
-    const atGoogle = await open('/signin', { beside: game, patience: true });
+    // A sign-in begun in one more tab, from a typed address. /signin sends on who it knows to be signed in, so it
+    // is told that nobody is, as where she signed in elsewhere after it had asked.
+    const unheard = { '/api/me': nth({ 1: { status: 200, body: { person: null } } }) };
+    const atGoogle = await open('/signin', { beside: game, answers: unheard, patience: true });
     await visible(atGoogle, '#ready');
     await atGoogle.click('#google');
     await atGoogle.wait("location.hostname === 'google.csarko.localhost'");

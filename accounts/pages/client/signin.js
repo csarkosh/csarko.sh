@@ -1,6 +1,6 @@
 /**
  * signin.js: the page that leads to Google. Before the button is pressed it asks the service only, in a browser
- * with a mark, whether somebody is signed in.
+ * with a mark, whether somebody is signed in, and sends who is on to the account page.
  */
 
 import './back.js';
@@ -44,6 +44,14 @@ if (trip?.goal === 'buy' && trip.title) {
   await new Promise(() => {});
 }
 
+// A page that the browser kept was drawn for somebody who was not signed in: it shows nothing of that while page.js
+// loads it again.
+addEventListener('pageshow', (event) => {
+  if (!event.persisted || !isSignedIn()) return;
+  at('ready').hidden = true;
+  at('loading').hidden = false;
+});
+
 // Whether somebody is signed in, and since when. A mark alone is also that of a browser that has only paid, so the
 // service is asked where there is one.
 let since = null;
@@ -60,13 +68,12 @@ if (isSignedIn()) {
   // The service is woken as the page opens, so that a press does not wait for it to start.
 // Not with the offer of a title: only the buy page counts as opened.
 } else call('/api/me', {}, { wake: true });
-if (fresh && !person) {
-  location.replace('/');
+// Somebody who is signed in is never offered a way to sign in, whatever brought them here: the account page is
+// theirs. Only to delete or download does one sign in once more, and nobody else can do that.
+if (Boolean(person) !== Boolean(fresh)) {
+  location.replace(person ? withTitle('/', 'back', { title, chapter }) : '/');
   await new Promise(() => {});
 }
-const somebody = since !== null;
-// A phone can ask for the way back twice. Then the second is late though the first has signed the person in.
-const signedIn = why === 'late' && somebody && (!trip || since !== trip.before);
 
 at('keep').checked = tabTrip ? tabTrip.keep : keepStart();
 // Google signs nobody in inside another app's own browser; a code works there.
@@ -80,13 +87,7 @@ if (fresh && at('email-way')) {
   at('email-address').required = false;
 }
 offerElsewhere(`${location.origin}${withTitle('/signin', 'title', { title, chapter })}${have ? '&have=1' : ''}`);
-at('here').hidden = !somebody || Boolean(fresh);
-at('here').querySelector('a').href = withTitle('/', 'back', { title, chapter });
-// Somebody is signed in, and no sign-in of theirs is under way: the reason is an old one, come back to with Back.
-// Firefox can give the page the trip of that time again, which began while nobody was signed in.
-// Not "late": whether that sign-in was done all the same is looked at above.
-const old = why !== 'late' && (tabTrip?.before ?? null) === null && somebody;
-say('why', signedIn || old ? null : why);
+say('why', why);
 say('start-says', cookies ? null : 'cookies');
 
 onPress(at('google'), async () => {
@@ -107,12 +108,10 @@ const codes = codeWay({
   show: () => {
     wasHidden = at('email-way')?.hidden;
     at('ways').hidden = true;
-    at('no-google').hidden = true;
     if (at('email-way')) at('email-way').hidden = true;
   },
   hide: () => {
     at('ways').hidden = false;
-    at('no-google').hidden = false;
     if (at('email-way')) at('email-way').hidden = wasHidden;
   },
   changed: () => at('email-address').focus(),

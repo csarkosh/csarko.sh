@@ -467,7 +467,7 @@ test('cookies refused: the sentence of part 1, and nobody reaches payment', LIMI
   assert.deepEqual(bodies(tab, '/api/checkout'), []);
 });
 
-test('/signin with the mark of a browser that only paid does not say that somebody is signed in, and still says that '
+test('/signin with the mark of a browser that only paid keeps it there with the ways to sign in, and still says that '
   + 'it took too long; / keeps the mark and says nothing of having been signed in', LIMIT, async () => {
   const tab = await buyByEmail({}, { keep: true });
   await shown(tab, 'yours');
@@ -476,11 +476,11 @@ test('/signin with the mark of a browser that only paid does not say that somebo
   assert.ok(before);
   await tab.go(`${origin()}/signin`);
   await visible(tab, '#ready');
-  await gone(tab, '#here');
+  await visible(tab, '#google');
   await tab.go(`${origin()}/signin?why=late`);
   await visible(tab, '#ready');
   await says(tab, 'why', 'late');
-  await gone(tab, '#here');
+  assert.equal(await at(tab, 'location.pathname'), '/signin');
 
   await tab.go(`${origin()}/`);
   await shown(tab, 'paid');

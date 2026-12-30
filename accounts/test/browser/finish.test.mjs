@@ -22,7 +22,10 @@ const PAYING = `if (location.hostname) {
 
 /** A tab that has been to Google and back as `person`, its calls of /api/finish answered as told. */
 async function back({ from = '/signin', person = 'Ada', finish, ...options } = {}) {
-  const tab = await open(from, options);
+  // /signin sends on who it knows to be signed in. Somebody is at its button who signed in elsewhere since the page
+  // asked, so the first answer is that nobody is.
+  const answers = options.as && { '/api/me': nth({ 1: { status: 200, body: { person: null } } }) };
+  const tab = await open(from, { ...options, answers });
   await visible(tab, '#ready');
   if (finish) tab.answer('/api/finish', finish);
   await tab.click('#google');

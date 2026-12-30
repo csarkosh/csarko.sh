@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { copyOf } from '../../copies.mjs';
 import {
-  SHORT, TRIP, at, bodies, member, nth, onHold, onPath, open, origin, paths, refused, says, settled, stays, until,
-  visible,
+  SHORT, TRIP, at, bodies, give, member, nth, onHold, onPath, open, origin, paths, refused, says, settled, stays,
+  until, visible,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -19,10 +19,6 @@ const FIREFOX = 'Mozilla/5.0 (Android 14; Mobile; rv:130.0) Gecko/130.0 Firefox/
 
 const ready = (tab) => visible(tab, '#ready');
 const ticked = (tab) => at(tab, "document.querySelector('#keep').checked");
-const here = (tab) => at(tab, `{
-  const line = document.querySelector('#here');
-  return line.hidden ? null : line.querySelector('a').getAttribute('href');
-}`);
 const trip = (tab) => at(tab, `JSON.parse(sessionStorage.getItem('${TRIP}'))`);
 const keep = (tab, held) => tab.eval(`sessionStorage.setItem('${TRIP}', ${JSON.stringify(JSON.stringify(held))})`);
 const HELD = {
@@ -47,7 +43,6 @@ test('the box "Keep me signed in" is ticked for en-US in America/New_York, empty
     assert.equal(await ticked(tab), expected, `${language} ${zone}`);
     await visible(tab, '#google');
     await visible(tab, '#elsewhere', false);
-    assert.equal(await here(tab), null);
     // Only the call that wakes the service.
     assert.deepEqual(paths(tab), ['me']);
   }
@@ -166,19 +161,68 @@ test('signin says why somebody came back and takes title and goal from the trip 
   assert.deepEqual([bodies(tab, '/api/start')[2].title, bodies(tab, '/api/start')[2].chapter], ['dayhike', null]);
 });
 
-test('to somebody signed in, the reason of a sign-in that began while nobody was is an old one and is not said', LIMIT,
+// Runs before a page's scripts: notes whatever on /signin is ever to be seen to press or to fill in.
+const WATCH = `if (location.pathname === '/signin') new MutationObserver(() => {
+  for (const each of document.querySelectorAll('main :is(button, input, a)')) {
+    if (each.checkVisibility({ visibilityProperty: true })) sessionStorage.setItem('test.offered', each.id);
+  }
+}).observe(document, { subtree: true, childList: true, attributes: true });`;
+const offered = (tab) => at(tab, "sessionStorage.getItem('test.offered')");
+
+test('somebody signed in is sent on to the account page and is never offered a way to sign in', LIMIT, async () => {
+  const ada = await member();
+  for (const [asked, landed] of [
+    ['/signin', '/'],
+    ['/signin?title=noisefloor&chapter=party', '/?back=noisefloor&chapter=party'],
+    ['/signin?why=late', '/'],
+    ['/signin?why=cancelled', '/'],
+    ['/signin?title=noisefloor&have=1', '/?back=noisefloor'],
+  ]) {
+    const tab = await open(asked, { as: ada, first: WATCH });
+    await onPath(tab, landed);
+    assert.equal(await offered(tab), null, asked);
+  }
+});
+
+test('while it is asked who is signed in the page says "One moment." only, and Back does not return to it', LIMIT,
   async () => {
     const ada = await member();
-    const tab = await open('/signin', { as: ada });
+    const held = onHold(undefined);
+    const tab = await open('/terms', { as: ada, first: WATCH });
+    await settled(tab);
+    // Only the call of /signin is held: the pages of this site ask too, for the circle in their bar.
+    let calls = 0;
+    tab.answer('/api/me', () => ((calls += 1) === 1 ? held.how() : undefined));
+    await tab.go(`${origin()}/signin?why=late`);
+    await visible(tab, '#loading');
+    await visible(tab, '#ready', false);
+    assert.equal(await tab.text('#loading'), 'One moment.');
+    held.release();
+    await onPath(tab, '/');
+    assert.equal(await offered(tab), null);
+    await tab.eval('history.back()');
+    await onPath(tab, '/terms');
+  });
+
+test('somebody signed out sees the ways, and nothing about being signed in or about Google accounts', LIMIT,
+  async () => {
+    const tab = await open('/signin', { first: WATCH });
     await ready(tab);
-    // Firefox can give a page that it has kept the trip of that time, though the tab has ended it since.
-    await keep(tab, { ...HELD, goal: 'profile', number: undefined, before: null });
-    await go(tab, '/signin?why=cancelled');
-    await says(tab, 'why');
-    // One begun by her, such as the one before a deletion, has come back just now.
-    await keep(tab, { ...HELD, number: ada.number, before: ada.signedInAt });
-    await go(tab, '/signin?why=cancelled');
-    await says(tab, 'why', 'cancelled');
+    await visible(tab, '#google');
+    assert.notEqual(await offered(tab), null);
+    assert.doesNotMatch(await tab.text('main'), /signed in here|No Google account/);
+  });
+
+test('a page that the browser kept shows no way to sign in while it loads again for somebody signed in since', LIMIT,
+  async () => {
+    const tab = await open('/signin');
+    await ready(tab);
+    await give(tab, await member());
+    assert.deepEqual(await at(tab, `{
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      return ['ready', 'loading'].map((id) => document.getElementById(id).hidden);
+    }`), [true, false]);
+    await onPath(tab, '/');
   });
 
 test('the button leaves for Google with a trip that holds what the service was not told', LIMIT, async () => {
@@ -203,11 +247,11 @@ test('the button leaves for Google with a trip that holds what the service was n
   assert.deepEqual(paths(tab), ['me', 'start']);
 });
 
-test('signed in already, signin links the account, and the trip holds since when', LIMIT, async () => {
+test('to sign in once more, the trip holds since when; and where the service does not say who is signed in, the '
+  + 'ways stand', LIMIT, async () => {
   const ada = await member();
-  const tab = await open('/signin?title=noisefloor&chapter=party', { as: ada, answers: { '/api/start': stays() } });
+  const tab = await open('/signin?fresh=download', { as: ada, answers: { '/api/start': stays() } });
   await ready(tab);
-  assert.equal(await here(tab), '/?back=noisefloor&chapter=party');
   // A mark does not say whether somebody is signed in or has only paid, so that is asked first.
   assert.deepEqual(paths(tab), ['me']);
   await tab.click('#google');
@@ -218,7 +262,6 @@ test('signed in already, signin links the account, and the trip holds since when
 
   const plain = await open('/signin', { as: ada, answers: { '/api/me': { status: 500, body: {} } } });
   await ready(plain);
-  assert.equal(await here(plain), null);
   await plain.click('#google');
   await says(plain, 'start-says', 'trouble');
   assert.deepEqual(paths(plain), ['me', 'me']);
@@ -247,25 +290,22 @@ test('what stands in the way of Google is said, and signed out goes on as a plai
   ]);
 });
 
-test('a trip\'s goal goes with the trip\'s number, and another account signed in makes it a plain sign-in', LIMIT,
-  async () => {
-    const ada = await member();
-    const answers = nth({ 1: refused(409, 'other-account'), 2: stays() });
-    const tab = await open('/signin', { as: ada, answers: { '/api/start': answers } });
-    await ready(tab);
-    await keep(tab, { ...HELD, number: 'of-another-account' });
-    await go(tab, '/signin?why=cancelled');
-    const before = tab.calls.length;
-    await tab.click('#google');
-    await until(() => tab.calls.length === before + 4);
-    // Somebody is signed in, so who and since when is asked anew.
-    assert.deepEqual(paths(tab).slice(before), ['me', 'start', 'me', 'start']);
-    const [first, second] = bodies(tab, '/api/start');
-    assert.deepEqual([first.goal, first.number], ['delete', 'of-another-account']);
-    assert.deepEqual([second.goal, second.number, second.title], ['profile', undefined, 'noisefloor']);
-    await tab.wait(`sessionStorage.getItem('${TRIP}')?.includes('"profile"')`);
-    assert.equal((await trip(tab)).before, ada.signedInAt);
-  });
+test('another account signed in makes a sign-in once more a plain one', LIMIT, async () => {
+  const ada = await member();
+  const answers = nth({ 1: refused(409, 'other-account'), 2: stays() });
+  const tab = await open('/signin?fresh=delete&title=noisefloor', { as: ada, answers: { '/api/start': answers } });
+  await ready(tab);
+  const before = tab.calls.length;
+  await tab.click('#google');
+  await until(() => tab.calls.length === before + 4);
+  // Somebody is signed in, so who and since when is asked anew.
+  assert.deepEqual(paths(tab).slice(before), ['me', 'start', 'me', 'start']);
+  const [first, second] = bodies(tab, '/api/start');
+  assert.deepEqual([first.goal, first.number], ['delete', ada.number]);
+  assert.deepEqual([second.goal, second.number, second.title], ['profile', undefined, 'noisefloor']);
+  await tab.wait(`sessionStorage.getItem('${TRIP}')?.includes('"profile"')`);
+  assert.equal((await trip(tab)).before, ada.signedInAt);
+});
 
 test('a box that was unticked is still so after Back from Google', LIMIT, async () => {
   const tab = await open('/signin');
@@ -325,41 +365,13 @@ test('a press while Google is being asked for does nothing, and the button works
     await until(() => bodies(tab, '/api/start').length === 2);
   });
 
-test('after a second late answer signin shows only the way to the account', LIMIT, async () => {
-  const ada = await member();
-  const tab = await open('/signin', { as: ada });
-  await ready(tab);
-  const cases = [
-    ['since another moment than the trip left', { ...HELD, before: null }, null],
-    ['with no trip left', null, null],
-    ['since the same moment as when the trip left', { ...HELD, before: ada.signedInAt }, 'late'],
-  ];
-  for (const [what, held, sentence] of cases) {
-    if (held) await keep(tab, held);
-    else await tab.eval('sessionStorage.clear()');
-    await go(tab, '/signin?why=late');
-    await says(tab, 'why', sentence);
-    assert.equal(await here(tab), held ? '/?back=noisefloor&chapter=party' : '/', what);
-    await visible(tab, '#google');
-    await visible(tab, '#loading', false);
-  }
-});
-
 test('a late answer to nobody, or to somebody signed out, says so', LIMIT, async () => {
   const tab = await open('/signin?why=late');
   await ready(tab);
   await says(tab, 'why', 'late');
-  assert.equal(await here(tab), null);
   assert.deepEqual(paths(tab), ['me']);
 
   const ada = await member();
-  const held = await open('/signin?why=late', { as: ada, answers: { '/api/me': { after: 600 } } });
-  // While it is asked who is signed in, the page waits.
-  await visible(held, '#loading');
-  await visible(held, '#ready', false);
-  await ready(held);
-  await says(held, 'why');
-
   const ended = await open('/signin?why=late', { as: ada, answers: { '/api/me': refused(401, 'signed-out') } });
   await ready(ended);
   await says(ended, 'why', 'late');
@@ -367,7 +379,6 @@ test('a late answer to nobody, or to somebody signed out, says so', LIMIT, async
   const silent = await open('/signin?why=late', { as: ada, answers: { '/api/me': { status: 500, body: {} } } });
   await ready(silent);
   await says(silent, 'why', 'late');
-  assert.equal(await here(silent), null);
 });
 
 const CALLS = ['me', 'settings', 'signout', 'delete', 'download', 'start', 'finish'];

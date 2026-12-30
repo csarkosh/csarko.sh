@@ -1758,27 +1758,25 @@ test('the bar and the page below it have the same places with and without the ci
   for (const width of [320, 1280]) {
     for (const pathname of ['/signin', '/terms', '/nowhere']) {
       const without = await accountPageAt(pathname, { width });
-      // /signin asks who is signed in where there is a mark, and a mark that nobody holds would go.
-      const answers = pathname === '/signin'
-        ? { '/api/me': { status: 200, body: { person: { number: 'a' }, signedInAt: '2027-01-01T00:00:00.000Z' } } } : {};
+      // /signin asks who is signed in where there is a mark, and a mark that nobody holds would go. That of a
+      // browser that has only paid stays, and so does the page.
+      const answers = pathname === '/signin' ? { '/api/me': { status: 200, body: { person: null } } } : {};
       const withIt = await accountPageAt(pathname, { width, value: 'C.0.5', answers });
       await settled(without);
       await settled(withIt);
       assert.equal((await bar(withIt)).seen, true);
-      // The line that offers the account stands on /signin only where somebody is signed in.
-      if (pathname === '/signin') await withIt.eval("document.querySelector('#here').hidden = true");
       assert.deepEqual(await places(withIt), await places(without), `${pathname} at ${width} px`);
       assert.equal(await at(withIt, 'document.documentElement.scrollWidth'), width, pathname);
     }
   }
 });
 
-test('the mark of a browser that is paying brings no offer on /signin and no look at a late answer', LIMIT,
+test('the mark of a browser that is paying keeps /signin where it is and brings no look at a late answer', LIMIT,
   async () => {
     const tab = await accountPageAt('/signin?why=late', { value: '_.0.5' });
     await visible(tab, '#ready');
     await says(tab, 'why', 'late');
-    await visible(tab, '#here', false);
+    await visible(tab, '#google');
     // Only the call that wakes the service.
     assert.deepEqual(paths(tab), ['me']);
     // At / the service is asked for whoever has any mark.

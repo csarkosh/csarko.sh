@@ -1,6 +1,6 @@
 /** signin.mjs: the page that leads to Google. client/signin.js runs it. */
 
-import { isOnSale, TITLES } from '../titles.mjs';
+import { TITLES } from '../titles.mjs';
 import {
   CODE_BLOCK, CODE_CSS, GOOGLE_BUTTON, accountPage, says, sentences, wasSold,
 } from './shell.mjs';
@@ -31,7 +31,6 @@ const WHY = Object.entries(sentences('cancelled', 'late', 'down', 'refused'))
   .join('\n');
 
 export function signinPage({ copy, theme, scripts, scene }) {
-  const sells = TITLES.some((title) => isOnSale(title, copy));
   // A code goes only to who has bought something, so a copy that never sold anything asks for no address.
   const byEmail = TITLES.some((title) => wasSold(title, copy));
   return accountPage({
@@ -54,7 +53,6 @@ export function signinPage({ copy, theme, scripts, scene }) {
 <div class="say first" id="why">
 ${WHY}
 </div>
-<p id="here" hidden>You're signed in here already. <a href="/">Open your account</a></p>
 ${WAYS}${byEmail ? `\n${BY_EMAIL}` : ''}
 ${CODE_BLOCK}
 ${ELSEWHERE}
@@ -63,8 +61,6 @@ ${says('start-says', {
     'codes-off': 'Codes by email are off for the moment.',
     ...sentences('cookies', 'slow-down', 'moment', 'trouble', 'other-account'),
   })}
-<p class="fine group" id="no-google">No Google account?${sells ? ' Your first purchase makes your account.' : ''} The free parts need
-none.</p>
 </div>
 </div>`,
   });

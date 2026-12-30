@@ -317,12 +317,10 @@ test('"Ask again" within a minute sends no mail, and the code that is in the mai
   await shown(tab, 'form');
 });
 
-test('under a code being typed, "Ask again" and "Change the address" stand apart, each 44 px high, and the line for '
-  + 'who has no Google account is gone until the field is', LIMIT, async () => {
+test('under a code being typed, "Ask again" and "Change the address" stand apart, each 44 px high', LIMIT, async () => {
   await buyer('sam@example.com');
   const tab = await open('/signin?title=noisefloor&have=1');
   await askOn(tab, 'sam@example.com');
-  await visible(tab, '#no-google', false);
   const [again, change] = await at(tab, `['#code-again', '#code-change'].map((each) => {
     const { left, right, height } = document.querySelector(each).getBoundingClientRect();
     return { left, right, height };
@@ -330,5 +328,4 @@ test('under a code being typed, "Ask again" and "Change the address" stand apart
   assert.ok(again.height >= 44 && change.height >= 44);
   assert.ok(change.left - again.right >= 20);
   await tab.click('#code-change');
-  await visible(tab, '#no-google');
 });
