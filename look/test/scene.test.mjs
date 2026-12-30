@@ -193,6 +193,20 @@ test('a moving scene keeps one frame pending, only while it is seen', () => {
   assert.equal(state.frames.size, 0);
 });
 
+test('a place draws the scenes that name it and those that name none, and no other', () => {
+  const state = page({ date: '2026-12-24' });
+  const drawn = [];
+  const scene = (place) => ({
+    ...state.element,
+    dataset: { ...state.element.dataset, ...(place && { place }) },
+    append: () => drawn.push(place ?? 'none'),
+  });
+  const scenes = [scene('harbor'), scene('city'), scene()];
+  document.querySelectorAll = () => scenes;
+  mount(CITY, 'city');
+  assert.deepEqual(drawn, ['city', 'none']);
+});
+
 test('switching to less motion takes the pending frame back', () => {
   const state = page({ date: '2026-12-24' });
   mount(CITY);

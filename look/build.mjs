@@ -15,8 +15,8 @@ export const SCENE_CSS = `.scene { position: absolute; inset: 0; overflow: hidde
 `;
 
 // The script is made small without a dependency, on what these modules keep to: comments stand on lines of their
-// own, no string runs over more than one line, there is no regular expression, and a function at the top level
-// closes with a brace at the start of a line.
+// own, every statement ends with its semicolon, no string runs over more than one line, there is no regular
+// expression, and a function at the top level closes with a brace at the start of a line.
 const TOKEN = /'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|[\w$]+(?:\.\d+)?|\s+|./g;
 const WORD = /[\w$]/;
 
@@ -34,13 +34,25 @@ function shake(code) {
   return code;
 }
 
-// Drops the space that no reading needs. A line break stays wherever it may end a statement.
+// Drops the space that no reading needs, and says `const` once where declarations follow one another. A line break
+// stays wherever it may end a statement.
 function squeeze(code) {
   const tokens = code.match(TOKEN);
   let out = '';
+  // At each depth of brackets, whether the statement in hand declares constants, and whether one just ended.
+  const constants = [];
+  let depth = 0;
+  let ended = false;
   tokens.forEach((token, i) => {
     if (token.trim()) {
-      out += token.startsWith('0.') ? token.slice(1) : token;
+      const joins = ended && token === 'const';
+      ended = false;
+      if (token === 'const') constants[depth] = true;
+      else if ('{(['.includes(token)) constants[++depth] = false;
+      else if ('})]'.includes(token)) depth--;
+      else if (token === ';') [ended, constants[depth]] = [constants[depth], false];
+      if (joins) out = `${out.slice(0, -1)},`;
+      else out += token.startsWith('0.') ? token.slice(1) : token;
       return;
     }
     const before = out.slice(-1);
@@ -57,7 +69,7 @@ export function sceneScript(place) {
   if (!PLACES.includes(place)) throw new Error(`no such place: ${place}`);
   const modules = ['seasons.js', 'draw.js', 'life.js', `places/${place}.js`, 'hats.js', 'scene.js'];
   const source = modules.map((name) => readFileSync(new URL(name, import.meta.url), 'utf8')).join('');
-  return `${squeeze(shake(`${plain(source)}mount(PLACE);\n`)).trim()}\n`;
+  return `${squeeze(shake(`${plain(source)}mount(PLACE, '${place}');\n`)).trim()}\n`;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

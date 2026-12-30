@@ -12,8 +12,11 @@ const PAD = 14;
 // Where the clock stands in a picture that does not move.
 const STILL_T = 9;
 
-export function mount(place) {
-  for (const scene of document.querySelectorAll('[data-scene]')) setUp(place, scene);
+// A page with more than one landscape carries a script for each, and `data-place` says whose a scene is.
+export function mount(place, name) {
+  for (const scene of document.querySelectorAll('[data-scene]')) {
+    if (!scene.dataset.place || scene.dataset.place === name) setUp(place, scene);
+  }
 }
 
 // `data-date="2026-10-31"` fixes the day.
