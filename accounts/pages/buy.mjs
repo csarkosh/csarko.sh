@@ -46,7 +46,11 @@ const CSS = `
     #buttons { position: relative; margin-bottom: 20px; }
     #loading { position: absolute; inset: 0 0 auto; }
     #buttons[data-wait] > :is(#ways, #have-line) { visibility: hidden; }
-    @media (scripting: enabled) { #buttons:not([data-ready]) > :is(#ways, #have-line) { visibility: hidden; } }
+    #buttons:not([data-ready], [data-wait]) > #loading { display: none; }
+    @media (scripting: enabled) {
+      #buttons:not([data-ready]) > :is(#ways, #have-line) { visibility: hidden; }
+      #buttons:not([data-ready], [data-wait]) > #loading { display: block; }
+    }
     #currency { display: block; }
     #have-line, #account p, #is-you p { margin-bottom: 0; }
     #account .text, #have-line .text-link, #bought-here .text { display: inline-flex; align-items: center; min-height: 44px; }
@@ -118,7 +122,7 @@ ${priced(title)}
 keep. <a href="/terms#licence"${AWAY}>The licence</a></p>
 ${refundLine(' id="refund-top"')}
 <div id="buttons">
-<p id="loading" hidden>${SENTENCES.moment}</p>
+<p id="loading">${SENTENCES.moment}</p>
 <button class="btn quiet" id="again" type="button" hidden>Try again</button>
 <div id="ways" class="stack">
 ${GOOGLE_BUTTON}

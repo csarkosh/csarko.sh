@@ -107,8 +107,14 @@ test('signed out, nothing under the price moves as the offer comes, in a US brow
     for (const where of [{}, { language: 'en-DE', zone: 'Europe/Berlin' }]) {
       const held = onHold();
       const tab = await open('/buy/noisefloor', { width, answers: { '/api/offer': held.how }, ...where });
-      await tab.wait("!document.querySelector('#loading').hidden");
+      await tab.wait("document.querySelector('#buttons').hasAttribute('data-wait')");
       await settled(tab);
+      assert.equal(await tab.eval("document.querySelector('#loading').checkVisibility()"), true);
+      // As it is before the script has come.
+      assert.equal(await tab.eval(`(() => { const place = document.querySelector('#buttons');
+        place.removeAttribute('data-wait');
+        const seen = document.querySelector('#loading').checkVisibility();
+        place.setAttribute('data-wait', ''); return seen; })()`), true);
       const before = await tops(tab);
       held.release();
       await ready(tab);
