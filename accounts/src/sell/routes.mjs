@@ -16,7 +16,7 @@ import { logged } from '../log.mjs';
 import { takesMail } from '../mail/domain.mjs';
 import { accountNumber } from '../people.mjs';
 import { freshCookies, holdsOrder, signedOut } from '../sessions.mjs';
-import { toldState } from '../orders.mjs';
+import { isGift, toldState } from '../orders.mjs';
 import { checkForm } from '../signin/form.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -51,7 +51,7 @@ export function createSell({
   // The first answer to a page that says `owned` for a purchase records it, where the record is on.
   async function seen(order, { session, person }, call) {
     const theirs = person ? order.person === person.number : holdsOrder(session, order.id);
-    if (!theirs || order.state !== 'owned') return;
+    if (!theirs || order.state !== 'owned' || isGift(order.id)) return;
     await activity.purchase(person ? { person } : { own: session.own, session: session.id },
       { order: order.id, title: order.title, kind: 'purchase' }, call.headers['user-agent']);
   }

@@ -66,13 +66,16 @@ function entryOf(entry) {
   const started = owned && !failed && entry.startEnds && Boolean(entry.startedAt);
   put('name', entry.name);
   // The sentence with its day, or the price alone.
-  put('price', entry.paidAt ? '' : money(entry.paid));
-  put('paid-amount', money(entry.paid));
+  put('price', entry.gift || entry.paidAt ? '' : money(entry.paid));
+  only('gift', entry.gift);
+  only('paid', !entry.gift);
+  put('paid-amount', entry.gift ? '' : money(entry.paid));
   put('paid-day', entry.paidAt ? day(entry.paidAt) : '');
   only('paid-on', entry.paidAt);
   only('bought-with', entry.address && entry.state !== 'failed');
   put('address', entry.address ?? '');
   put('number', entry.number ?? '');
+  only('soon', entry.soon);
   only('open', entry.play);
   if (entry.play) part('play').href = entry.play;
   only('full', entry.full);

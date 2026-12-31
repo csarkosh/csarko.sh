@@ -6,7 +6,7 @@
 
 import { START_ENDS_REFUND } from '../../countries.mjs';
 import { playUrl, titleOf } from '../../titles.mjs';
-import { toldState } from '../orders.mjs';
+import { isGift, toldState } from '../orders.mjs';
 import { holdsOrder } from '../sessions.mjs';
 
 const LISTED = new Set(['owned', 'processing', 'refunded', 'disputed', 'failed']);
@@ -30,7 +30,8 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
   }
 
   async function entryOf(order, { session, person, down }) {
-    const title = titleOf(order.title, copy.name);
+    const listed = titleOf(order.title, copy.name);
+    const title = listed ?? { id: order.title, name: order.name, chapters: [], free: [] };
     const owned = order.state === 'owned';
     const until = owned ? orders.refundableUntil(order, { down }) : null;
     const chapter = title.chapters.find((each) => !title.free.includes(each));
@@ -40,14 +41,16 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
       name: title.name,
       state: toldState(order),
       refund: order.refund,
-      paid: order.shown ?? { amount: order.amount, currency: order.currency },
+      gift: isGift(order.id),
+      paid: isGift(order.id) ? null : order.shown ?? { amount: order.amount, currency: order.currency },
       paidAt: iso(order.paidAt),
       refundUntil: until && now() <= until.getTime() ? iso(until) : null,
       startEnds: START_ENDS_REFUND.has(order.country),
       startedAt: iso(order.startedAt),
       withdrawnAt: iso(order.withdrawnAt),
       refundedAt: iso(order.refundedAt),
-      play: owned ? playUrl(title, copy) : null,
+      soon: !listed,
+      play: owned && listed ? playUrl(title, copy) : null,
       full: owned && chapter ? playUrl(title, copy, chapter) : null,
       // False for what sits on another account than the one signed in.
       here: person ? order.person === person.number : true,
@@ -91,7 +94,7 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
       for (const order of found) {
         // A confirmation that did not leave is tried again.
         if (order.withdrawnAt && !order.noticeAt) await notices.send(order.id);
-        const who = order.state === 'owned' && recordedFor(order, { session, person });
+        const who = order.state === 'owned' && !isGift(order.id) && recordedFor(order, { session, person });
         if (who) await activity.purchase(who, { order: order.id, title: order.title, kind: 'purchase' }, agent);
       }
       const entries = [];
@@ -116,7 +119,7 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
         all.push({
           order: id,
           title,
-          name: titleOf(title, copy.name).name,
+          name: titleOf(title, copy.name)?.name ?? row.name,
           state,
           paid: shown ?? { amount, currency },
           country,

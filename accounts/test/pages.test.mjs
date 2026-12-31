@@ -433,7 +433,8 @@ const HOME = {
   // The entry for one purchase, which client/purchases.js copies.
   outside: [
     // The price alone, or this with its day, which the script chooses between.
-    ', paid on', 'Bought with Account number, for support', 'Your email address', 'This purchase was refunded.',
+    ', paid on', 'Bought with Account number, for support', 'Your email address', 'A gift', 'Not out yet.',
+    'This purchase was refunded.',
     'The bank took this payment back. Write to support@csarko.sh.', 'This sale was not taken. Your money goes back to you.',
     'The bank did not make this payment. Nothing was charged.',
     'Your bank is still working on it. This opens by itself once it is paid.',

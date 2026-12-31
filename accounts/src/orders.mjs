@@ -1,6 +1,8 @@
 /**
- * orders.mjs: who owns what. Nothing but Stripe's own answer grants or removes a title: `settle` reads
- * one checkout from Stripe and writes its row, and everything else reads the rows.
+ * orders.mjs: who owns what. Nothing but Stripe's own answer grants or removes a title that is paid for: `settle`
+ * reads one checkout from Stripe and writes its row, and everything else reads the rows. A gift is a row that
+ * tools/give.mjs writes: no checkout, no price and no
+ * refund, and it goes with its account. Given before its title is on the list, it holds the title's `name`.
  *
  * orders/<checkout id>   one row a checkout. `state` is what stateOf says, save while `owes` is set:
  *                        money that has to go back counts as back, and the row reads `refunded`.
@@ -115,6 +117,13 @@ const newRow = ({ person, how, title, amount, currency, url, at }) => ({
   // When its sale, and its first warning or dispute, were counted.
   soldAt: null, troubleAt: null,
   typed: false, confirmedAt: null, moves: [], unmarked: false,
+});
+
+/** The row of a title that was given to an account, and its name. */
+export const giftId = (title, number) => `gift_${title}_${number}`;
+export const isGift = (id) => typeof id === 'string' && id.startsWith('gift_');
+export const giftRow = ({ person, title, name = null, at }) => ({
+  ...newRow({ person, how: 'gift', title, amount: 0, currency: 'usd', url: null, at }), state: 'owned', confirmedAt: at, ...(name && { name }),
 });
 
 export function createOrders({
@@ -443,6 +452,7 @@ export function createOrders({
 
   // `anew` is a title whose paid rows are read again sooner: once their last read is half a minute old.
   async function refresh(row, anew) {
+    if (isGift(row.id)) return;
     if (NOT_THERE_YET.has(row.state) && !row.owes) {
       await ask(row.id, { timeout: wait });
       return;
@@ -951,7 +961,7 @@ export function createOrders({
   }
 
   async function unmark(number, still) {
-    const rows = await theirs(number);
+    const rows = (await theirs(number)).filter((row) => !isGift(row.id));
     if ((!stripe && !rows.length) || !await still()) return;
     const keep = (id) => store.run(async (t) => {
       if (await still(t)) t.set('kept', id, { person: null });
@@ -995,7 +1005,11 @@ export function createOrders({
   }
 
   async function takeNumberOff(number, still) {
-    const rows = await theirs(number);
+    const all = await theirs(number);
+    const rows = all.filter((row) => !isGift(row.id));
+    for (const { id } of all.filter((row) => isGift(row.id))) {
+      await store.run(async (t) => { if (await still(t)) t.remove('orders', id); });
+    }
     const at = date();
     // `readAt` moves, so that an answer asked for earlier brings nothing back. A row nobody paid may end now.
     await eachRow(rows, number, still, (row) => ({

@@ -21,6 +21,7 @@ import { createLimits } from './src/limits.mjs';
 import { createLog } from './src/log.mjs';
 import { createProviders, createService } from './src/service.mjs';
 import { createMemoryStore } from './src/store.mjs';
+import { run as runGive } from './tools/give.mjs';
 import { run as runPeople } from './tools/people.mjs';
 import { run as runSwitch } from './tools/switch.mjs';
 import { createFakeResolver } from './test/fakes/dns.mjs';
@@ -47,7 +48,7 @@ const TYPES = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
 };
-const TOOLS = { switch: runSwitch, people: runPeople };
+const TOOLS = { switch: runSwitch, people: runPeople, give: runGive };
 const MAX_TOOL_BYTES = 10_240;
 // The policy of the store page, which Hosting sends by the rules of the store's site in the firebase.json at the root:
 // the account pages stand in a frame there. Without `upgrade-insecure-requests`, which this copy does not speak.

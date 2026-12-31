@@ -14,6 +14,7 @@ import { beingDeleted } from '../deletions.mjs';
 import { Refusal } from '../http.mjs';
 import { kindOf, logged } from '../log.mjs';
 import { codeMail } from '../mail/text.mjs';
+import { isGift } from '../orders.mjs';
 import { accountNumber } from '../people.mjs';
 
 // The answer to a start takes this long, whatever was found and done.
@@ -36,7 +37,8 @@ export function createCodes({ copy, store, people, deletions, switches, attempts
 
   // The purchases that bring the account `number` codes: paid and not paid back, or, where somebody has signed in
   // to it before, ever paid.
-  const paidOf = (rows, person) => rows.filter((row) => row.state === 'owned' || (person && row.paidAt));
+  const paidOf = (rows, person) => rows.filter((row) => !isGift(row.id)
+    && (row.state === 'owned' || (person && row.paidAt)));
 
   /**
    * Where a code for the account `number` goes, or null where it gets none. `typed` is the address that was

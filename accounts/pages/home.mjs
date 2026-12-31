@@ -66,6 +66,8 @@ ${says('purchase-says', {
     ...sentences('cookies', 'slow-down', 'moment', 'trouble'),
   })}
 </div>
+<p class="fine" data-part="gift">A gift</p>
+<p class="fine" data-part="soon">Not out yet.</p>
 <div data-part="open"><a class="btn" data-part="play">Play</a>
 <a class="btn quiet" data-part="full">Skip to the full part</a></div>
 <p class="fine" data-part="refunded">This purchase was refunded.</p>
