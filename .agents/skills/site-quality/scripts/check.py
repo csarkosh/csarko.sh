@@ -76,8 +76,10 @@ BUDGET_SCENE = 9_000
 # The pages with a scene, and whose.
 SCENE_PAGES = {"index.html": "city"}
 # The account pages' first page is a whole application (the account, its settings, later purchases and refunds),
-# and the lists that the account service and its pages share are 7,200 bytes of it.
-BUDGET_SCRIPTS_ACCOUNTS = 32_000
+# and the lists that the account service and its pages share are 7,200 bytes of it. Since 2026-12-30 each page
+# also stands in the window over the store or a title, or hands over to it, and listens for a controller: 40,600 B
+# for all that signing in loads, the cabin's scene included.
+BUDGET_SCRIPTS_ACCOUNTS = 42_000
 # What a page fetches only once somebody points at or presses the thing it is for, by the folder it is in:
 # the dancer in the store's logo (fronts/dance). It does not weigh on the page's load, so it has a budget
 # of its own, compressed as it is sent. That it never comes by itself is checked in the browser, at each page.
@@ -577,6 +579,10 @@ def of_accounts(public):
     return ROOT / "accounts" in public.resolve().parents
 
 
+def in_window(name, public):
+    return of_accounts(public) and name.startswith("w/")
+
+
 def script_budget(public):
     return BUDGET_SCRIPTS_ACCOUNTS if of_accounts(public) else BUDGET_SCRIPTS
 
@@ -612,7 +618,7 @@ def performance_checks(page, html, name, public=PUBLIC, language=None):
     # The bigger budgets are for csarko.sh's research, not for another folder's pages.
     kind = page_kind(name) if public == PUBLIC else None
     budget = {"doc": BUDGET_HTML_DOC, "docs-index": BUDGET_HTML_DOCS_INDEX}.get(kind, BUDGET_HTML)
-    if of_accounts(public) and name == "index.html":
+    if of_accounts(public) and name in ("index.html", "w/index.html"):
         budget = BUDGET_HTML_ACCOUNT_HOME
     if language not in (None, "en"):
         budget = budget * (100 + LANGUAGE_ALLOWANCE) // 100
@@ -735,7 +741,7 @@ def asset_checks(public=PUBLIC):
 
 # ----------------------------------------------------------------- accessibility
 
-def accessibility_checks(page, name):
+def accessibility_checks(page, name, public=PUBLIC):
     print(f"accessibility ({name})")
     no_alt = [i.get("src") for i in page.imgs if i.get("alt") is None]
     check(not no_alt, f"every image has alt {no_alt or ''}")
@@ -743,7 +749,8 @@ def accessibility_checks(page, name):
     check(not broken, f"in-page links resolve {broken or ''}")
     unsafe = [a.get("href") for a in page.anchors if a.get("target") == "_blank" and "noopener" not in (a.get("rel") or "")]
     check(not unsafe, f'new-tab links have rel="noopener" {unsafe or ""}')
-    if name == "404.html":
+    # The account pages under w/ stand in the window's frame: no bar comes before their words, so nothing is skipped.
+    if name == "404.html" or in_window(name, public):
         return
     tag, attrs = page.first_body_child or (None, {})
     if tag != "a" or "skip-link" not in attrs.get("class", ""):
@@ -2789,7 +2796,7 @@ def folder_checks(public, excluded, options, language=None):
     pages = {rel: parse(public / rel) for rel in names}
     for rel, (page, html) in pages.items():
         performance_checks(page, html, rel, public, language)
-        accessibility_checks(page, rel)
+        accessibility_checks(page, rel, public)
         theme_checks(html, rel)
     # A folder without a 404 page says so, so that a forgotten one still fails.
     if "--no-404" in options:
