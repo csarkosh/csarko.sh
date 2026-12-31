@@ -430,6 +430,8 @@ onPress(at('delete-now'), () => (meant
   ? sure('sure-delete', remove, { deletes: true }) : undefined), 'ending-says');
 // A controller's Circle answers the question that stands, or closes the panel that is open.
 onBack(() => {
+  // Behind another view, such as that of a refund, nothing of this one is open to the eye.
+  if (!isShown('account')) return false;
   const was = panel;
   if (doubt) noDoubt();
   else if (asking) answered();

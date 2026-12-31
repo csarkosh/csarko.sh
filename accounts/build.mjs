@@ -225,7 +225,8 @@ export function shortNames(code) {
     if (token(n) === 'const' && token(n - 1) === ';' && stated[around?.from ?? -1] === 'const') {
       all[at[n - 1]] = ',';
       all[at[n]] = '';
-      all[at[n] + 1] = '';
+      // The space after it, and not the bracket of a pattern.
+      if (!all[at[n] + 1].trim()) all[at[n] + 1] = '';
     } else if (!stated[around?.from ?? -1] || [';', '}', '{'].includes(token(n - 1))) {
       stated[around?.from ?? -1] = token(n);
     }

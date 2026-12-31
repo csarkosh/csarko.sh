@@ -124,12 +124,13 @@ test('the build shortens the script\'s own names and no others', () => {
     'const second = { first, other: first, run(value) { return value + first; } };',
     'function third({ first, other }, ...rest) { const [fourth = 0] = rest; return `${first}/${other}/${fourth}`; }',
     'const fifth = second.first + second.run(1) + Math.max(second.other, 0);',
-    'return [third(second, 7), fifth, Object.keys(second), third({ first: first ? first : 0, other: 1 })];',
+    'const[sixth, seventh] = [fifth, first];',
+    'return [third(second, 7), sixth, seventh, Object.keys(second), third({ first: first ? first : 0, other: 1 })];',
   ].join('\n');
   const short = shortNames(code);
   assert.deepEqual(new Function(short)(), new Function(code)());
   assert.ok(short.length < code.length);
-  assert.doesNotMatch(short, /\b(third|fourth|fifth|rest|value)\b/);
+  assert.doesNotMatch(short, /\b(third|fourth|fifth|sixth|seventh|rest|value)\b/);
 });
 
 test('the build stops at each shape whose names it cannot read, and does not give other code for it', () => {

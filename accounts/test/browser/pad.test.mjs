@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { FORM, createBrowser } from '../helpers.mjs';
 import {
-  framed, member, menu, open, opened, ready, running, standing, store, storePage, tabsOf, title, until,
+  framed, member, menu, open, opened, pressIn, ready, running, standing, store, storePage, tabsOf, title, until,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
 const [A, B, OPTIONS, UP, DOWN, LEFT, RIGHT] = [0, 1, 9, 12, 13, 14, 15];
+const NEEDS = 'Your browser needs a click, a tap or a key for this.';
 
 // Run before every page's and frame's own scripts: a standard controller in the place of the browser's, a browser that
 // counts no press of it as the visitor's own, and the words of whatever has the focus.
@@ -179,6 +180,50 @@ test('a card off the screen is brought into sight by easing, and at once under R
   }
 });
 
+test('on a low window, where a card is taller than what is seen, the link in focus is in sight, down and up', LIMIT,
+  async () => {
+    const tab = await front({ width: 800, height: 360 });
+    for (const button of [DOWN, DOWN, DOWN, DOWN, UP, UP, UP]) {
+      await press(tab, button);
+      assert.deepEqual(await tab.eval(SIGHT), { seen: true, ring: true, wide: true }, await here(tab));
+    }
+  });
+
+// Notes each press that reaches a link or a button, which goes nowhere.
+const CLICKS = `window.clicks = [];
+  addEventListener('click', (event) => {
+    clicks.push(event.target.id);
+    event.preventDefault();
+  })`;
+
+test('Cross presses nothing that is off the screen or under the bar: the first press goes to what is seen', LIMIT,
+  async () => {
+    const tab = await front({ width: 844, height: 390, reducedMotion: false });
+    await tab.eval(CLICKS);
+    await press(tab, DOWN);
+    // On its way into sight, it is pressed already.
+    await press(tab, A);
+    assert.equal(await tab.eval('clicks.length'), 1);
+    await delay(400);
+    // Scrolled until the bar lies over it.
+    await tab.eval(`scrollBy({ top: document.activeElement.getBoundingClientRect().bottom - 20, behavior: 'instant' })`);
+    await press(tab, A);
+    await delay(400);
+    assert.equal(await tab.eval('clicks.length'), 1);
+    assert.equal((await tab.eval(SIGHT)).seen, true);
+    const first = await here(tab);
+    await tab.eval('hands[0].axes[3] = 1');
+    await tab.wait('scrollY >= document.documentElement.scrollHeight - innerHeight - 1');
+    await tab.eval('hands[0].axes[3] = 0');
+    await press(tab, A);
+    await delay(400);
+    assert.equal(await tab.eval('clicks.length'), 1);
+    assert.notEqual(await here(tab), first);
+    assert.equal((await tab.eval(SIGHT)).seen, true);
+    await press(tab, A);
+    assert.equal(await tab.eval('clicks.length'), 2);
+  });
+
 test('on the store page Cross opens a card in the same tab, the right stick scrolls, and a pointer takes the ring '
   + 'away', LIMIT, async () => {
   const tab = await front();
@@ -278,10 +323,36 @@ test('signing in by a code in the window, and the form of somebody new with its 
   assert.equal(await tab.inFrame('country.selectedIndex'), at + 3);
   await press(tab, LEFT);
   assert.equal(await tab.inFrame('country.selectedIndex'), at + 2);
+  // A key takes the open list over: Enter and Tab choose, Escape leaves it as it was, and the window stays.
+  const list = async () => {
+    await tab.inFrame(FRAMES);
+    return tab.inFrame("[document.querySelectorAll('select').length, country.selectedIndex]");
+  };
+  await press(tab, A);
+  await tab.press('ArrowDown');
+  await tab.press('Enter');
+  assert.deepEqual(await list(), [1, at + 3]);
+  assert.equal(await inside(tab), 'country');
+  await press(tab, A);
+  await tab.press('ArrowDown');
+  await tab.press('Escape');
+  assert.deepEqual(await list(), [1, at + 3]);
+  assert.equal(await inside(tab), 'country');
+  await press(tab, A);
+  await tab.press('ArrowDown');
+  await tab.press('Tab');
+  assert.deepEqual(await list(), [1, at + 4]);
+  assert.notEqual(await inside(tab), 'country');
   await tab.inFrame("country.value = 'US'; country.dispatchEvent(new Event('change', { bubbles: true }))");
   await reach(tab, DOWN, /^agreed$/, inside);
   await press(tab, A);
   assert.equal(await tab.inFrame('agreed.checked'), true);
+  // The link in the sentence under the record is reached too, and what is said at it comes after the sentence.
+  await reach(tab, DOWN, /^Privacy$/, inside);
+  await press(tab, A);
+  await framed(tab, `[...document.querySelectorAll('[role=status]')]
+    .some((each) => each.textContent === '${NEEDS}' && each.previousElementSibling.localName === 'p')`);
+  assert.equal(await inside(tab), 'Privacy');
   await reach(tab, DOWN, /^make$/, inside);
   await press(tab, A);
   await framed(tab, "location.pathname === '/w' && Boolean(document.querySelector('#out')?.checkVisibility())");
@@ -294,6 +365,10 @@ test('the delete panel closes by Circle before the window does, and Sign out sig
   await press(tab, A);
   await framed(tab, "Boolean(document.querySelector('#keep-account')?.checkVisibility())");
   await delay(100);
+  // From the heading that has the focus, Cross stays in the panel.
+  await press(tab, A);
+  await framed(tab, `Boolean(document.activeElement.closest('[data-panel="delete"]:not([hidden])')
+    && document.activeElement.matches('a, button'))`);
   await press(tab, B);
   await framed(tab, "!document.querySelector('#keep-account').checkVisibility() && where() === 'delete'");
   assert.equal(await tab.eval("Boolean(document.querySelector('cs-window'))"), true);
@@ -433,8 +508,7 @@ test('over a title a press that needs a tab says so at the control and keeps the
   await reach(tab, DOWN, /^google$/, inside);
   await press(tab, A);
   await framed(tab, "document.querySelector('[role=status]:not(#stuck)')?.textContent !== undefined");
-  assert.equal(await tab.inFrame("document.querySelector('#google + [role=status]')?.textContent"),
-    'Your browser needs a click, a tap or a key for this.');
+  assert.equal(await tab.inFrame("document.querySelector('#google + [role=status]')?.textContent"), NEEDS);
   assert.equal(await inside(tab), 'google');
   assert.equal((await tabsOf(tab)).length, 1);
 });
@@ -474,4 +548,71 @@ test('over a title, the window opened by a pointer is closed by Circle', LIMIT, 
   await tab.inFrame(FRAMES);
   await press(tab, B);
   await tab.wait("!document.querySelector('cs-window')");
+});
+
+test('the window opened before there was a controller, with the page around the last to read it: Circle still closes '
+  + 'the panel first, and up stays in the frame', LIMIT, async () => {
+  await storePage();
+  const tab = await open(store, { as: await member(), reducedMotion: true,
+    first: `${UNCOUNTED}\n${HANDS}\nwindow.hands = [];` });
+  await tab.wait(DRAWN);
+  await tab.click('#mark');
+  await opened(tab, true, '#mark');
+  await until(async () => (await menu(tab, '#mark')).lines[0][1] === null, 'the window has come');
+  await tab.click('#mark >>> [role="group"] button:nth-of-type(1)');
+  await pressIn(tab, '#delete');
+  await framed(tab, "Boolean(document.querySelector('#keep-account')?.checkVisibility())");
+  const comes = "window.hands = [pad(0)]; dispatchEvent(new Event('gamepadconnected'))";
+  await tab.inFrame(comes);
+  await framed(tab, FETCHED);
+  await delay(100);
+  await tab.eval(comes);
+  await tab.wait(FETCHED);
+  await delay(400);
+  await press(tab, B);
+  await framed(tab, "!document.querySelector('#keep-account').checkVisibility()");
+  assert.equal(await tab.eval("Boolean(document.querySelector('cs-window'))"), true);
+  await press(tab, UP);
+  assert.equal(await tab.eval('document.activeElement.localName'), 'cs-window');
+  assert.equal(await tab.eval("document.activeElement.shadowRoot.activeElement.localName"), 'iframe');
+});
+
+test('with a purchase, and a panel left open behind the view of a refund, one Circle goes back', LIMIT, async () => {
+  const { stripe } = running().fakes;
+  Object.assign(stripe, { mood: 'ok', country: 'US', auto: false });
+  const ada = await member('Ada', { keep: true });
+  const { body } = await ada.call('/api/checkout', { title: 'noisefloor', number: ada.number });
+  stripe.pay(body.id);
+  await stripe.send('checkout.session.completed', body.id);
+  const tab = await front({ as: ada });
+  await windowOnFront(tab);
+  await pressIn(tab, '#delete');
+  await framed(tab, "Boolean(document.querySelector('#keep-account')?.checkVisibility())");
+  await pressIn(tab, '#bought-list [data-part="cancel"]');
+  await framed(tab, "Boolean(document.querySelector('#refund-now')?.checkVisibility())");
+  await delay(100);
+  await press(tab, B);
+  await framed(tab, "Boolean(document.querySelector('[data-view=\"account\"]')?.checkVisibility())");
+});
+
+test('a mark in a slot inside a shadow root of the title is steered like any other', LIMIT, async () => {
+  const tab = await game();
+  await tab.eval(`(() => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const slot = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).append(slot);
+    slot.id = 'deep';
+    slot.style.cssText = 'position:fixed;top:8px;left:8px;width:44px;height:44px';
+    window.account.mark('dayhike', slot);
+    window.deep = slot;
+  })()`);
+  await tab.wait("deep.querySelector('span[tabindex]')");
+  await tab.eval("deep.querySelector('span').click()");
+  await tab.wait("!deep.querySelector('span').shadowRoot.querySelector('.layer').hidden");
+  await tab.eval(FRAMES);
+  assert.equal(await swapped(tab), true);
+  await press(tab, B);
+  await tab.wait("deep.querySelector('span').shadowRoot.querySelector('.layer').hidden");
+  await until(async () => !await swapped(tab), 'the browser\'s own is back');
 });
