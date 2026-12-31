@@ -86,11 +86,13 @@ test("the films site: its old page leads to the store's films, and nothing else 
   assert.deepEqual(films.redirects, ["/", "/index.html", "/l/**"].map((source) => ({ source, destination: "https://store.csarko.sh/#films", type: 301 })));
 });
 
-test("the store site is films' but for its folder, its name and the redirects", () => {
+test("the store site is films' but for its folder, its name, the redirects and the account's window", () => {
   const films = fb.hosting.find((h) => h.site === "csarko-sh-films");
   const store = fb.hosting.find((h) => h.site === "csarko-sh-store");
   assert.ok(store, "firebase.json has an entry for csarko-sh-store");
-  const { redirects, ...plain } = films;
+  const { redirects, ...plain } = structuredClone(films);
+  const policy = plain.headers.find((h) => h.source === "**").headers.find((h) => h.key === "Content-Security-Policy");
+  policy.value = policy.value.replace("base-uri", "frame-src https://accounts.csarko.sh; base-uri");
   assert.deepEqual(store, { ...plain, site: "csarko-sh-store", public: "fronts/public/store" });
 });
 

@@ -54,7 +54,12 @@ async function fromMenu(tab) {
 const address = (tab) => tab.eval('location.href');
 const at = (tab, expected) => tab.wait(`location.href === ${JSON.stringify(`${store}${expected}`)}`);
 const gone = (tab) => tab.front().then(() => tab.wait(`!document.querySelector('cs-window')`));
-const cross = (tab) => tab.click('cs-window >>> button');
+// The X moves as the window takes the height of what has just come into it.
+const cross = async (tab) => {
+  await delay(100);
+  await standing(tab);
+  await tab.click('cs-window >>> button');
+};
 const onFrame = (tab, expected) => framed(tab, `location.pathname + location.search === ${JSON.stringify(expected)}
   && document.readyState === 'complete'`);
 const inside = (tab, expression) => tab.inFrame(expression);

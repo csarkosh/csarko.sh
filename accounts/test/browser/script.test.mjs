@@ -5,12 +5,13 @@ import { before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import * as standin from '../../script/standin.js';
 import { copyOf } from '../../copies.mjs';
 import { createBrowser, FORM } from '../helpers.mjs';
 import {
-  SHORT, choose, folder, give, later, member, nth, onHold, onPath, open, origin, ready, refused, running, stored,
-  tabsOf, title, until, watch,
+  SHORT, choose, folder, give, later, member, nth, onHold, onPath, open, origin, ready, refused, running, standing,
+  stored, tabsOf, title, until, watch,
 } from './account.mjs';
 
 const LIMIT = { timeout: 120_000 };
@@ -669,7 +670,8 @@ test('changed runs once for each change, and no more after it has said owned', L
   await button(tab, 'signIn');
   await panel(tab);
   await give(tab, ada);
-  await tab.front();
+  await delay(100);
+  await standing(tab);
   // With the window closed, coming back is all that asks.
   await tab.click('cs-window >>> button');
   await tab.wait("!document.querySelector('cs-window') && heard.length === 1");
