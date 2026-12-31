@@ -43,7 +43,11 @@ const CSS = `
     .licence { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--border-strong); border-radius: 12px;
       color: var(--text); }
     .refund { margin-bottom: 16px; }
-    #buttons { margin-bottom: 20px; }
+    #buttons { position: relative; margin-bottom: 20px; }
+    #loading { position: absolute; inset: 0 0 auto; }
+    #buttons[data-wait] > :is(#ways, #have-line) { visibility: hidden; }
+    @media (scripting: enabled) { #buttons:not([data-ready]) > :is(#ways, #have-line) { visibility: hidden; } }
+    #currency { display: block; }
     #have-line, #account p, #is-you p { margin-bottom: 0; }
     #account .text, #have-line .text-link, #bought-here .text { display: inline-flex; align-items: center; min-height: 44px; }
     #ways > .btn, #ways > .google { margin-bottom: 0; }

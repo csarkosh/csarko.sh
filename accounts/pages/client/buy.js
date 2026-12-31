@@ -33,10 +33,14 @@ const about = { title: title.id, chapter };
 const toBought = () => withTitle('/bought', 'title', about);
 
 /** Which of the buttons stand there, or none. `signIn` leaves the way to sign in where nothing else is. */
-function ways(name, { signIn = name === 'ways' } = {}) {
+function ways(name, { signIn } = {}) {
+  // While the offer is waited for, the ways to pay keep their room, unseen, so that nothing under them moves.
+  const stand = name === 'ways' || name === 'loading';
+  signIn ??= stand;
   return change(() => {
+    at('buttons').toggleAttribute('data-wait', name === 'loading');
     at('loading').hidden = name !== 'loading';
-    at('ways').hidden = name !== 'ways';
+    at('ways').hidden = !stand;
     at('have-line').hidden = !signIn;
     at('mail').hidden = name !== 'mail';
     // The form has the line right above its own button.
@@ -248,7 +252,8 @@ function kept() {
 
 if (isUsBrowser(place)) {
   at('price').textContent = priceText(title, true);
-  at('currency').hidden = true;
+  // Unseen but in its room: the page has been painted by now.
+  at('currency').style.visibility = 'hidden';
 }
 at('keep').checked = kept();
 at('have').href = `${withTitle('/signin', 'title', about)}&have=1`;

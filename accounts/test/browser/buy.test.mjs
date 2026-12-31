@@ -96,7 +96,29 @@ test('a US browser reads "$2.99, one time. Tax is included." and nothing about i
   assert.equal(await text(tab, '.price'), '$2.99, one time. Tax is included.');
   const other = await open('/buy/noisefloor', { language: 'en-DE', zone: 'Europe/Berlin' });
   await ready(other);
-  assert.match(await text(other, '.price'), /^US\$2\.99, one time\. Tax is included\. The payment page/);
+  assert.match(await text(other, '.price'), /^US\$2\.99, one time\. Tax is included\.\s+The payment page/);
+});
+
+test('signed out, nothing under the price moves as the offer comes, in a US browser or another', LIMIT, async () => {
+  const tops = (tab) => tab.eval(`['#buttons', '#leave'].map((each) => Math.round(
+    document.querySelector(each).getBoundingClientRect().top + scrollY))`);
+  for (const width of [390, 1280]) {
+    const seenBy = [];
+    for (const where of [{}, { language: 'en-DE', zone: 'Europe/Berlin' }]) {
+      const held = onHold();
+      const tab = await open('/buy/noisefloor', { width, answers: { '/api/offer': held.how }, ...where });
+      await tab.wait("!document.querySelector('#loading').hidden");
+      await settled(tab);
+      const before = await tops(tab);
+      held.release();
+      await ready(tab);
+      await settled(tab);
+      assert.deepEqual(await tops(tab), before, `${width} ${where.zone ?? 'US'}`);
+      seenBy.push(before);
+    }
+    // What a US browser does not read keeps its room, so nothing jumps as it goes.
+    assert.deepEqual(seenBy[0], seenBy[1], `${width}`);
+  }
 });
 
 test('the refund line is right above "Continue to payment" on the buy page, and /finish does not repeat it; it names '
