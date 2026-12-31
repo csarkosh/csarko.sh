@@ -255,7 +255,7 @@ const ring = (element) => {
   ringed = element;
   if (!element || element.tagName === 'IFRAME' || element.matches(':focus-visible')) return;
   outline = element.style.outline;
-  element.style.outline = '2px solid var(--accent,currentColor)';
+  element.style.outline = '3px solid var(--text,currentColor)';
 };
 
 const focusOn = (element) => {
