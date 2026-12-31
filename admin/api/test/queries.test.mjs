@@ -267,6 +267,17 @@ test("channel reports the YouTube channel with its prev from the snapshot a week
   assert.deepEqual(off.notConfigured, { youtube: "YOUTUBE_KEY" });
 });
 
+test("an address that now leads to the store is no 404 for the visits it had as a page", async () => {
+  const deps = fakes();
+  const paths = ["/projects", "/apps/", "/games", "/film", "/projects/nope", "apps.csarko.sh/projects"];
+  deps.visits.pages = async () => paths.map((path) => ({ path, visitors: 9, pageviews: null, engagedMedian: 1, reached: null }));
+  deps.sitemap.urls = async () => ["https://csarko.sh/"];
+  const q = createQueries(deps);
+  const pages = await q.pages(7);
+  assert.deepEqual(pages.rows.map((r) => r.inSitemap), [null, null, null, null, false, false], "not judged, on csarko.sh alone and for those addresses alone");
+  assert.deepEqual((await q.health(7)).notFound.map((n) => n.path), ["/projects/nope", "apps.csarko.sh/projects"]);
+});
+
 test("health reads Lighthouse from the latest snapshot, or runs it once when there is none", async () => {
   const deps = fakes({ psiOn: true });
   const q = createQueries(deps);

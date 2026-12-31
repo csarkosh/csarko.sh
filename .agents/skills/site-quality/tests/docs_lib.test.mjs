@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildSite, PROJECT_KINDS, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, projectItem, projectsPage, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks, fontPreloads, logoSvg } from '../scripts/docs_lib.mjs';
+import { buildSite, cardLink, CATEGORIES, categorySlug, DATED_SINCE, DocError, docLinks, docPage, feed, filmPoster, IEEE_SINCE, undatedParagraphs, formatDate, indexPage, loadApp, loadDoc, loadFilm, loadGame, parseDocFileName, parseFilmFileName, parseFrontMatter, parseGameFileName, preview, projectItem, readingMinutes, renderMarkdown, siteHead, sitemap, sortDocs, sortProjects, standaloneShell, themeBlocks, fontPreloads, logoSvg } from '../scripts/docs_lib.mjs';
 import * as docsLib from '../scripts/docs_lib.mjs';
 
 const FILE = 'docs/published/2026-09-14-example.md';
@@ -293,8 +293,7 @@ test('themeBlocks refuses an index.html without the reduced-motion block', () =>
 
 test('no generated page uses a bare ease or a literal transition duration', () => {
   const out = buildSite({ sources: [src('a', '2026-01-01')], indexHtml: INDEX });
-  const projects = projectsPage([game('day-hike'), film('hallway'), app('lib-visits', ['license: GPL-3.0'])], themeBlocks(INDEX));
-  const pages = [...out.entries(), ['projects', projects]].filter(([, v]) => typeof v === 'string' && v.includes('transition'));
+  const pages = [...out.entries()].filter(([, v]) => typeof v === 'string' && v.includes('transition'));
   assert.ok(pages.length > 0, 'some generated page has a transition');
   for (const [name, css] of pages) {
     assert.doesNotMatch(css, /transition:[^;]*\bease\b/, `${name}: bare ease`);
@@ -502,38 +501,24 @@ test('a game\'s VideoGame says when it came out and, for the longer end, how lon
   assert.ok(!('datePublished' in b) && !('timeRequired' in b));
 });
 
-test('a game card: its kicker, tags and play link, stretched over the card, and VideoGame JSON-LD', () => {
-  const html = projectsPage([game('day-hike', ['play: https://games.csarko.sh/dayhike/', 'repo: https://github.com/csarkosh/game-dayhike'])], themeBlocks(INDEX));
-  assert.ok(html.includes('<p class="project-kicker">Playable now · No install</p>'));
-  assert.ok(html.includes('<ul class="tags" role="list"><li>TypeScript</li><li>Babylon.js</li></ul>'));
-  // No alt, no preview: a plain card. Its id is the slug, so /projects#day-hike lands on it.
-  assert.ok(html.includes('<li class="card" id="day-hike" data-kind="games">'));
-  assert.ok(html.includes('<a class="card-link stretch" href="https://games.csarko.sh/dayhike/" target="_blank" rel="noopener" data-visits-event="play-day-hike">Play in your browser <svg'));
-  // The repo is a faint GitHub mark in the card's corner, above the overlay, named for screen
-  // readers (2026-10-26; an icon, not a second link in the row, 2026-10-31).
-  assert.ok(html.includes('<a class="card-source" href="https://github.com/csarkosh/game-dayhike" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub" data-visits-event="source-day-hike"><svg'));
-  assert.ok(html.includes('<li class="card" id="day-hike" data-kind="games">\n') && /data-kind="games">\s*<a class="card-source"/.test(html), 'the mark comes first in the card');
-  assert.ok(/<div class="card-links"><a class="card-link stretch"[^]*?<\/a><\/div>/.test(html), 'the row holds the card link alone');
-  assert.ok(!html.includes('Source on GitHub <svg'), 'no worded source link');
-  const [first] = jsonLd(html).find((n) => n['@type'] === 'CollectionPage').mainEntity.itemListElement;
-  assert.equal(first.item['@type'], 'VideoGame');
-  assert.equal(first.item.url, 'https://games.csarko.sh/dayhike/');
-  assert.equal(first.item.gamePlatform, 'Web browser');
+test('a game card\'s link plays it in a new tab, and its VideoGame names where', () => {
+  const g = game('day-hike', ['play: https://games.csarko.sh/dayhike/', 'repo: https://github.com/csarkosh/game-dayhike']);
+  assert.equal(g.kicker, 'Playable now · No install');
+  assert.ok(cardLink(g).startsWith('<a class="card-link stretch" href="https://games.csarko.sh/dayhike/" target="_blank" rel="noopener" data-visits-event="play-day-hike">Play in your browser <svg'));
+  assert.equal(projectItem(g)['@type'], 'VideoGame');
+  assert.equal(projectItem(g).url, 'https://games.csarko.sh/dayhike/');
+  assert.equal(projectItem(g).gamePlatform, 'Web browser');
 });
 
-test('a game with only a repo gets only the GitHub mark; with no links, none, and the page URL in JSON-LD', () => {
-  const repoOnly = projectsPage([game('x', ['repo: https://github.com/csarkosh/x'])], themeBlocks(INDEX));
-  assert.ok(!repoOnly.includes('class="card-link stretch'));
-  assert.ok(repoOnly.includes('<a class="card-source" href="https://github.com/csarkosh/x"'));
-  assert.ok(!repoOnly.includes('class="card-links"'), 'no links row for the mark alone');
-  const html = projectsPage([game('secret')], themeBlocks(INDEX));
-  assert.ok(!html.includes('class="card-link') && !html.includes('class="card-source'), 'no links row at all');
-  assert.equal(jsonLd(html).find((n) => n['@type'] === 'CollectionPage').mainEntity.itemListElement[0].item.url, 'https://csarko.sh/projects');
+test('a game with no address to play has no link; its VideoGame names its repo, or else the store\'s games', () => {
+  const repo = game('x', ['repo: https://github.com/csarkosh/x']);
+  assert.equal(cardLink(repo), '');
+  assert.equal(projectItem(repo).url, 'https://github.com/csarkosh/x');
+  assert.equal(projectItem(game('secret')).url, 'https://store.csarko.sh/#games');
 });
 
-test('a game with an alt gets a preview the asset build fills, as an app does', () => {
-  const html = projectsPage([game('day-hike', ['alt: Postcards from the trail', 'order: 1'])], themeBlocks(INDEX));
-  assert.ok(html.includes('<li class="card project-card" id="day-hike" data-kind="games">'));
+test('a game\'s preview is a marked frame the store puts the finished picture in', () => {
+  const html = preview(game('day-hike', ['alt: Postcards from the trail', 'order: 1']), '');
   assert.ok(html.includes('<!-- generated:app-preview:day-hike -->\n'));
   assert.ok(html.includes('<img src="/projects/day-hike.jpg" alt="Postcards from the trail" loading="lazy" decoding="async" />'));
   assert.throws(() => game('x', ['order: 0']), /order must be a whole number from 1/);
@@ -555,7 +540,6 @@ test('every generated page carries a trail its BreadcrumbList repeats exactly', 
   const cases = [
     [docPage(doc('shader-looks', '2026-09-14'), theme), [['Home', '/'], ['Research', '/research'], ['shader-looks title', undefined]]],
     [indexPage([doc('a', '2026-01-01')], theme), [['Home', '/'], ['Research', undefined]]],
-    [projectsPage([game('day-hike')], theme), [['Home', '/'], ['Projects', undefined]]],
   ];
   for (const [html, expected] of cases) {
     assert.deepEqual(trail(html), expected);
@@ -578,25 +562,21 @@ test('a crumb escapes its title and names the same page the nav marks current', 
   assert.ok(indexPage([doc('a', '2026-01-01')], theme).includes('<li><a href="/research" aria-current="page">Research</a></li>'));
 });
 
-test('buildSite writes /projects from games, apps and films together, only when one exists', () => {
+test('buildSite writes no list of the projects and names none in the sitemap: games and films are the store\'s', () => {
   const sources = [src('a', '2026-01-01')];
-  for (const extra of [{ gameSources: [gameSrc('day-hike')] }, { appSources: [appSrc('lib-visits')] }, { filmSources: [filmSrc('hallway')] }]) {
-    const files = buildSite({ sources, ...extra, indexHtml: INDEX });
-    assert.deepEqual([...files.keys()].filter((k) => !k.startsWith('research/')).sort(), ['projects/index.html', 'sitemap.xml']);
-    assert.ok(files.get('sitemap.xml').includes('<loc>https://csarko.sh/projects</loc>'));
-  }
-  const all = buildSite({ sources, gameSources: [gameSrc('day-hike')], appSources: [appSrc('lib-visits')], filmSources: [filmSrc('hallway')], indexHtml: INDEX });
-  assert.equal((all.get('projects/index.html').match(/<li class="card/g) ?? []).length, 3);
-  // The home page is read for its theme, never written.
-  assert.ok(!all.has('index.html'));
-  assert.ok(!buildSite({ sources, indexHtml: INDEX }).has('projects/index.html'));
+  const files = buildSite({ sources, gameSources: [gameSrc('day-hike')], appSources: [appSrc('lib-visits')], filmSources: [filmSrc('hallway')], indexHtml: INDEX });
+  assert.deepEqual([...files.keys()].filter((k) => !k.startsWith('research/')), ['sitemap.xml']);
+  assert.ok(!files.get('sitemap.xml').includes('/projects'));
 });
 
-test('buildSite refuses two projects sharing a slug or an order across the three folders', () => {
+test('buildSite refuses two projects sharing a slug across the folders, or an order within one', () => {
+  // A slug names a project's stable picture, /projects/<slug>.jpg.
   assert.throws(() => buildSite({ sources: [], gameSources: [gameSrc('x')], appSources: [appSrc('x')], indexHtml: INDEX }),
     /docs\/games\/x\.md and docs\/apps\/x\.md share the slug "x"/);
-  assert.throws(() => buildSite({ sources: [], gameSources: [gameSrc('g', ['order: 1'])], filmSources: [filmSrc('f', ['order: 1'])], indexHtml: INDEX }),
-    /docs\/films\/f\.md and docs\/games\/g\.md both have order: 1/);
+  assert.throws(() => buildSite({ sources: [], gameSources: [gameSrc('g', ['order: 1']), gameSrc('h', ['order: 1'])], indexHtml: INDEX }),
+    /docs\/games\/g\.md and docs\/games\/h\.md both have order: 1/);
+  // A game's place and a film's are each in their own section of the store.
+  assert.doesNotThrow(() => buildSite({ sources: [], gameSources: [gameSrc('g', ['order: 1'])], filmSources: [filmSrc('f', ['order: 1'])], indexHtml: INDEX }));
 });
 
 // ---------------------------------------------------------------- films
@@ -623,7 +603,7 @@ test('parseFilmFileName takes the slug alone, with no date', () => {
     (e) => e instanceof DocError && /carries no date; use "released:"/.test(e.message));
 });
 
-test('loadFilm reads the front matter, derives the video id, kicker and ISO duration', () => {
+test('loadFilm reads the front matter, derives the video id and ISO duration', () => {
   const f = film('hallway');
   assert.equal(f.slug, 'hallway');
   assert.equal(f.title, 'hallway title');
@@ -631,14 +611,12 @@ test('loadFilm reads the front matter, derives the video id, kicker and ISO dura
   assert.equal(f.videoId, 'jBh7F1knRAA');
   assert.equal(f.runtime, '0:16');
   assert.equal(f.duration, 'PT16S');
-  assert.equal(f.kicker, 'Short film · 0:16');
   assert.equal(f.poster, '/projects/hallway.jpg');
   assert.deepEqual(f.tags, ['Analog horror', 'Photo puppetry']);
   assert.ok(f.html.includes('<p>The story.</p>'));
-  // A minute or more reads as minutes and seconds in both places.
+  // A minute or more reads as minutes and seconds.
   const long = film('long', ['runtime: 12:30']);
   assert.equal(long.duration, 'PT12M30S');
-  assert.equal(long.kicker, 'Short film · 12:30');
 });
 
 test('loadFilm accepts either YouTube URL shape and keeps the one it was given', () => {
@@ -663,56 +641,45 @@ test('loadFilm refuses front matter it cannot trust', () => {
     (e) => e instanceof DocError && /needs "alt"/.test(e.message));
 });
 
-test('a film card: the poster, the warning under the title, a YouTube link and VideoObject JSON-LD', () => {
-  const html = projectsPage([film('hallway')], themeBlocks(INDEX));
-  assert.ok(html.includes('<li class="card project-card" id="hallway" data-kind="film">'));
-  assert.ok(html.includes('<p class="project-kicker">Short film · 0:16</p>'));
-  assert.ok(html.includes('<ul class="tags" role="list"><li class="tag-model">Video model: Veo 3.1</li><li>Analog horror</li><li>Photo puppetry</li></ul>'));
-  assert.ok(html.includes('<a class="card-link stretch" href="https://www.youtube.com/shorts/jBh7F1knRAA" target="_blank" rel="noopener" data-visits-event="watch-hallway">Watch on YouTube <svg'));
-  // The poster is a marker build_assets.py fills, carrying a usable img and its alt until it does.
+test('a film card\'s poster frame and YouTube link, and its VideoObject', () => {
+  const f = film('hallway');
+  // The poster is a marker the store puts the finished picture in, carrying a usable img and its alt until it does.
+  const html = filmPoster(f, '');
   assert.ok(html.includes('<div class="project-media film-poster">'));
   assert.ok(html.includes('<!-- generated:film-poster:hallway -->'));
   assert.ok(html.includes('alt="A woman in a dim hallway."'));
   assert.ok(html.includes('src="/projects/hallway.jpg"'));
-  const [first] = jsonLd(html).find((n) => n['@type'] === 'CollectionPage').mainEntity.itemListElement;
-  assert.equal(first.item['@type'], 'VideoObject');
-  assert.equal(first.item.url, WATCH);
-  assert.equal(first.item.embedUrl, 'https://www.youtube.com/embed/jBh7F1knRAA');
-  assert.equal(first.item.thumbnailUrl, 'https://csarko.sh/projects/hallway.jpg');
-  assert.equal(first.item.uploadDate, '2026-09-17');
-  assert.equal(first.item.duration, 'PT16S');
+  assert.ok(cardLink(f).startsWith('<a class="card-link stretch" href="https://www.youtube.com/shorts/jBh7F1knRAA" target="_blank" rel="noopener" data-visits-event="watch-hallway">Watch on YouTube <svg'));
+  const item = projectItem(f);
+  assert.equal(item['@type'], 'VideoObject');
+  assert.equal(item.url, WATCH);
+  assert.equal(item.embedUrl, 'https://www.youtube.com/embed/jBh7F1knRAA');
+  assert.equal(item.thumbnailUrl, 'https://csarko.sh/projects/hallway.jpg');
+  assert.equal(item.uploadDate, '2026-09-17');
+  assert.equal(item.duration, 'PT16S');
 });
 
-test('every film card carries the horror notice under its title, and no other card does', () => {
-  const notice = 'Contains horror imagery that some viewers may find disturbing.';
+test('a film has no warning of its own: every film card carries the same notice', () => {
   assert.throws(() => film('hallway', ['warning: Contains horror imagery.']), /unknown front matter key "warning"/);
-  const html = projectsPage([game('day-hike'), film('hallway')], themeBlocks(INDEX));
-  assert.equal((html.match(/<p class="film-notice">/g) ?? []).length, 1);
-  assert.ok(html.includes(`${notice}</p>`));
-  // The icon is decorative, so the sentence itself has to carry the meaning.
-  assert.ok(/<p class="film-notice"><svg[^>]*aria-hidden="true"/.test(html));
-  // After the film's title and before its copy and its link.
-  const card = html.slice(html.indexOf('id="hallway"'));
-  assert.ok(card.indexOf('class="project-title"') < card.indexOf('class="film-notice"'));
-  assert.ok(card.indexOf('class="film-notice"') < card.indexOf('class="project-desc'));
 });
 
 const APP_DESC = 'A library to count visits and journeys without cookies, as a small script and a static collector.';
 const appSrc = (slug, lines = []) => ({
   name: `${slug}.md`,
-  text: ['---', `description: ${APP_DESC}`, 'status: released', `page: https://apps.csarko.sh/${slug}`, 'platforms: Linux, macOS', 'tags: Rust, JavaScript', ...lines, '---', `# ${slug}`, '', 'What it does.', ''].join('\n'),
+  text: ['---', `description: ${APP_DESC}`, `page: https://apps.csarko.sh/${slug}`, 'platforms: Linux, macOS', ...lines, '---', `# ${slug}`, '', 'What it does.', ''].join('\n'),
 });
 const app = (slug, lines) => { const s = appSrc(slug, lines); return loadApp(s.name, s.text); };
 
-test('loadApp builds the kicker from status and license, and checks its fields', () => {
-  assert.equal(app('lib-visits', ['license: GPL-3.0']).kicker, 'Released · Open source, GPL-3.0');
-  assert.equal(app('tool').kicker, 'Released');
+test('loadApp checks the fields of an app\'s page, and refuses those only the old list of projects read', () => {
+  assert.equal(app('lib-visits', ['license: GPL-3.0']).license, 'GPL-3.0');
   const bad = (lines, pattern) => assert.throws(() => loadApp('x.md', ['---', `description: ${APP_DESC}`, ...lines, '---', '# x', ''].join('\n')),
     (e) => e instanceof DocError && pattern.test(e.message));
-  bad(['status: shipped', 'page: https://apps.csarko.sh/x', 'platforms: macOS', 'tags: Rust'], /status must be released or in-development/);
-  bad(['status: released', 'page: http://apps.csarko.sh/x', 'platforms: macOS', 'tags: Rust'], /page must be an https:\/\/ URL/);
-  bad(['status: released', 'platforms: macOS', 'tags: Rust'], /front matter needs "page"/);
-  bad(['status: released', 'page: https://apps.csarko.sh/x', 'tags: Rust'], /front matter needs "platforms"/);
+  bad(['page: http://apps.csarko.sh/x', 'platforms: macOS'], /page must be an https:\/\/ URL/);
+  bad(['platforms: macOS'], /front matter needs "page"/);
+  bad(['page: https://apps.csarko.sh/x'], /front matter needs "platforms"/);
+  for (const line of ['status: released', 'tags: Rust', 'released: 2026-10-15', 'order: 1', 'link: Install and docs']) {
+    assert.throws(() => app('x', [line]), new RegExp(`unknown front matter key "${line.split(':')[0]}"`), line);
+  }
   assert.throws(() => loadApp('2026-10-15-x.md', appSrc('x').text), /carries no date/);
 });
 
@@ -766,22 +733,6 @@ test('an app\'s layouts name the page\'s pictures\' twins, one each, the README\
   assert.deepEqual(themes.themes, { lede: 'Ten built in.', items: [{ file: 'docs/a.png', name: 'Navy' }, { file: 'docs/b.png', name: 'Tokyo Rain' }] });
   assert.throws(() => app('x', ['themes: docs/a.png Navy']), /themes need two to twelve/);
   assert.throws(() => app('x', ['themes: docs/a.png Navy | docs/b.png']), /each theme is a \.png or \.jpg inside the repository and its name/);
-});
-
-test('an app card links out to its page, with SoftwareApplication JSON-LD', () => {
-  const html = projectsPage([app('lib-visits', ['license: GPL-3.0'])], themeBlocks(INDEX));
-  assert.ok(html.includes('<p class="project-kicker">Released · Open source, GPL-3.0</p>'));
-  assert.ok(html.includes('<a class="card-link stretch" href="https://apps.csarko.sh/lib-visits" data-visits-event="app-lib-visits">Download and docs <svg'));
-  const [first] = jsonLd(html).find((n) => n['@type'] === 'CollectionPage').mainEntity.itemListElement;
-  assert.equal(first.item['@type'], 'SoftwareApplication');
-  assert.equal(first.item.license, 'GPL-3.0');
-  assert.equal(first.item.operatingSystem, 'Linux, macOS');
-});
-
-test('the projects page carries no Buy me tokens line, even with every door shipped', () => {
-  const projects = [game('day-hike'), app('ide-arkos', ['repo: https://github.com/csarkosh/ide-arkos']), film('the-last-trail')];
-  const html = projectsPage(projects, themeBlocks(INDEX));
-  assert.ok(!html.includes('card-tokens') && !html.includes('tokens-icon') && !html.includes('Buy me tokens'));
 });
 
 test('standaloneShell wears none of the site\'s chrome: its own bar, its own footer, one credit', () => {
@@ -902,61 +853,36 @@ test('404.html draws the bar\'s logo, as logoSvg makes it from the favicon', () 
   assert.equal(shapes(drawn), shapes(logoSvg(read('.agents/skills/site-quality/assets/favicon.svg'))));
 });
 
-test('an app with an alt gets a preview the asset build fills; one without gets a plain card', () => {
-  const html = projectsPage([app('app-macstats', ['alt: The menu bar']), app('tool')], themeBlocks(INDEX));
-  assert.ok(html.includes('<li class="card project-card" id="app-macstats" data-kind="apps">'));
-  assert.ok(html.includes('<!-- generated:app-preview:app-macstats -->\n'));
-  assert.ok(html.includes('<img src="/projects/app-macstats.jpg" alt="The menu bar" loading="lazy" decoding="async" />'));
-  assert.ok(!html.includes('generated:app-preview:tool'), 'no alt, no preview');
-  assert.ok(html.includes('<li class="card" id="tool" data-kind="apps">'));
-  assert.equal((html.match(/>Download and docs <svg/g) ?? []).length, 2, 'the default link');
-  assert.ok(projectsPage([app('m', ['link: Install and docs'])], themeBlocks(INDEX)).includes('data-visits-event="app-m">Install and docs <svg'));
+test('an app may describe its picture, which donate. reads, and name the README sections its page keeps', () => {
+  assert.equal(app('app-macstats', ['alt: The menu bar']).alt, 'The menu bar');
   assert.deepEqual(app('s', ['sections: Keyboard, Config , License']).sections, ['Keyboard', 'Config', 'License']);
-  assert.throws(() => app('x', ['order: 0']), /order must be a whole number from 1/);
   assert.throws(() => app('x', ['sections: , ']), /sections names at least one heading/);
 });
 
-// ---------------------------------------------------------------- projects (2026-10-26)
+// ---------------------------------------------------------------- the order of the cards, and the bar
 
-test('sortProjects: the given order leads across kinds, then released newest first, then the rest', () => {
+test('sortProjects: the given order leads, then released newest first, then the rest', () => {
   const projects = sortProjects([
-    app('a', ['released: 2026-10-15']),
+    film('a', ['released: 2026-10-15']),
     film('f', ['order: 2']),
     game('g', ['order: 1']),
-    app('z', ['released: 2026-01-01']),
+    film('z', ['released: 2026-01-01']),
     game('building'),
-    app('m', ['order: 3']),
+    game('m', ['order: 3']),
   ]);
   assert.deepEqual(projects.map((p) => p.slug), ['g', 'f', 'm', 'a', 'z', 'building']);
 });
 
-test('projectsPage: one page for every kind, in the order given, marked current in the nav', () => {
-  const projects = sortProjects([app('lib-visits', ['order: 2']), game('day-hike', ['order: 1']), film('hallway', ['order: 3'])]);
-  const html = projectsPage(projects, themeBlocks(INDEX));
-  assert.ok(html.includes('<link rel="canonical" href="https://csarko.sh/projects" />'));
-  assert.ok(html.includes('<meta property="og:type" content="website" />'));
-  assert.ok(html.includes('<title>Games, apps and films, built with AI · Cyrus Sarkosh</title>'));
-  assert.ok(html.includes('<p class="eyebrow">Projects</p>'));
-  // The two page links, Projects then Research; the one you are on reloads, so it counts nothing.
-  assert.ok(html.includes('<li><a href="/projects" aria-current="page">Projects</a></li>'));
-  assert.ok(html.includes('<li><a href="/research" data-visits-event="nav-research">Research</a></li>'));
-  assert.ok(html.indexOf('href="/projects"') < html.indexOf('href="/research"'));
-  for (const old of ['/games', '/apps', '/film']) assert.ok(!html.includes(`href="${old}"`), `no link to ${old}`);
-  assert.ok(html.indexOf('id="day-hike"') < html.indexOf('id="lib-visits"') && html.indexOf('id="lib-visits"') < html.indexOf('id="hallway"'));
-  const page = jsonLd(html).find((n) => n['@type'] === 'CollectionPage');
-  assert.equal(page.url, 'https://csarko.sh/projects');
-  assert.deepEqual(page.mainEntity.itemListElement.map((i) => [i.position, i.item['@type']]), [[1, 'VideoGame'], [2, 'SoftwareApplication'], [3, 'VideoObject']]);
-  assert.equal(jsonLd(html).find((n) => n['@type'] === 'BreadcrumbList').itemListElement.at(-1).item, 'https://csarko.sh/projects');
-  // A card's copy can link to research; the link is lifted above the card's stretched link.
-  assert.match(html, /\.card \.tags,\s*\.card \.project-desc a\s*\{\s*position:\s*relative;\s*z-index:\s*1;\s*\}/);
-});
-
-test('sitemap carries /projects before /research, neither with a lastmod', () => {
-  const xml = sitemap([doc('a', '2026-01-01')], [game('day-hike')]);
-  assert.deepEqual([...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]),
-    ['https://csarko.sh/', 'https://csarko.sh/projects', 'https://csarko.sh/research', 'https://csarko.sh/research/a']);
-  assert.ok(!/<loc>https:\/\/csarko\.sh\/projects<\/loc>\n\s*<lastmod>/.test(xml));
-  assert.ok(!sitemap([doc('a', '2026-01-01')]).includes('/projects'));
+test('every bar links Research, then Store in the same tab, each counted off its own page', () => {
+  // The bar is the first <nav>: a doc's trail under it links Research too.
+  const links = (html) => [...html.slice(html.indexOf('<nav'), html.indexOf('</nav>')).matchAll(/<li(?: class="page-link")?><a href="([^"]*)"([^>]*)>(Research|Store|Projects)<\/a><\/li>/g)].map((m) => m.slice(1));
+  const store = ['https://store.csarko.sh/', ' data-visits-event="nav-store"', 'Store'];
+  const research = ['/research', ' data-visits-event="nav-research"', 'Research'];
+  const theme = themeBlocks(INDEX);
+  const home = readFileSync(new URL('../../../../public/index.html', import.meta.url), 'utf8');
+  assert.deepEqual(links(home), [research, store]);
+  assert.deepEqual(links(docPage(doc('a', '2026-01-01'), theme)), [research, store]);
+  assert.deepEqual(links(indexPage([doc('a', '2026-01-01')], theme)), [['/research', ' aria-current="page"', 'Research'], store]);
 });
 
 // ---------------------------------------------------------------- reading (2026-10-23)
@@ -1051,36 +977,13 @@ test('a doc from DATED_SINCE says when its present was', () => {
   assert.doesNotThrow(() => load(longDoc('d', '2026-10-23', '', 'Day Hike currently draws an analytic fog.')));
 });
 
-// ---------------------------------------------------------------- 2026-10-29: model tags, kind chips
-
-test('a film names its main AI model as the first tag, lit, and nothing else does', () => {
-  const html = projectsPage([film('hallway', ['model: Image model: Qwen-Image-Edit']), game('day-hike')], themeBlocks(INDEX));
-  assert.ok(html.includes('<ul class="tags" role="list"><li class="tag-model">Image model: Qwen-Image-Edit</li><li>Analog horror</li>'));
-  assert.equal((html.match(/class="tag-model"/g) ?? []).length, 1);
-  assert.match(html, /\.tags li\.tag-model\s*\{/);
-});
+// ---------------------------------------------------------------- 2026-10-29: a film's model and focus
 
 test('a film must say its model the way the tag reads', () => {
   for (const bad of ['model: Veo 3.1', 'model: Audio model: X', 'model: Video model: ', `model: Video model: ${'x'.repeat(41)}`]) {
     rejectsFilm('x', [bad], /model must read "Video model: <name>" or "Image model: <name>"|front matter needs "model"/);
   }
   assert.equal(film('x', ['model: Video model: Veo 3.1']).model, 'Video model: Veo 3.1');
-});
-
-test('/projects carries Apps, Film and Games chips with counts, All as a reset, and a CSS rule a kind', () => {
-  assert.deepEqual(PROJECT_KINDS.map(([v, l]) => [v, l]), [['apps', 'Apps'], ['film', 'Film'], ['games', 'Games']]);
-  const html = projectsPage([game('day-hike'), app('lib-visits'), film('a'), film('b')], themeBlocks(INDEX));
-  assert.ok(html.includes('<form class="filters" aria-label="Filter by kind">'));
-  assert.ok(html.includes('<button type="reset" class="chip all" data-visits-event="filter-all">All <small>4</small></button>'));
-  for (const [value, label, count] of [['apps', 'Apps', 1], ['film', 'Film', 2], ['games', 'Games', 1]]) {
-    assert.ok(html.includes(`<label class="chip"><input type="radio" name="kind" value="${value}" id="kind-${value}" data-visits-event="filter-${value}" />${label} <small>${count}</small></label>`), label);
-    assert.ok(html.includes(`.docs-index:has(#kind-${value}:checked) .project-list > li[data-kind~="${value}"]{display:flex;}`), label);
-  }
-  assert.match(html, /\.docs-index:has\(\.filters input:checked\) \.project-list > li\s*\{\s*display:\s*none;\s*\}/);
-  assert.ok(html.includes('id="day-hike" data-kind="games"'));
-  assert.ok(html.includes('id="lib-visits" data-kind="apps"'));
-  assert.ok(html.includes('id="a" data-kind="film"'));
-  assert.ok(html.indexOf('<form class="filters"') < html.indexOf('<ul class="project-list"'), 'the chips sit above the cards');
 });
 
 test('a film may carry focus, a fraction from 0 to 1 that the phone crop centres on', () => {
@@ -1093,20 +996,11 @@ test('a film may carry focus, a fraction from 0 to 1 that the phone crop centres
   rejectsFilm('x', ['focus: high'], /focus/);
 });
 
-test('a film card sets --focus inline from focus, and no style without it', () => {
-  const withFocus = projectsPage([film('hallway', ['focus: 0.42'])], themeBlocks(INDEX));
-  assert.match(withFocus, /<div class="project-media film-poster" style="--focus: 42%">/);
-  const without = projectsPage([film('hallway')], themeBlocks(INDEX));
+test('a film\'s frame sets --focus inline from focus, and no style without it', () => {
+  assert.match(filmPoster(film('hallway', ['focus: 0.42']), ''), /<div class="project-media film-poster" style="--focus: 42%">/);
+  const without = filmPoster(film('hallway'), '');
   assert.match(without, /<div class="project-media film-poster">/);
   assert.doesNotMatch(without, /style="--focus/);
-});
-
-test('on a phone a film poster is a 16 / 9 crop around its focus point', () => {
-  const html = projectsPage([film('hallway')], themeBlocks(INDEX));
-  const phone = html.slice(html.search(/@media \(max-width:\s*640px\)\s*\{\s*\.project-card/));
-  assert.match(phone, /aspect-ratio:\s*16 \/ 9/);
-  assert.match(phone, /object-position:\s*center var\(--focus,\s*50%\)/);
-  assert.match(phone, /object-fit:\s*cover/);
 });
 
 // ---------------------------------------------------------------- 2026-11-13: the doc page and its project
@@ -1370,10 +1264,11 @@ test('What next in a series: the next part leads the questions as series-<slug>,
 });
 
 test('a link to one of the site\'s own hosts opens in the same tab, unmarked; a link to another site keeps its new tab', () => {
-  const d = load(longDoc('a', '2026-10-07', '', 'See [the game](https://games.csarko.sh/dayhike/), [the app](https://apps.csarko.sh/ide-arkos "Arkos"), [tips](https://donate.csarko.sh), [home](https://csarko.sh/) and [YouTube](https://www.youtube.com/@csarkosh), not [a lookalike](https://csarko.sh.example.com/).'));
+  const d = load(longDoc('a', '2026-10-07', '', 'See [the game](https://games.csarko.sh/dayhike/), [the app](https://apps.csarko.sh/ide-arkos "Arkos"), [tips](https://donate.csarko.sh), [the store](https://store.csarko.sh/#games), [home](https://csarko.sh/) and [YouTube](https://www.youtube.com/@csarkosh), not [a lookalike](https://csarko.sh.example.com/).'));
   assert.ok(d.html.includes('<a href="https://games.csarko.sh/dayhike/">the game</a>'));
   assert.ok(d.html.includes('<a href="https://apps.csarko.sh/ide-arkos" title="Arkos">the app</a>'));
   assert.ok(d.html.includes('<a href="https://donate.csarko.sh">tips</a>'));
+  assert.ok(d.html.includes('<a href="https://store.csarko.sh/#games">the store</a>'));
   assert.ok(d.html.includes('<a href="https://csarko.sh/">home</a>'));
   assert.ok(d.html.includes('<a class="external" href="https://www.youtube.com/@csarkosh" target="_blank" rel="noopener">YouTube</a>'));
   assert.ok(d.html.includes('<a class="external" href="https://csarko.sh.example.com/" target="_blank" rel="noopener">a lookalike</a>'));
@@ -1381,8 +1276,8 @@ test('a link to one of the site\'s own hosts opens in the same tab, unmarked; a 
   const html = page(longDoc('fog', '2026-10-07', 'project: day-hike\nsource: https://github.com/csarkosh/game-dayhike/blob/main/x.md\n', LABELS));
   const blank = [...html.matchAll(/<a [^>]*target="_blank"[^>]*>/g)].map((m) => /href="([^"]+)"/.exec(m[0])[1]);
   assert.deepEqual(blank, ['https://github.com/csarkosh/game-dayhike/blob/main/x.md', 'https://www.linkedin.com/in/csarkosh']);
-  // The /projects card is drawn by its own function and keeps its new tab, and so does a link in a card's copy.
-  assert.ok(projectsPage(projects(), themeBlocks(INDEX)).includes(`<a class="card-link stretch" href="${PLAY}" target="_blank" rel="noopener" data-visits-event="play-day-hike">`));
+  // A card's link is drawn by its own function and keeps its new tab, and so does a link in a source's body.
+  assert.ok(cardLink(projects()[0]).startsWith(`<a class="card-link stretch" href="${PLAY}" target="_blank" rel="noopener" data-visits-event="play-day-hike">`));
   assert.ok(game('x', [], 'See [the app](https://apps.csarko.sh/ide-arkos) and a [term](#term "Its meaning.").').html.includes('<a class="external" href="https://apps.csarko.sh/ide-arkos" target="_blank" rel="noopener">the app</a> and a <button type="button" class="term" popovertarget="term-1">term</button>'));
 });
 
@@ -1394,7 +1289,7 @@ test('a doc page names the ways home and a tapped definition; the nav\'s logo co
   assert.ok(html.includes('<a href="/" data-visits-event="author-home">csarko.sh</a> · <a class="external" href="https://www.linkedin.com/in/csarkosh"'));
   assert.ok(html.includes('popovertarget="term-1" data-visits-event="term">froxel</button>'));
   const logo = '<a class="logo" href="/" data-visits-event="nav-home"><img src="/logo.svg" alt="csarko.sh" width="34" height="34" /></a>';
-  const lists = [indexPage([doc('a', '2026-01-01')], themeBlocks(INDEX)), projectsPage(projects(), themeBlocks(INDEX))];
+  const lists = [indexPage([doc('a', '2026-01-01')], themeBlocks(INDEX))];
   for (const p of [html, ...lists]) assert.ok(p.includes(logo), 'one bar on every generated page');
   for (const p of lists) assert.ok(!p.includes('crumb-home') && !p.includes('author-home'), 'the crumb and author names are a doc page\'s');
 });
@@ -1533,7 +1428,7 @@ test('a phone gets a tighter header and a series line without arrows, and wider 
   assert.ok(!/\.series-line[^{}]*\{[^}]*flex-wrap/.test(css), 'still one line at every width');
 });
 
-// The front pages of games. and films. (fronts/build.mjs): a title of the account site, and the cards' parts.
+// The store (fronts/build.mjs): a title of the account site, and the cards' parts.
 test('a game and a film may name their account title, and may go without', () => {
   assert.equal(game('day-hike', ['account: dayhike']).account, 'dayhike');
   assert.equal(film('hallway', ['account: hallway']).account, 'hallway');
@@ -1555,9 +1450,8 @@ test('a doc\'s link to films. opens in the same tab, as one to games. does', () 
   assert.ok(d.html.includes('<a class="external" href="https://films.csarko.sh.example.com/" target="_blank" rel="noopener">'));
 });
 
-test('what the front pages take from the projects page is exported', () => {
+test('what the store takes from this library is exported', () => {
   for (const name of ['preview', 'filmPoster', 'projectItem', 'cardLink']) assert.equal(typeof docsLib[name], 'function', name);
-  assert.match(docsLib.PROJECTS_CSS, /\.project-card /);
   assert.match(docsLib.WARNING_ICON, /^<svg /);
   assert.equal(docsLib.FILM_NOTICE, 'Contains horror imagery that some viewers may find disturbing.');
 });

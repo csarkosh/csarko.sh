@@ -1,13 +1,13 @@
-// filters.js: the filter chips' link, on /projects and /research (Cyrus, 2026-10-29). The chips
+// filters.js: the filter chips' link, on /research (Cyrus, 2026-10-29). The chips
 // filter on their own through CSS :has(); this only makes a filter shareable. On load it checks
-// the chips a link names (?filter=film,games, the chips' values), and as chips change it writes
+// the chips a link names (?filter=ai,film, the chips' values), and as chips change it writes
 // the checked ones back into the address bar, so the page you see is the link you copy. Other
 // query parameters (a ?ref= campaign tag) are kept. Without it the chips still work; a link just
 // opens unfiltered. Whole-line comments like these are stripped before hashing (build_assets.py).
 (() => {
   var form = document.querySelector('form.filters');
   if (!form) return;
-  // The chips are radios on both pages (one at a time, Cyrus 2026-10-29), so a link naming several
+  // The chips are radios (one at a time, Cyrus 2026-10-29), so a link naming several
   // opens on the first of them that the page has; the checkbox path stays for a multi-select row.
   var boxes = [].slice.call(form.querySelectorAll('input[type=checkbox], input[type=radio]'));
   var params = () => new URLSearchParams(location.search);
@@ -34,7 +34,7 @@
     var q = p.toString() + (on.length ? (p.toString() ? '&' : '') + 'filter=' + on.join(',') : '');
     history.replaceState(history.state, '', location.pathname + (q ? '?' + q : '') + location.hash);
   };
-  // A link that named more than the chips took (two kinds on /projects) is rewritten to what shows.
+  // A link that named more than the chips took (two categories) is rewritten to what shows.
   if (want.filter(Boolean).length > boxes.filter((b) => b.checked).length) sync();
   form.addEventListener('change', sync);
   // All (the form's reset) is done by hand, at once: the browser clears the boxes only after the
@@ -57,7 +57,7 @@
   // resize: a ResizeObserver) and after each glide. Every timing is a motion token; under reduced
   // motion they read 0ms and the filter is simply instant. The ?filter= applied above never
   // glides: nothing has changed yet when the cache is first taken.
-  var list = document.querySelector('.project-list, .all-docs');
+  var list = document.querySelector('.all-docs');
   if (!list || !list.animate) return;
   var items = [].slice.call(list.children), cache = new Map(), listH = 0, run = [], grow;
   var place = (li) => [li.offsetLeft, li.offsetTop, li.offsetWidth, li.offsetHeight];

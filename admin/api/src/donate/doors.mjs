@@ -110,7 +110,7 @@ export const DOORS = [
     headline: "Fund the next agent run",
     lead: "Everything here is free: the apps, the game, the films. If any of it was worth your time, cover a slice of the bill that builds it.",
     captions: APP_CAPTIONS, thanks: APP_THANKS,
-    back: { label: "Back to the projects", href: "https://csarko.sh/projects" },
+    back: { label: "Back to the store", href: "https://store.csarko.sh/" },
     picture: { source: "donate/body-of-work.png" },
   },
   {

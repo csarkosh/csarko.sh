@@ -239,7 +239,7 @@ export async function startLocal({
       else if (SERVICE_PATHS.test(req.url)) app(req, res);
       else sendFile(req, res, own, '/l', headers);
     },
-    games: (req, res) => sendFile(req, res, front('games'), '/home/l'),
+    games: (req, res) => sendFile(req, res, front('games')),
     films: (req, res) => sendFile(req, res, front('films'), '/l'),
     store: (req, res) => sendFile(req, res, front('store'), '/l', storeHeaders),
     google: fakes.google.handle,

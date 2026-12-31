@@ -135,7 +135,7 @@ Two gauges: **usage** and the CPU's **temperature**.
 MIT; see [LICENSE](LICENSE).
 `;
 
-const APP = { slug: 'lib-visits', title: 'lib-visits', description: 'Cookieless web analytics: a small script and a static collector, as JSON lines for your logs.', kicker: 'Released · Open source, GPL-3.0', license: 'GPL-3.0', repo: 'https://github.com/o/r', platforms: 'Linux, macOS' };
+const APP = { slug: 'lib-visits', title: 'lib-visits', description: 'Cookieless web analytics: a small script and a static collector, as JSON lines for your logs.', license: 'GPL-3.0', repo: 'https://github.com/o/r', platforms: 'Linux, macOS' };
 const imagesFor = (prepared, slug = 'lib-visits', size = { width: 1904, height: 893 }) =>
   Object.fromEntries(imagesOf(prepared).map((p) => [p, { url: `/${slug}/${p.split('/').pop().replace('.png', '.webp')}`, ...size }]));
 
@@ -197,7 +197,7 @@ test('a README made of HTML (title, tagline, hero, a feature line, a panel table
   assert.equal(prepared.caption, '');
   assert.equal(prepared.downloads, false);
   assert.deepEqual(imagesOf(prepared), ['docs/previews/menubar.png', 'docs/previews/cpu-light.png'], 'the light picture of each');
-  const app = { slug: 'app-macstats', title: 'MacStats', description: 'A Mac menu bar app showing CPU, GPU, RAM, temperature and free disk space, each with a panel.', kicker: 'Released · Open source, MIT', license: 'MIT', repo: 'https://github.com/o/r', platforms: 'macOS' };
+  const app = { slug: 'app-macstats', title: 'MacStats', description: 'A Mac menu bar app showing CPU, GPU, RAM, temperature and free disk space, each with a panel.', license: 'MIT', repo: 'https://github.com/o/r', platforms: 'macOS' };
   const html = productPage({ app, prepared, release: { ...RELEASE, tag: 'v1.0.0', assets: [] }, images: imagesFor(prepared, 'app-macstats', { width: 560, height: 1474 }), motion: MOTION });
   assert.ok(html.includes('<h1>MacStats</h1>') && html.includes('<p class="tagline">Five menu bar items for a Mac.</p>'));
   assert.ok(html.includes('<ul class="chips"><li><strong>CPU</strong> usage</li><li><strong>GPU</strong> utilization</li></ul>') === false, 'two names are not a chip row');
@@ -246,7 +246,7 @@ GPL-3.0.
   assert.ok(!prepared.text.includes('## Status') && !prepared.text.includes('## Releasing'));
   assert.ok(prepared.text.indexOf('## Install') < prepared.text.indexOf('## Keyboard'), 'install leads');
   assert.throws(() => prepareReadme(readme, { blob: BLOB, sections: ['Keyboard', 'Nope'] }), /no "## Nope" section/);
-  const app = { slug: 'ide-arkos', title: 'Arkos IDE', description: 'A terminal layout manager: panes with tabs for many Claude Code sessions at once.', kicker: 'Released · Open source, GPL-3.0', license: 'GPL-3.0', repo: 'https://github.com/o/r', platforms: 'macOS' };
+  const app = { slug: 'ide-arkos', title: 'Arkos IDE', description: 'A terminal layout manager: panes with tabs for many Claude Code sessions at once.', license: 'GPL-3.0', repo: 'https://github.com/o/r', platforms: 'macOS' };
   const release = { tag: 'v0.2.18', url: 'https://github.com/o/r/releases/tag/v0.2.18', published: '2026-10-15T21:02:39Z', assets: [{ name: 'Arkos-IDE-0.2.18-arm64.zip', size: 6278695, url: 'https://github.com/o/r/releases/download/v0.2.18/Arkos-IDE-0.2.18-arm64.zip' }, { name: 'manifest.json', size: 300, url: 'https://x/m' }] };
   const html = productPage({ app, prepared, release, images: {}, motion: MOTION });
   assert.ok(!html.includes('<figure class="hero">'), 'no hero without a picture');
@@ -379,7 +379,7 @@ test('with an opening clip the title sits over a full-bleed video that plays onc
 test('HTML the page cannot draw fails the build by name', () => {
   const prepared = prepareReadme(MAC.replace('Each item is a label over a value.', '<div>Each item</div>'), { blob: BLOB });
   const images = Object.fromEntries(imagesOf(prepared).map((p) => [p, { url: '/x.webp', width: 1, height: 1 }]));
-  assert.throws(() => productPage({ app: { slug: 'x', title: 'x', description: 'd: e', kicker: 'k', platforms: 'macOS' }, prepared, release: { ...RELEASE, assets: [] }, images, motion: MOTION }),
+  assert.throws(() => productPage({ app: { slug: 'x', title: 'x', description: 'd: e', platforms: 'macOS' }, prepared, release: { ...RELEASE, assets: [] }, images, motion: MOTION }),
     /HTML this page cannot draw: <div>/);
 });
 

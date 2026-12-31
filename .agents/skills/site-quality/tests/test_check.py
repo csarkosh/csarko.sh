@@ -14,6 +14,7 @@ import types
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 _spec = importlib.util.spec_from_file_location("check", Path(__file__).resolve().parents[1] / "scripts/check.py")
 check = importlib.util.module_from_spec(_spec)
@@ -219,25 +220,67 @@ class FolderPages(Folder):
             self.assertIn(words, failed[0])
 
 
+class OldFrontPages(unittest.TestCase):
+    """The old list pages of csarko.sh, and the hosts whose front page the store is, lead there."""
+
+    MOVED = {"https://csarko.sh/games": "https://store.csarko.sh/#games", "https://csarko.sh/film": "https://store.csarko.sh/#films",
+             "https://csarko.sh/projects": "https://store.csarko.sh/", "https://csarko.sh/apps": "https://store.csarko.sh/",
+             "https://games.csarko.sh/": "https://store.csarko.sh/#games", "https://films.csarko.sh/": "https://store.csarko.sh/#films",
+             "https://apps.csarko.sh/": "https://store.csarko.sh/"}
+
+    def checked(self, moved, store=(200, {})):
+        """What failed, what was warned of, and what was asked for."""
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            if url == "https://store.csarko.sh/":
+                return store[0], store[1], b""
+            to = moved.get(url)
+            return (301, {"location": to}, b"") if to else (200, {}, b"")
+
+        with mock.patch.object(check, "fetch", fetch):
+            failed, warned, _ = outcome(check.old_front_checks, "https://csarko.sh")
+        return failed, warned, asked
+
+    def test_every_old_address_leads_there_for_good_and_the_store_answers_itself(self):
+        failed, warned, asked = self.checked(self.MOVED)
+        self.assertEqual((failed, warned), ([], []))
+        self.assertEqual(sorted(asked), sorted([*self.MOVED, "https://store.csarko.sh/"]))
+
+    def test_an_old_address_of_this_site_that_answers_itself_or_leads_elsewhere_fails(self):
+        for url in ("https://csarko.sh/games", "https://csarko.sh/film", "https://csarko.sh/projects", "https://csarko.sh/apps"):
+            for to in (None, "https://games.csarko.sh/home/"):
+                failed, warned, _ = self.checked({**self.MOVED, url: to})
+                self.assertEqual((len(failed), warned), (1, []), (url, to))
+
+    def test_another_host_that_does_not_lead_there_is_warned_of_since_its_own_deploy_publishes_it(self):
+        for url in ("https://games.csarko.sh/", "https://films.csarko.sh/", "https://apps.csarko.sh/"):
+            for to in (None, "https://csarko.sh/games"):
+                failed, warned, _ = self.checked({**self.MOVED, url: to})
+                self.assertEqual((failed, len(warned)), ([], 1), (url, to))
+
+    def test_a_store_that_is_not_there_or_sends_on_fails(self):
+        for store in ((404, {}), (301, {"location": "https://csarko.sh/"})):
+            self.assertEqual(len(self.checked(self.MOVED, store)[0]), 1, store)
+
+
 class Languages(Folder):
-    """A folder whose pages also stand in other languages, under l/<code>/, games.' under home/l/<code>/."""
+    """A folder whose pages also stand in other languages, under l/<code>/."""
 
     FILES = {"index.html": "English", "signin/index.html": "Sign in", "client/a.js": "", "l/de/index.html": "Deutsch",
-             "l/de/v1/account.js": "de", "l/fr/index.html": "Francais", "home/index.html": "Home",
-             "home/l/de/home/index.html": "Zuhause"}
+             "l/de/v1/account.js": "de", "l/fr/index.html": "Francais"}
 
     def test_the_pages_of_a_language_are_not_pages_of_the_folder(self):
         root = self.folder(self.FILES)
-        self.assertEqual(outcome(check.folder_pages, root)[2],
-                         ["home/index.html", "index.html", "signin/index.html"])
+        self.assertEqual(outcome(check.folder_pages, root)[2], ["index.html", "signin/index.html"])
 
     def test_the_folder_as_a_visitor_of_a_language_gets_it(self):
         root = self.folder({f"site/{name}": text for name, text in self.FILES.items()}) / "site"
         with check.language_copy(root, "de") as copy:
             read = lambda name: (copy / name).read_text()
-            self.assertEqual([read(n) for n in ("index.html", "signin/index.html", "v1/account.js", "home/index.html")],
-                             ["Deutsch", "Sign in", "de", "Zuhause"])
-            self.assertFalse((copy / "l").exists() or (copy / "home/l").exists())
+            self.assertEqual([read(n) for n in ("index.html", "signin/index.html", "v1/account.js")], ["Deutsch", "Sign in", "de"])
+            self.assertFalse((copy / "l").exists())
             # Beside the folder, so that what goes by where a folder lies holds for it too.
             self.assertEqual(copy.parent.parent, root.parent)
         self.assertEqual(sorted(p.name for p in root.parent.iterdir()), ["site"])
@@ -286,12 +329,12 @@ class FolderAddresses(Folder):
     """Every address a folder's page names resolves in that folder, never in public/."""
 
     def test_a_link_to_what_only_public_has_is_reported(self):
-        self.assertTrue((check.PUBLIC / "projects/index.html").is_file())
-        root = self.folder({"index.html": page('<a href="/projects">Projects</a>')})
+        self.assertTrue((check.PUBLIC / "research/index.html").is_file())
+        root = self.folder({"index.html": page('<a href="/research">Research</a>')})
         pages = {"index.html": check.parse(root / "index.html")}
         failed = outcome(check.internal_link_checks, pages, root)[0]
         self.assertEqual(len(failed), 1)
-        self.assertIn(f"/projects does not resolve to a file in {root}/", failed[0])
+        self.assertIn(f"/research does not resolve to a file in {root}/", failed[0])
 
     def test_a_link_cannot_climb_out_of_the_folder(self):
         root = self.folder({"pages/index.html": "", "outside.txt": ""})
@@ -450,6 +493,10 @@ class AssetRules(Folder):
         self.assertEqual(warned, [f"unreferenced files in {root}/assets/: ['{unused.rsplit('/', 1)[1]}']"])
         (root / used).write_text("changed")
         self.assertIn(f"{root}/assets/ names match content hashes", outcome(check.asset_checks, root)[0][0])
+
+    def test_a_picture_that_only_the_store_shows_counts_as_used(self):
+        failed, warned, _ = outcome(check.asset_checks, check.PUBLIC)
+        self.assertEqual((failed, warned), ([], []))
 
     def test_every_folder_called_assets_is_looked_at(self):
         good = f"assets/a.{check.hashlib.sha256(b'a').hexdigest()[:8]}.txt"
@@ -826,12 +873,12 @@ class PagesRun(Folder):
         self.assertIn(f"{root}/404.html is missing", "\n".join(lines))
 
     def test_links_and_assets_are_the_folder_s_own(self):
-        root = self.folder({"index.html": page('<a href="/projects">Projects</a>'), "404.html": page(head=NOINDEX),
+        root = self.folder({"index.html": page('<a href="/research">Research</a>'), "404.html": page(head=NOINDEX),
                             "assets/a.00000000.txt": "a"})
         status, lines = self.run_main("--pages", str(root))
         failed = "\n".join(line for line in lines if "FAIL" in line)
         self.assertEqual((status, len(check.failures)), (1, 2), failed)
-        self.assertIn("/projects does not resolve", "\n".join(check.failures))
+        self.assertIn("/research does not resolve", "\n".join(check.failures))
         self.assertIn(f"{root}/assets/ names match content hashes", "\n".join(check.failures))
 
     def test_a_folder_that_says_it_has_no_404_page_passes_without_one(self):

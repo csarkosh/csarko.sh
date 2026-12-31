@@ -2,7 +2,7 @@
 // words, and the current period's prices replace the baked ones when the bucket answers. On /thanks: the
 // door in the address picks the thanks line and the link back. Every value reaches the page through
 // textContent or setAttribute, never as markup. Without this script both pages still work: the
-// button pays the default tier and the thanks page links to the projects page.
+// button pays the default tier and the thanks page links to the store.
 import { DEFAULT_TIER, backLink, billParts, buttonLabel, dayLabel, pickPrices, thanksLine } from '/view.js';
 
 // PRICES_URL in admin/api/src/donate/doors.mjs; build.mjs fails if the two differ.

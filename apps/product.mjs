@@ -441,7 +441,7 @@ const SHOWS = /<figure|<div class="row|<div class="panel|<div class="downloads|<
 
 
 /**
- * app: the docs/apps entry (loadApp: title, description, kicker, license, repo, slug, promo);
+ * app: the docs/apps entry (loadApp: title, description, license, repo, slug, promo);
  * prepared: prepareReadme's result; release: { tag, url, published, assets: [{ name, size, url }] };
  * images: README path → { url, width, height } on this host; motion: the site's motion tokens
  * (store.mjs motionTokens); recording: the app's loop, { url, poster, width, height, under, alt }
@@ -598,7 +598,7 @@ ${hero ? `  <figure class="hero">
   // (Cyrus, 2026-11-01). Buy me tokens, once the site is live and the app's door has shipped, is
   // the one quiet line under it, set to the right; the source and the release go to the footer.
   // Every one of them is named in the visits log (get, download, tokens, promo, release, source,
-  // each -<slug>), so a journey from csarko.sh's card through this page reads as its clicks.
+  // each -<slug>), so a journey through this page reads as its clicks.
   const main = `${promo}${introBand}${bands.join('\n')}`;
   const door = doorOf(app.slug);
   const under = live && door?.shipped ? `<a href="${escapeHtml(`${DONATE_URL}${door.path}`)}" target="_blank" rel="noopener" data-visits-event="tokens-${escapeHtml(app.slug)}">${iconSvg()}Buy me tokens</a>` : '';

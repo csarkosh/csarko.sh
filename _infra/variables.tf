@@ -77,7 +77,7 @@ variable "donate_hosting_site_id" {
 }
 
 variable "films_domain_name" {
-  description = "Hostname of the films site, the front page of the films."
+  description = "Hostname of the films site, for films' own pages."
   type        = string
   default     = "films.csarko.sh"
 }
@@ -86,6 +86,18 @@ variable "films_hosting_site_id" {
   description = "Firebase Hosting site id of the films site. Globally unique across all of Firebase."
   type        = string
   default     = "csarko-sh-films"
+}
+
+variable "store_domain_name" {
+  description = "Hostname of the store, the front page of games and films."
+  type        = string
+  default     = "store.csarko.sh"
+}
+
+variable "store_hosting_site_id" {
+  description = "Firebase Hosting site id of the store. Globally unique across all of Firebase."
+  type        = string
+  default     = "csarko-sh-store"
 }
 
 variable "games_domain_name" {

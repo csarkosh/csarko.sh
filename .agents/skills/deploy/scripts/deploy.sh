@@ -9,7 +9,10 @@
 #   deploy.sh              deploy to the live site, then verify both URLs
 #   deploy.sh --preview    deploy to a temporary preview channel (expires in 7d)
 #
-# Exit status is non-zero if a guard fails (privacy, config, site quality), the deploy
+# /projects, /apps, /games and /film lead to https://store.csarko.sh/ for good (firebase.json) and browsers
+# keep a 301, so the site is published live only once the store answers with its page.
+#
+# Exit status is non-zero if a guard fails (privacy, config, site quality, the store), the deploy
 # fails, the site's own web.app URL does not serve the exact home page, research index and
 # newest doc that were just deployed, the site's /v does not take a test beacon,
 # or the live checks fail afterwards.
@@ -36,7 +39,7 @@ command -v npx >/dev/null || die "npx not found — install Node 20 or later"
 # public site (spam). Links go to LinkedIn, GitHub and YouTube instead.
 # Docs, games, films and apps are scanned too, in their Markdown source and as built pages.
 shopt -s nullglob
-SCAN=(public/*.html public/research/*.html public/projects/*.html
+SCAN=(public/*.html public/research/*.html
       docs/published/*.md docs/games/*.md docs/films/*.md docs/apps/*.md)
 shopt -u nullglob
 if grep -nEio 'mailto:[^"]*|[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}' "${SCAN[@]}"; then
@@ -77,12 +80,19 @@ if [[ "$MODE" == "preview" ]]; then
   exit 0
 fi
 
+# Without -L: the page has to be there itself.
+STORE=https://store.csarko.sh
+answer="$(curl -sS --compressed -m 20 -H 'Cache-Control: no-cache' -w '\n%{http_code}' "$STORE/")" \
+  || die "$STORE/ does not answer: publish the store first (fronts/deploy.sh store)"
+[[ ${answer##*$'\n'} == 200 && $answer == *"<link rel=\"canonical\" href=\"$STORE/\""* ]] \
+  || die "$STORE/ does not answer 200 with the store's page: publish the store first (fronts/deploy.sh store)"
+echo "✓ $STORE/ answers with the store's page"
+
 npx -y firebase-tools deploy --only "hosting:$SITE" --project "$PROJECT" --non-interactive
 
-# Pages to prove live: the home page, /projects, the research index and the newest doc, each against its local file.
+# Pages to prove live: the home page, the research index and the newest doc, each against its local file.
 NEWEST="$(.agents/skills/site-quality/scripts/check.py --newest-doc)"
 VERIFY=("/|public/index.html")
-[[ -f public/projects/index.html ]] && VERIFY+=("/projects|public/projects/index.html")
 [[ -f public/research/index.html ]] && VERIFY+=("/research|public/research/index.html")
 [[ -n "$NEWEST" ]] && VERIFY+=("/${NEWEST%.html}|public/$NEWEST")
 

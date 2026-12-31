@@ -174,11 +174,9 @@ test('each site answers in the language the browser asks for, as Hosting does, a
   for (const name of ['signin/index.html', 'v1/account.js', '404.html']) put(`${own}/l/de/${name}`, `de ${name}`);
   put('fronts/public/films/index.html', 'films');
   put('fronts/public/films/l/de/index.html', 'de films');
-  // games. serves its languages from under /home/.
+  // games. has no pages in other languages: what an older build left under /home/l/ is not served.
   put('fronts/public/games/index.html', 'games');
-  put('fronts/public/games/home/index.html', 'games home');
   put('fronts/public/games/home/l/de/index.html', 'de games');
-  put('fronts/public/games/home/l/de/home/index.html', 'de games home');
   put('fronts/public/store/index.html', 'store');
   put('fronts/public/store/l/de/index.html', 'de store');
   const port = await freePort();
@@ -201,9 +199,7 @@ test('each site answers in the language the browser asks for, as Hosting does, a
   assert.deepEqual([gone.status, gone.text], [404, 'de 404.html']);
   assert.equal((await get('accounts', '/nothing', 'fr')).text, 'plain 404.html');
   assert.equal(await said('films', '/', 'de'), 'de films');
-  assert.equal(await said('games', '/', 'de'), 'de games');
-  assert.equal(await said('games', '/home/', 'de'), 'de games home');
-  assert.equal(await said('games', '/home/', 'fr'), 'games home');
+  assert.equal(await said('games', '/', 'de'), 'games');
   assert.equal(await said('store', '/', 'de'), 'de store');
   assert.equal(await said('store', '/', 'fr'), 'store');
 });

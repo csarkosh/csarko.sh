@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// build_docs.mjs — build csarko.sh's docs pages from docs/published/*.md, and /projects from
-// docs/games/*.md, docs/apps/*.md and docs/films/*.md.
+// build_docs.mjs — build csarko.sh's docs pages from docs/published/*.md, whose project lines come
+// from docs/games/*.md, docs/apps/*.md and docs/films/*.md.
 //
 //   node build_docs.mjs              write into public/ (generate-assets.sh runs this first)
 //   node build_docs.mjs --out <dir>  write the same files under <dir> and leave the repo alone (check.py uses this)
 //
-// Writes public/research/<slug>.html, public/research/index.html, public/projects/index.html,
+// Writes public/research/<slug>.html, public/research/index.html, public/research/feed.xml,
 // public/logo.svg and public/sitemap.xml; public/index.html is only read, for its theme
 // tokens. Doc pages carry empty generated:head,
 // generated:fonts and generated:analytics markers, which build_assets.py fills next.
@@ -81,7 +81,8 @@ for (const [rel, content] of files) {
 }
 
 if (out === PUBLIC) {
-  // games/, film/ and apps/ are the old list pages (until 2026-10-26), now folded into projects/.
+  // games/, film/, apps/ and projects/ held the old list pages (the store is the one list since
+  // 2026-12-30); projects/ keeps the stable pictures build_assets.py writes.
   for (const dir of [DOCS_DIR, PROJECTS_DIR, 'games', 'film', 'apps']) {
     const built = join(PUBLIC, dir);
     if (!existsSync(built)) continue;
@@ -97,7 +98,4 @@ if (out === PUBLIC) {
 
 const pages = [...files.keys()].filter((k) => k.startsWith(`${DOCS_DIR}/`) && k.endsWith(".html") && k !== `${DOCS_DIR}/index.html`).length;
 const where = out === PUBLIC ? 'public/' : out;
-const extra = files.has(`${PROJECTS_DIR}/index.html`)
-  ? [`${gameSources.length + appSources.length + filmSources.length} project(s)`]
-  : [];
-console.log(`docs: ${pages} page(s)${extra.length ? ` + ${extra.join(' + ')}` : ''} → ${where}`);
+console.log(`docs: ${pages} page(s) → ${where}`);

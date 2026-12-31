@@ -91,25 +91,21 @@ export function undatedParagraphs(body) {
       return UNDATED.test(plain) && !/\bas of\b/i.test(plain);
     });
 }
-// Games, apps and films share one list, /projects (Cyrus, 2026-10-26). "order" places a project
-// in it, 1 first, across all three kinds; "alt" on a game describes its card's preview, which
-// comes from the same place as an app's (assets/apps/<slug>.png). "account" on a game or a film is
-// its title's id on the account site (accounts/titles.mjs), which says on the front pages of games.
-// and films. what it costs. "genres" are a game's tags on the front page of games., where a player
-// chooses what to play; its "tags" say on /projects what it is built with.
+// Games and films are the cards of the store (fronts/). "order" places one in its section, 1 first;
+// "alt" describes its picture (a game's cover, from assets/apps/<slug>.png; a film's poster).
+// "account" on a game or a film is its title's id on the account site (accounts/titles.mjs), which
+// says on the store what it costs. "genres" are a game's tags there, where a player chooses what to
+// play.
 const GAME_FIELDS = { description: true, status: true, tags: true, genres: false, play: false, repo: false, released: false, playtime: false, order: false, alt: false, blurb: false, account: false };
-// An app is software to download or use: "page" is its own page (on apps.csarko.sh), "platforms"
-// what it runs on, "license" joins the status in the card's kicker when the app is open source,
-// and "alt" describes its card's preview image (assets/apps/<slug>.png, and <slug>-dark.png for
-// the dark theme if it has one), which the card shows only when alt is given. "link" names the
-// card's link to the page ("Download and docs" unless it says otherwise, e.g. "Install and docs").
-// "order" places it on /projects (1 first); "sections" names the README's H2 sections
-// its page keeps, in the README's words, when the whole README is not the page.
+// An app is software to download or use, with a page of its own on apps.csarko.sh (apps/build.mjs):
+// "page" is that page, "platforms" what it runs on, "license" set when it is open source, and "alt"
+// describes its picture (assets/apps/<slug>.png), which donate. shows too. "sections" names the
+// README's H2 sections its page keeps, in the README's words, when the whole README is not the page.
 // `recording` is a loop the app's page plays (an .mp4 in the app's repository, its poster the same
 // name as .jpg), `recording-under` the README's `## ` heading it goes under, `recording-alt` what
 // it shows (Cyrus, 2026-10-31: Arkos IDE's window through its themes, under "Who it's for").
-const APP_FIELDS = { description: true, status: true, page: true, platforms: true, tags: true, license: false, repo: false, released: false, alt: false, link: false, order: false, sections: false, recording: false, 'recording-under': false, 'recording-alt': false, promo: false, 'promo-link': false, 'hero-video': false, 'hero-video-alt': false, swap: false, blurb: false, layouts: false, 'layouts-show': false, 'layouts-lede': false, 'layouts-copy': false, themes: false, 'themes-lede': false };
-// A film is a video hosted on YouTube: the page carries its poster and links out, so every field
+const APP_FIELDS = { description: true, page: true, platforms: true, license: false, repo: false, alt: false, sections: false, recording: false, 'recording-under': false, 'recording-alt': false, promo: false, 'promo-link': false, 'hero-video': false, 'hero-video-alt': false, swap: false, blurb: false, layouts: false, 'layouts-show': false, 'layouts-lede': false, 'layouts-copy': false, themes: false, 'themes-lede': false };
+// A film is a video hosted on YouTube: its card carries the poster and links out, so every field
 // here but "order" is needed to build the card and its VideoObject. "alt" describes the poster.
 // There is no warning field: every film card carries the same notice (FILM_NOTICE).
 const FILM_FIELDS = { description: true, watch: true, released: true, runtime: true, alt: true, tags: true, model: true, order: false, focus: false, blurb: false, account: false };
@@ -128,7 +124,6 @@ const RUNTIME = /^(\d{1,2}):([0-5]\d)$/;
 
 // A game's status is also the kicker line above its title, so the two can never disagree.
 const STATUSES = { playable: 'Playable now · No install', 'in-development': 'In development' };
-const APP_STATUSES = { released: 'Released', 'in-development': 'In development' };
 
 const isDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -281,7 +276,7 @@ function checkAccount(meta, file) {
   }
 }
 
-// A project's place on /projects: a whole number from 1, or undefined to follow the ordered ones.
+// A card's place in its section of the store: a whole number from 1, or undefined to follow the ordered ones.
 function parseOrder(meta, file) {
   if (meta.order === undefined) return undefined;
   const order = Number(meta.order);
@@ -291,19 +286,10 @@ function parseOrder(meta, file) {
 
 export function parseAppFrontMatter(text, file) {
   const { meta, body } = parseBlock(text, file, APP_FIELDS);
-  if (!(meta.status in APP_STATUSES)) {
-    throw new DocError(`${file}: status must be ${Object.keys(APP_STATUSES).join(' or ')}`);
-  }
   if (!/^https:\/\/\S+$/.test(meta.page)) throw new DocError(`${file}: page must be an https:// URL`);
   if (meta.repo !== undefined && !/^https:\/\/github\.com\/\S+$/.test(meta.repo)) {
     throw new DocError(`${file}: repo must be an https://github.com/ URL`);
   }
-  if (meta.released !== undefined && !isDate(meta.released)) {
-    throw new DocError(`${file}: released must be a real YYYY-MM-DD date`);
-  }
-  const tags = meta.tags.split(',').map((tag) => tag.trim()).filter(Boolean);
-  if (!tags.length || tags.length > 5) throw new DocError(`${file}: tags must be 1 to 5 comma-separated names`);
-  const order = parseOrder(meta, file);
   const sections = meta.sections === undefined ? undefined : meta.sections.split(',').map((s) => s.trim()).filter(Boolean);
   if (sections !== undefined && !sections.length) throw new DocError(`${file}: sections names at least one heading`);
   let recording;
@@ -388,7 +374,7 @@ export function parseAppFrontMatter(text, file) {
       }),
     };
   }
-  return { meta: { ...meta, tags, order, sections, recording, promo, heroVideo, swap, layouts, layoutsShow, themes }, body };
+  return { meta: { ...meta, sections, recording, promo, heroVideo, swap, layouts, layoutsShow, themes }, body };
 }
 
 export function parseFilmFrontMatter(text, file) {
@@ -504,7 +490,7 @@ const FIGURE_FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.(png|svg)$/;
 // The site's own hosts. A link to one opens in the same tab and wears no external mark, so Back
 // returns the reader to their place in the doc (2026-11-13; half the assistant-referred readers
 // are on phones, where a new tab loses Back). Links to other sites still open a new tab.
-const OWN_HOST = /^https:\/\/(?:(?:www|apps|donate|games|films)\.)?csarko\.sh(?:[/?#]|$)/;
+const OWN_HOST = /^https:\/\/(?:(?:www|apps|donate|games|films|store)\.)?csarko\.sh(?:[/?#]|$)/;
 const DOC_LINK = new RegExp(`^/${DOCS_DIR}/([a-z0-9]+(?:-[a-z0-9]+)*)(?:#[\\w-]+)?$`);
 
 // The first "# H1" is the title (removed from the body); every "## H2" becomes a section and a
@@ -709,7 +695,7 @@ export function parseAppFileName(name) {
     throw new DocError(`docs/${APPS_DIR}/${name}: file name must be <slug>.md, the slug lowercase letters, digits and hyphens`);
   }
   if (/^\d{4}-\d{2}-\d{2}-/.test(m[1])) {
-    throw new DocError(`docs/${APPS_DIR}/${name}: an app file name carries no date; use "released:" in the front matter`);
+    throw new DocError(`docs/${APPS_DIR}/${name}: an app file name carries no date`);
   }
   return { slug: m[1] };
 }
@@ -720,8 +706,7 @@ export function loadApp(name, text) {
   if (slug === 'index') throw new DocError(`${file}: "index" is reserved for the apps index page`);
   if (text.includes('—')) throw new DocError(`${file}: contains an em-dash; use a comma, colon or semicolon`);
   const { meta, body } = parseAppFrontMatter(text, file);
-  const kicker = `${APP_STATUSES[meta.status]}${meta.license ? ` · Open source, ${meta.license}` : ''}`;
-  return { kind: 'app', slug, ...meta, kicker, ...renderMarkdown(body, file) };
+  return { kind: 'app', slug, ...meta, ...renderMarkdown(body, file) };
 }
 
 export function parseFilmFileName(name) {
@@ -747,7 +732,6 @@ export function loadFilm(name, text) {
     // The stable poster URL, written by build_assets.py from the source in the site-quality skill's
     // assets/films/. The hashed variants live in /assets; this one is what JSON-LD and sharing cite.
     poster: `/${PROJECTS_DIR}/${slug}.jpg`,
-    kicker: `${FILM_KICKER} · ${meta.runtime}`,
     ...meta,
     ...renderMarkdown(body, file),
   };
@@ -826,27 +810,17 @@ const INDEX_LEAD = 'Deep research I have done with Claude while building my proj
 // What the nav and the breadcrumb call /research. The page's own heading is INDEX_TITLE: a trail is
 // read sideways, in one line, so it wants the shorter word.
 const DOCS_NAV = 'Research';
-// Games, apps and films share one page, /projects (Cyrus, 2026-10-26; they were /games, /apps and
-// /film until then; firebase.json 301s /apps here). Their sources stay apart, in docs/games/,
-// docs/apps/ and docs/films/, since each kind has its own fields. PROJECTS_TITLE names the page in
-// the nav, the breadcrumb and the share card; PROJECTS_HEADING is the <title> and the h1.
+// The one front page of games and films, which the bar links and where the old list pages lead
+// (firebase.json).
+const STORE = 'https://store.csarko.sh/';
+// Where each project's stable picture stands, /projects/<slug>.jpg (build_assets.py): share cards
+// and READMEs use those addresses. The list page that stood there went on 2026-12-30.
 export const PROJECTS_DIR = 'projects';
-const PROJECTS_TITLE = 'Projects';
-const PROJECTS_HEADING = 'Games, apps and films, built with AI';
-const PROJECTS_DESCRIPTION = 'Projects by Cyrus Sarkosh, built with Claude Code: a co-op horror game for the browser, an IDE for AI agents, web analytics, two AI short films and a Mac app.';
-const PROJECTS_LEAD = 'What I have built with AI, the work I am proudest of first. Nearly all of it was written with Claude Code, and each card says how AI shaped it.';
 // Every film card carries this notice under its title: horror is the genre, so a visitor meets it
 // before the poster, and the card is a link one tap away.
 export const FILM_NOTICE = 'Contains horror imagery that some viewers may find disturbing.';
-// The chips above /projects (Cyrus, 2026-10-29), in his order: [value, label, kind]. The value is
-// the link's word too (/projects?filter=film,games, read by filters.js) and the old /apps page's redirect
-// target (/apps -> /projects?filter=apps), so it is a stable identifier, like an event name.
-export const PROJECT_KINDS = [['apps', 'Apps', 'app'], ['film', 'Film', 'film'], ['games', 'Games', 'game']];
-const kindValue = (kind) => PROJECT_KINDS.find(([, , k]) => k === kind)[0];
-// A film's kicker, with its runtime after it, so the card says what it is before you read the title.
-const FILM_KICKER = 'Short film';
-// The apps' sources are docs/apps/ (apps/build.mjs reads them too); each card links out to the
-// app's own page on apps.csarko.sh (APPS_HOST), which carries the downloads and the documentation.
+// The apps' sources are docs/apps/, and each app's own page on apps.csarko.sh (APPS_HOST) carries
+// the downloads and the documentation (apps/build.mjs).
 export const APPS_DIR = 'apps';
 export const APPS_HOST = 'https://apps.csarko.sh';
 
@@ -961,14 +935,11 @@ ${items.join('\n')}
   </nav>`;
 }
 
-// Share the GitHub path across all project cards to stay within the page size budget.
-const GITHUB_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><use href="#github-mark"/></svg>';
-const GITHUB_DEF = '<svg width="0" height="0" aria-hidden="true" hidden><defs><path id="github-mark" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.82 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></defs></svg>';
 // A content warning's mark. Decorative: the warning's own sentence says what it means.
 export const WARNING_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>';
 const EXTERNAL_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 
-// A doc's text and its contents rail: every page has them but the project list, which is close to its HTML budget.
+// A doc's text and its contents rail.
 const PROSE_CSS = `    .shell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; padding-block: 72px 96px; }
     .rail { display: none; }
     /* The reading measure, not the shell, bounds the text: the rail and the article then start at
@@ -1017,7 +988,7 @@ const PROSE_CSS = `    .shell { display: grid; grid-template-columns: minmax(0, 
     .author .author-links { margin-top: 12px; font-size: .875rem; }
 
 `;
-const docsCss = (prose) => `
+const DOCS_CSS = `
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 92px; -webkit-text-size-adjust: 100%; }
     body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 1rem; line-height: 1.7; font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased; }
@@ -1062,7 +1033,7 @@ const docsCss = (prose) => `
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .tags li { font-size: .75rem; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); padding: 3px 9px; border-radius: 999px; line-height: 1.5; }
 
-${prose}    .docs-index { padding-block: 72px 96px; }
+${PROSE_CSS}    .docs-index { padding-block: 72px 96px; }
 
     /* A .stretch link covers its whole card, so the card is the click target; anything
        else that has to stay clickable is lifted above that overlay. */
@@ -1094,20 +1065,18 @@ ${prose}    .docs-index { padding-block: 72px 96px; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      .nav ul a, .crumbs a, .rail a, .rail .num, .prose a, .author a, .tags a, .doc-list .doc-title a, .card, .card-link svg, .card-source { transition: none; }
+      .nav ul a, .crumbs a, .rail a, .rail .num, .prose a, .author a, .tags a, .doc-list .doc-title a, .card, .card-link svg { transition: none; }
     }`;
-const DOCS_CSS = docsCss(PROSE_CSS);
 
 // Only the research index carries the filter's rules (it is the one page with the chips, and
-// the longest doc page sits close to its HTML budget). Chips that are radios (single select, as on
-// /projects), "All" a reset button, and no script: a doc shows while it carries the checked
+// the longest doc page sits close to its HTML budget). Chips that are radios (single select), "All" a reset button, and no script: a doc shows while it carries the checked
 // category; with nothing checked every doc shows and All is lit. One rule per category, built from CATEGORIES, so a
 // new category gets its chip and its rule together.
 // The chips' rules for one list: `list` is the filtered <ul>, `values` the chips' values, and a
-// card shows while its data-<attr> carries any checked value. /projects uses the same rules with
-// its kinds (Cyrus, 2026-10-29); a link's ?filter= checks the chips through filters.js, whose
-// glide measures the cards against the list and lays the leaving ones' ghosts over it, so the list
-// is positioned; its rows keep their own height while the glide holds the list taller than them.
+// card shows while its data-<attr> carries any checked value. A link's ?filter= checks the chips
+// through filters.js, whose glide measures the cards against the list and lays the leaving ones'
+// ghosts over it, so the list is positioned; its rows keep their own height while the glide holds
+// the list taller than them.
 const filterCss = (list, prefix, attr, values) => `
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
     ${list} { position: relative; align-content: start; }
@@ -1122,74 +1091,6 @@ const filterCss = (list, prefix, attr, values) => `
     @media (prefers-reduced-motion: reduce) { .chip { transition: none; } }`;
 const FILTER_CSS = filterCss('.all-docs', 'cat', 'categories', CATEGORIES.map(categorySlug));
 
-// Only /projects carries the cards' rules (every page carries DOCS_CSS, and the longest doc sits
-// close to its HTML budget). A card with a picture (a game's or an app's preview, a film's poster)
-// lays it beside the text. On a phone the kicker and title come first, then the picture, then the
-// rest, since a picture alone does not say which project it is (Cyrus, 2026-09-19): the body is
-// display:contents there, so its parts can be ordered around the picture, and the markup order
-// stays picture-then-text. A preview with a portrait version (build_assets.py marks its <picture>)
-// shows that beside the text in a 240px frame, and the landscape one under the title on a phone.
-// The city stands behind the head of the page, as a still picture, and the bar lies over it.
-const SKY_CSS = `
-    ${SCENE_CSS}
-    .nav { position: relative; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
-    .nav ul a { color: inherit; }
-    .crumbs { position: relative; z-index: 1; border: 0; }
-    .crumbs a, .crumbs [aria-current] { color: inherit; }
-    .crumbs li + li::before { color: inherit; }
-    .sky { position: relative; margin-top: -110px; padding: 150px 0 250px; }
-    .sky .wrap { position: relative; z-index: 1; }
-    .sky .eyebrow, .sky .lead { color: inherit; }
-    .docs-index { padding-top: 12px; }
-    .docs-index > svg { position: absolute; }
-    @media (max-width: 759px) { .sky { padding-bottom: 320px; } } /* As far as the scene's narrow form goes. */
-    @media (max-width: 640px) { .sky { padding-top: 130px; } }`;
-
-export const PROJECTS_CSS = `
-    .project-card { flex-direction: row; align-items: flex-start; gap: 24px; }
-    .project-media { flex: none; width: 360px; max-width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); line-height: 0; }
-    .project-media img { width: 100%; height: auto; display: block; }
-    .project-media.film-poster { width: 240px; }
-    @media (min-width: 641px) { .project-card:has(.portrait) .project-media { width: 240px; } }
-    .project-body { display: flex; flex-direction: column; min-width: 0; }
-    .project-kicker { margin: 0 0 6px; font-size: .8125rem; font-weight: 700; color: var(--accent); }
-    .project-title { margin: 0 0 10px; font-size: 1.4rem; line-height: 1.3; letter-spacing: -0.02em; font-weight: 800; }
-    .project-desc { max-width: 78ch; }
-    .project-desc p { margin: 0 0 12px; }
-    .project-desc p:last-child { margin-bottom: 0; }
-    .project-list .tags { margin-top: 16px; }
-    /* A film's main AI model leads its tags, in the accent like a lit chip, so it reads as the answer
-       to "made with what?" rather than one more genre tag. */
-    .tags li.tag-model { color: var(--text); background: var(--accent-soft); border-color: var(--accent-border); font-weight: 500; }
-    /* A film's content warning, under its title: bold, in the --warning yellow, with an icon that
-       inherits the color and a rule down the side so it reads as a notice. */
-    .film-notice { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 14px; padding-left: 14px; border-left: 2px solid var(--warning); color: var(--warning); font-size: .875rem; font-weight: 600; line-height: 1.5; }
-    .film-notice svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
-    /* The home page's .card-link ("Play in your browser"), here as the card's own link. */
-    .card-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 18px; }
-    .card-link { font-size: .875rem; font-weight: 500; color: var(--accent); display: inline-flex; align-items: center; gap: 6px; }
-    .card-link svg { width: 14px; height: 14px; transition: transform var(--md-duration-short3) var(--md-easing-standard); }
-    .card:hover .card-link svg { transform: translate(2px, -2px); }
-    /* The repo link: a faint GitHub mark in the card's top right, lifted above the card's overlay;
-       a 28px target round a 15px mark, centred on the kicker's line with the mark's edge on the content edge. The kicker and title keep clear of it. */
-    .card-source { position: absolute; top: 18px; right: 15.5px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: var(--faint); transition: color var(--md-duration-short3) var(--md-easing-standard); }
-    .card-source:hover, .card-source:focus-visible { color: var(--accent); }
-    .card-source svg { width: 15px; height: 15px; }
-    .card-source ~ .project-body .project-kicker, .card-source ~ .project-body .project-title { padding-right: 32px; }
-    @media (max-width: 640px) {
-      .project-card { flex-direction: column; gap: 0; }
-      .project-card .project-body { display: contents; }
-      .project-card .project-kicker { order: 1; }
-      .project-card .project-title { order: 2; margin-bottom: 14px; }
-      .project-card .film-notice { order: 3; }
-      .project-card .project-media { order: 4; width: 100%; margin-bottom: 18px; }
-      .project-card .project-media.film-poster { aspect-ratio: 16 / 9; }
-      .project-card .project-media.film-poster img { height: 100%; object-fit: cover; object-position: center var(--focus, 50%); }
-      .project-card .project-desc { order: 5; }
-      .project-card .tags { order: 6; }
-      .project-card .card-links { order: 7; }
-    }`.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^ +/gm, '');
-
 // Only pages with IEEE references carry these rules, so adding them changed no other page.
 const REFERENCES_CSS = `
     .prose .references { list-style: none; padding-left: 0; }
@@ -1200,9 +1101,9 @@ const REFERENCES_CSS = `
     .prose a.cite { white-space: nowrap; }`;
 
 // `ogImage` is a page's own share card ({ url, width, height, alt }); without one, the site's.
-// The project list grows with each card. Keep its embedded styles within the
-// HTML budget while retaining readable CSS in the generator.
-function compactProjectCss(css) {
+// For a page that grows with each card (the store's): keep its embedded styles within the HTML
+// budget while the CSS in the generator stays readable.
+function compactCss(css) {
   return css.replace(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|^[ \t]+|[ \t]*[{};][ \t]*|[:,][ \t]+/gm, (token) => {
     if (token.startsWith('/*')) return '';
     if (token.startsWith('"') || token.startsWith("'")) return token;
@@ -1212,9 +1113,6 @@ function compactProjectCss(css) {
 
 function head({ title, ogTitle, description, canonical, ogType, ogImage = null, extraMeta = '', extraCss = '', graph, theme, compact = false, sky = false }) {
   const card = ogImage ?? { url: OG_IMAGE, width: 1200, height: 630, alt: OG_IMAGE_ALT };
-  // For a page that grows with each card: /projects, and one that asks.
-  const listed = canonical === `${SITE}/${PROJECTS_DIR}`;
-  const small = compact || listed;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1250,43 +1148,39 @@ ${extraMeta}  <meta name="twitter:card" content="summary_large_image" />
   <!-- /generated:head -->
 
 ${graph === null ? '' : `  <script type="application/ld+json">
-${jsonLd(graph, small ? 0 : 2)}
+${jsonLd(graph, compact ? 0 : 2)}
   </script>\n`}  <style>
     /* Generated by build_docs.mjs from docs/published/. Fonts are filled in by build_assets.py. */
     /* generated:fonts */
     /* /generated:fonts */
 
-    ${small ? compactProjectCss(theme + (listed ? docsCss('') : DOCS_CSS) + extraCss) : `${theme}
+    ${compact ? compactCss(theme + DOCS_CSS + extraCss) : `${theme}
 ${DOCS_CSS}${extraCss}`}
   </style>
 </head>`;
 }
 
 // The page links, in the order the whole site uses them (see public/index.html, which carries the
-// same two after its heading links). `current` marks the page you are already on. There is no Home
+// same two after its heading links): Research, then the store (Cyrus, 2026-12-30: it took the place
+// of the Projects link), in the same tab as the site's other hosts. `current` marks the page you are on. There is no Home
 // link: the logo to their left is it, on every page. The third value is the visits event
 // (lib-visits' client, visits.min.js, binds every data-visits-event), a stable identifier that
-// outlives a rename of the label or the URL; the home page's nav carries the same names. Until
-// 2026-10-26 there were four: Apps, Film and Games (nav-apps, nav-film, nav-games) before Research.
+// outlives a rename of the label or the URL; the home page's nav carries the same names.
 // The logo counts nav-home on the same rule (2026-11-13): never on the page it points to, so
 // the home page's own, which only jumps to its top, carries none.
-const PAGE_LINKS = [[`/${PROJECTS_DIR}`, PROJECTS_TITLE, 'nav-projects'], [`/${DOCS_DIR}`, DOCS_NAV, 'nav-research']];
+const PAGE_LINKS = [[`/${DOCS_DIR}`, DOCS_NAV, 'nav-research'], [STORE, 'Store', 'nav-store']];
 
 // The link to the page you are on reloads it, which is not a navigation, so it counts nothing.
-// `origin` is empty on csarko.sh and the site's URL on a page served from another host.
-const nav = (current, origin = '') => `  <a class="skip-link" href="#top">Skip to content</a>
+const nav = (current) => `  <a class="skip-link" href="#top">Skip to content</a>
   <nav class="nav" aria-label="Primary">
     <div class="wrap">
-      <a class="logo" href="${origin}/" data-visits-event="nav-home"><img src="${origin}/logo.svg" alt="csarko.sh" width="34" height="34" /></a>
+      <a class="logo" href="/" data-visits-event="nav-home"><img src="/logo.svg" alt="csarko.sh" width="34" height="34" /></a>
       <ul>
 ${PAGE_LINKS.map(([href, label, event]) =>
-    `        <li><a href="${origin}${href}"${href === current ? ' aria-current="page"' : ` data-visits-event="${event}"`}>${label}</a></li>`).join('\n')}
+    `        <li><a href="${href}"${href === current ? ' aria-current="page"' : ` data-visits-event="${event}"`}>${label}</a></li>`).join('\n')}
       </ul>
     </div>
   </nav>`;
-
-// Where build_assets.py puts the scene's script, on the pages that have a scene.
-const SCENE_SLOT = '  <!-- generated:scene -->\n  <!-- /generated:scene -->\n';
 
 const FOOTER = `  <footer>
     <div class="wrap">
@@ -1318,8 +1212,8 @@ ${pad}  </li>`);
 
 /**
  * The category filters above the list (Cyrus, 2026-10-13): one chip a category and "All", a
- * reset button, lit while nothing is checked. Single select since 2026-10-29 (Cyrus), as on
- * /projects: radios sharing a name, so a category replaces the last. No script: the list is
+ * reset button, lit while nothing is checked. Single select since 2026-10-29 (Cyrus): radios
+ * sharing a name, so a category replaces the last. No script: the list is
  * filtered by the :has() rules in DOCS_CSS, and a checked chip shows every doc that carries its
  * category. Each chip says how many docs it would show.
  */
@@ -1713,22 +1607,8 @@ ${docList(docs, 2, '    ', { cls: 'all-docs' })}
 ${FOOTER}`;
 }
 
-const tagList = (tags, model) => `<ul class="tags" role="list">${model ? `<li class="tag-model">${escapeHtml(model)}</li>` : ''}${tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>`;
-
-// The chips above /projects: All, then one a kind with its count, built as /research's are and
-// single select like them (Cyrus, 2026-10-29): radios sharing a name, so a kind replaces the last;
-// All (the form's reset) clears it. The CSS rules are /research's (filterCss).
-function projectFilters(projects, pad) {
-  const chips = PROJECT_KINDS.map(([value, label, kind]) => `${pad}  <label class="chip"><input type="radio" name="kind" value="${value}" id="kind-${value}" data-visits-event="filter-${value}" />${escapeHtml(label)} <small>${projects.filter((p) => p.kind === kind).length}</small></label>`);
-  return `${pad}<form class="filters" aria-label="Filter by kind">
-${pad}  <button type="reset" class="chip all" data-visits-event="filter-all">All <small>${projects.length}</small></button>
-${chips.join('\n')}
-${pad}</form>`;
-}
-
-// A game's or an app's preview, as the markers build_assets.py fills with the hashed <picture>
-// (light, and dark when assets/apps/<slug>-dark.png exists), the way a film's poster is filled.
-// Until it runs, the plain <img> is the stable copy build_assets.py writes to
+// A game's cover, as the markers in whose place the store puts the finished <picture>
+// (fronts/pictures.json, which build_assets.py writes). The plain <img> inside is the stable copy,
 // public/projects/<slug>.jpg.
 export const preview = (project, pad) => `${pad}<div class="project-media">
 ${pad}  <!-- generated:app-preview:${project.slug} -->
@@ -1736,10 +1616,8 @@ ${pad}  <img src="/${PROJECTS_DIR}/${project.slug}.jpg" alt="${escapeHtml(projec
 ${pad}  <!-- /generated:app-preview:${project.slug} -->
 ${pad}</div>`;
 
-// The poster, as the markers build_assets.py fills with the hashed <picture> (see the portrait on
-// the home page). Until it runs, and in any copy of the page that never goes through it, the plain
-// <img> inside is already the right image at the right shape, and it carries the alt text the
-// Markdown gave: build_assets.py reads that attribute back out rather than parsing the front matter.
+// A film's poster, the same way (fronts/build.mjs): the plain <img> carries the alt text the
+// Markdown gave.
 // focus (0 to 1) is where the phone's landscape crop centres on the poster's height.
 const focusStyle = (focus) => (focus === undefined ? '' : ` style="--focus: ${Number((focus * 100).toFixed(2))}%"`);
 export const filmPoster = (film, pad) => `${pad}<div class="project-media film-poster"${focusStyle(film.focus)}>
@@ -1750,73 +1628,28 @@ ${pad}</div>`;
 
 // A card's one link, stretched over the whole card, so the card is the click target. The title is
 // not a link: the link's words say where it goes, which a repeated title never does. Each counts
-// in the visits log under the name it had on its old page: play-<slug> (a visitor who went on to
-// play), app-<slug> (to the app's own page, which carries the downloads and the docs) and
-// watch-<slug> (to the film on YouTube).
+// in the visits log as play-<slug> (a visitor who went on to play) or watch-<slug> (to the film on
+// YouTube).
 export function cardLink(project) {
   if (project.kind === 'game') {
     return project.play
       ? `<a class="card-link stretch" href="${escapeHtml(project.play)}" target="_blank" rel="noopener" data-visits-event="play-${project.slug}">Play in your browser ${EXTERNAL_ARROW}</a>`
       : '';
   }
-  if (project.kind === 'app') {
-    return `<a class="card-link stretch" href="${escapeHtml(project.page)}" data-visits-event="app-${project.slug}">${escapeHtml(project.link ?? 'Download and docs')} ${EXTERNAL_ARROW}</a>`;
-  }
   return `<a class="card-link stretch" href="${escapeHtml(project.watch)}" target="_blank" rel="noopener" data-visits-event="watch-${project.slug}">Watch on YouTube ${EXTERNAL_ARROW}</a>`;
 }
 
-// The code, for a project with a public repo (Cyrus, 2026-10-26: the cards should show the work to
-// engineers reading them): a small, faint GitHub mark in the card's top right corner, not a second
-// link in the row (Cyrus, 2026-10-31: quieter), named "Source on GitHub" for screen readers and in
-// its tooltip. It sits above the stretched link's overlay, so it stays its own click target, and
-// counts as source-<slug>.
-function sourceLink(project, pad) {
-  return project.repo
-    ? `${pad}<a class="card-source" href="${escapeHtml(project.repo)}" target="_blank" rel="noopener" aria-label="Source on GitHub" title="Source on GitHub" data-visits-event="source-${project.slug}">${GITHUB_ICON}</a>\n`
-    : '';
-}
-
-// One card, whatever the kind: its picture (a film's poster, or a game's or an app's preview when
-// it has an alt), the kicker (a game's status, an app's status and licence, a film's runtime), the
-// title, a film's content warning, the copy, the tags and the link. Its id is the slug, so
-// /projects#<slug> lands on it.
-function projectCard(project, pad) {
-  const media = project.kind === 'film' ? filmPoster(project, `${pad}  `) : project.alt ? preview(project, `${pad}  `) : '';
-  const own = cardLink(project);
-  const link = own ? `<div class="card-links">${own}</div>` : '';
-  const notice = project.kind === 'film' ? `${pad}    <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : '';
-  return `${pad}<li class="card${media ? ' project-card' : ''}" id="${project.slug}" data-kind="${kindValue(project.kind)}">
-${sourceLink(project, `${pad}  `)}${media ? `${media}\n` : ''}${pad}  <div class="project-body">
-${pad}    <p class="project-kicker">${escapeHtml(project.kicker)}</p>
-${pad}    <h2 class="project-title">${project.titleHtml}</h2>
-${notice}${pad}    <div class="project-desc prose">
-${project.html}${pad}    </div>
-${pad}    ${tagList(project.tags, project.model)}
-${link ? `${pad}    ${link}\n` : ''}${pad}  </div>
-${pad}</li>`;
-}
-
-// Each project's node in the page's ItemList, typed by its kind.
+// A card's node in the page's ItemList: a game or a film.
 export function projectItem(project) {
   const common = { name: project.title, description: project.description, author: PERSON_NODE };
   if (project.kind === 'game') {
     return {
       '@type': 'VideoGame',
       ...common,
-      url: project.play ?? project.repo ?? `${SITE}/${PROJECTS_DIR}`,
+      url: project.play ?? project.repo ?? `${STORE}#games`,
       gamePlatform: 'Web browser',
       ...(project.released ? { datePublished: project.released } : {}),
       ...(project.playtime ? { timeRequired: `PT${project.playtime.at(-1)}M` } : {}),
-    };
-  }
-  if (project.kind === 'app') {
-    return {
-      '@type': 'SoftwareApplication',
-      ...common,
-      url: project.page,
-      applicationCategory: 'DeveloperApplication',
-      operatingSystem: project.platforms,
-      ...(project.license ? { license: project.license } : {}),
     };
   }
   return {
@@ -1828,51 +1661,6 @@ export function projectItem(project) {
     url: project.watch,
     embedUrl: `https://www.youtube.com/embed/${project.videoId}`,
   };
-}
-
-export function projectsPage(projects, theme) {
-  const url = `${SITE}/${PROJECTS_DIR}`;
-  const trail = [HOME_CRUMB, [PROJECTS_TITLE, url]];
-  const graph = [
-    {
-      '@type': 'CollectionPage',
-      '@id': `${url}#page`,
-      url,
-      name: PROJECTS_TITLE,
-      description: PROJECTS_DESCRIPTION,
-      isPartOf: { '@id': WEBSITE },
-      about: { '@id': PERSON },
-      mainEntity: {
-        '@type': 'ItemList',
-        itemListElement: projects.map((project, i) => ({ '@type': 'ListItem', position: i + 1, item: projectItem(project) })),
-      },
-    },
-    breadcrumbs(trail),
-  ];
-  return `${head({ title: `${PROJECTS_HEADING} · Cyrus Sarkosh`, ogTitle: PROJECTS_TITLE, description: PROJECTS_DESCRIPTION, canonical: url, ogType: 'website', extraCss: filterCss('.project-list', 'kind', 'kind', PROJECT_KINDS.map(([v]) => v)) + PROJECTS_CSS + SKY_CSS, graph, theme, sky: true })}
-<body>
-${nav(`/${PROJECTS_DIR}`)}
-${crumbs(trail)}
-
-  <main id="top" tabindex="-1">
-    <header class="sky">
-      <div class="scene" data-scene="still" aria-hidden="true"></div>
-      <div class="wrap" data-calm>
-      <p class="eyebrow">${PROJECTS_TITLE}</p>
-      <h1>${escapeHtml(PROJECTS_HEADING)}</h1>
-      <p class="lead">${escapeHtml(PROJECTS_LEAD)}</p>
-      </div>
-    </header>
-    <div class="wrap docs-index">
-${projectFilters(projects, '    ')}
-    ${GITHUB_DEF}
-    <ul class="project-list" role="list">
-${projects.map((project) => projectCard(project, '')).join('\n')}
-    </ul>
-    </div>
-  </main>
-
-${FOOTER.replace('  <!-- generated:analytics -->', `${SCENE_SLOT}$&`)}`;
 }
 
 /**
@@ -1949,12 +1737,11 @@ ${analytics}</body>
 `;
 }
 
-export function sitemap(docs, projects = []) {
-  // /, /projects and /research get no <lastmod>: a home-page-only edit never moves it, so it was
+export function sitemap(docs) {
+  // / and /research get no <lastmod>: a home-page-only edit never moves it, so it was
   // unreliable. Each doc keeps its own (updated, else published), which is a real content date.
   const entries = [
     [`${SITE}/`, null],
-    ...(projects.length ? [[`${SITE}/${PROJECTS_DIR}`, null]] : []),
     ...(docs.length ? [[`${SITE}/${DOCS_DIR}`, null]] : []),
     ...docs.map((d) => [d.url, d.modified]),
   ];
@@ -2052,11 +1839,13 @@ export function docLinks(docs, projects = []) {
 // reads them from the site-quality skill's assets/research/<slug>/.
 export function buildSite({ sources, gameSources = [], filmSources = [], appSources = [], indexHtml, figures = new Map() }) {
   const docs = sortDocs(sources.map(({ name, text }) => loadDoc(name, text, figures.get(parseDocFileName(name).slug))));
-  const projects = sortProjects([
+  // Read for the research docs' project lines; their cards are the store's and the apps' pages are
+  // apps.'s own builds.
+  const projects = [
     ...gameSources.map(({ name, text }) => loadGame(name, text)),
     ...appSources.map(({ name, text }) => loadApp(name, text)),
     ...filmSources.map(({ name, text }) => loadFilm(name, text)),
-  ]);
+  ];
   // The date lives in the file name, so the directory no longer keeps slugs unique: two dates can
   // claim one URL, and the second page would silently overwrite the first.
   const bySlug = new Map();
@@ -2067,16 +1856,17 @@ export function buildSite({ sources, gameSources = [], filmSources = [], appSour
     }
     bySlug.set(doc.slug, name);
   }
-  // Every project shares one page, so a slug is its card's #anchor and its picture's
-  // /projects/<slug>.jpg across all three folders, and an order is one place in one list.
+  // A slug names a project's stable picture, /projects/<slug>.jpg, across all three folders; an
+  // order is one place among the cards of its own kind.
   const projectSlugs = new Map();
   const projectOrders = new Map();
   for (const p of projects) {
-    if (projectSlugs.has(p.slug)) throw new DocError(`${projectSlugs.get(p.slug)} and ${projectFile(p)} share the slug "${p.slug}" on /${PROJECTS_DIR}`);
+    if (projectSlugs.has(p.slug)) throw new DocError(`${projectSlugs.get(p.slug)} and ${projectFile(p)} share the slug "${p.slug}" (their picture is /${PROJECTS_DIR}/${p.slug}.jpg)`);
     projectSlugs.set(p.slug, projectFile(p));
     if (p.order === undefined) continue;
-    if (projectOrders.has(p.order)) throw new DocError(`${projectOrders.get(p.order)} and ${projectFile(p)} both have order: ${p.order}`);
-    projectOrders.set(p.order, projectFile(p));
+    const place = `${p.kind} ${p.order}`;
+    if (projectOrders.has(place)) throw new DocError(`${projectOrders.get(place)} and ${projectFile(p)} both have order: ${p.order}`);
+    projectOrders.set(place, projectFile(p));
   }
   const theme = themeBlocks(indexHtml);
   const files = new Map();
@@ -2086,7 +1876,6 @@ export function buildSite({ sources, gameSources = [], filmSources = [], appSour
     files.set(`${DOCS_DIR}/index.html`, indexPage(docs, theme));
     files.set(`${DOCS_DIR}/feed.xml`, feed(docs));
   }
-  if (projects.length) files.set(`${PROJECTS_DIR}/index.html`, projectsPage(projects, theme));
-  files.set('sitemap.xml', sitemap(docs, projects));
+  files.set('sitemap.xml', sitemap(docs));
   return files;
 }

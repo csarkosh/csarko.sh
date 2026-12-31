@@ -103,6 +103,26 @@ output "films_site_url" {
   value       = "https://${var.films_domain_name}"
 }
 
+output "store_hosting_site_id" {
+  description = "Firebase Hosting site id of the store"
+  value       = module.gcp_hosting_store.site_id
+}
+
+output "store_hosting_default_url" {
+  description = "The store's own web.app URL, usable before DNS is live"
+  value       = module.gcp_hosting_store.default_url
+}
+
+output "store_custom_domain_state" {
+  description = "Host, ownership and certificate state of the store's domain. All ACTIVE means done."
+  value       = module.gcp_hosting_store.custom_domain_state
+}
+
+output "store_site_url" {
+  description = "URL of the store"
+  value       = "https://${var.store_domain_name}"
+}
+
 output "donate_prices_bucket" {
   description = "The public bucket the admin API publishes the donate site's prices to"
   value       = module.gcp_admin_api.donate_prices_bucket
