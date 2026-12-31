@@ -551,8 +551,8 @@ function look(now) {
   }
   const scroll = pad.axes[3] ?? 0;
   const sliding = Math.abs(scroll) > 0.2;
-  // The event, which nothing cancels, so that it gives true, is for the store page's counts (fronts/seen.js).
-  if (down.includes(true) || way || sliding) byPad ||= dispatchEvent(new Event('pad'));
+  // On the window for the store page's counts (fronts/seen.js).
+  if (down.includes(true) || way || sliding) byPad = self.byPad = true;
   const passed = Math.min(50, now - then);
   then = now;
   if (where && byPad) {

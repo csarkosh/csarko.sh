@@ -19,16 +19,10 @@ function darkened() {
   return ground === 'rgb(255, 255, 255)' ? 'no' : 'browser';
 }
 
-let padded = false; // whether a controller was the last thing used
+// The script for a controller (accounts/script/pad.js) sets `window.byPad` at every press of one.
 let told = false;
-addEventListener('pad', () => {
-  padded = true;
-  if (told) return;
-  told = true;
-  tell('controller', { std: [...navigator.getGamepads()].some((pad) => pad?.mapping === 'standard') });
-});
 for (const type of ['pointerdown', 'keydown']) {
-  addEventListener(type, (event) => { if (event.isTrusted) padded = false; }, true);
+  addEventListener(type, (event) => { if (event.isTrusted) window.byPad = false; }, true);
 }
 
 // A section counts once it has been the one on screen for 5 seconds, a card once the keyboard or a controller has
@@ -46,6 +40,11 @@ addEventListener('load', () => {
   tell('display', { dark: darkened() });
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
+    const padded = window.byPad === true;
+    if (padded && !told) {
+      told = true;
+      tell('controller', { std: [...navigator.getGamepads()].some((pad) => pad?.mapping === 'standard') });
+    }
     stay('section', document.querySelector('.app-bar [aria-current]')?.hash.slice(1));
     const link = document.activeElement?.closest('.card .stretch');
     if (link && (padded || link.matches(':focus-visible'))) stay('card', link.closest('.card').id, padded ? 'controller' : 'keyboard');

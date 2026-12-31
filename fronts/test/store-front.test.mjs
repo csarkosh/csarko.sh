@@ -571,7 +571,7 @@ test('the page tells the counter who recolours it, that a controller is used, an
   const tab = await open({ width: 1280, height: 720 });
   try {
     await tab.eval(`window.told = []; const send = window.visits.send; window.visits.send = (n, d) => { told.push([n, d]); send(n, d); }; true`);
-    await tab.eval(`dispatchEvent(new Event('pad')); dispatchEvent(new Event('pad')); document.querySelector('.card .stretch').focus({ focusVisible: true }); true`);
+    await tab.eval(`window.byPad = true; document.querySelector('.card .stretch').focus({ focusVisible: true }); true`);
     await delay(6500);
     const told = await tab.eval('window.told');
     assert.deepEqual(told.filter(([name]) => name === 'controller'), [['controller', { std: false }]], 'once');
