@@ -762,8 +762,9 @@ function cameBack() {
 // To an account page: in the window that `inWindow` opens, where it gives one, else in a new tab beside the title,
 // or else this page goes there.
 function goTo(title, path, changed, inWindow) {
-  // A browser that did not count the press as a click opens nothing.
-  if (navigator.userActivation?.isActive === false) return 'blocked';
+  const shut = inWindow?.();
+  // A window needs no click. Without one, a browser that did not count the press as a click opens no tab.
+  if (!shut && navigator.userActivation?.isActive === false) return 'blocked';
   const wait = {
     changed, was: sightOf(known.get(title) ?? 'not-owned'), mark: markNow(), until: Date.now() + HOUR,
   };
@@ -774,7 +775,6 @@ function goTo(title, path, changed, inWindow) {
     on(window, 'focus pageshow', cameBack);
     on(document, 'visibilitychange', cameBack);
   }
-  const shut = inWindow?.();
   if (shut) {
     // Where nothing was told while the window was open, `changed` runs as it closes.
     shut.then(() => {

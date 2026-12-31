@@ -527,6 +527,16 @@ async function panel(tab) {
   assert.equal((await tabsOf(tab)).length, 1);
 }
 
+test('signIn opens its window also where the press did not count as a click, as with a controller', LIMIT, async () => {
+  const tab = await page();
+  await opening(tab);
+  await tab.wait("performance.getEntriesByType('resource').some((each) => each.name.endsWith('/v1/window.js'))");
+  await tab.eval("Object.defineProperty(navigator.userActivation, 'isActive', { get: () => false })");
+  assert.equal(await tab.eval("account.signIn('noisefloor')"), 'panel');
+  await tab.wait("document.querySelector('cs-window') !== null");
+  assert.equal((await tabsOf(tab)).length, 1);
+});
+
 for (const [call, address] of [
   ['buy', '/buy/noisefloor?chapter=live'], ['signIn', '/signin?title=noisefloor&chapter=live&have=1'],
 ]) {

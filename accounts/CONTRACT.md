@@ -90,7 +90,8 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
 - A press of a controller does not count as the visitor's own in every browser, so no new tab opens from it. Where one
   is needed, the window says that it takes a click, a tap or a key.
 - `buy` and `signIn` answer `"tab"` when a new tab opened, `"here"` when this page is about to leave, and
-  `"blocked"` when the browser did not count the press as a click, which can happen with a controller. The
+  `"blocked"` when the browser did not count the press as a click, which can happen with a controller, and there
+  is no window to open (below). The
   title shows its "Paused" screen for `"tab"`, and "Click, tap or press Enter to continue" for `"blocked"`.
 - `signIn` answers `"panel"` where it opened its window over the title. The title leaves its offer standing and shows
   no "Paused" screen of its own. The window is for signing in alone and never shows the account: somebody who does not
