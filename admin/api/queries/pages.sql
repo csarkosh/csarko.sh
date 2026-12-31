@@ -75,7 +75,10 @@ leaves AS (
 ),
 vitals AS (
   SELECT id, MAX(SAFE_CAST(JSON_VALUE(j.d.lcp) AS FLOAT64)) AS lcp
-  FROM beacons WHERE n = 'vitals' AND NOT bot AND cur GROUP BY id
+  FROM beacons WHERE n = 'vitals' AND NOT bot AND cur
+    -- A controller scrolls without the input that ends the browser's reading (journeyOf leaves it out too).
+    AND id NOT IN (SELECT id FROM beacons WHERE n = 'controller' AND id IS NOT NULL)
+  GROUP BY id
 ),
 -- The current range's views in visit order: the first is where the visit landed, and a path that is
 -- not the visit's last is one it went on from rather than left from.

@@ -21,7 +21,7 @@ function darkened() {
 
 let padded = false; // whether a controller was the last thing used
 let told = false;
-addEventListener('cs-pad', () => {
+addEventListener('pad', () => {
   padded = true;
   if (told) return;
   told = true;

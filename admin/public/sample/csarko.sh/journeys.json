@@ -1,71 +1,6 @@
 {
   "rows": [
     {
-      "started": "2026-10-15T14:35:12Z",
-      "source": {
-        "kind": "direct"
-      },
-      "device": {
-        "browser": "Chrome",
-        "version": "159",
-        "os": "Windows",
-        "viewport": [
-          1280,
-          585
-        ],
-        "tz": "America/New_York",
-        "theme": "light",
-        "touch": false,
-        "lang": "en-US",
-        "screen": [
-          1280,
-          720
-        ],
-        "dpr": 3,
-        "darkened": "browser",
-        "controller": true
-      },
-      "steps": [
-        {
-          "path": "/",
-          "host": "store.csarko.sh",
-          "title": "Games and films by Cyrus Sarkosh",
-          "at": 0,
-          "left": 212,
-          "secs": 212,
-          "depth": 95,
-          "read": null,
-          "nav": "navigate",
-          "lcp": null,
-          "cls": 0,
-          "inp": null,
-          "seen": [
-            "games",
-            "red-hunt",
-            "films"
-          ]
-        }
-      ],
-      "exit": {
-        "kind": "left"
-      },
-      "engaged": 212,
-      "stitched": 0,
-      "suspect": false,
-      "reader": true,
-      "place": {
-        "city": "Brooklyn",
-        "region": "New York",
-        "country": "US"
-      },
-      "network": {
-        "asn": 701,
-        "org": "Verizon Business",
-        "kind": null
-      },
-      "connection": null
-    },
-    {
       "started": "2026-10-15T14:05:12Z",
       "source": {
         "kind": "external",
@@ -325,60 +260,67 @@
     {
       "started": "2026-10-15T09:58:30Z",
       "source": {
-        "kind": "external",
-        "host": "www.linkedin.com"
+        "kind": "direct"
       },
       "device": {
         "browser": "Chrome",
-        "version": "155",
-        "os": "Android",
+        "version": "159",
+        "os": "Windows",
         "viewport": [
-          412,
-          780
+          1280,
+          585
         ],
-        "tz": "America/Chicago",
+        "tz": "America/New_York",
         "theme": "light",
-        "touch": true,
-        "lang": "en-US"
+        "touch": false,
+        "lang": "en-US",
+        "screen": [
+          1280,
+          720
+        ],
+        "dpr": 3,
+        "darkened": "browser",
+        "controller": true
       },
       "steps": [
         {
           "path": "/",
-          "title": "Cyrus Sarkosh",
+          "host": "store.csarko.sh",
+          "title": "Games and films by Cyrus Sarkosh",
           "at": 0,
-          "left": 64,
-          "secs": 64,
-          "depth": 100,
+          "left": 212,
+          "secs": 212,
+          "depth": 95,
           "read": null,
           "nav": "navigate",
-          "lcp": 2960,
-          "cls": 0.08,
-          "inp": 210
+          "lcp": null,
+          "cls": 0,
+          "inp": null,
+          "seen": [
+            "games",
+            "red-hunt",
+            "films"
+          ]
         }
       ],
       "exit": {
         "kind": "left"
       },
-      "engaged": 64,
+      "engaged": 212,
       "stitched": 0,
       "suspect": false,
       "reader": true,
       "place": {
-        "city": "Seattle",
-        "region": "Washington",
+        "city": "Brooklyn",
+        "region": "New York",
         "country": "US"
       },
       "network": {
-        "asn": 32934,
-        "org": "Meta Platforms, Inc.",
+        "asn": 701,
+        "org": "Verizon Business",
         "kind": null
       },
-      "connection": {
-        "ect": "3g",
-        "rtt": 350,
-        "downlink": 1.45,
-        "saveData": false
-      }
+      "connection": null
     },
     {
       "started": "2026-10-15T08:12:09Z",

@@ -551,11 +551,8 @@ function look(now) {
   }
   const scroll = pad.axes[3] ?? 0;
   const sliding = Math.abs(scroll) > 0.2;
-  if (down.includes(true) || way || sliding) {
-    // The store page counts that a controller is used (fronts/seen.js).
-    if (front && !byPad) dispatchEvent(new Event('cs-pad'));
-    byPad = true;
-  }
+  // The event, which nothing cancels, so that it gives true, is for the store page's counts (fronts/seen.js).
+  if (down.includes(true) || way || sliding) byPad ||= dispatchEvent(new Event('pad'));
   const passed = Math.min(50, now - then);
   then = now;
   if (where && byPad) {
