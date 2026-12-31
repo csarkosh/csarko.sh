@@ -103,6 +103,9 @@ a game took games.' redirects away. Both refuse to publish while the store does 
 **The store's first publishing goes in this order**, since browsers keep a 301 and none may lead to
 nothing:
 
+0. Merge the branch into master and push it, then publish every step below from a clean checkout at
+   origin/master. `accounts/deploy.sh live` refuses anything else, and it would stop at step 4 with the
+   store already public and no sign-in window on it.
 1. `terraform -chdir=_infra plan`, then `apply`: the store's site, domain and DNS name, and its origin
    for the visits collector.
 2. `accounts/deploy.sh test`, the test copy of the account service.
