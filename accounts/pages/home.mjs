@@ -42,9 +42,14 @@ const PURCHASES = `<section class="group" id="mine" aria-labelledby="purchases">
 </section>`;
 
 const ENTRY = `<template id="purchase-entry"><article class="purchase">
+<div class="title-row"><div>
 <h3 data-part="name" tabindex="-1"></h3>
 <p class="fine" data-part="paid"><span data-part="price"></span><span data-part="paid-on"><span data-part="paid-amount" translate="no"></span>, paid on <span
 data-part="paid-day" translate="no"></span></span></p>
+</div>
+<p class="fine" data-part="soon">Not out yet.</p>
+<div data-part="open"><a class="btn" data-part="play">Play</a>
+<a class="btn quiet" data-part="full">Skip to the full part</a></div></div>
 <div data-part="bought-with">
 <p class="fine">Bought with <b data-part="address"></b><br />Account number, for support <span class="number" data-part="number"></span></p>
 <div class="links">
@@ -66,10 +71,6 @@ ${says('purchase-says', {
     ...sentences('cookies', 'slow-down', 'moment', 'trouble'),
   })}
 </div>
-<p class="fine" data-part="gift">A gift</p>
-<p class="fine" data-part="soon">Not out yet.</p>
-<div data-part="open"><a class="btn" data-part="play">Play</a>
-<a class="btn quiet" data-part="full">Skip to the full part</a></div>
 <p class="fine" data-part="refunded">This purchase was refunded.</p>
 <p class="fine" data-part="disputed">The bank took this payment back. Write to support@csarko.sh.</p>
 <p class="fine" data-part="too-many">This sale was not taken. Your money goes back to you.</p>
@@ -225,13 +226,17 @@ const REFUNDED = view('refunded', 'Purchase cancelled', `<p>We received this on 
 <button class="btn quiet" id="refunded-back" data-back type="button">Back to your purchases</button>`);
 
 const PURCHASE_CSS = `
-    .purchase + .purchase { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
-    .purchase h3 { font-size: 1.05rem; font-weight: 800; margin: 0 0 4px; }
+    .purchase + .purchase { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    /* One row: the title and its day, then what opens it, which goes under them where there is no room. */
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 44px; }
+    .title-row > :first-child { flex: 1 1 9.5rem; min-width: 0; }
+    .title-row ~ :not([hidden]) { margin-top: 8px; }
+    .purchase h3 { font-size: 1.05rem; font-weight: 800; line-height: 1.3; margin: 0; }
     .purchase h3:focus-visible { outline: none; }
     .purchase p { margin-bottom: 8px; }
-    .purchase [data-part="open"] { margin: 12px 0; }
-    .purchase a.btn { text-decoration: none; }
-    .purchase a.btn + .btn { margin-top: 10px; }
+    .purchase .title-row p { margin: 0; }
+    .purchase [data-part="open"]:not([hidden]) { display: flex; gap: 8px; }
+    .purchase a.btn { width: auto; min-height: 44px; margin: 0; padding: 9px 16px; font-size: .9375rem; text-decoration: none; white-space: nowrap; }
     #paid-list { margin-bottom: 24px; }
     .purchase [data-part="started"] a { white-space: nowrap; }
     [data-panel]:not([hidden]) ~ #ending-unconfirmed { margin-top: 20px; }`;

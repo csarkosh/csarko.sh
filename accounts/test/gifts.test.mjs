@@ -52,6 +52,7 @@ test('every game stands in the profile, once, with no price, no refund and nothi
   assert.deepEqual(purchases.map((entry) => entry.title), GAMES);
   for (const entry of purchases) {
     const { gift, state, paid, paidAt, refundUntil, startEnds } = entry;
+    assert.ok(Date.parse(entry.givenAt) > 0, entry.title);
     assert.deepEqual({ gift, state, paid, paidAt, refundUntil, startEnds },
       { gift: true, state: 'owned', paid: null, paidAt: null, refundUntil: null, startEnds: false }, entry.title);
   }

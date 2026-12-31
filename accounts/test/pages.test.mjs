@@ -433,7 +433,7 @@ const HOME = {
   // The entry for one purchase, which client/purchases.js copies.
   outside: [
     // The price alone, or this with its day, which the script chooses between.
-    ', paid on', 'Bought with Account number, for support', 'Your email address', 'A gift', 'Not out yet.',
+    ', paid on', 'Not out yet.', 'Bought with Account number, for support', 'Your email address',
     'This purchase was refunded.',
     'The bank took this payment back. Write to support@csarko.sh.', 'This sale was not taken. Your money goes back to you.',
     'The bank did not make this payment. Nothing was charged.',
@@ -548,11 +548,11 @@ const HOME = {
     ['refund-now', 'Confirm cancellation and refund'],
     ['refund-keep', 'Keep it'],
     ['refunded-back', 'Back to your purchases'],
+    ['purchase-entry undefined', 'Play', null],
+    ['purchase-entry undefined', 'Skip to the full part', null],
     ['purchase-entry undefined', 'Change the email address'],
     ['purchase-entry undefined', 'Send me a code'],
     ['purchase-entry undefined', 'Save'],
-    ['purchase-entry undefined', 'Play', null],
-    ['purchase-entry undefined', 'Skip to the full part', null],
     ['purchase-entry /refunds#when-something-is-wrong-with-a-title', 'Is something wrong with it?',
       '/refunds#when-something-is-wrong-with-a-title'],
     ['purchase-entry undefined', 'Cancel this purchase and get your money back'],

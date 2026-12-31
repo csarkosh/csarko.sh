@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FORM, createBrowser, signIn } from '../helpers.mjs';
+import { giftId, giftRow } from '../../src/orders.mjs';
 import {
   TRIP, at, bodies, folder, later, lookAgain, member, open, origin, pressDelete, running, says, shown, stored, until, visible,
 } from './account.mjs';
@@ -248,7 +249,7 @@ test('a browser that only paid sees what it paid for, with its address, "Change 
   const [entry] = await entries(tab, 'paid-list');
   assert.match(entry, /Bought with sam@example\.com Account number, for support \w{4}-\w{4}-\w{4}-\w{4} /);
   assert.deepEqual(await buttons(tab, 'paid-list'),
-    [['Change the email address', 'Send me a code', 'Play', 'Skip to the full part', CANCEL]]);
+    [['Play', 'Skip to the full part', 'Change the email address', 'Send me a code', CANCEL]]);
   assert.equal(await at(tab, `document.querySelector('#paid-list [data-part="change"]')
     .closest('[data-part="bought-with"]') !== null`), true);
   for (const gone of ['#country', '#delete', '#everywhere', '#email']) await visible(tab, gone, false);
@@ -618,4 +619,22 @@ test('every line that says what happened to an entry has one look, and "Is somet
   assert.deepEqual(looks, Array(8).fill('fine'));
   assert.equal(await at(tab, `getComputedStyle(document.querySelector('#bought-list [data-part="started"] a')).whiteSpace`),
     'nowrap');
+});
+
+test('a title that was given stands in a row like a purchase, with its day and no price', LIMIT, async () => {
+  const ada = await owner();
+  for (const [title, name] of [['redhunt'], ['deadstorage'], ['next-game', 'Next Game']]) {
+    const row = giftRow({ person: ada.number, title, name, at: new Date() });
+    await running().store.set('orders', giftId(title, ada.number), row);
+  }
+  const tab = await profile(ada, { width: 460 });
+  await fetched(tab);
+  const said = await entries(tab);
+  assert.equal(said.length, 4);
+  for (const each of said.filter((text) => !text.startsWith('Noise Floor'))) {
+    assert.match(each, /^(Next Game|The Red Hunt|Dead Storage) \w+ \d+, \d{4} (Play|Not out yet\.)$/);
+  }
+  const heights = await at(tab, `[...document.querySelectorAll('#bought-list .purchase')]
+    .filter((each) => !each.textContent.includes('$')).map((each) => each.querySelector('.title-row').offsetHeight)`);
+  assert.ok(heights.length === 3 && heights.every((height) => height <= 60), String(heights));
 });

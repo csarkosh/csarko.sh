@@ -44,6 +44,7 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
       gift: isGift(order.id),
       paid: isGift(order.id) ? null : order.shown ?? { amount: order.amount, currency: order.currency },
       paidAt: iso(order.paidAt),
+      givenAt: isGift(order.id) ? iso(order.at) : null,
       refundUntil: until && now() <= until.getTime() ? iso(until) : null,
       startEnds: START_ENDS_REFUND.has(order.country),
       startedAt: iso(order.startedAt),
