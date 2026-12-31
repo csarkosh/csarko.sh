@@ -62,7 +62,8 @@ const OWN_COLOURS = {
 /** The site's colour blocks, each with the page's own colours of its theme. */
 function withOwnColours(theme) {
   return Object.entries(OWN_COLOURS).reduce((out, [scheme, colours]) => {
-    const start = `color-scheme: ${scheme};`;
+    // The light block says `only light`: a browser that darkens light pages by itself leaves this one alone.
+    const start = `color-scheme: ${scheme === 'light' ? 'only light' : scheme};`;
     if (out.split(start).length !== 2) throw new Error(`the theme has no block, or more than one, for ${scheme}`);
     const own = Object.entries(colours).map(([name, colour]) => `\n      --${name}: ${colour};`).join('');
     return out.replace(start, () => `${start}${own}`);
@@ -93,7 +94,7 @@ const CSS = `
     .app-name img { box-shadow: 0 0 0 0 var(--accent-soft); transition: box-shadow var(--md-duration-short3) var(--md-easing-standard); }
     .app-name:hover img { box-shadow: 0 0 0 4px var(--accent-soft); }
     .app-name:active img { box-shadow: 0 0 0 3px var(--dancer); }
-    .app-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    .app-name:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; border-radius: 6px; }
     /* The mark's box is there from the first paint, so the bar does not move when account.js draws in it. */
     /* Its menu, which account.js draws beside it, wears the page's colours too. */
     .mark { flex: none; width: 44px; height: 44px; margin: 0 -8px 0 auto; color: var(--text);
@@ -108,6 +109,11 @@ const CSS = `
     .project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
     .card { flex-direction: row; padding: 0; overflow: hidden; border-radius: 6px; }
     .card .stretch::before { border-radius: 5px; }
+    /* What the keyboard or a controller is on has to be seen from across a room: the ring goes around the whole card,
+       in the colour of the words. pad.js gives a link an outline of its own where the browser shows none. */
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--text); }
+    .card:has(.stretch:is(:focus-visible, [style*="outline"])) { outline: 4px solid var(--text); outline-offset: 3px; }
+    .card .stretch:is(:focus-visible, [style*="outline"]) { outline: none !important; }
     .project-media { position: relative; flex: none; width: 212px; background: var(--surface-2); }
     /* The picture takes its own shape at least, and fills the card's height where the words are taller. */
     .project-media picture { display: block; aspect-ratio: var(--shape); }

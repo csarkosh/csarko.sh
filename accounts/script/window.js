@@ -20,7 +20,7 @@ const PRESSES = 'click auxclick dblclick contextmenu pointerdown pointermove poi
 // Under 600 px it is a sheet from the bottom. --vh is the height that is seen, and --vb what an on-screen keyboard
 // covers. The frame is as tall as its page says, up to what fits, and scrolls inside from there.
 const STYLE = `:host { display: contents !important; }
-dialog { all: initial; }
+dialog { all: initial; color-scheme: inherit; }
 dialog[open] { box-sizing: border-box; display: block; position: fixed; inset: 0 0 var(--vb, 0px); margin: auto;
   width: 480px; height: fit-content; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); color: var(--text); box-shadow: 0 24px 72px var(--scrim);
@@ -35,7 +35,7 @@ button { all: unset; box-sizing: border-box; position: absolute; z-index: 1; top
   place-items: center; width: 44px; height: 44px; border: 1px solid transparent; border-radius: 50%;
   background: var(--surface-2); color: var(--text); font: 400 28px/1 system-ui, sans-serif; cursor: pointer;
   -webkit-tap-highlight-color: transparent; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 .wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 4px; padding: 0 24px; color: var(--muted); text-align: center; text-wrap: balance; }
 p { margin: 0; }

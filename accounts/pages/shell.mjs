@@ -151,7 +151,7 @@ const GOOGLE = {
 /** The site's colours, with those of Google's button. `logos` has the address of its picture for each theme. */
 export function withGoogle(theme, logos) {
   return Object.entries(GOOGLE).reduce((out, [scheme, [fill, line, text]]) => {
-    const start = `color-scheme: ${scheme};`;
+    const start = `color-scheme: ${scheme === 'light' ? 'only light' : scheme};`;
     if (out.split(start).length !== 2) throw new Error(`the theme has no block, or more than one, for ${scheme}`);
     return out.replace(start, `${start}
       --google-fill: ${fill}; --google-line: ${line}; --google-text: ${text}; --google-logo: url("${logos[scheme]}");`);
@@ -285,7 +285,7 @@ const CONTROLS = `
     button { cursor: pointer; }
     button:disabled, [aria-disabled="true"], [data-held], main[data-slow] :is(button, .switch) { cursor: default;
       opacity: .55; }
-    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent);
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--text);
       outline-offset: 3px; }
     .btn { display: block; width: 100%; min-height: 48px; margin: 0; padding: 11px 16px; border: 1px solid transparent;
       border-radius: 12px; background: var(--accent); color: var(--on-accent); font-size: 1rem; font-weight: 700;

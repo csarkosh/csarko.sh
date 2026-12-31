@@ -630,6 +630,11 @@ do).
 | `--warning` | `#f0c870` | `#6f4700` |
 | `--sky-1` / `--sky-2` / `--sky-3` | `#22343c` / `#56646f` / `#dba59a` | `#c0d4dc` / `#dae3e4` / `#f7ddd0` |
 
+The light block says `color-scheme: only light` *(2026-12-30)*: Chrome's automatic dark mode otherwise recolours the
+light theme's words and cards and leaves the landscape as it is, cream words on a pale sky, as Cyrus saw on his TV. On
+the store, what the keyboard or a controller is on wears its ring around the whole card, in `--text`, to be seen from
+across a room.
+
 The logo stays teal (`#7dd3c0`) with black letters in both themes *(Cyrus, 2026-12-27)*, and
 so do the dancer who comes out of it and the tab icon. **Every color on the page is a
 token** (borders, the nav's glass, shadows too), so a new color needs a

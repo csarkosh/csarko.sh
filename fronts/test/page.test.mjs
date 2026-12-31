@@ -210,7 +210,7 @@ test('the date of the facts is written in the page\'s language', () => {
   const date = new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-10-29'));
   assert.ok(factLines(film, 'de').includes(`>${date}</time>`), date);
   const projects = projectsOf('films');
-  const html = frontPage({ projects, copy: copyOf('live'), theme: ':root { color-scheme: dark; } :root { color-scheme: light; }', pictures: new Map(), scene: ['/s.js'], lang: 'de' });
+  const html = frontPage({ projects, copy: copyOf('live'), theme: ':root { color-scheme: dark; } :root { color-scheme: only light; }', pictures: new Map(), scene: ['/s.js'], lang: 'de' });
   assert.ok(html.includes(factLines(projects[0], 'de')));
 });
 

@@ -1455,3 +1455,11 @@ test('what the store takes from this library is exported', () => {
   assert.match(docsLib.WARNING_ICON, /^<svg /);
   assert.equal(docsLib.FILM_NOTICE, 'Contains horror imagery that some viewers may find disturbing.');
 });
+
+test('the light theme is not recoloured by a browser that darkens light pages by itself', () => {
+  for (const file of ['public/index.html', 'public/404.html', 'admin/public/theme.css', 'apps/store.mjs']) {
+    const text = readFileSync(new URL(`../../../../${file}`, import.meta.url), 'utf8');
+    assert.match(text, /color-scheme: only light;/, file);
+    assert.doesNotMatch(text, /color-scheme: light;/, file);
+  }
+});

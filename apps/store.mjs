@@ -167,7 +167,7 @@ export const TEXT_TOKENS = ['--ink', '--ink-2', '--ink-3', '--link', '--on-badge
 
 const STORE_CSS = `
     :root {
-      color-scheme: light;
+      color-scheme: only light;
 ${Object.entries(STORE_TOKENS).map(([k, v]) => `      ${k}: ${v};`).join('\n')}
       --r-card: 28px;
       --r-media: 24px;

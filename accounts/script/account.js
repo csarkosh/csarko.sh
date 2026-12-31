@@ -44,7 +44,7 @@ const PRESSES = 'click auxclick dblclick contextmenu pointerdown pointermove poi
 // browser has no top layer the z-index holds it up.
 const STYLE = `:host { display: block !important; width: 44px !important; height: 44px !important; margin: 0 !important;
   padding: 0 !important; border: 0 !important; }
-.c, .layer { all: initial; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.c, .layer { all: initial; color-scheme: inherit; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .c { box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px;
   color: var(--acct-ink, inherit); visibility: inherit; pointer-events: inherit; font-family: system-ui, sans-serif;
   cursor: pointer; touch-action: manipulation; }
@@ -53,7 +53,7 @@ const STYLE = `:host { display: block !important; width: 44px !important; height
 .c .gone, [inert] { animation: out .15s cubic-bezier(.3, 0, .8, .15) forwards; }
 .ground { fill: var(--acct-ground, none); }
 .c:hover svg { transform: scale(1.08); }
-.c:focus-visible svg { outline: 2px solid; outline-offset: 3px; }
+.c:focus-visible svg { outline: 3px solid; outline-offset: 3px; }
 .layer { position: fixed; inset: 0; z-index: 2147483647; visibility: inherit; direction: ltr; }
 .layer[hidden] { display: none; }
 .box { --_s: .8; position: absolute; box-sizing: border-box; display: grid; width: 228px; padding: 6px;
@@ -65,7 +65,7 @@ p { margin: 0; padding: 10px 12px 8px; color: var(--acct-menu-muted, #ffffffb8);
 .box button { all: unset; display: flex; align-items: center; justify-content: space-between; height: 44px;
   padding: 0 12px; border-radius: 9px; cursor: pointer; }
 .box:not(:hover) p + button, .box button:hover { background: var(--acct-menu-lit, #ffffff1a); }
-.box :focus-visible { outline: 2px solid; outline-offset: -2px; }
+.box :focus-visible { outline: 3px solid; outline-offset: -2px; }
 .box [aria-disabled] { opacity: .5; }
 .box [aria-label]::after { content: "↗︎"; opacity: .6; }
 @keyframes in { from { opacity: 0; scale: var(--_s, 1); } }
