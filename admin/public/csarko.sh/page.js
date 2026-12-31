@@ -440,11 +440,16 @@ function wallClock(iso, now) {
   return `${p.weekday}${date} ${p.hour}:${p.minute} ${str(p.dayPeriod).toLowerCase()}`;
 }
 
+/** Who recoloured a page that was sent light, as the store page tells it (fronts/seen.js). */
+const DARKENED = { browser: 'darkened by the browser', extension: 'darkened by an extension', contrast: 'high contrast colors' };
+const sizeOf = (s) => (Array.isArray(s) && isNum(s[0]) && isNum(s[1]) ? `${s[0]}×${s[1]}` : '');
+
 /** "Chrome 155 · macOS · 1512×982 · America/New_York · dark · touch · en-US", the unknowns left out. */
 function deviceLine(d) {
   if (!d) return '';
-  const vp = Array.isArray(d.viewport) && isNum(d.viewport[0]) && isNum(d.viewport[1]) ? `${d.viewport[0]}×${d.viewport[1]}` : '';
-  return [[d.browser, d.version].map(str).filter(Boolean).join(' '), d.os, vp, d.tz, d.theme, d.touch === true ? 'touch' : '', d.lang].map(str).filter(Boolean).join(' · ');
+  const vp = sizeOf(d.viewport);
+  const theme = [d.theme, DARKENED[d.darkened]].filter(Boolean).join(', ');
+  return [[d.browser, d.version].map(str).filter(Boolean).join(' '), d.os, vp, d.tz, theme, d.touch === true ? 'touch' : '', d.controller === true ? 'controller' : '', d.lang].map(str).filter(Boolean).join(' · ');
 }
 
 /** The LCP graded by Google's thresholds (good to 2.5 s, needs work to 4 s, poor past it), in words for a step's details, and the grade for its mark. */
@@ -487,6 +492,7 @@ function pageStep(s, i) {
     secs === null ? '' : `${duration(secs)} visible`,
     onPage !== null && (secs === null || Math.round(onPage) !== Math.round(secs)) ? `on the page ${clock(onPage)}` : '',
     lcp?.text ?? '',
+    s.seen?.length ? `stayed on ${s.seen.map(str).join(', ')}` : '',
   ].filter(Boolean).join(' · ');
   return el('li', { class: 'j-step', title: details, tabindex: '0', style: `--depth:${depthPct}%` },
     el('span', { class: 'j-title' }, str(s.title || s.path)),
@@ -528,6 +534,8 @@ function journey(j, now) {
   // An assistant's tag is already the journey's source, so it is not said twice.
   if (src.campaign && !src.assistant) chips.push(el('span', { class: 'badge' }, `tagged ${str(src.campaign)}`));
   const device = deviceLine(j.device);
+  if (DARKENED[j.device?.darkened]) chips.push(el('span', { class: 'badge warn', title: 'The page was not shown in the colors it was made in' }, DARKENED[j.device.darkened]));
+  if (j.device?.controller) chips.push(el('span', { class: 'badge' }, 'controller'));
   const where = j.place?.country ? placeName(j.place) : '';
   const net = j.network?.org ? shortOrg(j.network.org) : '';
   const head = el('p', { class: 'j-head' },

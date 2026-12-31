@@ -307,6 +307,13 @@ page-load id, whatever visit they name themselves.
 - `device` is the first view's: `browser` and `version` (a string) and `os` as the collector
   names them, `viewport` as `[width, height]` in CSS pixels (each `null` when unknown), `tz`
   the IANA zone, `theme` `dark` or `light`, `touch` a boolean, `lang` the browser's language.
+  From 2026-12-30 also `screen` `[width, height]` and `dpr` (the pixel ratio), and two that only the store page tells
+  (`fronts/seen.js`): `darkened`, who recolours the page, `no`, `browser` (Chrome's automatic dark theme), `extension`
+  (Dark Reader) or `contrast` (the system's high contrast), `null` where not told, and `controller`, whether a game
+  controller was used. `audience`'s themes name a light page that was recoloured `light, darkened by the browser`.
+- A step's `seen` lists the store page's sections that were on screen for 5 seconds and the cards that the keyboard or
+  a controller stayed on for 2, in order (`[]` elsewhere). Its `lcp` is `null` when a controller was used: that scrolls
+  without the input that ends the browser's reading.
 - `steps` are the views in order; one visit runs across csarko.sh, apps.csarko.sh and
   donate.csarko.sh (the collector keys it on the visitor, not the host, since 2026-11-01), and a
   step on one of the other two carries its `host` (absent on csarko.sh's own pages). `at` is seconds from the first view; `left` is when the

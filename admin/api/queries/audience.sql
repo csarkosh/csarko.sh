@@ -13,6 +13,10 @@ WITH beacons AS (
   WHERE timestamp >= TIMESTAMP(@start) AND timestamp < TIMESTAMP(@end)
     AND JSON_VALUE(json_payload.p) NOT IN ('/deploy-check', '/depth-check')
 ),
+-- The page loads that the browser or an extension recoloured (fronts/seen.js, the store page alone).
+darkened AS (
+  SELECT DISTINCT id FROM beacons WHERE n = 'display' AND JSON_VALUE(j.d.dark) IN ('browser', 'extension')
+),
 views AS (
   SELECT
     COALESCE(JSON_VALUE(j.s.visit), id) AS visit,
@@ -21,7 +25,7 @@ views AS (
     JSON_VALUE(j.s.bn) AS browser,
     JSON_VALUE(j.s.os) AS system,
     COALESCE(JSON_VALUE(j.lg), JSON_VALUE(j.s.lg)) AS language,
-    JSON_VALUE(j.th) AS theme,
+    IF(JSON_VALUE(j.th) = 'light' AND id IN (SELECT id FROM darkened), 'light, darkened by the browser', JSON_VALUE(j.th)) AS theme,
     CASE
       WHEN SAFE_CAST(JSON_VALUE(j.vw) AS INT64) < 400 THEN 'under 400'
       WHEN SAFE_CAST(JSON_VALUE(j.vw) AS INT64) < 800 THEN '400 to 799'

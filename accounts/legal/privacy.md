@@ -90,8 +90,8 @@ Visits and plays are also counted without your account. These counts are not joi
 Nearly all pages of csarko.sh, store.csarko.sh, apps.csarko.sh and donate.csarko.sh count a visit, and so do the games, except Noise Floor and Dead Storage. It holds:
 
 - the page, the page you came from, and the campaign named in the link
-- how long you looked, how far you scrolled, which links and buttons you pressed, how fast the page was, and that you left a tip
-- your browser, system, language, time zone, screen and window size, touch, your settings for dark colours, less motion and saving data, and how fast your connection is
+- how long you looked, how far you scrolled, which parts of the page you stayed on, which links and buttons you pressed, how fast the page was, and that you left a tip
+- your browser, system, language, time zone, screen and window size, touch, whether you use a game controller, your settings for dark colours, whether your browser recolours the page, less motion and saving data, and how fast your connection is
 - your country, region and city, the city's position to about 10 km, and the network you use, for example your provider or a VPN. My own server works these out from your internet address
 - two scrambled codes made from your internet address and your browser's name. One changes every day. The other stays, so I can tell that the same browser came back or went to another csarko.sh site
 

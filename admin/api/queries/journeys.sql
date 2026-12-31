@@ -46,6 +46,9 @@ views AS (
     JSON_VALUE(j.s.os) AS os,
     SAFE_CAST(JSON_VALUE(j.vw) AS INT64) AS vw,
     SAFE_CAST(JSON_VALUE(j.vh) AS INT64) AS vh,
+    SAFE_CAST(JSON_VALUE(j.sw) AS INT64) AS sw,
+    SAFE_CAST(JSON_VALUE(j.sh) AS INT64) AS sh,
+    SAFE_CAST(JSON_VALUE(j.dpr) AS FLOAT64) AS dpr,
     JSON_VALUE(j.tz) AS tz,
     JSON_VALUE(j.th) AS th,
     IFNULL(JSON_VALUE(j.tp) = 'true', FALSE) AS tp,
@@ -80,6 +83,16 @@ vitals AS (
     MAX(SAFE_CAST(JSON_VALUE(j.d.inp) AS FLOAT64)) AS inp
   FROM beacons WHERE n = 'vitals' GROUP BY id
 ),
+-- What the store page says of itself (fronts/seen.js, from 2026-12-30): who recolours it (`dark`: no,
+-- browser, extension, contrast), whether a controller was used, and the sections and cards in use.
+extras AS (
+  SELECT
+    id,
+    MAX(IF(n = 'display', JSON_VALUE(j.d.dark), NULL)) AS dark,
+    LOGICAL_OR(n = 'controller') AS pad,
+    ARRAY_AGG(IF(n = 'seen', JSON_VALUE(j.d.at), NULL) IGNORE NULLS ORDER BY ts LIMIT 20) AS seen
+  FROM beacons WHERE n IN ('display', 'controller', 'seen') GROUP BY id
+),
 loads AS (
   SELECT id, ANY_VALUE(visit) AS visit FROM views GROUP BY id
 ),
@@ -92,8 +105,8 @@ outbound AS (
   GROUP BY l.visit
 ),
 steps AS (
-  SELECT v.*, l.secs, l.depth, IFNULL(l.reached, FALSE) AS reached, t.lcp, t.cls, t.inp
-  FROM views v LEFT JOIN leaves l USING (id) LEFT JOIN vitals t USING (id)
+  SELECT v.*, l.secs, l.depth, IFNULL(l.reached, FALSE) AS reached, t.lcp, t.cls, t.inp, x.dark, IFNULL(x.pad, FALSE) AS pad, x.seen
+  FROM views v LEFT JOIN leaves l USING (id) LEFT JOIN vitals t USING (id) LEFT JOIN extras x USING (id)
 ),
 visits AS (
   SELECT
@@ -101,16 +114,19 @@ visits AS (
     MIN(ts) AS started,
     MAX(ts) AS last_seen,
     ARRAY_AGG(STRUCT(rk, rh, rp, campaign) ORDER BY ts LIMIT 1)[OFFSET(0)] AS source,
-    ARRAY_AGG(STRUCT(bn, bv, os, vw, vh, tz, th, tp, lg) ORDER BY ts LIMIT 1)[OFFSET(0)] AS device,
+    ARRAY_AGG(STRUCT(bn, bv, os, vw, vh, sw, sh, dpr, tz, th, tp, lg) ORDER BY ts LIMIT 1)[OFFSET(0)] AS device,
+    -- Known only for a visit that opened the store page.
+    ARRAY_AGG(dark IGNORE NULLS ORDER BY ts DESC LIMIT 1)[SAFE_OFFSET(0)] AS dark,
+    LOGICAL_OR(pad) AS pad,
     -- Where the visitor was last placed: a view from before the city database has none.
     ARRAY_AGG(IF(cc IS NULL, NULL, STRUCT(ct, rg, cc)) IGNORE NULLS ORDER BY ts DESC LIMIT 1)[SAFE_OFFSET(0)] AS place,
     -- The network it was last on, and its last connection hints.
     ARRAY_AGG(IF(an IS NULL AND nk IS NULL, NULL, STRUCT(an, ao, nk)) IGNORE NULLS ORDER BY ts DESC LIMIT 1)[SAFE_OFFSET(0)] AS network,
     ARRAY_AGG(IF(ect IS NULL AND rtt IS NULL, NULL, STRUCT(ect, rtt, dl, sd)) IGNORE NULLS ORDER BY ts DESC LIMIT 1)[SAFE_OFFSET(0)] AS connection,
-    ARRAY_AGG(STRUCT(FORMAT_TIMESTAMP('%FT%TZ', ts) AS stamp, path, host, title, nt, secs, depth, reached, lcp, cls, inp) ORDER BY ts DESC LIMIT 40) AS steps
+    ARRAY_AGG(STRUCT(FORMAT_TIMESTAMP('%FT%TZ', ts) AS stamp, path, host, title, nt, secs, depth, reached, lcp, cls, inp, pad, seen) ORDER BY ts DESC LIMIT 40) AS steps
   FROM steps GROUP BY visit
 )
-SELECT FORMAT_TIMESTAMP('%FT%TZ', v.started) AS started, v.source, v.device, v.place, v.network, v.connection, v.steps, o.last_click
+SELECT FORMAT_TIMESTAMP('%FT%TZ', v.started) AS started, v.source, v.device, v.dark, v.pad, v.place, v.network, v.connection, v.steps, o.last_click
 FROM visits AS v LEFT JOIN outbound AS o USING (visit)
 ORDER BY v.last_seen DESC
 LIMIT 50

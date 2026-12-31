@@ -551,7 +551,11 @@ function look(now) {
   }
   const scroll = pad.axes[3] ?? 0;
   const sliding = Math.abs(scroll) > 0.2;
-  if (down.includes(true) || way || sliding) byPad = true;
+  if (down.includes(true) || way || sliding) {
+    // The store page counts that a controller is used (fronts/seen.js).
+    if (front && !byPad) dispatchEvent(new Event('cs-pad'));
+    byPad = true;
+  }
   const passed = Math.min(50, now - then);
   then = now;
   if (where && byPad) {

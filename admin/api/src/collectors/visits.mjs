@@ -248,19 +248,23 @@ export function journeyOf(row) {
       depth: num(s.depth),
       read: READ_PATH.test(s.path ?? "") ? flag(s.reached) : null,
       nav: s.nt ?? null,
-      lcp: num(s.lcp),
+      // A controller scrolls without the input that ends the browser's reading, which then runs on.
+      lcp: flag(s.pad) ? null : num(s.lcp),
       cls: num(s.cls),
       inp: num(s.inp),
       back: false,
+      seen: s.seen ?? [],
     };
+    if (s.host) step.host = s.host;
     const prev = steps[steps.length - 1];
-    if (prev && prev.path === step.path && (step.at - prev.at <= 2 || step.nav === "reload")) {
+    if (prev && prev.path === step.path && prev.host === step.host && (step.at - prev.at <= 2 || step.nav === "reload")) {
       prev.secs = maxOf(prev.secs, step.secs);
       prev.depth = maxOf(prev.depth, step.depth);
       prev.read = prev.read === null ? null : prev.read || step.read;
       prev.lcp = prev.lcp ?? step.lcp;
       prev.cls = prev.cls ?? step.cls;
       prev.inp = prev.inp ?? step.inp;
+      prev.seen = [...new Set([...prev.seen, ...step.seen])];
       continue;
     }
     steps.push(step);
@@ -275,7 +279,7 @@ export function journeyOf(row) {
   const assistant = source.kind === "external" ? null : assistantOf(src.campaign);
   if (assistant) source.assistant = assistant;
   const d = plainRow(r.device ?? {});
-  const device = { browser: d.bn ?? null, version: d.bv === null || d.bv === undefined ? null : String(d.bv), os: d.os ?? null, viewport: [num(d.vw), num(d.vh)], tz: d.tz ?? null, theme: d.th ?? null, touch: flag(d.tp), lang: d.lg ?? null };
+  const device = { browser: d.bn ?? null, version: d.bv === null || d.bv === undefined ? null : String(d.bv), os: d.os ?? null, viewport: [num(d.vw), num(d.vh)], screen: [num(d.sw), num(d.sh)], dpr: num(d.dpr), darkened: r.dark ?? null, controller: flag(r.pad), tz: d.tz ?? null, theme: d.th ?? null, touch: flag(d.tp), lang: d.lg ?? null };
   const click = r.last_click ? plainRow(r.last_click) : null;
   let exit = { kind: "left" };
   // The raw stamps: a rounded `at` would call a click half a second after the last view earlier than it.
@@ -356,6 +360,7 @@ export function stitchJourneys(journeys) {
     onto.place = j.place ?? onto.place;
     onto.network = j.network ?? onto.network;
     onto.connection = j.connection ?? onto.connection;
+    onto.device = { ...onto.device, darkened: j.device.darkened ?? onto.device.darkened, controller: onto.device.controller || j.device.controller };
     onto.engaged = onto.engaged === null && j.engaged === null ? null : (onto.engaged ?? 0) + (j.engaged ?? 0);
     onto.stitched += 1 + j.stitched;
     onto.returns += j.returns;

@@ -111,7 +111,7 @@ function pictures(projects) {
  * left out, for the page's budget of script.
  */
 function frontScript(copy) {
-  const parts = ['sections.js', 'front.js'].map((name) => readFileSync(from(name), 'utf8')).join('\n').split(ACCOUNT_PLACE);
+  const parts = ['sections.js', 'seen.js', 'front.js'].map((name) => readFileSync(from(name), 'utf8')).join('\n').split(ACCOUNT_PLACE);
   if (parts.length !== 2) throw new Error(`front.js needs its marked place, ${ACCOUNT_PLACE}, exactly once`);
   return parts.join(`${copy.origin}/v1/account.js`).replace(/^\s*\/\/.*\n/gm, '');
 }
