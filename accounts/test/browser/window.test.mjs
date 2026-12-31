@@ -438,6 +438,10 @@ test('no word from the frame in 10 seconds: the window says so, with the whole p
     return [dialog.querySelector('.wait p').textContent, link.textContent, link.href, link.target, link.rel];
   })()`), ['This is taking too long.', 'Open it in a new tab', `${origin()}/signin?title=dayhike`, '_blank',
     'noopener']);
+  // The frame that says nothing is not in the way of a press.
+  await tab.click('cs-window >>> a');
+  await until(async () => (await tabsOf(tab)).length === 2, 'the whole page in a tab');
+  await (await tabsOf(tab)).find((each) => each !== tab).close();
 });
 
 test('under reduced motion it comes and goes with nothing moving', LIMIT, async () => {

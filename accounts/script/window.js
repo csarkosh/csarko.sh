@@ -41,10 +41,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 p { margin: 0; }
 a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-decoration: underline; }
 iframe { position: relative; display: block; width: 100%; height: var(--h, 320px);
-  max-height: calc(var(--vh, 100vh) - 50px); border: 0; color-scheme: dark light; opacity: 0;
+  max-height: calc(var(--vh, 100vh) - 50px); border: 0; color-scheme: dark light; opacity: 0; pointer-events: none;
   transition: opacity var(--md-duration-short4) var(--md-easing-emphasized-decelerate),
   height var(--md-duration-medium2) var(--md-easing-standard); }
-.ready iframe { opacity: 1; }
+.ready iframe { opacity: 1; pointer-events: auto; }
 .ready .wait { display: none; }
 @keyframes in { from { opacity: 0; translate: 0 16px; scale: .96; } }
 @keyframes out { to { opacity: 0; translate: 0 8px; scale: .96; } }
