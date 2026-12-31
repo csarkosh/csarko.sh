@@ -1,8 +1,8 @@
 # Privacy
 
-{date: 2026-12-29}
+{date: 2026-12-30}
 
-What csarko.sh knows about you, why, for how long, and who else gets it. This page is for csarko.sh and the sites under it: accounts, games, films, apps and donate. Programs that you install on your own computer are not part of it.
+What csarko.sh knows about you, why, for how long, and who else gets it. This page is for csarko.sh and the sites under it: accounts, store, games, films, apps and donate. Programs that you install on your own computer are not part of it.
 
 ## In short
 
@@ -87,7 +87,7 @@ Visits and plays are also counted without your account. These counts are not joi
 
 ### Pages
 
-Nearly all pages of csarko.sh, apps.csarko.sh and donate.csarko.sh count a visit, and so do the games, except Noise Floor and Dead Storage. It holds:
+Nearly all pages of csarko.sh, store.csarko.sh, apps.csarko.sh and donate.csarko.sh count a visit, and so do the games, except Noise Floor and Dead Storage. It holds:
 
 - the page, the page you came from, and the campaign named in the link
 - how long you looked, how far you scrolled, which links and buttons you pressed, how fast the page was, and that you left a tip
@@ -116,7 +116,7 @@ The name you type goes to the other players. Your browser connects straight to t
 
 One press on each, and it holds for this browser until you clear its data. Safari clears it by itself once you have used Safari for a week without opening that site, and then you press again:
 
-- Pages: [csarko.sh](https://csarko.sh/#visits-off), [apps](https://apps.csarko.sh/#visits-off), [donate](https://donate.csarko.sh/#visits-off)
+- Pages: [csarko.sh](https://csarko.sh/#visits-off), [store](https://store.csarko.sh/#visits-off), [apps](https://apps.csarko.sh/#visits-off), [donate](https://donate.csarko.sh/#visits-off)
 - Games: [Day Hike](https://games.csarko.sh/dayhike/?telemetry=off#visits-off), [Port Ashford](https://games.csarko.sh/portashford/?telemetry=off#visits-off), [The Ascent from Darkness](https://games.csarko.sh/ascentfromdarkness/?telemetry=off#visits-off), [There's Something Down Below](https://games.csarko.sh/downbelow/?telemetry=off#visits-off), [The Red Hunt](https://games.csarko.sh/redhunt/?telemetry=off#visits-off)
 
 A "do not track" or "do not sell or share" signal does not switch these counts off. The links do. One thing is sent even then: if Day Hike cannot start at all, it sends the error and the name of your browser.

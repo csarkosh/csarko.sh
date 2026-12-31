@@ -1,8 +1,8 @@
 # Terms
 
-{date: 2026-12-27}
+{date: 2026-12-30}
 
-These are the terms for the games on games.csarko.sh, the films on films.csarko.sh and your csarko.sh account. A "title" is one game or one film. [Privacy](/privacy) says what is kept about you, and [Refunds](/refunds) how you get your money back.
+These are the terms for the games and films on store.csarko.sh, the games played on games.csarko.sh, and your csarko.sh account. A "title" is one game or one film. [Privacy](/privacy) says what is kept about you, and [Refunds](/refunds) how you get your money back.
 
 ## In short
 
