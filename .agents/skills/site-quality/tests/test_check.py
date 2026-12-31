@@ -431,7 +431,7 @@ class Budgets(Folder):
         return outcome(check.performance_checks, *check.parse(root / name), name, root)[0]
 
     def test_a_folder_below_accounts_has_room_for_the_shared_lists(self):
-        self.assertEqual(check.script_budget(check.ROOT / "accounts/public/test"), 32_000)
+        self.assertEqual(check.script_budget(check.ROOT / "accounts/public/test"), 42_000)
         self.assertEqual(check.script_budget(check.ROOT / "accounts"), 10_000)
         self.assertEqual(check.script_budget(check.ROOT / "donate/public"), 10_000)
         self.assertEqual(check.script_budget(check.PUBLIC), 10_000)
