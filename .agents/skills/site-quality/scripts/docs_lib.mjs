@@ -970,7 +970,7 @@ const PROSE_CSS = `    .shell { display: grid; grid-template-columns: minmax(0, 
     a.external::after { content: "↗"; font-size: .72em; margin-left: 2px; vertical-align: .3em; display: inline-block; }
     .prose code { font-family: var(--mono); font-size: .86em; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: .12em .4em; overflow-wrap: anywhere; }
     .scroll { overflow-x: auto; margin: 24px 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-    .scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .scroll:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
     .prose pre { margin: 0; padding: 18px 20px; font-family: var(--mono); font-size: .84375rem; line-height: 1.6; }
     .prose pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; }
     .prose table { border-collapse: collapse; width: 100%; font-size: .90625rem; font-variant-numeric: lining-nums tabular-nums; }
@@ -993,7 +993,7 @@ const DOCS_CSS = `
     html { scroll-behavior: smooth; scroll-padding-top: 92px; -webkit-text-size-adjust: 100%; }
     body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 1rem; line-height: 1.7; font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased; }
     a { color: inherit; text-decoration: none; }
-    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    a:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; border-radius: 6px; }
     ::selection { background: var(--accent); color: var(--on-accent); }
 
     /* One width for the nav, content and footer on every page of the site (see public/index.html). */
@@ -1045,6 +1045,9 @@ ${PROSE_CSS}    .docs-index { padding-block: 72px 96px; }
     .card:hover, .card:focus-within { border-color: var(--accent-border); transform: translateY(-2px); background: var(--surface-hover); }
     /* ::before, not ::after: an external link already uses ::after for its ↗ mark. */
     .card .stretch::before { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+    /* The ring goes around the whole card, to be seen from across a room. */
+    .card:has(.stretch:focus-visible) { outline: 4px solid var(--text); outline-offset: 3px; }
+    .card .stretch:focus-visible { outline: none; }
     .card .tags, .card .project-desc a { position: relative; z-index: 1; }
 
     .doc-list, .project-list { display: grid; gap: 14px; list-style: none; margin: 0; padding: 0; }
@@ -1085,7 +1088,7 @@ const filterCss = (list, prefix, attr, values) => `
     .chip:hover { color: var(--text); border-color: var(--border-strong); }
     .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
     .chip:has(input:checked), .filters:not(:has(input:checked)) .chip.all { color: var(--text); background: var(--accent-soft); border-color: var(--accent-border); font-weight: 500; }
-    .chip:has(input:focus-visible), .chip.all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .chip:has(input:focus-visible), .chip.all:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
     .docs-index:has(.filters input:checked) ${list} > li { display: none; }
     ${values.map((v) => `.docs-index:has(#${prefix}-${v}:checked) ${list} > li[data-${attr}~="${v}"] { display: flex; }`).join('\n    ')}
     @media (prefers-reduced-motion: reduce) { .chip { transition: none; } }`;
@@ -1111,6 +1114,8 @@ function compactCss(css) {
   }).replace(/\n{2,}/g, '\n');
 }
 
+// The head of every generated page. `darkreader-lock` asks the extension Dark Reader to leave the page alone: it darkens
+// a light page's words and cards and leaves a drawn landscape as it is, and the page has a dark theme of its own.
 function head({ title, ogTitle, description, canonical, ogType, ogImage = null, extraMeta = '', extraCss = '', graph, theme, compact = false, sky = false }) {
   const card = ogImage ?? { url: OG_IMAGE, width: 1200, height: 630, alt: OG_IMAGE_ALT };
   return `<!doctype html>
@@ -1137,6 +1142,7 @@ ${extraMeta}  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image:alt" content="${escapeHtml(card.alt)}" />
 
   <meta name="color-scheme" content="dark light" />
+  <meta name="darkreader-lock" />
   <meta name="theme-color" content="${sky ? '#22343c' : '#16231f'}" media="(prefers-color-scheme: dark)" />
   <meta name="theme-color" content="${sky ? '#c0d4dc' : '#dbe5dc'}" media="(prefers-color-scheme: light)" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
@@ -1680,10 +1686,6 @@ export const BAR_CSS = `
     .app-bar ul a[aria-current] { color: var(--bg); }
     .app-bar ul a[aria-current]::before { background: var(--text); }`;
 
-// Dark Reader, the extension, darkens the words and cards of a light page and leaves the drawn landscape as it is. This
-// asks it to leave the page alone; the page has a dark theme of its own.
-const NO_DARK_READER = '  <meta name="darkreader-lock" />\n';
-
 /**
  * A standalone page on another host (donate.csarko.sh's doors; apps.csarko.sh's pages wore it
  * until 2026-10-31 and now wear apps/store.mjs). It shares the site's head, tokens, fonts and type, but
@@ -1711,7 +1713,7 @@ export function standaloneShell({ title, ogTitle, description, canonical, ogType
     `        <li><a href="${escapeHtml(href)}"${external ? ' class="external" target="_blank" rel="noopener"' : ''}${current ? ` aria-current="${current === true ? 'page' : current}"` : ''}>${icon}${escapeHtml(label)}</a></li>`).join('\n');
   // A button says what it does, so its picture has nothing to add.
   const shown = logo === null ? escapeHtml(name) : `<span class="logo"><img src="${escapeHtml(logo)}" alt="${nameAction === null ? escapeHtml(name) : ''}" width="34" height="34" /></span>`;
-  const top = `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta: `${NO_DARK_READER}${extraMeta}`, extraCss: `${sky ? SCENE_CSS : ''}${extraCss}\n    ${ICON_CSS}`, graph, theme, compact, sky })}
+  const top = `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta, extraCss: `${sky ? SCENE_CSS : ''}${extraCss}\n    ${ICON_CSS}`, graph, theme, compact, sky })}
 <body${bodyClass ? ` class="${bodyClass}"` : ''}>`;
   if (bare) return `${top}
 ${main}

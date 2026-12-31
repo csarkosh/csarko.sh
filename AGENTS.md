@@ -604,7 +604,7 @@ dropped because its host went down and took the numbers with it.)*
   `top-<project slug>` for its pill under the title (2026-11-15), `lead-<project slug>` in the opening, `close-<project slug>` in What next and `after-<project slug>` after the author box (four names so the places can be compared; the Events card's "Doc to its project" sums all four; they took the place of the doc page's Play button, so `play-<game>` now comes from the store's card alone, and the dashboard's Events card sums the three as its own tile and bar, "Doc to its project"), the header's watch pill `watch-<doc slug>` (a doc's `watch:` video, *2026-11-12*), a term's definition tapped open `term`, the trail's Home link `crumb-home` and the author box's two links to the home page `author-home`, and the site's own `reading.js` (the one script of ours, doc pages only) sends
   `section` (`d.n`, n 0 for the opening) once a section has sat across the middle of a visible
   screen for 5 s, which a flick never does; the dashboard's Events card lists it as `section-<n>`. The last section stops counting once What next reaches the middle of the screen *(2026-11-13: 30 of 145 reads had logged only the links, the source list and the author box under it)*. A
-  doc page now carries about 5,225 B of the 10,000 B script budget. **The store page tells more** *(Cyrus, 2026-12-30, after his TV's browser recoloured it: "The analytics on the page should give you all the info you need")*: `fronts/seen.js` sends `display` (`d.dark`: who recolours the page), `controller` once one is used and `seen` (`d.at`: a section on screen for 5 s, a card focused for 2); the Journeys card shows them. Campaign tags on links Cyrus posts (`?ref=substack`, `?ref=linkedin`) are
+  doc page now carries about 6,184 B of the 10,000 B script budget. **The store page tells more** *(Cyrus, 2026-12-30, after his TV's browser recoloured it: "The analytics on the page should give you all the info you need")*: `display` (`d.dark`: who recolours the page) comes from `display.js` (site-quality's `assets/`), which every page of csarko.sh loads too since 2026-12-31 and which sends `seen` for the home page's sections; `fronts/seen.js` sends `controller` once one is used and `seen` (`d.at`: a section on screen for 5 s, a card focused for 2); the Journeys card shows them. Campaign tags on links Cyrus posts (`?ref=substack`, `?ref=linkedin`) are
   recorded as the page's query; the site does nothing for them.
 
 ## Theme tokens
@@ -632,9 +632,9 @@ do).
 
 The light block says `color-scheme: only light` *(2026-12-30)*: Chrome's automatic dark mode otherwise recolours the
 light theme's words and cards and leaves the landscape as it is, cream words on a pale sky. The extension Dark Reader does the same whatever the page's `color-scheme` says, and was
-what Cyrus saw on his TV: `<meta name="darkreader-lock" />` on the home page and in `standaloneShell` asks it not to. On
-the store, what the keyboard or a controller is on wears its ring around the whole card, in `--text`, to be seen from
-across a room.
+what Cyrus saw on his TV: `<meta name="darkreader-lock" />` on every page of csarko.sh and in `standaloneShell` asks it not to (Cyrus, 2026-12-31: the portfolio too). On
+the store and `/research`, what the keyboard or a controller is on wears its ring around the whole card, in `--text`, to be
+seen from across a room; every other focus ring is 3px of `--text`.
 
 The logo stays teal (`#7dd3c0`) with black letters in both themes *(Cyrus, 2026-12-27)*, and
 so do the dancer who comes out of it and the tab icon. **Every color on the page is a

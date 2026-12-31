@@ -1,23 +1,8 @@
 // What a visit to the store holds besides the view of it (lib-visits, `visits.send`), so that a report such as
-// "I cannot see which card is highlighted" can be understood from the counts: whether the browser recolours the page,
-// whether a controller is used, and which sections and cards were in use. It keeps nothing, and where the visitor
+// "I cannot see which card is highlighted" can be understood from the counts: whether a controller is used, and which
+// sections and cards were in use. Who recolours the page is told by site-quality's display.js, put ahead of this. It keeps nothing, and where the visitor
 // has switched the counter off there is no `visits` and nothing is sent.
 const tell = (name, data) => window.visits?.send(name, data);
-
-/** Who else has a hand in the page's colours: the system's high contrast, an extension, the browser, or no one. */
-function darkened() {
-  const root = document.documentElement;
-  if (matchMedia('(forced-colors: active)').matches) return 'contrast';
-  if (root.matches('[data-darkreader-mode], [data-darkreader-scheme]')) return 'extension';
-  // Chrome's automatic dark theme gives a light element's `canvas` another colour than white. The page itself is
-  // left alone (`only light`), so the element asks for plain `light`.
-  const probe = document.createElement('div');
-  probe.style.cssText = 'display: none; background-color: canvas; color-scheme: light;';
-  root.append(probe);
-  const ground = getComputedStyle(probe).backgroundColor;
-  probe.remove();
-  return ground === 'rgb(255, 255, 255)' ? 'no' : 'browser';
-}
 
 // The script for a controller (accounts/script/pad.js) sets `window.byPad` at every press of one.
 let told = false;
@@ -37,7 +22,6 @@ function stay(kind, at, by) {
 }
 
 addEventListener('load', () => {
-  tell('display', { dark: darkened() });
   setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     const padded = window.byPad === true;

@@ -105,13 +105,16 @@ function pictures(projects) {
   return { found, files };
 }
 
+// What every page of csarko.sh tells of who recolours it; the store tells the same.
+const DISPLAY = new URL('../.agents/skills/site-quality/assets/display.js', import.meta.url);
+
 /**
  * front.js as the copy's page loads it: the code of the page's sections ahead of it, in the one file, so that
  * what is first there runs before the visit counter reads the address. The lines that are only a comment are
  * left out, for the page's budget of script.
  */
 function frontScript(copy) {
-  const parts = ['sections.js', 'seen.js', 'front.js'].map((name) => readFileSync(from(name), 'utf8')).join('\n').split(ACCOUNT_PLACE);
+  const parts = [from('sections.js'), DISPLAY, from('seen.js'), from('front.js')].map((file) => readFileSync(file, 'utf8')).join('\n').split(ACCOUNT_PLACE);
   if (parts.length !== 2) throw new Error(`front.js needs its marked place, ${ACCOUNT_PLACE}, exactly once`);
   return parts.join(`${copy.origin}/v1/account.js`).replace(/^\s*\/\/.*\n/gm, '');
 }

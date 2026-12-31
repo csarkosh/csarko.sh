@@ -1456,9 +1456,13 @@ test('what the store takes from this library is exported', () => {
   assert.equal(docsLib.FILM_NOTICE, 'Contains horror imagery that some viewers may find disturbing.');
 });
 
-test('pages with a landscape ask Dark Reader to leave them alone', () => {
+test('every page asks Dark Reader to leave it alone, and tells who recolours it', () => {
   const lock = '<meta name="darkreader-lock" />';
-  assert.ok(readFileSync(new URL('../../../../public/index.html', import.meta.url), 'utf8').includes(lock));
+  for (const file of ['index.html', '404.html', 'research/index.html', 'research/webgpu-vs-webgl2.html']) {
+    const html = readFileSync(new URL(`../../../../public/${file}`, import.meta.url), 'utf8');
+    assert.equal(html.split(lock).length, 2, file);
+    assert.match(html, /<script defer src="\/?assets\/display\.[0-9a-f]{8}\.js"><\/script>/, file);
+  }
   const page = standaloneShell({ title: 't', ogTitle: 't', description: 'd', canonical: 'https://x.csarko.sh/', graph: [], theme: '', name: 'n', main: '', footer: '' });
   assert.equal(page.split(lock).length, 2);
   assert.ok(page.indexOf(lock) < page.indexOf('</head>'));

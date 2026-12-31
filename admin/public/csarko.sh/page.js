@@ -440,7 +440,7 @@ function wallClock(iso, now) {
   return `${p.weekday}${date} ${p.hour}:${p.minute} ${str(p.dayPeriod).toLowerCase()}`;
 }
 
-/** Who recoloured a page that was sent light, as the store page tells it (fronts/seen.js). */
+/** Who recoloured a page that was sent light, as the page tells it (site-quality's display.js). */
 const DARKENED = { browser: 'darkened by the browser', extension: 'darkened by an extension', contrast: 'high contrast colors' };
 const sizeOf = (s) => (Array.isArray(s) && isNum(s[0]) && isNum(s[1]) ? `${s[0]}×${s[1]}` : '');
 

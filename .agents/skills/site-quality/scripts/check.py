@@ -1740,6 +1740,9 @@ def analytics_checks(pages):
         data = strip_comments((SKILL / f"assets/vendor/{stem}.min.js").read_bytes())
         return f"{stem}.{hashlib.sha256(data).hexdigest()[:8]}.js"
     want_core, want_vitals = want("visits"), want("vitals")
+    # Every page's own script (assets/display.js: who recolours the page), hashed the same way.
+    display_data = strip_comments((SKILL / "assets/display.js").read_bytes())
+    want_display = f"display.{hashlib.sha256(display_data).hexdigest()[:8]}.js"
     # A doc page's own script (assets/reading.js), hashed the same way, on doc pages only.
     reading_data = strip_comments((SKILL / "assets/reading.js").read_bytes())
     want_reading = f"reading.{hashlib.sha256(reading_data).hexdigest()[:8]}.js"
@@ -1760,6 +1763,8 @@ def analytics_checks(pages):
         check(len(vitals) == 1, f"{name}: one vitals tag ({want_vitals}; {len(vitals)} found, else a stale build)")
         if vitals:
             check("defer" in vitals[0], f"{name}: the vitals tag is deferred")
+        display = [a for a in scripts if a.get("src", "").endswith(f"assets/{want_display}")]
+        check(len(display) == 1 and "defer" in display[0], f"{name}: one deferred display tag ({want_display}; else a stale build)")
         reading = [a for a in scripts if a.get("src", "").endswith(f"assets/{want_reading}")]
         if page_kind(name) == "doc":
             check(len(reading) == 1 and "defer" in reading[0], f"{name}: one deferred reading tag ({want_reading}; else a stale build)")
@@ -1773,9 +1778,9 @@ def analytics_checks(pages):
             check(not filters, f"{name}: filters.js is for /research only")
         # scene_checks holds the scene's tag to its pages.
         scene = scene_tags(page) if name in SCENE_PAGES else []
-        others = [a.get("src") or "(inline)" for a in scripts if a not in core and a not in vitals and a not in reading and a not in filters
+        others = [a.get("src") or "(inline)" for a in scripts if a not in core and a not in vitals and a not in display and a not in reading and a not in filters
                   and a not in scene]
-        check(not others, f"{name}: no scripts besides the two visits tags, a doc's reading.js and the research index's filters.js {others or ''}")
+        check(not others, f"{name}: no scripts besides the two visits tags, display.js, a doc's reading.js and the research index's filters.js {others or ''}")
         if page_kind(name) == "doc":
             check(html.count(" data-read-end") == 1, f"{name}: one data-read-end marker")
     _, catch_all = csp_from_config()

@@ -10,6 +10,7 @@ Sources (in .agents/skills/site-quality/assets/):
   apps/<slug>-portrait.png, <slug>-portrait-dark.png
                           optionally a game's tall version, its cover on the store
   research/<slug>/<name>.{png,svg}   a doc's figures (docs/published/*-<slug>.md names them)
+  display.js              every page's own script: who recolours the page, the home page's sections
   reading.js              a doc page's own script: the rail's current section, and section reads
   filters.js              /research's script: a link's ?filter= checks the chips
   fonts/*.woff2           self-hosted fonts (latin subset): Alegreya Sans in three weights, JetBrains Mono
@@ -425,6 +426,8 @@ def main() -> int:
                     "</picture>")
         return m.group(1) + "\n" + body + "\n" + m.group(5)
 
+    # ---- every page's own script, display.js: who recolours the page, and the home page's sections
+    display = write_hashed("display", "js", strip_comments((SRC / "display.js").read_bytes()), keep)
     # ---- a doc page's own script, reading.js: whole-line comments stripped, like the vendored ones
     reading = write_hashed("reading", "js", strip_comments((SRC / "reading.js").read_bytes()), keep)
     # ---- the research index's script, filters.js: a link's ?filter= checks the chips
@@ -469,7 +472,10 @@ def main() -> int:
     def analytics_block(prefix, slug, lists=False):
         # A doc page also loads reading.js, after the visits script whose `visits.send` it calls;
         # /research loads filters.js, which reads the link's ?filter= for the chips.
-        own = f'\n  <script defer src="{prefix}assets/{reading}"></script>' if slug else ""
+        # Every page loads display.js.
+        own = f'\n  <script defer src="{prefix}assets/{display}"></script>' if core else ""
+        if slug:
+            own += f'\n  <script defer src="{prefix}assets/{reading}"></script>'
         if lists:
             own += f'\n  <script defer src="{prefix}assets/{filters}"></script>'
         if not core:

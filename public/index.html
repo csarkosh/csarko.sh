@@ -206,7 +206,7 @@
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
-    a:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+    a:focus-visible, button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; border-radius: 6px; }
     ::selection { background: var(--accent); color: var(--on-accent); }
 
     /* One width for the nav, content and footer on every page of the site (see docs_lib.mjs). */
@@ -400,7 +400,7 @@
       </li>
     </ul>
 
-    <section id="work" aria-labelledby="work-title">
+    <section id="work" data-seen aria-labelledby="work-title">
       <p class="section-label">01 / Experience</p>
       <h2 id="work-title">Where I've worked</h2>
 
@@ -472,7 +472,7 @@
       </article>
     </section>
 
-    <section id="education" aria-labelledby="education-title">
+    <section id="education" data-seen aria-labelledby="education-title">
       <p class="section-label">02 / Education</p>
       <h2 id="education-title">Where I studied</h2>
       <div class="edu">
@@ -482,7 +482,7 @@
     </section>
 
 
-    <section id="contact" class="contact" aria-labelledby="contact-title">
+    <section id="contact" data-seen class="contact" aria-labelledby="contact-title">
       <p class="section-label">03 / Contact</p>
       <h2 id="contact-title">Let's talk.</h2>
       <p>I'm always happy to talk about AI products, LLM pipelines and evals, distributed systems, or engineering leadership.</p>
@@ -507,6 +507,7 @@
   <!-- generated:analytics -->
   <script defer src="assets/visits.4378bd36.js" data-visits="/v"></script>
   <script defer src="assets/vitals.75ad3d15.js"></script>
+  <script defer src="assets/display.6af1a3e9.js"></script>
   <!-- /generated:analytics -->
 </body>
 </html>
