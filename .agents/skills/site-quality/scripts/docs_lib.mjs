@@ -1680,6 +1680,10 @@ export const BAR_CSS = `
     .app-bar ul a[aria-current] { color: var(--bg); }
     .app-bar ul a[aria-current]::before { background: var(--text); }`;
 
+// Dark Reader, the extension, darkens the words and cards of a light page and leaves the drawn landscape as it is. This
+// asks it to leave the page alone; the page has a dark theme of its own.
+const NO_DARK_READER = '  <meta name="darkreader-lock" />\n';
+
 /**
  * A standalone page on another host (donate.csarko.sh's doors; apps.csarko.sh's pages wore it
  * until 2026-10-31 and now wear apps/store.mjs). It shares the site's head, tokens, fonts and type, but
@@ -1707,7 +1711,7 @@ export function standaloneShell({ title, ogTitle, description, canonical, ogType
     `        <li><a href="${escapeHtml(href)}"${external ? ' class="external" target="_blank" rel="noopener"' : ''}${current ? ` aria-current="${current === true ? 'page' : current}"` : ''}>${icon}${escapeHtml(label)}</a></li>`).join('\n');
   // A button says what it does, so its picture has nothing to add.
   const shown = logo === null ? escapeHtml(name) : `<span class="logo"><img src="${escapeHtml(logo)}" alt="${nameAction === null ? escapeHtml(name) : ''}" width="34" height="34" /></span>`;
-  const top = `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta, extraCss: `${sky ? SCENE_CSS : ''}${extraCss}\n    ${ICON_CSS}`, graph, theme, compact, sky })}
+  const top = `${head({ title, ogTitle, description, canonical, ogType, ogImage, extraMeta: `${NO_DARK_READER}${extraMeta}`, extraCss: `${sky ? SCENE_CSS : ''}${extraCss}\n    ${ICON_CSS}`, graph, theme, compact, sky })}
 <body${bodyClass ? ` class="${bodyClass}"` : ''}>`;
   if (bare) return `${top}
 ${main}

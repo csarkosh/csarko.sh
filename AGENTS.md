@@ -631,7 +631,8 @@ do).
 | `--sky-1` / `--sky-2` / `--sky-3` | `#22343c` / `#56646f` / `#dba59a` | `#c0d4dc` / `#dae3e4` / `#f7ddd0` |
 
 The light block says `color-scheme: only light` *(2026-12-30)*: Chrome's automatic dark mode otherwise recolours the
-light theme's words and cards and leaves the landscape as it is, cream words on a pale sky, as Cyrus saw on his TV. On
+light theme's words and cards and leaves the landscape as it is, cream words on a pale sky. The extension Dark Reader does the same whatever the page's `color-scheme` says, and was
+what Cyrus saw on his TV: `<meta name="darkreader-lock" />` on the home page and in `standaloneShell` asks it not to. On
 the store, what the keyboard or a controller is on wears its ring around the whole card, in `--text`, to be seen from
 across a room.
 

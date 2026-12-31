@@ -1456,6 +1456,14 @@ test('what the store takes from this library is exported', () => {
   assert.equal(docsLib.FILM_NOTICE, 'Contains horror imagery that some viewers may find disturbing.');
 });
 
+test('pages with a landscape ask Dark Reader to leave them alone', () => {
+  const lock = '<meta name="darkreader-lock" />';
+  assert.ok(readFileSync(new URL('../../../../public/index.html', import.meta.url), 'utf8').includes(lock));
+  const page = standaloneShell({ title: 't', ogTitle: 't', description: 'd', canonical: 'https://x.csarko.sh/', graph: [], theme: '', name: 'n', main: '', footer: '' });
+  assert.equal(page.split(lock).length, 2);
+  assert.ok(page.indexOf(lock) < page.indexOf('</head>'));
+});
+
 test('the light theme is not recoloured by a browser that darkens light pages by itself', () => {
   for (const file of ['public/index.html', 'public/404.html', 'admin/public/theme.css', 'apps/store.mjs']) {
     const text = readFileSync(new URL(`../../../../${file}`, import.meta.url), 'utf8');
