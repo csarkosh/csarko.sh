@@ -53,7 +53,7 @@ variable "firebase_hosting_ips" {
 }
 
 variable "apps_domain_name" {
-  description = "Hostname of the apps site: each released app's page (apps.csarko.sh/<slug>), with / redirecting to https://csarko.sh/apps."
+  description = "Hostname of the apps site: each released app's page (apps.csarko.sh/<slug>), with / redirecting to https://store.csarko.sh/."
   type        = string
   default     = "apps.csarko.sh"
 }
