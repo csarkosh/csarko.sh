@@ -133,7 +133,7 @@ test('privacy: every kind of data says how long it is kept', () => {
 test('privacy: one link each switches the counting off', () => {
   const links = [...main(pages.privacy).matchAll(/href="([^"]+#visits-off)"/g)].map(([, link]) => link);
   assert.deepEqual(links, [
-    ...['csarko.sh', 'apps.csarko.sh', 'donate.csarko.sh'].map((host) => `https://${host}/#visits-off`),
+    ...['csarko.sh', 'store.csarko.sh', 'apps.csarko.sh', 'donate.csarko.sh'].map((host) => `https://${host}/#visits-off`),
     ...['dayhike', 'portashford', 'ascentfromdarkness', 'downbelow', 'redhunt']
       .map((game) => `https://games.csarko.sh/${game}/?telemetry=off#visits-off`),
   ]);
