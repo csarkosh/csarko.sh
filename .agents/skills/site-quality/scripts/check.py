@@ -81,7 +81,8 @@ BUDGET_SCRIPTS_ACCOUNTS = 32_000
 # What a page fetches only once somebody points at or presses the thing it is for, by the folder it is in:
 # the dancer in the store's logo (fronts/dance). It does not weigh on the page's load, so it has a budget
 # of its own, compressed as it is sent. That it never comes by itself is checked in the browser, at each page.
-SCRIPTS_ASKED_FOR = {"dance/": 24_000}
+# So has what steers the account pages with a controller (accounts/script/pad.js), fetched once there is one.
+SCRIPTS_ASKED_FOR = {"dance/": 24_000, "v1/pad.js": 5_000}
 # The account pages' first page holds the profile with its purchases and the two screens of a refund (57,400 B).
 # What draws the purchases, client/purchases.js and what it alone loads, comes only once there is something to
 # list, so it has a budget of its own, compressed as it is sent.

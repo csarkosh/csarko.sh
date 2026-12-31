@@ -105,17 +105,20 @@ nothing:
 
 1. `terraform -chdir=_infra plan`, then `apply`: the store's site, domain and DNS name, and its origin
    for the visits collector.
-2. The account service, `accounts/deploy.sh test`, then `accounts/deploy.sh live`, so that it lets the
-   store's pages ask it who is signed in.
-3. `fronts/deploy.sh store`, and wait until https://store.csarko.sh/ answers.
-4. csarko.sh, whose `/projects`, `/apps`, `/games` and `/film` lead there (`deploy.sh`; its live check
+2. `accounts/deploy.sh test`, the test copy of the account service.
+3. `fronts/deploy.sh store`, and wait until https://store.csarko.sh/ answers. Until the next step its
+   bar knows nobody, and signing in opens a tab of its own.
+4. `accounts/deploy.sh live`, right after: it lets the store's pages ask it who is signed in and show
+   its window, and its own first page and `/signin` lead to the store, so it refuses to publish before
+   the store answers.
+5. csarko.sh, whose `/projects`, `/apps`, `/games` and `/film` lead there (`deploy.sh`; its live check
    warns of apps., films. and games. until the next three steps).
-5. `apps/deploy.sh`, right after: until then apps.csarko.sh/ goes through csarko.sh/projects, two
+6. `apps/deploy.sh`, right after: until then apps.csarko.sh/ goes through csarko.sh/projects, two
    steps.
-6. `fronts/deploy.sh films`.
-7. `fronts/deploy.sh games`.
-8. `donate/deploy.sh`, for its "Back to the store" links. It does not ask whether the store answers, so
+7. `fronts/deploy.sh films`.
+8. `fronts/deploy.sh games`.
+9. `donate/deploy.sh`, for its "Back to the store" links. It does not ask whether the store answers, so
    never before step 3.
-9. The dashboard: `gcloud run deploy csarko-admin --source admin/api --region us-west1 --project
+10. The dashboard: `gcloud run deploy csarko-admin --source admin/api --region us-west1 --project
    csarko-sh` (old visits to the addresses that moved are no 404s), then `admin/deploy.sh` (the Games
    card leads to the store).

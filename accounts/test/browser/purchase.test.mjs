@@ -594,6 +594,9 @@ test('cancel at Google, at the form and at Stripe: still paused, nothing charged
   const stillPaused = async () => {
     await tab.front();
     await section(tab, 'paused');
+    // Coming back to the title asks how it stands. The next press waits for that answer.
+    await delay(100);
+    await until(() => tab.calls.every((call) => call.to !== null));
     assert.deepEqual((await orders()).filter((row) => stripe.session(row.id).status === 'complete'), []);
   };
   await buyReady(other);
