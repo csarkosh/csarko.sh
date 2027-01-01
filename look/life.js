@@ -23,6 +23,8 @@ export function live(place, ctx, w, h, t, m, dark, marks, mouse, box) {
     if (under === 'spring' || under === 'fall' || under === 'thanks') leaves(s);
     if (under === 'summer' || under === 'henge') fireflies(s);
   }
+  // What drifted before leaves its own alpha behind.
+  ctx.globalAlpha = 1;
   day?.live?.(s, marks, mouse);
   if (under === 'thanks' || under === 'winter' || under === 'december' || under === 'fall') place.chimneys?.(s, marks.smoke);
   ctx.globalAlpha = 1;

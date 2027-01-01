@@ -115,6 +115,17 @@ function circles(found) {
   });
 }
 
+test('what a day brings is not as faint as the last firefly before it', async () => {
+  const day = await whole(new Date(2027, 4, 29, 12));
+  const seen = [];
+  day.day = { ...day.day, live: ({ ctx }) => seen.push(ctx.globalAlpha) };
+  for (const t of [9, 12]) {
+    const ctx = circles([]);
+    live(places[0][1], ctx, 1440, 736, t, day, true, paint(places[0][1], ctx, 1440, 736, day, true, '#16231f', null), null, null);
+  }
+  assert.deepEqual(seen, [1, 1]);
+});
+
 test('on a phone no large circle lies over the words', async () => {
   const moments = await Promise.all([...dates.values()].map(whole));
   const over = new Set();
