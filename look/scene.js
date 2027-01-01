@@ -35,13 +35,19 @@ function today(scene) {
   return new Date(y, m - 1, d, 12);
 }
 
-// Around the words of the header: their text's own range, or with data-calm="box" the element itself.
+// Around the words of the header: the letters themselves, since a block is as wide as its page, or with
+// data-calm="box" the element.
 function calmBox(scene) {
-  const rects = [...scene.parentElement.querySelectorAll('[data-calm]')].map((element) => {
-    if (element.dataset.calm === 'box') return element.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    return range.getBoundingClientRect();
+  const rects = [...scene.parentElement.querySelectorAll('[data-calm]')].flatMap((element) => {
+    if (element.dataset.calm === 'box') return [element.getBoundingClientRect()];
+    const found = [];
+    const texts = document.createTreeWalker(element, 4);
+    while (texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      found.push(range.getBoundingClientRect());
+    }
+    return found;
   }).filter((rect) => rect.width || rect.height);
   if (!rects.length) return null;
   const origin = scene.getBoundingClientRect();

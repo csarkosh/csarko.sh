@@ -98,6 +98,7 @@ export function dayScripts() {
   });
   const banner = squeeze(plain(read('banner.js')).replace(/^export default .*\n/m, '')).trim();
   for (const [day, greeting] of Object.entries(GREETINGS)) made.push([`hi-${day}`, `${banner}\nexport default make(${JSON.stringify(greeting)});\n`]);
+  made.sort(([a], [b]) => (a < b ? -1 : 1));
   const hash = createHash('sha256').update(JSON.stringify(made)).digest('hex').slice(0, 8);
   return new Map(made.map(([name, code]) => [`day-${name}.${hash}.js`, code]));
 }
