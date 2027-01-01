@@ -2,8 +2,8 @@ import { calm, dash, fir, loop, mix, nearY, poly } from '../kit.js';
 
 // Labor Day weekend: the last sails of the summer, and kites where there is no shore.
 
-// Where the side of the words ends on a wide page.
-function banner({ w, box }) {
+// Where the day's things begin on a wide page: the lower left, under the words, stays calm.
+function left({ w, box }) {
   return Math.max(w * 0.42, (box ? box[0] : w * 0.07) + 264) + 14;
 }
 
@@ -95,7 +95,7 @@ function shore(s) {
   if (small) return [-20, w + 20, h * 0.912, h * 0.965];
   // Right of the words: before the cabin, or at the drive-in beyond the last car, under the hut.
   if (name === 'drivein') return [w * 0.715, w * 0.9, h * 0.905, h * 0.958];
-  const a = Math.max(w * 0.445, banner(s));
+  const a = Math.max(w * 0.445, left(s));
   return [a, Math.max(a + w * 0.18, w * 0.67), h * 0.884, h * 0.954];
 }
 
@@ -165,12 +165,12 @@ function live(s) {
   const red = dark ? '#e0795f' : '#c9533f';
   if (name === 'city' || name === 'harbor') {
     const low = h * 0.945 - H;
-    const from = small ? -40 : Math.max(w * 0.46, banner(s) + h * 0.05);
+    const from = small ? -40 : Math.max(w * 0.46, left(s) + h * 0.05);
     const span = w + 60 - from;
     const fleet = [[0.66, 0.34, 3.4, 0.066, cloth], [0.22, 0.62, -5, 0.092, red], [0.44, 0.2, 2.6, 0.044, cloth]];
     for (const [p, deep, speed, size, colour] of fleet) {
       const x = from + loop((small ? p * 1.25 : p) * span + t * speed, span);
-      // Wide, a boat comes and goes by fading: its water does not reach the banner.
+      // Wide, a boat comes and goes by fading: its water does not reach under the words.
       boat(s, x, H + low * deep, h * size * (small ? 0.72 : 1.1), speed > 0 ? 1 : -1, colour, small ? 1 : Math.max(0, Math.min(1, (x - from) / 60)));
     }
     return;

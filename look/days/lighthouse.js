@@ -8,7 +8,7 @@ function stance(s) {
   if (name === 'city') return small ? [w * 0.54, H + h * 0.082, U * 0.25] : [w * 0.63, H + h * 0.09, h * 0.29];
   if (name === 'harbor') return small ? [w * 0.64, H + h * 0.088, U * 0.28] : [w * 0.815, H + h * 0.095, h * 0.31];
   if (!small) return name === 'drivein' ? [w * 0.567, H - h * 0.1, h * 0.23] : [w * 0.73, H - h * 0.11, h * 0.24];
-  // On a phone it stands before the wood, and its top stays under the banner.
+  // On a phone it stands before the wood, and its top stays under the words.
   const y = H + h * 0.08;
   return [w * 0.17, y, Math.max(60, Math.min(U * 0.32, y - (box ? box[3] : h * 0.4) - 6))];
 }

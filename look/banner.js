@@ -57,7 +57,7 @@ const HOLDS = {
     for (let q = from + 6; q < from + width - 6; q += 6) {
       for (let p = roof + 9; p < H - 6; p += 8) {
         chance = chance * 16807 % 2147483647;
-        if (chance % 100 < (s.dark ? 17 : 10)) ctx.fillRect(q, p, 2, 3);
+        if (m.id !== 'friday' && chance % 100 < (s.dark ? 17 : 10)) ctx.fillRect(q, p, 2, 3);
       }
     }
     ctx.fillStyle = L(0.8);
@@ -85,7 +85,7 @@ const HOLDS = {
     ctx.fillRect(x - 3, y - 3, wide + 6, high + 6);
   },
   cabin(s, x, y, wide, high, size, other) {
-    const { ctx, w, h, small, x0, W, L } = s;
+    const { ctx, w, h, small, x0, W, L, box } = s;
     if (other) {
       posts(s, x, y, wide, high + h * 0.02);
       return;
@@ -93,7 +93,9 @@ const HOLDS = {
     ctx.strokeStyle = L(0.9);
     ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(Math.min(x - 9, small ? w * 0.2 : x0 + W * 0.28), y - size * 0.5);
+    // From the tree, or from beside the words where they reach past it.
+    const tree = small ? w * 0.2 : x0 + W * 0.28;
+    ctx.moveTo(Math.min(x - 9, box && x >= box[2] ? Math.max(tree, box[2]) : tree), y - size * 0.5);
     ctx.lineTo(x + 1, y + 1);
     ctx.moveTo(x + wide - 1, y + 1);
     ctx.lineTo(small ? w * 0.86 : Math.max(x + wide + 9, x0 + W * 0.72), y - size * 0.5);

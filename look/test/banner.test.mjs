@@ -90,3 +90,16 @@ test('the other rooms are of places that there are', () => {
     for (const each of others?.split(' ') ?? []) assert.ok(PLACES[each.replace(/-(phone|wide)$/, '')], `${day} ${each}`);
   }
 });
+
+test('the billboard’s building is dark on Friday the 13th, as all are', () => {
+  const windows = (date, day) => {
+    const { ctx, log } = recording();
+    const { still } = paint(PLACES.city, ctx, 1440, 800, momentOf(date), true, '#16231f', null);
+    log.length = 0;
+    page('en');
+    hang(day)(still);
+    return log.filter(([what, , , wide, high]) => what === 'fillRect' && wide === 2 && high === 3).length;
+  };
+  assert.equal(windows(new Date(2027, 7, 13, 12), 'friday'), 0);
+  assert.ok(windows(new Date(2027, 1, 14, 12), 'valentine') > 20);
+});
