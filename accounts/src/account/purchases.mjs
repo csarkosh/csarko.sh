@@ -1,7 +1,7 @@
 /**
  * purchases.mjs: what the profile lists: each payment that is there or on its way, with what can be done
  * about it, and a bank payment that was not made while its order stands. A page that was left open or expired
- * is not listed.
+ * is not listed, and neither is a free game that was given to the account: it is nobody's purchase.
  */
 
 import { START_ENDS_REFUND } from '../../countries.mjs';
@@ -89,7 +89,7 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
 
     /** The entries for `viewer`, newest first. `person` is who is signed in, or null. */
     async list({ viewer, session, person, agent }) {
-      const found = (await orders.listOf(viewer)).filter((order) => LISTED.has(order.state));
+      const found = (await orders.listOf(viewer)).filter((order) => LISTED.has(order.state) && !titleOf(order.title, copy.name)?.gratis);
       if (!found.length) return [];
       const { down } = await switches.read();
       for (const order of found) {

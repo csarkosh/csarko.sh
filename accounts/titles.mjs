@@ -13,18 +13,22 @@ const unsold = (id, name, kind, path) => ({
   cents: null, currency: null, taxCode: null, lookup: null, query: null, folder: null, testPath: null,
   onSale: [], offSale: [], chapters: [], free: [],
   copies: EVERY_COPY,
+  gratis: false,
 });
+
+// A whole game with nothing in it to buy. It is never a purchase, so no profile lists it.
+const gratis = (id, name, path) => ({ ...unsold(id, name, 'game', path), gratis: true });
 
 export const TITLES = [
   // The front page of games and films is one, on the store. Sign-in links name `games` and `films` still.
   unsold('games', 'Games', 'front', '/#games'),
   unsold('films', 'Films', 'front', '/#films'),
   unsold('store', 'Games and films', 'front', '/'),
-  unsold('dayhike', 'Day Hike', 'game', '/dayhike/'),
-  unsold('portashford', 'Port Ashford', 'game', '/portashford/'),
-  unsold('downbelow', 'There’s Something Down Below', 'game', '/downbelow/'),
-  unsold('ascentfromdarkness', 'The Ascent from Darkness', 'game', '/ascentfromdarkness/'),
-  unsold('redhunt', 'The Red Hunt', 'game', '/redhunt/'),
+  gratis('dayhike', 'Day Hike', '/dayhike/'),
+  gratis('portashford', 'Port Ashford', '/portashford/'),
+  gratis('downbelow', 'There’s Something Down Below', '/downbelow/'),
+  gratis('ascentfromdarkness', 'The Ascent from Darkness', '/ascentfromdarkness/'),
+  gratis('redhunt', 'The Red Hunt', '/redhunt/'),
   unsold('deadstorage', 'Dead Storage', 'game', '/deadstorage/'),
   {
     id: 'noisefloor',
@@ -43,6 +47,7 @@ export const TITLES = [
     query: 'reel',
     folder: 'noisefloor',
     copies: EVERY_COPY,
+    gratis: false,
   },
   {
     id: 'sample',
@@ -61,6 +66,7 @@ export const TITLES = [
     query: 'part',
     folder: 'sample',
     copies: ['test', 'local'],
+    gratis: false,
   },
 ];
 

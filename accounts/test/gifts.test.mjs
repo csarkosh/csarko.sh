@@ -12,6 +12,8 @@ import { SUBS, createBrowser, freePort, newKept, signIn } from './helpers.mjs';
 const DAY = 24 * 60 * 60 * 1000;
 const ADA = accountNumber('google', SUBS.Ada);
 const GAMES = ['dayhike', 'portashford', 'downbelow', 'ascentfromdarkness', 'redhunt', 'deadstorage', 'noisefloor'];
+// The others are free from their first minute to their last, and no purchase.
+const LISTED = ['deadstorage', 'noisefloor'];
 let clock = Date.UTC(2027, 0, 1, 12);
 let local;
 before(async () => { local = await startLocal({ port: await freePort(), now: () => clock }); });
@@ -39,7 +41,7 @@ test('an account that is not there gets nothing', async () => {
   assert.deepEqual(await orders(), []);
 });
 
-test('every game stands in the profile, once, with no price, no refund and nothing asked of Stripe', async () => {
+test('every game that is sold or will be stands in the profile, once, with no price, no refund and nothing asked of Stripe', async () => {
   const ada = createBrowser(local.origin);
   await signIn(ada, 'Ada');
   assert.deepEqual((await give(ADA, 'games')).lines, TITLES.filter(({ id }) => GAMES.includes(id)).map(({ name }) => `${name}: given`));
@@ -49,7 +51,7 @@ test('every game stands in the profile, once, with no price, no refund and nothi
   clock += 30 * DAY;
   await signIn(ada, 'Ada');
   const { purchases } = (await ada.call('/api/me', {})).body;
-  assert.deepEqual(purchases.map((entry) => entry.title), GAMES);
+  assert.deepEqual(purchases.map((entry) => entry.title), LISTED);
   for (const entry of purchases) {
     const { gift, state, paid, paidAt, refundUntil, startEnds } = entry;
     assert.ok(Date.parse(entry.givenAt) > 0, entry.title);
@@ -61,8 +63,8 @@ test('every game stands in the profile, once, with no price, no refund and nothi
   assert.deepEqual([next.name, next.soon, next.play, next.full], ['Next Game', true, null, null]);
   await local.store.remove('orders', next.order);
   const of = (id) => purchases.find((entry) => entry.title === id);
-  assert.deepEqual([of('redhunt').soon, of('redhunt').full], [false, null]);
-  assert.match(of('redhunt').play, /\/\/games\.[^/]+\/redhunt\/$/);
+  assert.deepEqual([of('deadstorage').soon, of('deadstorage').full], [false, null]);
+  assert.match(of('deadstorage').play, /\/\/games\.[^/]+\/deadstorage\/$/);
   assert.match(of('noisefloor').full, /reel=live$/);
 
   assert.equal((await ada.call('/api/refund', { order: of('noisefloor').order })).status, 404);

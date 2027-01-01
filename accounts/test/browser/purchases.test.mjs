@@ -621,7 +621,7 @@ test('every line that says what happened to an entry has one look, and "Is somet
     'nowrap');
 });
 
-test('a title that was given stands in a row like a purchase, with its day and no price', LIMIT, async () => {
+test('a title that was given stands in a row like a purchase, with its day and no price, and a free one in none', LIMIT, async () => {
   const ada = await owner();
   for (const [title, name] of [['redhunt'], ['deadstorage'], ['next-game', 'Next Game']]) {
     const row = giftRow({ person: ada.number, title, name, at: new Date() });
@@ -630,11 +630,11 @@ test('a title that was given stands in a row like a purchase, with its day and n
   const tab = await profile(ada, { width: 460 });
   await fetched(tab);
   const said = await entries(tab);
-  assert.equal(said.length, 4);
+  assert.equal(said.length, 3);
   for (const each of said.filter((text) => !text.startsWith('Noise Floor'))) {
-    assert.match(each, /^(Next Game|The Red Hunt|Dead Storage) \w+ \d+, \d{4} (Play|Not out yet\.)$/);
+    assert.match(each, /^(Next Game|Dead Storage) \w+ \d+, \d{4} (Play|Not out yet\.)$/);
   }
   const heights = await at(tab, `[...document.querySelectorAll('#bought-list .purchase')]
     .filter((each) => !each.textContent.includes('$')).map((each) => each.querySelector('.title-row').offsetHeight)`);
-  assert.ok(heights.length === 3 && heights.every((height) => height <= 60), String(heights));
+  assert.ok(heights.length === 2 && heights.every((height) => height <= 60), String(heights));
 });
