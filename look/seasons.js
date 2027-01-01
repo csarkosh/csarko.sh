@@ -118,13 +118,13 @@ function special(d, n, under) {
   if (c === turn(11312.56, 365.24274)) return ['longnight'];
   if (n >= 624 && n <= 630) return ['pride'];
   if (from(count(nth(y, 8, 1, 1)), -2, 0)) return ['labor'];
+  // Diwali is the evening in India on which the moon of late October or November is gone, and the one before it.
+  const lamps = moonNear(c, 0, -12.5);
+  const lit = lamps >= Date.UTC(y, 9, 17) / DAY && lamps <= Date.UTC(y, 10, 15) / DAY;
+  if (lit && c === lamps) return ['diwali'];
   if (c === count(nth(y, 10, 0, 1))) return ['marathon'];
-  if (n > 1015 && n < 1116) {
-    // The evening in India on which the moon of late October or November is gone.
-    const lamps = moonNear(c, 0, -12.5);
-    if (lamps >= Date.UTC(y, 9, 17) / DAY && lamps <= Date.UTC(y, 10, 15) / DAY && from(lamps, -1, 0)) return ['diwali'];
-  }
   if (n === 1101 || n === 1102) return ['dead'];
+  if (lit && c === lamps - 1) return ['diwali'];
   const full = count(new Date(moonAt(Math.round((c - 10962.6) / MONTH - 0.5) + 0.5) * DAY));
   // The harvest moon is the full one nearest to the beginning of fall.
   if (Math.abs(full - Date.UTC(y, 8, 22) / DAY) < 15 && from(full, -1, 1)) return ['harvest'];

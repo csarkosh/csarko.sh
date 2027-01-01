@@ -6,8 +6,11 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rm
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dayScripts } from '../../look/build.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../deploy.sh', import.meta.url));
+// What single days bring to the landscapes, without their hash.
+const DAYS = [...dayScripts().keys()].map((name) => name.replace(/\.[0-9a-f]{8}\.js$/, '.js'));
 const COMMIT = '715a979f3aa348abf669d387647b8713abdcb59f';
 
 const folder = mkdtempSync(path.join(tmpdir(), 'fronts-deploy-'));
@@ -142,7 +145,7 @@ test('a deploy of the store proves its page, scripts, robots.txt, sitemap and ev
   assert.equal(run.status, 0, said(run));
   assert.deepEqual(run.published, ['-y firebase-tools deploy --only hosting:csarko-sh-store --project made-up-project --non-interactive']);
   assert.deepEqual(run.asked.map((url) => url.replace(/\.[0-9a-f]{8}\.js$/, '.js')), onBoth(['https://default.example.com', 'https://store.example.com'],
-    ['/', '/front.js', '/assets/scene-drivein.js', '/assets/scene-harbor.js', '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js',
+    ['/', '/front.js', '/assets/scene-drivein.js', '/assets/scene-harbor.js', ...DAYS.map((name) => `/assets/${name}`), '/dance/body.js', '/dance/figure.js', '/dance/moves.js', '/dance/show.js',
       '/robots.txt', '/sitemap.xml', ...SPOKEN.map((language) => `/ ${language}`)]));
 });
 

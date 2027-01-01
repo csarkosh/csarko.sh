@@ -34,7 +34,7 @@ function picture(place, m, dark, w, h) {
 }
 
 test('every place paints and lives on every kind of day, the same each time', async () => {
-  assert.equal([...dates.keys()].filter((name) => !name.startsWith('rest')).length, 38);
+  assert.equal([...dates.keys()].filter((name) => !name.startsWith('rest')).length, 40);
   assert.equal([...dates.keys()].filter((name) => name.startsWith('rest')).length, 5);
   for (const [name, place] of places) {
     for (const date of dates.values()) {
