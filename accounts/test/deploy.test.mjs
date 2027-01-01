@@ -157,13 +157,15 @@ let trees = 0;
 // What the build reads of the repository, outside accounts/.
 const READ_ONLY = ['.agents', 'docs', 'donate', 'look', 'public', 'words'];
 
+// The small pictures of the titles in a list of purchases.
+const COVERS = ['deadstorage', 'noisefloor', 'tsikna'].map((id) => `assets/cover-${id}.#.webp`);
 // What single days bring to the cabin.
 const DAYS = [...dayScripts().keys()].map((name) => `assets/${name.replace(/[0-9a-f]{8}/, '#')}`);
 
 // What a built copy holds. A name with a hash of the file's bytes in it is written with # for the hash.
 const BUILT = [
   '404.html', 'apple-touch-icon.png', 'assets/alegreya-sans-latin-500.#.woff2', 'assets/alegreya-sans-latin-700.#.woff2',
-  'assets/alegreya-sans-latin-900.#.woff2', ...DAYS, 'assets/google-dark.#.png', 'assets/google-light.#.png',
+  'assets/alegreya-sans-latin-900.#.woff2', ...COVERS, ...DAYS, 'assets/google-dark.#.png', 'assets/google-light.#.png',
   'assets/jetbrains-mono-latin-var.#.woff2', 'assets/scene-cabin.#.js', 'bought/index.html', 'client/back.js', 'client/bar.js', 'client/bought.js',
   'client/buy.js', 'client/call.js',
   'client/code.js', 'client/copies.js', 'client/countries.js', 'client/finish.js', 'client/form.js', 'client/home.js', 'client/mark.js', 'client/near.js', 'client/page.js', 'client/place.js', 'client/purchases.js',
@@ -181,7 +183,7 @@ const SOLD = ['buy/noisefloor/index.html', 'buy/sample/index.html'];
 // The address Hosting serves each of them on, in the order deploy.sh asks for them.
 const ADDRESSES = [
   '404', 'apple-touch-icon.png', 'assets/alegreya-sans-latin-500.#.woff2', 'assets/alegreya-sans-latin-700.#.woff2',
-  'assets/alegreya-sans-latin-900.#.woff2', ...DAYS, 'assets/google-dark.#.png', 'assets/google-light.#.png',
+  'assets/alegreya-sans-latin-900.#.woff2', ...COVERS, ...DAYS, 'assets/google-dark.#.png', 'assets/google-light.#.png',
   'assets/jetbrains-mono-latin-var.#.woff2', 'assets/scene-cabin.#.js', 'bought', 'buy/noisefloor',
   'buy/sample', 'client/back.js', 'client/bar.js', 'client/bought.js',
   'client/buy.js', 'client/call.js',

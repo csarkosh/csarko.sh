@@ -42,7 +42,7 @@ const PURCHASES = `<section class="group" id="mine" aria-labelledby="purchases">
 </section>`;
 
 const ENTRY = `<template id="purchase-entry"><article class="purchase">
-<div class="title-row"><div>
+<div class="title-row"><span class="cover"></span><div>
 <h3 data-part="name" tabindex="-1"></h3>
 <p class="fine" data-part="paid"><span data-part="price"></span><span data-part="paid-on"><span data-part="paid-amount" translate="no"></span>, paid on <span
 data-part="paid-day" translate="no"></span></span></p>
@@ -227,14 +227,16 @@ const REFUNDED = view('refunded', 'Purchase cancelled', `<p>We received this on 
 const PURCHASE_CSS = `
     .purchase + .purchase { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
     /* One row: the title and its day, and at the right what opens it. A long title breaks into lines. */
-    .title-row { display: flex; align-items: center; gap: 14px; min-height: 44px; }
-    .title-row > :first-child { flex: 1; min-width: 0; overflow-wrap: break-word; }
+    .title-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+    .title-row > div { flex: 1; min-width: 0; overflow-wrap: break-word; }
+    /* As tall as the button, so that a picture makes no row taller. */
+    .cover { flex: none; width: 44px; height: 44px; border-radius: 8px; background: var(--border) center / cover no-repeat; }
     .title-row ~ :not([hidden]) { margin-top: 8px; }
     .purchase h3 { font-size: 1.05rem; font-weight: 800; line-height: 1.3; margin: 0; }
     .purchase h3:focus-visible { outline: none; }
     .purchase p { margin-bottom: 8px; }
     .purchase .title-row p { margin: 0; }
-    .purchase .title-row > p { max-width: 45%; text-align: right; }
+    .purchase .title-row > p { max-width: 35%; text-align: right; }
     .purchase a.btn { flex: none; width: auto; min-height: 44px; margin: 0; padding: 9px 16px; font-size: .9375rem; text-decoration: none; white-space: nowrap; }
     #paid-list { margin-bottom: 24px; }
     .purchase [data-part="started"] a { white-space: nowrap; }
@@ -242,7 +244,10 @@ const PURCHASE_CSS = `
 
 const over = (name, heading, words, more = SIGN_IN) => view(name, heading, `<p>${words}</p>\n${more}`);
 
-export function homePage({ copy, theme, scripts, slim = false }) {
+/** `covers` is the address of each title's small picture, by the title's id. A title without one keeps a plain tile. */
+export function homePage({ copy, theme, scripts, covers = {}, slim = false }) {
+  const pictured = Object.entries(covers)
+    .map(([id, address]) => `\n    .purchase[data-title="${id}"] .cover { background-image: url("${address}"); }`).join('');
   return accountPage({
     slim,
     title: 'Your account',
@@ -251,7 +256,7 @@ export function homePage({ copy, theme, scripts, slim = false }) {
     copy,
     theme,
     scripts,
-    css: CODE_CSS + PURCHASE_CSS,
+    css: CODE_CSS + PURCHASE_CSS + pictured,
     head: '<noscript><style>main [data-view="intro"][hidden] { display: block !important; }</style></noscript>',
     main: [
       INTRO,

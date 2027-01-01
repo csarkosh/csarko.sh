@@ -638,15 +638,19 @@ test('a title that was given stands in a row like a purchase, with its day and n
   }
   const heights = await at(tab, `[...document.querySelectorAll('#bought-list .purchase')]
     .filter((each) => !each.textContent.includes('$')).map((each) => each.querySelector('.title-row').offsetHeight)`);
-  assert.ok(heights.length === 2 && heights.every((height) => height <= 60), String(heights));
+  assert.ok(heights.length === 2 && heights.every((height) => height <= 48), String(heights));
   // What opens a title stands at the right of its row, in every row, on the narrowest phone as well.
   for (const lang of ['en-US', 'de-DE', 'ru-RU']) {
     const narrow = await profile(ada, { width: 320, language: lang });
     const rows = await at(narrow, `[...document.querySelectorAll('#bought-list .title-row')].map((row) => {
-      const [words, ...rest] = [...row.children].filter((each) => !each.hidden).map((each) => each.getBoundingClientRect());
+      const [cover, words, ...rest] = [...row.children].filter((each) => !each.hidden).map((each) => each.getBoundingClientRect());
       const edge = row.getBoundingClientRect().right;
-      return rest.length === 1 && Math.abs(rest[0].right - edge) < 1 && rest[0].left >= words.right && rest[0].top < words.bottom;
+      return cover.width === 44 && cover.height === 44 && cover.right <= words.left && rest.length === 1 && Math.abs(rest[0].right - edge) < 1 && rest[0].left >= words.right && rest[0].top < words.bottom;
     })`);
     assert.deepEqual(rows, [true, true, true], lang);
+    // A title has its own picture, and one that nobody has listed yet a plain tile.
+    assert.deepEqual(await at(narrow, `[...document.querySelectorAll('#bought-list .purchase')].map((each) => [each.dataset.title,
+      /\\/assets\\/cover-([a-z]+)\\./.exec(getComputedStyle(each.querySelector('.cover')).backgroundImage)?.[1] ?? null]).sort()`),
+    [['deadstorage', 'deadstorage'], ['next-game', null], ['noisefloor', 'noisefloor']]);
   }
 });

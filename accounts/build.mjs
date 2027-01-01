@@ -33,7 +33,7 @@ import { notFoundPage } from './pages/notfound.mjs';
 import { countryOptions, wasSold, withGoogle } from './pages/shell.mjs';
 import { signinPage } from './pages/signin.mjs';
 import { PAD_WORDS, SCRIPT_WORDS, WINDOW_WORDS } from './script/words.mjs';
-import { TITLES } from './titles.mjs';
+import { TITLES, titleOf } from './titles.mjs';
 
 const from = (file) => new URL(file, import.meta.url);
 
@@ -394,6 +394,17 @@ async function googleLogos() {
   return Object.fromEntries(logos);
 }
 
+/** The small picture of each title that can stand in a list of purchases: pages/covers/<the title's id>.webp. */
+async function titleCovers(copy) {
+  const files = (await readdir(from('pages/covers/'))).filter((file) => file.endsWith('.webp')).sort();
+  return Promise.all(files.map(async (file) => {
+    const id = file.slice(0, -'.webp'.length);
+    if (!titleOf(id, copy.name)) throw new Error(`pages/covers/${file} is the picture of no title`);
+    const bytes = await readFile(from(`pages/covers/${file}`));
+    return { id, address: hashed(`cover-${id}`, 'webp', bytes), bytes };
+  }));
+}
+
 /** The Markdown of each legal page by its name. */
 async function legalTexts() {
   const texts = LEGAL.map(async (name) => [name, await readFile(from(`legal/${name}.md`), 'utf8')]);
@@ -412,11 +423,11 @@ export async function build(copy, base = from('./')) {
   const write = async (file, content) => writeFile(await place(file), content);
   const copyTo = async (source, file) => copyFile(from(source), await place(file));
 
-  const [index, favicon, client, logos, texts, titles, marks, overlay, pad] = await Promise.all([
+  const [index, favicon, client, logos, texts, titles, marks, overlay, pad, pictures] = await Promise.all([
     readFile(from('../public/index.html'), 'utf8'), readFile(from('../public/favicon.svg'), 'utf8'), clientFiles(),
     googleLogos(), legalTexts(), readFile(from('script/account.js'), 'utf8'),
     readFile(from('pages/client/mark.js'), 'utf8'), readFile(from('script/window.js'), 'utf8'),
-    readFile(from('script/pad.js'), 'utf8'),
+    readFile(from('script/pad.js'), 'utf8'), titleCovers(copy),
   ]);
   // A copy that is served from other addresses than its own, as a test serves one, gives those to its scripts too.
   if (JSON.stringify(copy) !== JSON.stringify(COPIES[copy.name])) {
@@ -428,12 +439,13 @@ export async function build(copy, base = from('./')) {
   const theme = withGoogle(site.theme, { dark: logos.dark.address, light: logos.light.address });
   // All that a page which is only read runs: it draws the circle in the bar.
   const bar = loadedBy(client, 'bar.js');
+  const covers = Object.fromEntries(pictures.map(({ id, address }) => [id, address]));
   const pages = {
-    'index.html': homePage({ copy, theme, scripts: loadedBy(client, 'home.js') }),
+    'index.html': homePage({ copy, theme, covers, scripts: loadedBy(client, 'home.js') }),
     'signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js'), scene }),
     'finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js') }),
     // The pages of the window, which a front page or a title shows in a frame.
-    'w/index.html': homePage({ copy, theme, scripts: loadedBy(client, 'home.js'), slim: true }),
+    'w/index.html': homePage({ copy, theme, covers, scripts: loadedBy(client, 'home.js'), slim: true }),
     'w/signin/index.html': signinPage({ copy, theme, scripts: loadedBy(client, 'signin.js'), slim: true }),
     'w/finish/index.html': finishPage({ copy, theme, scripts: loadedBy(client, 'finish.js'), slim: true }),
     'bought/index.html': boughtPage({ copy, theme, scripts: loadedBy(client, 'bought.js') }),
@@ -501,6 +513,7 @@ export async function build(copy, base = from('./')) {
   for (const [name, code] of dayScripts()) await write(`assets/${name}`, code);
   await write('logo.svg', logoSvg(favicon));
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);
+  for (const { address, bytes } of pictures) await write(address.slice(1), bytes);
   for (const file of site.fontFiles) await copyTo(`../public/assets/${file}`, `assets/${file}`);
   for (const file of ICONS) await copyTo(`../public/${file}`, file);
   if (copy.name !== 'live') for (const file of TRY_FILES) await copyTo(file, file);

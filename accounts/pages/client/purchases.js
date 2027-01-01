@@ -59,6 +59,7 @@ function entryOf(entry) {
   says += 1;
   where.id = `purchase-says-${says}`;
   node.dataset.order = entry.order;
+  node.dataset.title = entry.title;
 
   const owned = entry.state === 'owned';
   const failed = owned && entry.refund === 'failed' && Boolean(entry.withdrawnAt);
