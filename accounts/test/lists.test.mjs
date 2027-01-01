@@ -40,6 +40,7 @@ test('the titles and their values', () => {
     ['ascentfromdarkness', 'The Ascent from Darkness', 'game', '/ascentfromdarkness/'],
     ['redhunt', 'The Red Hunt', 'game', '/redhunt/'],
     ['deadstorage', 'Dead Storage', 'game', '/deadstorage/'],
+    ['tsikna', 'Tsikna', 'game', '/tsikna/'],
     ['noisefloor', 'Noise Floor', 'game', '/noisefloor/'],
     ['sample', 'Sample', 'game', '/account-sample/'],
   ]);

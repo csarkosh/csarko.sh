@@ -30,6 +30,7 @@ export const TITLES = [
   gratis('ascentfromdarkness', 'The Ascent from Darkness', '/ascentfromdarkness/'),
   gratis('redhunt', 'The Red Hunt', '/redhunt/'),
   unsold('deadstorage', 'Dead Storage', 'game', '/deadstorage/'),
+  unsold('tsikna', 'Tsikna', 'game', '/tsikna/'),
   {
     id: 'noisefloor',
     name: 'Noise Floor',

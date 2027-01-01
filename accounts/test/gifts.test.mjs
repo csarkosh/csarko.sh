@@ -11,9 +11,9 @@ import { SUBS, createBrowser, freePort, newKept, signIn } from './helpers.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
 const ADA = accountNumber('google', SUBS.Ada);
-const GAMES = ['dayhike', 'portashford', 'downbelow', 'ascentfromdarkness', 'redhunt', 'deadstorage', 'noisefloor'];
+const GAMES = ['dayhike', 'portashford', 'downbelow', 'ascentfromdarkness', 'redhunt', 'deadstorage', 'tsikna', 'noisefloor'];
 // The others are free from their first minute to their last, and no purchase.
-const LISTED = ['deadstorage', 'noisefloor'];
+const LISTED = ['deadstorage', 'tsikna', 'noisefloor'];
 let clock = Date.UTC(2027, 0, 1, 12);
 let local;
 before(async () => { local = await startLocal({ port: await freePort(), now: () => clock }); });
@@ -65,6 +65,7 @@ test('every game that is sold or will be stands in the profile, once, with no pr
   const of = (id) => purchases.find((entry) => entry.title === id);
   assert.equal(of('deadstorage').soon, false);
   assert.match(of('deadstorage').play, /\/\/games\.[^/]+\/deadstorage\/$/);
+  assert.match(of('tsikna').play, /\/\/games\.[^/]+\/tsikna\/$/);
   assert.match(of('noisefloor').play, /\/noisefloor\/$/);
 
   assert.equal((await ada.call('/api/refund', { order: of('noisefloor').order })).status, 404);
