@@ -37,20 +37,25 @@ test('each day’s script stands alone, is under 3,000 B with gzip, and is fetch
 });
 
 test('a banner’s script hangs what its source hangs', async () => {
-  globalThis.document = { createElement: () => ({ getContext: () => recording().ctx }) };
+  globalThis.document = { documentElement: { lang: 'fr' } };
+  globalThis.getComputedStyle = () => ({ fontFamily: 'sans-serif', textAlign: 'start' });
+  const { PLACE } = await import('../places/harbor.js');
   const source = (await import('../banner.js')).default;
   assert.equal(banners.length, Object.keys(GREETINGS).length);
   for (const [name, code] of banners) {
     const built = new Function(code.replace('export default', 'return '))();
     const drawn = [built, source(name.slice(7, -12))].map((hang) => {
       const { ctx, log } = recording();
-      const { draw, box } = hang([170, 90, 760, 380], 1280, 720, 2, 'sans-serif', 'fr');
-      draw(ctx, 9, true);
-      return [box, log.map((entry) => entry.filter((value) => typeof value !== 'object'))];
+      const { still } = paint(PLACE, ctx, 1280, 720, momentOf(new Date(2027, 2, 2, 12)), true, '#16231f', [170, 90, 760, 380]);
+      log.length = 0;
+      hang(still);
+      assert.ok(log.some(([what]) => what === 'fillText'), name);
+      return log.map((entry) => entry.filter((value) => typeof value !== 'object'));
     });
     assert.deepEqual(drawn[0], drawn[1], name);
   }
   delete globalThis.document;
+  delete globalThis.getComputedStyle;
 });
 
 test('the script knows when the games and films of docs/ come out', () => {

@@ -68,7 +68,6 @@ function setUp(place, scene) {
   let m;
   let marks;
   let box;
-  let banner;
   let mouse = null;
   let size = '';
   let seen = true;
@@ -140,7 +139,6 @@ function setUp(place, scene) {
     const day = m.rest ? { ...m, id: 'rest', under: 'rest', lights: 0, snow: 0 } : m;
     const ctx = life.getContext('2d');
     live(place, ctx, width, height, t, day, dark(), marks, mouse, box);
-    banner?.draw(ctx, t, dark());
     last = now;
   }
 
@@ -156,9 +154,6 @@ function setUp(place, scene) {
       canvas.getContext('2d').setTransform(ratio, 0, 0, ratio, 0, 0);
     }
     box = calmBox(scene);
-    const { fontFamily, textAlign } = getComputedStyle(scene.parentElement.querySelector('h1, h2') ?? scene);
-    banner = m.hang?.(box, width, height, ratio, fontFamily, document.documentElement.lang.slice(0, 2), textAlign === 'center');
-    box = banner?.box ?? box;
     const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
     marks = paint(place, still.getContext('2d'), width, height, m, dark(), ground, box);
     move(performance.now());

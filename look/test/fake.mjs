@@ -12,6 +12,8 @@ export function recording(log = []) {
     log.push([name, ...values]);
   };
   const target = {
+    // The banner asks for the letters of the heading that it hangs behind.
+    canvas: { closest: () => ({ querySelector: () => ({}) }) },
     measureText: (text) => ({ width: text.length * 52 }),
     createLinearGradient(...values) {
       call('createLinearGradient', ...values);

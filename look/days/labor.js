@@ -2,7 +2,7 @@ import { calm, dash, fir, loop, mix, nearY, poly } from '../kit.js';
 
 // Labor Day weekend: the last sails of the summer, and kites where there is no shore.
 
-// Where the wide banner ends, with its pole.
+// Where the side of the words ends on a wide page.
 function banner({ w, box }) {
   return Math.max(w * 0.42, (box ? box[0] : w * 0.07) + 264) + 14;
 }
@@ -93,7 +93,7 @@ function kite(s, x, y, px, py, k, colour, i) {
 function shore(s) {
   const { w, h, small, name } = s;
   if (small) return [-20, w + 20, h * 0.912, h * 0.965];
-  // Right of the banner: before the cabin, or at the drive-in beyond the last car, under the hut.
+  // Right of the words: before the cabin, or at the drive-in beyond the last car, under the hut.
   if (name === 'drivein') return [w * 0.715, w * 0.9, h * 0.905, h * 0.958];
   const a = Math.max(w * 0.445, banner(s));
   return [a, Math.max(a + w * 0.18, w * 0.67), h * 0.884, h * 0.954];

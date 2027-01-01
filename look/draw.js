@@ -280,12 +280,13 @@ export function paint(place, ctx, w, h, m, dark, ground, box) {
   const [far, next] = place.ridges;
   ridge(s, H - h * far[0], h * far[1], 1.4, s.L(0.2));
   ridge(s, H - h * next[0], h * next[1], 3.9, s.L(0.34));
-  // A day paints behind the place, on it, and in front of everything.
+  // A day paints behind the place, on it, and in front of everything; its greeting hangs in the place itself.
   day?.back?.(s);
   place.middle(s);
   place.water?.(s);
   if (m.under === 'spring') cherries(s, place);
   day?.paint?.(s);
+  m.hang?.(s);
   nearGround(s);
   place.front(s);
   if (m.id === 'friday') {

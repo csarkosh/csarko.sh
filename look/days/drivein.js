@@ -22,7 +22,7 @@ function cinema(s) {
   }
   if (name === 'cabin') sy = small ? H - h * 0.19 : H + h * 0.11 - sw * 0.56 - 30;
   if (name === 'city') sx = small ? w * 0.12 : w * 0.49;
-  // On a phone it all begins below the words and the banner.
+  // On a phone it all begins below the words.
   if (name === 'cabin' && small && box) sy = Math.max(sy, box[3] + 64);
   if (name === 'city' && small && box) {
     const top = box[3] + 22;

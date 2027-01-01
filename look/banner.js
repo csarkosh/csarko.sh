@@ -1,5 +1,6 @@
-// The day's banner, a cloth between two poles on the near ground, or on a line below the words on a phone. It is
-// painted once, and then drawn in narrow strips that the wind lifts.
+// The day's greeting, a cloth that belongs to the place: on a billboard over the roofs of the city, along the
+// harbor's pier, under the drive-in's screen, between the trees at the cabin. It is part of the still picture, in
+// the light of the picture, and keeps off the header's words.
 import { GREETINGS } from './greetings.js';
 
 const PRIDE = ['#e0605c', '#eb9a53', '#efd36b', '#69ae7c', '#5f8fce', '#9a74bd'];
@@ -15,119 +16,170 @@ const CUTS = {
   },
 };
 
-function cloth([colour, letters, trim, cut, words], size, width, height, ratio, font, lang) {
-  const canvas = document.createElement('canvas');
-  const room = size * 0.5;
-  canvas.width = Math.ceil(width * ratio);
-  canvas.height = Math.ceil((height + room) * ratio);
-  const c = canvas.getContext('2d');
-  c.setTransform(ratio, 0, 0, ratio, 0, 0);
-  const notch = cut === 'tail' ? size * 0.55 : 0;
-  c.beginPath();
-  c.moveTo(0, 0);
-  c.lineTo(width, 0);
-  if (notch) c.lineTo(width - notch, height / 2);
-  for (let x = width; x >= 0; x--) c.lineTo(x, height + CUTS[cut](x, size, width));
-  if (notch) c.lineTo(notch, height / 2);
-  c.closePath();
-  c.fillStyle = colour;
-  c.fill();
-  c.globalCompositeOperation = 'source-atop';
-  const bands = trim === 'pride' ? PRIDE : [trim];
-  const band = trim === 'pride' ? 2.4 : Math.max(1.5, size * 0.07);
-  bands.forEach((shade, i) => {
-    c.fillStyle = shade;
-    const y = (trim === 'pride' ? 0 : size * 0.16) + i * band;
-    c.fillRect(0, y, width, band);
-    c.fillRect(0, height - y - band, width, band);
-  });
-  // Folds, darker and lighter, as the cloth hangs.
-  for (let i = 0; i < 7; i++) {
-    c.fillStyle = i % 2 ? '#ffffff' : '#000000';
-    c.globalAlpha = 0.035;
-    c.fillRect(width * (i * 0.15 + 0.02), 0, width * 0.06, height + room);
-  }
-  c.globalAlpha = 1;
-  c.fillStyle = letters;
-  c.font = `800 ${size}px ${font}`;
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText(words[lang] ?? words.en, width / 2, height * 0.53);
-  return canvas;
+// Where a place has room for it, and the other room it has where a day's own things stand in the first: the middle, the
+// upper edge for letters of `size`, how wide it may be, and how far it sags.
+const SPOTS = {
+  city({ w, small, U, H, x0, W, box }, size, other, centred) {
+    // Beside centred words there is a strip at the left, and what stands under them is as wide as they are.
+    const strip = centred && box ? Math.min(w * 0.24, box[0] - 28) : w * 0.24;
+    return [small ? w * 0.3 : centred ? Math.min(w * 0.15, strip / 2 + 14) : x0 + W * (other ? 0.12 : 0.25), other ? H - size * 0.5 : H - U * 0.13 - size * 2.3, small ? w * 0.6 : centred ? strip : W * 0.34, 0];
+  },
+  harbor({ w, h, small, H, marks }, size, other) {
+    const [x, y, wide] = marks.pier;
+    return [small ? w * (other ? 0.5 : 0.43) : x + wide / 2, other ? H - h * 0.21 : y + 3, small ? w * 0.6 : Math.max(wide - 8, 290), other ? size * 0.35 : 0];
+  },
+  drivein({ small, marks }, size, other, centred, long) {
+    const [, , x, y, wide, high] = marks.beam;
+    // Off the trees, which stand before the screen's right end on a page of middling width.
+    const middle = small ? x + wide / 2 : Math.min(x + wide / 2, x + wide * 0.86 - size * long / 2);
+    return [middle, y + high + size * (other ? -2.2 : 0.7), small ? wide * 0.98 : Math.max(wide * 0.98, 290), 0];
+  },
+  cabin({ w, h, small, x0, W, H }, size, other) {
+    return [small ? w * (other ? 0.42 : 0.55) : x0 + W * 0.5, other ? Math.min(H + h * 0.14, h - size * 3) : H - h * 0.1 - size * 2, small ? w * 0.6 : W * 0.38, other ? 0 : size * 0.35];
+  },
+};
+
+// What holds it there. The cloth is `wide` and `high`, and its upper left corner is at `x` and `y`.
+const HOLDS = {
+  city(s, x, y, wide, high, size, other) {
+    const { ctx, H, U, m, L } = s;
+    if (other) {
+      posts(s, x, y, wide, high + U * 0.02);
+      return;
+    }
+    const roof = y + size * 2.3;
+    const from = x - size * 0.9;
+    const width = wide + size * 1.8;
+    ctx.fillStyle = L(0.62);
+    ctx.fillRect(from, roof, width, H - roof + 2);
+    ctx.fillStyle = s.warm;
+    let chance = 7;
+    for (let q = from + 6; q < from + width - 6; q += 6) {
+      for (let p = roof + 9; p < H - 6; p += 8) {
+        chance = chance * 16807 % 2147483647;
+        if (chance % 100 < (s.dark ? 17 : 10)) ctx.fillRect(q, p, 2, 3);
+      }
+    }
+    ctx.fillStyle = L(0.8);
+    for (let i = 0; i < 5; i++) ctx.fillRect(x + (wide - 2) * i / 4, y - 2, 2, roof - y + 2);
+    ctx.fillRect(x - 3, y - 3, wide + 6, high + 6);
+    if (m.snow) {
+      ctx.fillStyle = s.snowColour;
+      ctx.globalAlpha = 0.6;
+      ctx.fillRect(from, roof, width, 2);
+      ctx.fillRect(x - 3, y - 5, wide + 6, 2);
+      ctx.globalAlpha = 1;
+    }
+  },
+  harbor(s, x, y, wide, high, size, other) {
+    const { ctx, h, H, L } = s;
+    if (other) {
+      ctx.fillStyle = L(0.76);
+      for (const q of [x - 2, x + wide]) ctx.fillRect(q, y - 3, 2, H - y);
+    } else {
+      posts(s, x, y, wide, h * 0.05);
+    }
+  },
+  drivein({ ctx, L }, x, y, wide, high) {
+    ctx.fillStyle = L(0.86);
+    ctx.fillRect(x - 3, y - 3, wide + 6, high + 6);
+  },
+  cabin(s, x, y, wide, high, size, other) {
+    const { ctx, w, h, small, x0, W, L } = s;
+    if (other) {
+      posts(s, x, y, wide, high + h * 0.02);
+      return;
+    }
+    ctx.strokeStyle = L(0.9);
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(Math.min(x - 9, small ? w * 0.2 : x0 + W * 0.28), y - size * 0.5);
+    ctx.lineTo(x + 1, y + 1);
+    ctx.moveTo(x + wide - 1, y + 1);
+    ctx.lineTo(small ? w * 0.86 : Math.max(x + wide + 9, x0 + W * 0.72), y - size * 0.5);
+    ctx.stroke();
+  },
+};
+
+// A rail on two posts, `down` long.
+function posts({ ctx, L }, x, y, wide, down) {
+  ctx.fillStyle = L(0.86);
+  ctx.fillRect(x - 4, y - 3, wide + 8, 4);
+  for (const q of [x - 4, x + wide + 1]) ctx.fillRect(q, y, 3, down);
 }
 
 // The smallest letters that can be read, on a phone and on a wide page.
-const LEAST = [10, 16];
+const LEAST = [9.5, 12];
 
-/** Hangs `greeting` into a scene: what the words' box becomes with it, and how it is drawn at `t`. `centred` says
- * that the words stand in the middle, where a page may have more below them. */
-function make(greeting) {
-  return (box, w, h, ratio, font, lang, centred) => {
-    const small = w < 760;
-    const words = greeting[4][lang] ?? greeting[4].en;
-    const probe = document.createElement('canvas').getContext('2d');
-    probe.font = `800 100px ${font}`;
-    const wide = probe.measureText(words).width / 100 + 2.2;
-    const [x1, top, x2, bottom] = box ?? [w * 0.07, h, w * 0.5, small ? h * 0.4 : 0];
-    // Where it may hang, the best place first: from, to, its upper edge, and whether on a line or between poles.
-    const ground = (size) => h * 0.83 - size * 1.95;
-    const above = [22, w - 22, (size) => top - size * 2.4, true];
-    const left = Math.max(w * 0.03, x1 + 14);
-    const places = small ? [[22, w - 22, () => bottom + 2, true], above]
-      : centred ? [[w * 0.03, x1 - 30, ground], above]
-        : [[left, Math.min(w * 0.97, Math.max(w * 0.42, left + 250, left + LEAST[1] * wide)), (size) => Math.max(bottom + 8, ground(size))], [x2 + 30, Math.min(w * 0.97, x2 + w * 0.36), ground]];
-    let size;
-    const found = places.find(([from, to, y, line]) => {
-      size = Math.min(line ? 21 : Math.max(22, h * 0.05), (to - from) / wide);
-      return size > LEAST[small ? 0 : 1] - 0.01 && y(size) >= 56 && y(size) + size * 2.5 <= h * 0.97;
-    });
-    if (!found) return { draw() {}, box };
-    const line = found[3];
-    const width = size * wide;
-    const height = size * 1.95;
-    const x0 = line ? (w - width) / 2 : found[0];
-    const y0 = found[2](size);
-    const floor = (x) => h * 0.975 - h * 0.022 * Math.sin(x / w * 4 + 1);
-    const sheet = cloth(greeting, size, width, height, ratio, font, lang);
-    const draw = (ctx, t, dark) => {
-      const wave = (x) => Math.sin(Math.PI * x / width) * (size * 0.16 + size * 0.09 * Math.sin(t * 1.3 - x / size * 0.55));
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = dark ? '#0e1715' : '#33483f';
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      if (line) {
-        ctx.lineWidth = 1.5;
-        ctx.moveTo(-4, y0 - 12);
-        ctx.lineTo(x0 + 1, y0 + 1);
-        ctx.moveTo(x0 + width - 1, y0 + 1);
-        ctx.lineTo(w + 4, y0 - 12);
-      } else {
-        ctx.lineWidth = Math.max(4, size * 0.17);
-        for (const x of [x0 - size * 0.3, x0 + width + size * 0.3]) {
-          ctx.moveTo(x, y0 - size * 0.35);
-          ctx.lineTo(x, floor(x));
-        }
-      }
-      ctx.stroke();
-      if (!line) {
-        ctx.lineWidth = 1.5;
+/** Hangs `greeting` into the picture `s` while it is painted. */
+function make([colour, letters, trim, cut, words, others = '']) {
+  return (s) => {
+    const { ctx, w, small, U, box, name } = s;
+    const { fontFamily, textAlign } = getComputedStyle(ctx.canvas.closest('header, section').querySelector('h1, h2') ?? ctx.canvas);
+    const text = words[document.documentElement.lang.slice(0, 2)] ?? words.en;
+    ctx.font = `800 100px ${fontFamily}`;
+    const long = ctx.measureText(text).width / 100 + 1.7;
+    // The other room on every page, or with a size after the place on phones or on wide pages alone.
+    const other = others.split(' ').some((each) => [name, name + (small ? '-phone' : '-wide')].includes(each));
+    // The first room that keeps off the words.
+    const found = (name === 'city' ? [other, true] : [other]).map((second) => {
+      const spot = (size) => SPOTS[name](s, size, second, textAlign === 'center', long);
+      const size = Math.min(Math.max(small ? 12 : 14, U * 0.0235), spot(12)[2] / long);
+      const [middle, y, , sag] = spot(size);
+      const wide = size * long;
+      const high = size * 1.75;
+      let x = Math.max(6, middle - wide / 2);
+      const meets = () => box && x < box[2] && x + wide > box[0] && y < box[3] && y + high > box[1];
+      if (meets() && box[2] + 12 + wide < w * 0.97) x = box[2] + 12;
+      return size >= LEAST[small ? 0 : 1] && !meets() && [size, x, y, wide, high, sag, second];
+    }).find(Boolean);
+    if (!found) return;
+    const [size, x, y, wide, high, sag, second] = found;
+    HOLDS[name](s, x, y, wide, high, size, second);
+    ctx.save();
+    ctx.translate(x, y);
+    const notch = cut === 'tail' && name === 'cabin' ? size * 0.5 : 0;
+    const hang = (q) => sag * 4 * q / wide * (1 - q / wide);
+    ctx.beginPath();
+    for (let q = 0; q <= wide; q++) ctx.lineTo(q, hang(q));
+    if (notch) ctx.lineTo(wide - notch, high / 2);
+    for (let q = wide; q >= 0; q--) ctx.lineTo(q, high + hang(q) + CUTS[cut](q, size, wide) * 0.7);
+    if (notch) ctx.lineTo(notch, high / 2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, wide, high * 2);
+    const bands = trim === 'pride' ? PRIDE : [trim];
+    bands.forEach((shade, i) => {
+      ctx.strokeStyle = shade;
+      ctx.lineWidth = bands[1] ? 1.3 : 1.2;
+      for (const top of [3 + i * 1.3, high - 3 - i * 1.3]) {
         ctx.beginPath();
-        for (const y of [y0 + 1, y0 + height - 1]) {
-          ctx.moveTo(x0 - size * 0.3, y);
-          ctx.lineTo(x0 + 1, y);
-          ctx.moveTo(x0 + width - 1, y);
-          ctx.lineTo(x0 + width + size * 0.3, y);
-        }
+        for (let q = 0; q <= wide + 4; q += 4) ctx.lineTo(q, top + hang(q));
         ctx.stroke();
       }
-      const step = 3;
-      for (let x = 0; x < width; x += step) {
-        const part = Math.min(step + 0.6, width - x);
-        ctx.drawImage(sheet, x * ratio, 0, part * ratio, sheet.height, x0 + x, y0 + wave(x), part, sheet.height / ratio);
-      }
-    };
-    // What the day draws keeps clear of a banner on a line as it does of the words.
-    return { draw, box: line && box ? [x1, Math.min(top, y0 - 12), x2, Math.max(bottom, y0 + height + size * 0.4)] : box };
+    });
+    // The air between, and folds, darker and lighter.
+    ctx.fillStyle = name === 'drivein' && !s.dark ? s.obj : s.L(0.5);
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(0, 0, wide, high * 2);
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = i % 2 ? '#ffffff' : '#000000';
+      ctx.globalAlpha = 0.04;
+      ctx.fillRect(wide * (i * 0.15 + 0.02), 0, wide * 0.06, high * 2);
+    }
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = letters;
+    ctx.font = `800 ${size}px ${fontFamily}`;
+    ctx.textBaseline = 'middle';
+    // Each letter hangs as the cloth does.
+    let q = size * 0.85;
+    for (const letter of sag ? text : [text]) {
+      const step = ctx.measureText(letter).width;
+      ctx.fillText(letter, q, high * 0.54 + hang(q + step / 2) * (sag ? 1 : 0));
+      q += step;
+    }
+    ctx.restore();
   };
 }
 
