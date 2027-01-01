@@ -12,10 +12,11 @@ const PAD = 14;
 // How long a picture waits for the day's own files, and how often they are asked for again.
 const WAIT = 2000;
 const TRIES = 5;
-// A day's own file is fetched on its day only; the build puts in the name it is served under.
-const load = (file) => import(`./days/${file}.js`).then((made) => made.default);
+// A day's own file is fetched on its day only; the build puts in the name it is served under. `again` makes the
+// address a new one, since a browser may remember that one failed.
+const load = (file, again) => import(`./days/${file}.js${again}`).then((made) => made.default);
 // So is its banner, made for that day alone.
-const sign = (say) => import('./banner.js').then((made) => made.default(say));
+const sign = (say, again) => import('./banner.js').then((made) => made.default(say));
 // Where the clock stands in a picture that does not move.
 const STILL_T = 9;
 
@@ -112,7 +113,7 @@ function setUp(place, scene) {
         redraw();
       }
     });
-    const all = jobs.map(([get, from, to]) => get(moment[from]).then((made) => {
+    const all = jobs.map(([get, from, to]) => get(moment[from], tries ? `?${tries}` : '').then((made) => {
       moment[to] = made;
       late();
     }, () => { moment.missed = true; }));
@@ -149,8 +150,8 @@ function setUp(place, scene) {
       canvas.getContext('2d').setTransform(ratio, 0, 0, ratio, 0, 0);
     }
     box = calmBox(scene);
-    const { fontFamily } = getComputedStyle(scene.parentElement.querySelector('h1, h2') ?? scene);
-    banner = m.hang?.(box, width, height, ratio, fontFamily, document.documentElement.lang.slice(0, 2));
+    const { fontFamily, textAlign } = getComputedStyle(scene.parentElement.querySelector('h1, h2') ?? scene);
+    banner = m.hang?.(box, width, height, ratio, fontFamily, document.documentElement.lang.slice(0, 2), textAlign === 'center');
     box = banner?.box ?? box;
     const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
     marks = paint(place, still.getContext('2d'), width, height, m, dark(), ground, box);
@@ -189,7 +190,8 @@ function setUp(place, scene) {
   function newDay(now) {
     looked = now;
     const next = momentOf(today(scene));
-    if (same(next, coming) && !(coming.missed && tries++ < TRIES)) return;
+    if (!same(next, coming)) tries = 0;
+    else if (!coming.missed || tries++ >= TRIES) return;
     coming = next;
     ready(next, safely(() => {
       if (coming !== next) return;

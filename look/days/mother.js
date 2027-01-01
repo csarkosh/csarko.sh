@@ -55,8 +55,10 @@ function stem(s, x1, y1, x2, y2) {
 }
 
 function bouquet(s) {
-  const { ctx, w, h, small, box } = s;
-  let x = w * (small ? 0.3 : 0.27);
+  const { ctx, w, h, small, box, name } = s;
+  // Wide: right of the banner; at the drive-in also past the cars and the hut.
+  const past = Math.max(w * 0.42, (box ? box[0] : w * 0.07) + 264) + h * 0.17;
+  let x = small ? w * 0.3 : name === 'drivein' ? w * 0.86 : Math.max(w * 0.49, past);
   let u = small ? 1.31 : h * 0.0025;
   // Its top, 106 units up, keeps 30 px under the words: else it goes right of them, or shrinks.
   const room = box ? nearY(s, x) + h * 0.014 - box[3] - 30 : h;

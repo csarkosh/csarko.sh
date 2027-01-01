@@ -32,8 +32,8 @@ test('each day’s script stands alone, is under 3,000 B with gzip, and is fetch
     assert.ok(size < 3000, `${name}: ${size} B`);
   }
   const [hash] = [...dayScripts().keys()].map((name) => name.split('.')[1]);
-  for (const place of PLACES) assert.ok(sceneScript(place).includes(`import(\`./day-\${file}.${hash}.js\`)`), place);
-  for (const place of PLACES) assert.ok(sceneScript(place).includes(`import(\`./day-hi-\${say}.${hash}.js\`)`), place);
+  for (const place of PLACES) assert.ok(sceneScript(place).includes(`import(\`./day-\${file}.${hash}.js\${again}\`)`), place);
+  for (const place of PLACES) assert.ok(sceneScript(place).includes(`import(\`./day-hi-\${say}.${hash}.js\${again}\`)`), place);
 });
 
 test('a banner’s script hangs what its source hangs', async () => {

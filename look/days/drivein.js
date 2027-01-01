@@ -7,7 +7,7 @@ const PAPER = '#d8ccb3';
 
 // Where the picture falls and where the projector's lens is: [sx, sy, sw, sh, px, py].
 function cinema(s) {
-  const { w, h, H, small, x0, W, name } = s;
+  const { w, h, H, small, x0, W, name, box } = s;
   if (name === 'drivein') {
     const [px, py, sx, sy, sw, sh] = s.marks.beam;
     return [sx, sy, sw, sh, px, py];
@@ -22,6 +22,13 @@ function cinema(s) {
   }
   if (name === 'cabin') sy = small ? H - h * 0.19 : H + h * 0.11 - sw * 0.56 - 30;
   if (name === 'city') sx = small ? w * 0.12 : w * 0.49;
+  // On a phone it all begins below the words and the banner.
+  if (name === 'cabin' && small && box) sy = Math.max(sy, box[3] + 64);
+  if (name === 'city' && small && box) {
+    const top = box[3] + 22;
+    sw = Math.max(60, Math.min(sw, (H - top) / 0.73));
+    sy = Math.max(sy, top + sw * 0.17);
+  }
   return [sx, sy, sw, sw * 0.56, px, nearY(s, px) - 22];
 }
 

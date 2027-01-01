@@ -1,26 +1,40 @@
 // Every full moon: a big one, and a wolf who has something to say to it.
 import { calm, loop, nearY, poly } from '../kit.js';
 
-// Where the wolf sits: [x, y, its height, the moon's radius].
-function perch({ w, h, H, U, x0, W, small, name }) {
+// Where the wolf sits: [x, y, its height, the moon's radius, whether it needs a crag].
+function perch({ w, h, H, U, x0, W, small, name, box }) {
   const u = U * 0.01;
+  // On a phone the top of the moon may come no higher than this.
+  const top = (box ? box[3] : h * 0.4) + 4;
   if (name === 'city') {
     const tx = w * 0.925;
-    return [tx - (small ? 10 : 0), nearY({ w, h }, tx) - 31.4 * u, small ? 56 : h * 0.13, small ? 32 : h * 0.1];
+    const y = nearY({ w, h }, tx) - 31.4 * u;
+    if (!small) return [tx, y, h * 0.13, h * 0.1, false];
+    const k = Math.max(24, Math.min(56, (y - top) / 1.55));
+    return [tx - 10, y, k, k * 0.57, false];
   }
-  if (name === 'drivein') {
-    const sw = small ? w * 0.56 : W * 0.5;
-    const x = (small ? w * 0.37 : x0 + W * 0.36) + sw * 0.76;
-    return [x, H - sw * 0.46 - h * 0.015 - 6, small ? 64 : h * 0.14, small ? 44 : h * 0.105];
+  const rocky = name !== 'drivein';
+  if (!small) {
+    if (rocky) return [x0 + W * 0.72, H - h * 0.24, h * 0.15, h * 0.11, true];
+    const sw = W * 0.5;
+    return [x0 + W * 0.36 + sw * 0.76, H - sw * 0.46 - h * 0.015 - 6, h * 0.14, h * 0.105, false];
   }
-  const x = small ? w * 0.68 : x0 + W * 0.72;
-  const top = small ? H - U * 0.27 : H - h * 0.24;
-  return [x, top, small ? 70 : h * 0.15, small ? 48 : h * 0.11];
+  if (!rocky) {
+    const sw = w * 0.56;
+    const edge = H - sw * 0.46 - h * 0.015 - 6;
+    // On the screen where there is sky above it, else on a rock beside it.
+    if (edge - top >= 70) {
+      const k = Math.min(64, (edge - top) / 1.39);
+      return [w * 0.37 + sw * 0.76, edge, k, k * 0.69, false];
+    }
+  }
+  const k = 40;
+  return [w * (name === 'harbor' ? 0.83 : 0.2), top + k * 1.38, k, k * 0.68, true];
 }
 
 function moon(s) {
   const { ctx, dark, name } = s;
-  const [x, y, k, R] = perch(s);
+  const [x, y, k, R, rock] = perch(s);
   const mx = x + k * 0.04;
   const my = y - k * (name === 'city' ? 0.98 : 0.7);
   const disc = (dx, dy, r, colour, alpha) => {
@@ -45,12 +59,23 @@ function moon(s) {
   }
   ctx.globalAlpha = 1;
   // A crag for the places that have no roof to offer.
-  if (name === 'harbor' || name === 'cabin') {
-    const c = k / 0.14;
-    const at = (list) => list.map(([a, b]) => [x + a * c, y + b * c]);
-    poly(s, s.L(0.7), at([[-0.105, 0.006], [-0.06, -0.006], [-0.01, 0.002], [0.05, -0.004], [0.1, 0.006], [0.115, 0.05], [0.14, 0.07], [0.15, 0.13], [0.2, 0.2], [0.23, 0.34], [-0.07, 0.34], [-0.04, 0.17], [-0.06, 0.11], [-0.035, 0.055], [-0.055, 0.032], [-0.095, 0.022]]));
-    poly(s, s.L(0.8), at([[0.02, 0.03], [0.1, 0.006], [0.115, 0.05], [0.14, 0.07], [0.15, 0.13], [0.2, 0.2], [0.23, 0.34], [0.06, 0.34], [0.07, 0.16], [0.035, 0.1]]));
-  }
+  if (rock && !(s.small && name !== 'drivein')) crag(s, 0.34);
+}
+
+// Its rock, going down `deep` wolf-heights-over-0.14 from his feet.
+function crag(s, deep) {
+  const [x, y, k] = perch(s);
+  const c = k / 0.14;
+  const at = (list) => list.map(([a, b]) => [x + a * c, y + b * c]);
+  poly(s, s.L(0.7), at([[-0.105, 0.006], [-0.06, -0.006], [-0.01, 0.002], [0.05, -0.004], [0.1, 0.006], [0.115, 0.05], [0.14, 0.07], [0.15, 0.13], [0.2, 0.2], [0.23, deep], [-0.07, deep], [-0.04, 0.17], [-0.06, 0.11], [-0.035, 0.055], [-0.055, 0.032], [-0.095, 0.022]]));
+  poly(s, s.L(0.8), at([[0.02, 0.03], [0.1, 0.006], [0.115, 0.05], [0.14, 0.07], [0.15, 0.13], [0.2, 0.2], [0.23, deep], [0.06, deep], [0.07, 0.16], [0.035, 0.1]]));
+}
+
+// On a phone it stands in front of the wood, where it can be seen, down to the near ground.
+function paint(s) {
+  if (!s.small || (s.name !== 'harbor' && s.name !== 'cabin')) return;
+  const [x, y, k] = perch(s);
+  crag(s, Math.max(0.34, (nearY(s, x) + 8 - y) * 0.14 / k));
 }
 
 // Sitting, facing left, in units of his height; `up` is how far his head is thrown back.
@@ -167,4 +192,4 @@ function live(s, marks, mouse) {
   ctx.globalAlpha = 1;
 }
 
-export default { back: moon, live, moon: false };
+export default { back: moon, paint, live, moon: false };

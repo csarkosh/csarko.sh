@@ -14,20 +14,24 @@ function column(s, x) {
 function bow(s) {
   const { w, h, H, small, box } = s;
   const R = small ? w * 0.47 : Math.min(w * 0.23, w - (box ? box[2] : w * 0.5) - 50);
-  return [small ? w * 0.52 : w - R - w * 0.04, H + h * 0.02, R, Math.max(3, R * 0.022)];
+  // A phone's bow keeps its top under the words by sinking its middle under the water.
+  const y = small ? Math.max(H, (box ? box[3] : h * 0.4) + 6 + R) : H;
+  return [small ? w * 0.52 : w - R - w * 0.04, y, R, Math.max(3, R * 0.022)];
 }
 
 // The harbor's bow of light, behind the hill's town.
 function back(s) {
-  const { ctx, name, dark, H } = s;
+  const { ctx, name, dark } = s;
   if (name !== 'harbor') return;
   const [x, y, R, wide] = bow(s);
+  // Long words leave no room for it.
+  if (R < 90) return;
   ctx.lineWidth = wide + 0.5;
   for (const [i, colour] of SIX.entries()) {
     ctx.strokeStyle = dark ? colour : mix(colour, '#6a5a9a', 0.12);
     ctx.globalAlpha = dark ? 0.34 : 0.55;
     ctx.beginPath();
-    ctx.arc(x, Math.min(y, H), R - i * wide, 3.1416, 6.2832);
+    ctx.arc(x, y, R - i * wide, 3.1416, 6.2832);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -163,7 +167,7 @@ function live(s, marks) {
     const [x, , R, wide] = bow(s);
     const from = H + h * 0.07;
     // The bow again in the water, as bands; a phone's is too fine for that.
-    for (const [i, colour] of small ? [] : SIX.entries()) {
+    for (const [i, colour] of small || R < 90 ? [] : SIX.entries()) {
       for (const d of [-1, 1]) shine(s, x + d * (R - i * wide), wide * 1.2, from, from + h * 0.08, colour, 0.38);
     }
     for (const [i, [a, b, k]] of marks.win.entries()) {

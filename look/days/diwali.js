@@ -131,30 +131,55 @@ function paint(s) {
   ctx.globalAlpha = 1;
 }
 
+// The flame and its warmth, for a lamp of size `k` whose wick is at (x, base), leaning by `lean`.
+function flame(ctx, x, base, k, tall, lean, dark) {
+  const a = ctx.globalAlpha;
+  ctx.fillStyle = '#ff9a2e';
+  ctx.globalAlpha = a * (dark ? 0.085 : 0.15);
+  ctx.beginPath();
+  ctx.arc(x, base - k, k * 2.5, 0, 7);
+  ctx.fill();
+  ctx.globalAlpha = a;
+  for (const [f, colour] of [[1, dark ? '#ffab33' : '#ee7d12'], [0.52, '#fff0b0']]) {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(x + lean * f, base - tall * f);
+    ctx.bezierCurveTo(x + k * 0.9 * f, base - tall * f * 0.4, x + k * 0.55 * f, base, x, base);
+    ctx.bezierCurveTo(x - k * 0.55 * f, base, x - k * 0.9 * f, base - tall * f * 0.4, x + lean * f, base - tall * f);
+    ctx.fill();
+  }
+}
+
+// One flame drawn once, by night and by day, then only placed.
+const DRAWN = [];
+
+function sprite(dark) {
+  const at = dark ? 0 : 1;
+  if (!DRAWN[at] && typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 100;
+    flame(canvas.getContext('2d'), 50, 70, 20, 37, 0, dark);
+    DRAWN[at] = canvas;
+  }
+  return DRAWN[at];
+}
+
 function live(s, marks) {
   const { ctx, w, h, H, t, dark, box, name, small, x0, many } = s;
   const lamps = places(s, marks);
   const water = name === 'city' || name === 'harbor';
   const y0 = name === 'city' ? H : H + h * 0.012;
+  const drawn = sprite(dark);
   for (const [i, [x, y, k]] of lamps.entries()) {
     const a = calm(box, x, y, k * 3);
     const lean = Math.sin(t * 1.7 + i * 2.3) * k * 0.14;
     const tall = k * (1.75 + 0.2 * Math.sin(t * 2.2 + i * 5.1));
     const base = y - k * 0.85;
-    ctx.fillStyle = '#ff9a2e';
-    ctx.globalAlpha = a * (dark ? 0.085 : 0.15);
-    ctx.beginPath();
-    ctx.arc(x, base - k, k * 2.5, 0, 7);
-    ctx.fill();
-    for (const [f, colour] of [[1, dark ? '#ffab33' : '#ee7d12'], [0.52, '#fff0b0']]) {
-      ctx.fillStyle = colour;
-      ctx.globalAlpha = a;
-      ctx.beginPath();
-      ctx.moveTo(x + lean * f, base - tall * f);
-      ctx.bezierCurveTo(x + k * 0.9 * f, base - tall * f * 0.4, x + k * 0.55 * f, base, x, base);
-      ctx.bezierCurveTo(x - k * 0.55 * f, base, x - k * 0.9 * f, base - tall * f * 0.4, x + lean * f, base - tall * f);
-      ctx.fill();
-    }
+    ctx.globalAlpha = a;
+    if (drawn) {
+      const high = tall / (k * 1.85);
+      ctx.drawImage(drawn, x - k * 2.5 + lean * 0.6, base - k * 3.5 * high, k * 5, k * 5 * high);
+    } else flame(ctx, x, base, k, tall, lean, dark);
     // Over the water each flame has its long reflection.
     if (water && y <= H + h * 0.07 && y >= H) {
       ctx.fillStyle = '#ffb24a';

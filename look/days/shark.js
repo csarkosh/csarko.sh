@@ -102,14 +102,19 @@ function live(s) {
   // The harbor's fin keeps to the water beside the pier, never across its posts.
   const low = h * 0.945 - H;
   const pier = name === 'harbor';
-  const cx = w * (pier ? (small ? 0.68 : 0.3) : small ? 0.52 : 0.66);
-  const rx = w * (pier && small ? 0.1 : small ? 0.25 : 0.095);
-  circling(s, cx, H + low * 0.62, rx, low * 0.2, h * (small ? 0.064 : 0.09), colour, rim, rx * (small ? 0.4 : 1.4), 0.018);
+  // Wide, right of the pier: the banner has the left.
+  const cx = w * (pier ? (small ? 0.68 : 0.8) : small ? 0.52 : 0.66);
+  const rx = w * (pier ? (small ? 0.1 : 0.062) : small ? 0.25 : 0.095);
+  circling(s, cx, H + low * 0.62, rx, low * 0.2, h * (small ? 0.064 : 0.09), colour, rim, rx * (small ? 0.4 : pier ? 0.5 : 1.4), 0.018);
 }
 
 // The still pond in the cabin's clearing: its middle, half its width and half its depth.
-function pond({ w, h, small }) {
-  return small ? [w * 0.5, h * 0.922, w * 0.44, h * 0.034] : [w * 0.47, h * 0.92, w * 0.19, h * 0.036];
+function pond({ w, h, small, box }) {
+  if (small) return [w * 0.5, h * 0.922, w * 0.44, h * 0.034];
+  // Wide, it lies between the banner and the cabin's far wall.
+  const left = Math.max(w * 0.445, (box ? box[0] : w * 0.07) + 290);
+  const half = Math.max(w * 0.08, (w * 0.655 - left) / 2);
+  return [left + half, h * 0.92, half, h * 0.036];
 }
 
 function water(s) {

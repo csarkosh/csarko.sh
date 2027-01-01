@@ -4,11 +4,13 @@ import { calm, mix, poly } from '../kit.js';
 
 // Where it stands: [x, foot, height] in each place.
 function stance(s) {
-  const { w, h, H, U, small, name } = s;
+  const { w, h, H, U, small, name, box } = s;
   if (name === 'city') return small ? [w * 0.54, H + h * 0.082, U * 0.25] : [w * 0.63, H + h * 0.09, h * 0.29];
   if (name === 'harbor') return small ? [w * 0.64, H + h * 0.088, U * 0.28] : [w * 0.815, H + h * 0.095, h * 0.31];
-  if (name === 'drivein') return small ? [w * 0.17, H - h * 0.09, U * 0.23] : [w * 0.567, H - h * 0.1, h * 0.23];
-  return small ? [w * 0.6, H - h * 0.11, U * 0.23] : [w * 0.73, H - h * 0.11, h * 0.24];
+  if (!small) return name === 'drivein' ? [w * 0.567, H - h * 0.1, h * 0.23] : [w * 0.73, H - h * 0.11, h * 0.24];
+  // On a phone it stands before the wood, and its top stays under the banner.
+  const y = H + h * 0.08;
+  return [w * 0.17, y, Math.max(60, Math.min(U * 0.32, y - (box ? box[3] : h * 0.4) - 6))];
 }
 
 // A slice of the tower between two shares of its height, narrowing upwards.
@@ -63,7 +65,7 @@ function rock(s, colour, wide, high) {
 
 // Inland it stands on a hill behind everything.
 function back(s) {
-  if (s.name !== 'drivein' && s.name !== 'cabin') return;
+  if (s.small || (s.name !== 'drivein' && s.name !== 'cabin')) return;
   rock(s, s.L(0.42), 1.1, 0.75);
   tower(s);
 }
@@ -71,8 +73,14 @@ function back(s) {
 // By the water, on a rock of its own.
 function paint(s) {
   const { ctx, name, hor } = s;
-  if (name !== 'city' && name !== 'harbor') return;
   const [x, y, k] = stance(s);
+  if (name !== 'city' && name !== 'harbor') {
+    if (s.small) {
+      rock(s, s.L(0.7), 0.4, 0.13);
+      tower(s);
+    }
+    return;
+  }
   rock(s, s.L(0.88), 0.55, 0.07);
   ctx.fillStyle = mix(hor, '#ffffff', 0.35);
   for (let i = 0; i < 6; i++) {

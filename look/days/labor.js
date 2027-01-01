@@ -2,10 +2,15 @@ import { calm, dash, fir, loop, mix, nearY, poly } from '../kit.js';
 
 // Labor Day weekend: the last sails of the summer, and kites where there is no shore.
 
+// Where the wide banner ends, with its pole.
+function banner({ w, box }) {
+  return Math.max(w * 0.42, (box ? box[0] : w * 0.07) + 264) + 14;
+}
+
 // A boat `k` long on its waterline at y, going `way` (1 or -1), with its reflection.
-function boat(s, x, y, k, way, cloth) {
+function boat(s, x, y, k, way, cloth, seen = 1) {
   const { ctx, t, dark, obj, box } = s;
-  const alpha = calm(box, x, y - k * 0.6, k * 0.6);
+  const alpha = seen * calm(box, x, y - k * 0.6, k * 0.6);
   const px = (v) => x + v * k * way;
   const sail = (colour, points) => {
     ctx.fillStyle = colour;
@@ -87,8 +92,11 @@ function kite(s, x, y, px, py, k, colour, i) {
 // The lake of the two places inland: [left, right, far shore, near shore].
 function shore(s) {
   const { w, h, small, name } = s;
-  if (!small) return [w * 0.07, w * (name === 'cabin' ? 0.53 : 0.455), h * 0.868, h * 0.95];
-  return [-20, w + 20, h * 0.912, h * 0.965];
+  if (small) return [-20, w + 20, h * 0.912, h * 0.965];
+  // Right of the banner: before the cabin, or at the drive-in beyond the last car, under the hut.
+  if (name === 'drivein') return [w * 0.715, w * 0.9, h * 0.905, h * 0.958];
+  const a = Math.max(w * 0.445, banner(s));
+  return [a, Math.max(a + w * 0.18, w * 0.67), h * 0.884, h * 0.954];
 }
 
 function lake(s) {
@@ -157,12 +165,13 @@ function live(s) {
   const red = dark ? '#e0795f' : '#c9533f';
   if (name === 'city' || name === 'harbor') {
     const low = h * 0.945 - H;
-    const from = small ? -40 : w * 0.28;
+    const from = small ? -40 : Math.max(w * 0.46, banner(s) + h * 0.05);
     const span = w + 60 - from;
     const fleet = [[0.66, 0.34, 3.4, 0.066, cloth], [0.22, 0.62, -5, 0.092, red], [0.44, 0.2, 2.6, 0.044, cloth]];
     for (const [p, deep, speed, size, colour] of fleet) {
       const x = from + loop((small ? p * 1.25 : p) * span + t * speed, span);
-      boat(s, x, H + low * deep, h * size * (small ? 0.72 : 1.1), speed > 0 ? 1 : -1, colour);
+      // Wide, a boat comes and goes by fading: its water does not reach the banner.
+      boat(s, x, H + low * deep, h * size * (small ? 0.72 : 1.1), speed > 0 ? 1 : -1, colour, small ? 1 : Math.max(0, Math.min(1, (x - from) / 60)));
     }
     return;
   }
@@ -170,8 +179,8 @@ function live(s) {
     // Each boat keeps to its own end of the lake.
     const [a, b, y0, y1] = shore(s);
     const deep = y1 - y0;
-    boat(s, a + (b - a) * (0.29 + 0.11 * Math.sin(t * 0.06)), y0 + deep * 0.38, h * (small ? 0.032 : 0.056), Math.cos(t * 0.06) < 0 ? -1 : 1, cloth);
-    boat(s, a + (b - a) * (0.7 - 0.11 * Math.sin(t * 0.07 + 1)), y0 + deep * 0.68, h * (small ? 0.04 : 0.07), Math.cos(t * 0.07 + 1) > 0 ? -1 : 1, red);
+    boat(s, a + (b - a) * (0.29 + 0.11 * Math.sin(t * 0.06)), y0 + deep * 0.38, h * (small ? 0.032 : 0.042), Math.cos(t * 0.06) < 0 ? -1 : 1, cloth);
+    boat(s, a + (b - a) * (0.7 - 0.11 * Math.sin(t * 0.07 + 1)), y0 + deep * 0.68, h * (small ? 0.04 : 0.052), Math.cos(t * 0.07 + 1) > 0 ? -1 : 1, red);
   }
   // Each kite: where it flies (x, y) and where its holder stands, as shares of the width and height.
   const top = s.box ? s.box[3] / h : 0.4;

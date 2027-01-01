@@ -4,9 +4,10 @@ import { calm, dot, loop, mix, poly } from '../kit.js';
 
 // [x, y, radius] of the moon, clear of the words.
 function place(s) {
-  const { w, h, small, box, name } = s;
+  const { w, h, small, box } = s;
   if (!small) return [Math.max(w * 0.7, box ? box[2] + h * 0.17 : 0), h * 0.27, h * 0.09];
-  return [w * (name === 'city' ? 0.28 : 0.7), (box ? box[3] : h * 0.4) + 58, 33];
+  // On a phone the land leaves no room, so it is small and high, beside the title.
+  return [w * 0.82, 50, 20];
 }
 
 // Stands something upright on the moon's rim, `a` round from its top, in units of a fiftieth of the radius.
@@ -77,10 +78,15 @@ function back(s) {
 function live(s) {
   const { ctx, w, h, t, H, small, dark, name, box } = s;
   const [mx, my, R] = place(s);
-  let from = [w * (name === 'city' ? 0.09 : 0.18), H - h * 0.01];
-  if (!small) from = [name === 'drivein' ? mx - w * 0.14 : Math.min(w * 0.88, mx + w * 0.17), H - h * (name === 'city' ? 0.12 : 0.09)];
-  const end = [mx + (from[0] > mx ? 1 : -1) * R * 1.25, my + R * 0.45];
-  const bend = [from[0], small ? end[1] - 5 : my + h * 0.05];
+  // A phone's rocket climbs the margin, outside the words.
+  let from = [w - 15, H - h * 0.01];
+  let end = [mx + R * 1.2, my + R * 0.9];
+  let bend = [w - 8, my + 100];
+  if (!small) {
+    from = [name === 'drivein' ? mx - w * 0.14 : Math.min(w * 0.88, mx + w * 0.17), H - h * (name === 'city' ? 0.12 : 0.09)];
+    end = [mx + (from[0] > mx ? 1 : -1) * R * 1.25, my + R * 0.45];
+    bend = [from[0], my + h * 0.05];
+  }
   const at = (u) => [0, 1].map((i) => (1 - u) ** 2 * from[i] + 2 * u * (1 - u) * bend[i] + u * u * end[i]);
   const q = loop(t + 5, 11) / 9;
   const u = Math.min(1, q) ** 1.35;
@@ -113,7 +119,7 @@ function live(s) {
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(ny - y, nx - x));
   ctx.scale(k, k);
-  ctx.globalAlpha = Math.min(1, q * 12, (1 - q) * 6) * calm(box, x, y, 8);
+  ctx.globalAlpha = Math.min(1, q * 12, (1 - q) * 6) * (small ? 1 : calm(box, x, y, 8));
   poly(s, '#ffb25c', [[-5, -2.8], [-15 - Math.sin(t * 2.5) * 2, 0], [-5, 2.8]]);
   poly(s, dark ? '#f4f1ea' : '#37525c', [[14, 0], [8, -3.4], [-3, -3.6], [-8, -8], [-6, -3], [-6, 3], [-8, 8], [-3, 3.6], [8, 3.4]]);
   poly(s, '#c4493f', [[14, 0], [8, -3.4], [8, 3.4]]);

@@ -56,24 +56,38 @@ function cloth([colour, letters, trim, cut, words], size, width, height, ratio, 
   return canvas;
 }
 
-/** Hangs `greeting` into a scene: what the words' box becomes with it, and how it is drawn at `t`. */
+// The smallest letters that can be read, on a phone and on a wide page.
+const LEAST = [10, 16];
+
+/** Hangs `greeting` into a scene: what the words' box becomes with it, and how it is drawn at `t`. `centred` says
+ * that the words stand in the middle, where a page may have more below them. */
 function make(greeting) {
-  return (box, w, h, ratio, font, lang) => {
+  return (box, w, h, ratio, font, lang, centred) => {
     const small = w < 760;
     const words = greeting[4][lang] ?? greeting[4].en;
     const probe = document.createElement('canvas').getContext('2d');
     probe.font = `800 100px ${font}`;
     const wide = probe.measureText(words).width / 100 + 2.2;
-    // Under words that stand on the left the cloth begins where they do; beside words in the middle it keeps clear.
-    const middle = box && box[0] > w * 0.2;
-    const left = small ? 22 : middle ? w * 0.03 : Math.max(w * 0.03, (box?.[0] ?? w * 0.07) + 14);
-    const right = small ? w - 22 : middle ? box[0] - 30 : Math.max(w * 0.42, left + 250);
-    const size = Math.min(small ? 21 : Math.max(22, h * 0.05), (right - left) / wide);
+    const [x1, top, x2, bottom] = box ?? [w * 0.07, h, w * 0.5, small ? h * 0.4 : 0];
+    // Where it may hang, the best place first: from, to, its upper edge, and whether on a line or between poles.
+    const ground = (size) => h * 0.83 - size * 1.95;
+    const above = [22, w - 22, (size) => top - size * 2.4, true];
+    const left = Math.max(w * 0.03, x1 + 14);
+    const places = small ? [[22, w - 22, () => bottom + 2, true], above]
+      : centred ? [[w * 0.03, x1 - 30, ground], above]
+        : [[left, Math.min(w * 0.97, Math.max(w * 0.42, left + 250, left + LEAST[1] * wide)), (size) => Math.max(bottom + 8, ground(size))], [x2 + 30, Math.min(w * 0.97, x2 + w * 0.36), ground]];
+    let size;
+    const found = places.find(([from, to, y, line]) => {
+      size = Math.min(line ? 21 : Math.max(22, h * 0.05), (to - from) / wide);
+      return size > LEAST[small ? 0 : 1] - 0.01 && y(size) >= 56 && y(size) + size * 2.5 <= h * 0.97;
+    });
+    if (!found) return { draw() {}, box };
+    const line = found[3];
     const width = size * wide;
     const height = size * 1.95;
-    const x0 = small ? (w - width) / 2 : left;
+    const x0 = line ? (w - width) / 2 : found[0];
+    const y0 = found[2](size);
     const floor = (x) => h * 0.975 - h * 0.022 * Math.sin(x / w * 4 + 1);
-    const y0 = small ? (box?.[3] ?? h * 0.4) + 2 : Math.max((box?.[3] ?? 0) + 8, h * 0.9 - height - h * 0.07);
     const sheet = cloth(greeting, size, width, height, ratio, font, lang);
     const draw = (ctx, t, dark) => {
       const wave = (x) => Math.sin(Math.PI * x / width) * (size * 0.16 + size * 0.09 * Math.sin(t * 1.3 - x / size * 0.55));
@@ -81,7 +95,7 @@ function make(greeting) {
       ctx.strokeStyle = dark ? '#0e1715' : '#33483f';
       ctx.lineCap = 'round';
       ctx.beginPath();
-      if (small) {
+      if (line) {
         ctx.lineWidth = 1.5;
         ctx.moveTo(-4, y0 - 12);
         ctx.lineTo(x0 + 1, y0 + 1);
@@ -95,7 +109,7 @@ function make(greeting) {
         }
       }
       ctx.stroke();
-      if (!small) {
+      if (!line) {
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (const y of [y0 + 1, y0 + height - 1]) {
@@ -112,8 +126,8 @@ function make(greeting) {
         ctx.drawImage(sheet, x * ratio, 0, part * ratio, sheet.height, x0 + x, y0 + wave(x), part, sheet.height / ratio);
       }
     };
-    // On a phone what the day draws under the words begins under the banner.
-    return { draw, box: small && box ? [box[0], box[1], box[2], y0 + height + size * 0.4] : box };
+    // What the day draws keeps clear of a banner on a line as it does of the words.
+    return { draw, box: line && box ? [x1, Math.min(top, y0 - 12), x2, Math.max(bottom, y0 + height + size * 0.4)] : box };
   };
 }
 

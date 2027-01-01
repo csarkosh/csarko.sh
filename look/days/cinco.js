@@ -7,8 +7,12 @@ const PAPER = ['#d9628c', '#3fa9a2', '#e0854a', '#dcb24c', '#8d70b5'];
 function lines(s, marks) {
   const { w, h, small, box, name, H } = s;
   if (small) {
-    const y = box ? box[3] + 14 : h * 0.4;
-    return [[-12, y, w + 12, y + 44, 30, 34], [-12, y + 92, w + 12, y + 58, 34, 27]];
+    // One string, close under the words, and where the land leaves no room there, across the sky above them.
+    const land = marks.beam ? marks.beam[3] - 6 : marks.houses ? Math.min(...marks.houses.map((q) => q[3])) : H - s.U * 0.29;
+    if (!box) return [[-12, h * 0.4, w + 12, h * 0.4 + 6, 10, 24]];
+    if (land - box[3] >= 44) return [[-12, box[3] + 3, w + 12, box[3] + 7, 8, 24]];
+    const y = box[1] > 120 ? box[1] * 0.45 : 1;
+    return [[-12, y, w + 12, y + 5, 14, 26]];
   }
   const left = box ? box[2] + 20 : w * 0.43;
   const low = box ? box[3] + 14 : h * 0.55;

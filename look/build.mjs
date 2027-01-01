@@ -108,8 +108,8 @@ export function sceneScript(place) {
   const hash = [...dayScripts().keys()][0].split('.')[1];
   const source = modules.map(read).join('')
     .replace('RELEASES = []', () => `RELEASES = ${list(releases())}`)
-    .replace('`./days/${file}.js`', `\`./day-\${file}.${hash}.js\``)
-    .replace("import('./banner.js').then((made) => made.default(say))", `import(\`./day-hi-\${say}.${hash}.js\`).then((made) => made.default)`)
+    .replace('`./days/${file}.js${again}`', `\`./day-\${file}.${hash}.js\${again}\``)
+    .replace("import('./banner.js').then((made) => made.default(say))", `import(\`./day-hi-\${say}.${hash}.js\${again}\`).then((made) => made.default)`)
     .replace('made.default)', `made.default({ ${KIT.join(', ')} }))`);
   return `${squeeze(shake(`${plain(source)}mount(PLACE, '${place}');\n`)).trim()}\n`;
 }

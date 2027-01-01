@@ -82,6 +82,67 @@ test('no line is drawn strongly through the words', async () => {
   }
 });
 
+// A context that keeps only the filled circles, where they land and how strong: [x, y, radius, alpha].
+function circles(found) {
+  let at = [1, 0, 0, 1, 0, 0];
+  let alpha = 1;
+  let path = [];
+  const kept = [];
+  const by = (a, b, c, d, e, f) => {
+    at = [at[0] * a + at[2] * b, at[1] * a + at[3] * b, at[0] * c + at[2] * d, at[1] * c + at[3] * d, at[0] * e + at[2] * f + at[4], at[1] * e + at[3] * f + at[5]];
+  };
+  const own = {
+    save: () => kept.push([at, alpha]),
+    restore: () => ([at, alpha] = kept.pop() ?? [at, alpha]),
+    translate: (x, y) => by(1, 0, 0, 1, x, y),
+    rotate: (a) => by(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), 0, 0),
+    scale: (x, y) => by(x, 0, 0, y, 0, 0),
+    transform: by,
+    setTransform: (...values) => (at = values),
+    beginPath: () => (path = []),
+    arc: (x, y, r) => path.push([at[0] * x + at[2] * y + at[4], at[1] * x + at[3] * y + at[5], r * Math.sqrt(Math.abs(at[0] * at[3] - at[1] * at[2]))]),
+    fill: () => path.forEach((circle) => found.push([...circle, alpha])),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    measureText: () => ({ width: 100 }),
+  };
+  const nothing = () => {};
+  return new Proxy(own, {
+    get: (_, name) => own[name] ?? nothing,
+    set(_, name, value) {
+      if (name === 'globalAlpha') alpha = value;
+      return true;
+    },
+  });
+}
+
+test('on a phone no large circle lies over the words', async () => {
+  const moments = await Promise.all([...dates.values()].map(whole));
+  const over = new Set();
+  for (const w of [375, 390]) {
+    for (const [h, box] of [[523, [10, 74, w - 10, 207]], [498, [10, 74, w - 10, 182]], [888, [6, 176, w - 6, 582]]]) {
+      // The words themselves: `box` has 14 around them.
+      const [left, top, right, bottom] = [box[0] + 14, box[1] + 14, box[2] - 14, box[3] - 14];
+      for (const [name, place] of places) {
+        // Each place at the height its page has.
+        if (h !== ({ city: 888, drivein: 498 }[name] ?? 523)) continue;
+        for (const m of moments) {
+          const found = [];
+          const ctx = circles(found);
+          const day = { ...m, state: {} };
+          const marks = paint(place, ctx, w, h, day, true, '#16231f', box);
+          for (const t of [9, 20]) live(place, ctx, w, h, t, day, true, marks, null, box);
+          for (const [x, y, r, alpha] of found) {
+            // The ordinary small moon.
+            if (Math.abs(r - 17) < 0.01 && Math.abs(x - w * 0.82) < 0.01 && y === place.moonY) continue;
+            if (r >= 8 && alpha > 0.3 && Math.hypot(x - Math.max(left, Math.min(right, x)), y - Math.max(top, Math.min(bottom, y))) < r - 4) over.add(`${m.id} ${name} ${w}x${h} at ${Math.round(x)},${Math.round(y)} r ${Math.round(r)}`);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual([...over], []);
+});
+
 test('on Friday the 13th every width has a picture', async () => {
   const m = await whole(new Date(2027, 7, 13, 12));
   // Takes everything and keeps nothing: the recording one would need minutes.
