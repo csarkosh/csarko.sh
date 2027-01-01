@@ -120,7 +120,8 @@ test('what a day brings is not as faint as the last firefly before it', async ()
   const seen = [];
   day.day = { ...day.day, live: ({ ctx }) => seen.push(ctx.globalAlpha) };
   for (const t of [9, 12]) {
-    const ctx = circles([]);
+    const own = {};
+    const ctx = new Proxy(own, { get: (_, key) => own[key] ?? (() => ({ addColorStop() {} })) });
     live(places[0][1], ctx, 1440, 736, t, day, true, paint(places[0][1], ctx, 1440, 736, day, true, '#16231f', null), null, null);
   }
   assert.deepEqual(seen, [1, 1]);
