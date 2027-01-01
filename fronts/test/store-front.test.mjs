@@ -318,9 +318,10 @@ test('Films is marked once its section is above 40 % of the window, or the page 
     await tab.eval(frames);
     assert.equal(await tab.eval(MARKED), `${marked} true`, `${at}`);
   }
+  const rest = await tab.eval('document.documentElement.scrollHeight') - films;
   await tab.close();
-  // A window so tall that the films never come up to 40 % of it.
-  const tall = await open({ width: 1280, height: 2600 });
+  // A window so tall that the films, however many there are, never come up to 40 % of it.
+  const tall = await open({ width: 1280, height: Math.ceil(rest / 0.6) + 200 });
   await tall.eval(jump('document.documentElement.scrollHeight'));
   await tall.eval(frames);
   assert.ok(await tall.eval("document.querySelector('#films').getBoundingClientRect().top > innerHeight * 0.4"));
