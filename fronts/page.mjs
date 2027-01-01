@@ -137,6 +137,12 @@ const CSS = `
       background: var(--surface-2); }
     .price { margin: 0 0 0 auto; font-size: 1.04rem; font-weight: 700; color: var(--text); }
     .card-link { display: block; font-size: .93rem; font-weight: 700; color: var(--accent); }
+    /* What is not out yet says so in a banner over the whole card (Cyrus, 2026-12-31). */
+    .card.soon { padding-top: 44px; }
+    .soon-banner { position: absolute; inset: 0 0 auto; display: grid; place-items: center; height: 44px; margin: 0; padding: 0 12px;
+      background: var(--accent); color: var(--on-accent); font-size: 1.04rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    /* A card that leads nowhere yet does not lift under the pointer. */
+    .card:not(:has(.stretch)):hover { border-color: var(--border); background: var(--surface); transform: none; }
     /* The arrow stays with the last word where a narrow card breaks the line. */
     .card-link .last { white-space: nowrap; }
     .card-link svg { width: 14px; height: 14px; margin-left: 2px; vertical-align: -.1em; }
@@ -261,8 +267,9 @@ function card(project, copy, picture, first, lang) {
   const tags = tagsOf(project);
   // A price is marked off from the words around it, for a translation and for front.js.
   const shown = escapeHtml(price).replace(/\$[\d.]+/, '<span class="amount" translate="no">$&</span>');
-  return `      <li class="card${media ? ' project-card' : ''}" id="${project.slug}"${paid}>
-${media ? `${media}\n` : ''}        <div class="project-body">
+  const soon = project.status === 'coming-soon';
+  return `      <li class="card${media ? ' project-card' : ''}${soon ? ' soon' : ''}" id="${project.slug}"${paid}>
+${soon ? '        <p class="soon-banner">Coming soon</p>\n' : ''}${media ? `${media}\n` : ''}        <div class="project-body">
           <div class="card-words">
 ${project.status === 'in-development' ? `            <p class="project-kicker">${escapeHtml(project.kicker)}</p>\n` : ''}            <h3 class="project-title" id="${project.slug}-title">${project.titleHtml}</h3>
 ${film ? `            <p class="film-notice">${WARNING_ICON}${escapeHtml(FILM_NOTICE)}</p>\n` : ''}            <div class="project-desc prose">

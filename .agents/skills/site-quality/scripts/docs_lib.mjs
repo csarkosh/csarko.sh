@@ -108,7 +108,8 @@ const APP_FIELDS = { description: true, page: true, platforms: true, license: fa
 // A film is a video hosted on YouTube: its card carries the poster and links out, so every field
 // here but "order" is needed to build the card and its VideoObject. "alt" describes the poster.
 // There is no warning field: every film card carries the same notice (FILM_NOTICE).
-const FILM_FIELDS = { description: true, watch: true, released: true, runtime: true, alt: true, tags: true, model: true, order: false, focus: false, blurb: false, account: false };
+// A film that is not out yet says "status: coming-soon" in place of "watch", and "released" is the day it will be.
+const FILM_FIELDS = { description: true, status: false, watch: false, released: true, runtime: true, alt: true, tags: true, model: true, order: false, focus: false, blurb: false, account: false };
 // A film's main AI model, shown as the first tag on its card (Cyrus, 2026-10-29), written the way
 // the tag reads: "Video model: Veo 3.1", or "Image model: ..." for a film animated from stills with
 // no video model. Only the one model may be named in public (film-generation's AGENTS.md, "What the
@@ -379,8 +380,11 @@ export function parseAppFrontMatter(text, file) {
 
 export function parseFilmFrontMatter(text, file) {
   const { meta, body } = parseBlock(text, file, FILM_FIELDS);
+  if (meta.status !== undefined && meta.status !== 'coming-soon') throw new DocError(`${file}: a film's status can only be coming-soon`);
+  const comingSoon = meta.status === 'coming-soon';
+  if (comingSoon && meta.watch) throw new DocError(`${file}: coming-soon with watch; take the status out once the film is out`);
   const watch = WATCH_URL.exec(meta.watch);
-  if (!watch) {
+  if (!watch && !comingSoon) {
     throw new DocError(`${file}: watch must be a youtube.com/shorts/<id> or youtube.com/watch?v=<id> URL`);
   }
   const runtime = RUNTIME.exec(meta.runtime);
@@ -402,7 +406,7 @@ export function parseFilmFrontMatter(text, file) {
       tags,
       focus,
       order: parseOrder(meta, file),
-      videoId: watch[1],
+      videoId: watch?.[1],
       // ISO 8601, which is the only duration schema.org reads.
       duration: `PT${Number(minutes) ? `${Number(minutes)}M` : ''}${Number(seconds)}S`,
     },
@@ -1642,6 +1646,7 @@ export function cardLink(project) {
       ? `<a class="card-link stretch" href="${escapeHtml(project.play)}" target="_blank" rel="noopener" data-visits-event="play-${project.slug}">Play in your browser ${EXTERNAL_ARROW}</a>`
       : '';
   }
+  if (!project.watch) return '';
   return `<a class="card-link stretch" href="${escapeHtml(project.watch)}" target="_blank" rel="noopener" data-visits-event="watch-${project.slug}">Watch on YouTube ${EXTERNAL_ARROW}</a>`;
 }
 
@@ -1657,6 +1662,10 @@ export function projectItem(project) {
       ...(project.released ? { datePublished: project.released } : {}),
       ...(project.playtime ? { timeRequired: `PT${project.playtime.at(-1)}M` } : {}),
     };
+  }
+  // A video is described by where it can be watched, so a film that is not out yet is a film only.
+  if (!project.watch) {
+    return { '@type': 'Movie', ...common, image: `${SITE}${project.poster}`, datePublished: project.released, duration: project.duration, url: `${STORE}#films` };
   }
   return {
     '@type': 'VideoObject',

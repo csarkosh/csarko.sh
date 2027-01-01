@@ -630,7 +630,7 @@ test('loadFilm refuses front matter it cannot trust', () => {
   rejectsFilm('x', ['runtime: 16'], /runtime must be m:ss/);
   rejectsFilm('x', ['runtime: 1:7'], /runtime must be m:ss/);
   rejectsFilm('x', ['released: 2026-02-30'], /released must be a real YYYY-MM-DD date/);
-  rejectsFilm('x', ['status: playable'], /unknown front matter key "status"/);
+  rejectsFilm('x', ['status: playable'], /a film's status can only be coming-soon/);
   rejectsFilm('x', ['tags: a, b, c, d, e, f'], /tags must be 1 to 5 comma-separated names/);
   assert.throws(() => loadFilm('index.md', filmSrc('x').text),
     (e) => e instanceof DocError && /"index" is reserved/.test(e.message));
@@ -657,6 +657,18 @@ test('a film card\'s poster frame and YouTube link, and its VideoObject', () => 
   assert.equal(item.thumbnailUrl, 'https://csarko.sh/projects/hallway.jpg');
   assert.equal(item.uploadDate, '2026-09-17');
   assert.equal(item.duration, 'PT16S');
+});
+
+test('a film that is not out yet has no address to watch it at, and is described as a film, not a video', () => {
+  const coming = film('hallway', ['status: coming-soon', 'watch:', 'released: 2027-01-08']);
+  assert.equal(coming.videoId, undefined);
+  assert.equal(cardLink(coming), '');
+  const item = projectItem(coming);
+  assert.equal(item['@type'], 'Movie');
+  assert.equal(item.datePublished, '2027-01-08');
+  assert.ok(!('embedUrl' in item) && !('uploadDate' in item));
+  rejectsFilm('x', ['status: coming-soon'], /coming-soon with watch/);
+  rejectsFilm('x', ['watch:'], /watch must be a youtube\.com/);
 });
 
 test('a film has no warning of its own: every film card carries the same notice', () => {

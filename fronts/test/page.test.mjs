@@ -81,6 +81,8 @@ function assertCard(html, which, project) {
   } else {
     assert.ok(!card.includes('<a '), `${project.slug} has no link`);
   }
+  // What is not out yet says so in a banner ahead of everything else, and nothing else does.
+  assert.equal(/^<li [^>]*>\s*<p class="soon-banner">Coming soon<\/p>/.test(card), project.status === 'coming-soon', project.slug);
   if (project.alt) {
     // The picture is the finished one, fitted to a card, with its file's alt. The first game's is near the first screen.
     let finished = fitPicture(PICTURES[project.slug].replace(' alt=""', () => ` alt="${escapeHtml(project.alt)}"`), kind);
@@ -223,7 +225,7 @@ test('each card has its description, its tags and its facts, then a foot with it
       // A game shows its genres, not what it is built with.
       const tags = which === 'games' ? project.genres : project.tags;
       const list = tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('');
-      const places = ['<div class="project-desc', `aria-labelledby="${project.slug}-tags">${list}</ul>`, factLines(project), '<div class="card-foot">', '<div class="card-links">', '<p class="price">']
+      const places = ['<div class="project-desc', `aria-labelledby="${project.slug}-tags">${list}</ul>`, factLines(project), '<div class="card-foot">', ...(project.status === 'coming-soon' ? [] : ['<div class="card-links">']), '<p class="price">']
         .map((part) => card.indexOf(part));
       assert.ok(places.every((place, i) => place > (places[i - 1] ?? 0)), `${project.slug}: ${places}`);
     }

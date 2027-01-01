@@ -22,11 +22,12 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const FILMS_DIR = `${ROOT}docs/films`;
 export const FILMS_JSON = `${ROOT}admin/api/src/films.json`;
 
-/** The films in docs/films, newest first (the card's order): `[{ slug, title, videoId, published, runtime }]`. */
+/** The films in docs/films that are out, newest first (the card's order): `[{ slug, title, videoId, published, runtime }]`. */
 export function filmsFromDocs(dir = FILMS_DIR) {
   return readdirSync(dir)
     .filter((name) => name.endsWith(".md"))
     .map((name) => loadFilm(name, readFileSync(`${dir}/${name}`, "utf8")))
+    .filter((f) => f.videoId)
     .map((f) => ({ slug: f.slug, title: f.title, videoId: f.videoId, published: f.released, runtime: f.runtime }))
     .sort((a, b) => b.published.localeCompare(a.published) || a.slug.localeCompare(b.slug));
 }
