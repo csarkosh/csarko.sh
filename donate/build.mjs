@@ -202,7 +202,7 @@ async function main() {
   if (!cityJs) fail('public/assets has no hashed scene-city.js (run generate-assets.sh)');
   const scene = `/assets/${cityJs}`;
   // What single days bring to the city, which its script fetches from beside itself.
-  const dayJs = siteAssets.filter((f) => /^day-\w+\.[0-9a-f]{8}\.js$/.test(f));
+  const dayJs = siteAssets.filter((f) => /^day-[\w-]+\.[0-9a-f]{8}\.js$/.test(f));
   for (const f of [visitsJs, vitalsJs, cityJs, ...dayJs]) copyFileSync(path.join(SITE_PUBLIC, 'assets', f), path.join(OUT, 'assets', f));
   const analytics = `  <script defer src="/assets/${visitsJs}" data-visits="/v"></script>\n  <script defer src="/assets/${vitalsJs}"></script>\n`;
   for (const icon of ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png']) {

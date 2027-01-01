@@ -111,7 +111,8 @@ function live(s, marks, mouse) {
   const rise = Math.max(0, Math.min(1, q / 1.4, (5.6 - q) / 1.4));
   const up = rise * rise * (3 - 2 * rise);
   // The moon's road on the water.
-  if (name === 'city' || name === 'harbor') {
+  // Not in the city, where the moon stands over the water tank.
+  if (name === 'harbor') {
     ctx.fillStyle = dark ? '#fbeecb' : '#ffffff';
     for (let i = 0; i < 11; i++) {
       const yy = H + h * 0.02 + i * h * 0.012;

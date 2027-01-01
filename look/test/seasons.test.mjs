@@ -127,6 +127,6 @@ test('the five days of remembrance rest, with their season alone, and no other d
 });
 
 test('a moment says what the scene needs and nothing else', () => {
-  assert.deepEqual(momentOf(noon(2026, 12, 25)), { id: 'december', under: 'december', file: '', base: 'winter', snow: 1, lights: 1, hat: 'santa', more: 0, rest: 0 });
-  assert.deepEqual(momentOf(noon(2027, 7, 20)), { id: 'apollo', under: 'summer', file: 'apollo', base: 'night', snow: 0, lights: 0, hat: '', more: 0, rest: 0 });
+  assert.deepEqual(momentOf(noon(2026, 12, 25)), { id: 'december', under: 'december', file: '', say: 'christmas', base: 'winter', snow: 1, lights: 1, hat: 'santa', more: 0, rest: 0 });
+  assert.deepEqual(momentOf(noon(2027, 7, 20)), { id: 'apollo', under: 'summer', file: 'apollo', say: 'apollo', base: 'night', snow: 0, lights: 0, hat: '', more: 0, rest: 0 });
 });

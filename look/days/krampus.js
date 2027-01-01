@@ -1,7 +1,7 @@
 // Krampus Night: a horned shadow with switch and chains passes a lamp, and red eyes look over a roof.
 import { calm, loop, mix, poly } from '../kit.js';
 
-const HAT = '<path d="M13 11C5 9 0 2 1-10c3 8 9 10 17 11ZM22 5C20-4 24-11 35-13c-7 5-8 11-5 18Z" fill="#33231f"/><path d="M4 26C6 10 16 0 28 3c6 2 9 8 10 13l-5-2-2 12Z" fill="#d9463d"/><rect x="1" y="23" width="33" height="7" rx="3.5" fill="#fff"/><circle cx="38" cy="17" r="4" fill="#fff"/>';
+const HAT = '<path d="M13 11C5 9 0 2 1-10c3 8 9 10 17 11ZM22 5C20-4 24-11 35-13c-7 5-8 11-5 18Z" fill="#e4d3ab" stroke="#6b4a32" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 26C6 10 16 0 28 3c6 2 9 8 10 13l-5-2-2 12Z" fill="#d9463d"/><rect x="1" y="23" width="33" height="7" rx="3.5" fill="#fff"/><circle cx="38" cy="17" r="4" fill="#fff"/>';
 
 function shape(ctx, points) {
   ctx.beginPath();
@@ -37,9 +37,35 @@ function snowOn(s, points) {
   ctx.globalAlpha = 1;
 }
 
-function ctx_({ ctx }, colour, x, y, width, height) {
-  ctx.fillStyle = colour;
-  ctx.fillRect(x, y, width, height);
+// A tenement's front: a ledge between its two floors, windows with their bars, and a door.
+function front_(s, x, y, bw, foot) {
+  const { ctx } = s;
+  const bh = foot - y;
+  const wall = s.L(0.9);
+  const ww = bw * 0.11;
+  const wh = bh * 0.25;
+  const pane = (px, py, high) => {
+    ctx.fillStyle = wall;
+    ctx.globalAlpha = 0.62;
+    ctx.fillRect(px, py, ww, high);
+    ctx.globalAlpha = 1;
+    ctx.fillRect(px - 2, py - 3, ww + 4, 3);
+    ctx.fillRect(px - 3, py + high, ww + 6, 3);
+    ctx.fillRect(px + ww / 2 - 1, py, 2, high);
+    ctx.fillRect(px, py + high * 0.46, ww, 2);
+    ctx.strokeStyle = wall;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px, py, ww, high);
+  };
+  for (let i = 0; i < 4; i++) pane(x + bw * (0.08 + i * 0.243), y + bh * 0.13, wh);
+  for (let i = 0; i < 3; i++) pane(x + bw * (0.08 + i * 0.243), y + bh * 0.6, wh);
+  ctx.fillStyle = wall;
+  ctx.fillRect(x + bw * 0.81, y + bh * 0.6, ww, bh * 0.4);
+  ctx.fillRect(x + bw * 0.79, y + bh * 0.57, ww + bw * 0.04, 3);
+  // The ledge, and the cornice under the roof.
+  ctx.fillRect(x - 7, y + bh * 0.47, bw + 14, 5);
+  ctx.fillRect(x - 11, y - 7, bw + 22, 6);
+  for (let i = 0; i <= 12; i++) ctx.fillRect(x + (bw - 4) * i / 12, y - 1, 4, 4);
 }
 
 // Where the shadow walks (`face`), how tall it is, and over which roof somebody looks.
@@ -57,12 +83,11 @@ function paint(s) {
     foot = H + 2;
     tall = bh * 0.96;
     poly(s, s.L(0.9), [[x - 7, foot], [x - 7, y - 7], [x + bw + 7, y - 7], [x + bw + 7, foot]]);
-    // A chimney and a water pipe, so that it is a house and no hoarding.
-    poly(s, s.L(0.9), [[x + bw * 0.14, y], [x + bw * 0.14, y - 26], [x + bw * 0.23, y - 26], [x + bw * 0.23, y]]);
+    poly(s, s.L(0.9), [[x + bw * 0.14, y], [x + bw * 0.14, y - 24], [x + bw * 0.22, y - 24], [x + bw * 0.22, y]]);
     face = [[x, foot - 3], [x, y], [x + bw, y], [x + bw, foot - 3]];
     wash(s, x + bw * 0.3, foot, bw, face);
-    ctx_(s, s.L(0.9), x + bw - 11, y, 4, bh);
-    snowOn(s, [[x - 7, y - 8], [x + bw + 7, y - 8]]);
+    front_(s, x, y, bw, foot - 3);
+    snowOn(s, [[x - 11, y - 8], [x + bw + 11, y - 8]]);
     lamp(s, x + bw * 0.3, foot);
     roof = [x + bw * 0.74, y - 7, x - 7, y - 7, x + bw + 7, y - 7];
   } else if (s.name === 'harbor') {

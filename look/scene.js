@@ -9,8 +9,13 @@ const FADE = 300;
 const FRAME = 31;
 const DAY_LOOK = 60000;
 const PAD = 14;
+// How long a picture waits for the day's own files, and how often they are asked for again.
+const WAIT = 2000;
+const TRIES = 5;
 // A day's own file is fetched on its day only; the build puts in the name it is served under.
 const load = (file) => import(`./days/${file}.js`).then((made) => made.default);
+// So is its banner, made for that day alone.
+const sign = (say) => import('./banner.js').then((made) => made.default(say));
 // Where the clock stands in a picture that does not move.
 const STILL_T = 9;
 
@@ -56,6 +61,7 @@ function setUp(place, scene) {
   let m;
   let marks;
   let box;
+  let banner;
   let mouse = null;
   let size = '';
   let seen = true;
@@ -65,6 +71,7 @@ function setUp(place, scene) {
   let looked = 0;
   let failed = false;
   let coming;
+  let tries = 0;
   const start = performance.now();
 
   const fail = () => {
@@ -89,13 +96,32 @@ function setUp(place, scene) {
 
   const less = matchMedia('(prefers-reduced-motion: reduce)');
   const light = matchMedia('(prefers-color-scheme: light)');
-  // Goes on once the day's own file is there, or with the season alone where it cannot be had.
+  // Goes on with what is there of the day's own files after a moment: a file that comes later is drawn then, and one
+  // that cannot be had is asked for again at a later look at the day.
   const ready = (moment, then) => {
     moment.state = {};
-    if (!moment.file) then();
-    else load(moment.file).then((day) => { moment.day = day; }, () => {}).then(then);
+    const jobs = [moment.file && [load, 'file', 'day'], moment.say && [sign, 'say', 'hang']].filter(Boolean);
+    if (!jobs.length) {
+      then();
+      return;
+    }
+    let gone = false;
+    const late = safely(() => {
+      if (gone && m === moment) {
+        wear(m);
+        redraw();
+      }
+    });
+    const all = jobs.map(([get, from, to]) => get(moment[from]).then((made) => {
+      moment[to] = made;
+      late();
+    }, () => { moment.missed = true; }));
+    Promise.race([Promise.all(all), new Promise((done) => { setTimeout(done, WAIT); })]).then(() => {
+      gone = true;
+      then();
+    });
   };
-  const same = (a, b) => ['id', 'more', 'rest'].every((key) => `${a[key]}` === `${b[key]}`);
+  const same = (a, b) => ['id', 'say', 'more'].every((key) => `${a[key]}` === `${b[key]}`);
   const moving = () => !less.matches && !m.rest && scene.dataset.scene !== 'still';
   const dark = () => !light.matches;
 
@@ -105,7 +131,9 @@ function setUp(place, scene) {
     const t = moving() ? STILL_T + (now - start) / 1000 : STILL_T;
     // A day of remembrance keeps the season's picture, and nothing of what it brings.
     const day = m.rest ? { ...m, id: 'rest', under: 'rest', lights: 0, snow: 0 } : m;
-    live(place, life.getContext('2d'), width, height, t, day, dark(), marks, mouse, box);
+    const ctx = life.getContext('2d');
+    live(place, ctx, width, height, t, day, dark(), marks, mouse, box);
+    banner?.draw(ctx, t, dark());
     last = now;
   }
 
@@ -121,6 +149,9 @@ function setUp(place, scene) {
       canvas.getContext('2d').setTransform(ratio, 0, 0, ratio, 0, 0);
     }
     box = calmBox(scene);
+    const { fontFamily } = getComputedStyle(scene.parentElement.querySelector('h1, h2') ?? scene);
+    banner = m.hang?.(box, width, height, ratio, fontFamily, document.documentElement.lang.slice(0, 2));
+    box = banner?.box ?? box;
     const ground = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
     marks = paint(place, still.getContext('2d'), width, height, m, dark(), ground, box);
     move(performance.now());
@@ -158,10 +189,12 @@ function setUp(place, scene) {
   function newDay(now) {
     looked = now;
     const next = momentOf(today(scene));
-    if (same(next, coming)) return;
+    if (same(next, coming) && !(coming.missed && tries++ < TRIES)) return;
     coming = next;
     ready(next, safely(() => {
       if (coming !== next) return;
+      // Asked again in vain: the picture stays as it is.
+      if (next.missed && same(next, m)) return;
       m = next;
       wear(m);
       redraw();

@@ -9,11 +9,11 @@ const lastMonday = (y, m) => new Date(y, m + 1, -((new Date(y, m + 1, 0).getDay(
 const same = (a, b) => a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 // Days of remembrance: Martin Luther King Jr. Day, Memorial Day, Juneteenth, September 11 and Veterans Day.
-// The season's colours stay, nothing moves.
+// The season's colours stay, nothing moves. Returns which one it is, from 1, or 0.
 function rests(d) {
   const y = d.getFullYear();
   const days = [nth(y, 0, 1, 3), lastMonday(y, 4), new Date(y, 5, 19), new Date(y, 8, 11), new Date(y, 10, 11)];
-  return days.some((day) => same(d, day)) ? 1 : 0;
+  return days.findIndex((day) => same(d, day)) + 1;
 }
 
 // What the seasons look like, and the days that change it.
@@ -38,6 +38,10 @@ const LOOKS = {
 const NIGHTS = ['july', 'meteors', 'premiere', 'lunar', 'earth', 'drivein', 'apollo', 'diwali', 'longnight', 'fullmoon'];
 // What a season has in files of its own (days/), and days that share one. Any other day's file has the day's name.
 const FILES = { december: '', winter: '', spring: '', summer: '', fall: '', newyear: 'fireworks', july: 'fireworks', halloween: 'dread', friday: 'dread' };
+
+const RESTS = ['mlk', 'memorial', 'juneteenth', 'sept11', 'veterans'];
+// The seasons themselves have no banner (greetings.js).
+const PLAIN = ['winter', 'spring', 'summer', 'fall'];
 
 const DAY = 864e5;
 // A date as a whole number of days, so that two can be taken from each other.
@@ -135,11 +139,13 @@ function special(d, n, under) {
 export function momentOf(d) {
   const rest = rests(d);
   const n = number(d);
+  const christmas = n === 1224 || n === 1225;
   const friday = d.getDate() === 13 && d.getDay() === 5;
   const under = friday ? 'friday' : season(d, n);
   const [id = under, more = 0] = friday || rest ? [] : special(d, n, under);
   const look = { base: under, snow: 0, lights: 0, hat: '', ...LOOKS[under], ...(NIGHTS.includes(id) && { base: 'night' }), ...LOOKS[id] };
   // Christmas keeps its hat beside the candles.
-  if (n === 1224 || n === 1225) look.hat = 'santa';
-  return { id, under, file: rest ? '' : FILES[id] ?? id, ...look, more, rest };
+  if (christmas) look.hat = 'santa';
+  const say = rest ? RESTS[rest - 1] : christmas ? (id === 'hanukkah' ? 'both' : 'christmas') : PLAIN.includes(id) ? '' : id;
+  return { id, under, file: rest ? '' : FILES[id] ?? id, say, ...look, more, rest };
 }

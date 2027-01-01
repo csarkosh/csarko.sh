@@ -92,7 +92,7 @@ function skull(ctx, x, y, k) {
   ctx.lineWidth = Math.max(1, k * 0.07);
   ctx.beginPath();
   ctx.moveTo(x - k * 0.52, y + k * 0.66);
-  ctx.quadraticCurveTo(x, y + k * 1.0, x + k * 0.52, y + k * 0.66);
+  ctx.quadraticCurveTo(x, y + k, x + k * 0.52, y + k * 0.66);
   for (let i = -2; i <= 2; i++) {
     const m = y + k * (0.83 - i * i * 0.035);
     ctx.moveTo(x + i * k * 0.18, m - k * 0.11);
@@ -158,14 +158,15 @@ function front(s) {
   ctx.globalAlpha = 0.11;
   ctx.fillStyle = '#ff9a3d';
   ctx.beginPath();
-  ctx.arc(x, y - u * 0.42, u * 0.7, 0, 7);
+  // Cut off flat at the altar's foot.
+  ctx.arc(x, y - u * 0.42, u * 0.7, 2.5, .65);
   ctx.fill();
   ctx.globalAlpha = 1;
   step(ctx, x, y, u * 0.56, u * 0.17, '#7c3f9e', '#ee8420');
   step(ctx, x, y - u * 0.17, u * 0.34, u * 0.16, '#c23f72', '#ffd9a0');
   const list = [];
   for (let i = 0; i <= 26; i++) {
-    const a = i / 26 * 3.1416;
+    const a = i / 26 * 3.15;
     list.push([x - Math.cos(a) * u * 0.56, y - u * 0.36 - Math.sin(a) * u * 0.58, u * (i % 2 ? 0.052 : 0.064)]);
   }
   for (const side of [-1, 1]) for (let i = 0; i < 3; i++) list.push([x + side * u * 0.56, y - u * (0.06 + i * 0.1), u * 0.055]);
@@ -238,11 +239,11 @@ function live(s) {
     picado(s, from, h * 0.29, w + 14, h * 0.26, h * 0.085, h * 0.055);
   }
   for (const [i, [x, y, tall]] of candles(s).entries()) {
-    const k = Math.max(2.2, tall * 0.2);
+    const k = Math.max(2, tall * 0.2);
     const high = k * (2.3 + 0.25 * Math.sin(t * 2.1 + i * 4));
     const base = y - tall - 1;
     ctx.fillStyle = '#ffb03a';
-    ctx.globalAlpha = 0.14;
+    ctx.globalAlpha = 0.11;
     ctx.beginPath();
     ctx.arc(x, base - k, k * 2.8, 0, 7);
     ctx.fill();
@@ -269,6 +270,6 @@ function live(s) {
   ctx.globalAlpha = 1;
 }
 
-const HAT = '<g transform="translate(0 -2.5)"><path d="M11 18c0-13 23-13 23 0 0 4-2 5-5 6v3c0 4-13 4-13 0v-3c-3-1-5-2-5-6Z" fill="#fbefda"/><circle cx="17.5" cy="18" r="3.6" fill="#4a2466" stroke="#ee8420" stroke-width="1.6"/><circle cx="27.5" cy="18" r="3.6" fill="#4a2466" stroke="#ee8420" stroke-width="1.6"/><path d="m22.5 20 2 3h-4Z" fill="#4a2466"/><path d="M17 25q5.5 3 11 0m-8 0v3m2.5-2v3m2.5-4v3" stroke="#4a2466" fill="none"/><path d="M13 10 6 11l5 4Zm21 1 6 2-6 3Z" fill="#3f8f63"/><circle cx="12" cy="11" r="4" fill="#d4487a"/><circle cx="34" cy="11" r="3.5" fill="#8a46b5"/><circle cx="17" cy="7" r="4.5" fill="#f5901c"/><circle cx="29" cy="7" r="4.5" fill="#f5901c"/><circle cx="23" cy="5" r="5" fill="#d4487a"/><path d="M23 5h0M17 7h0M29 7h0M12 11h0M34 11h0" stroke="#ffd04a" stroke-width="3.5" stroke-linecap="round"/></g>';
+const HAT = '<g transform="translate(0-2.5)"><path d="M11 18c0-13 23-13 23 0 0 4-2 5-5 6v3c0 4-13 4-13 0v-3c-3-1-5-2-5-6Z" fill="#fbefda"/><circle cx="17.5" cy="18" r="3.6" fill="#4a2466" stroke="#ee8420" stroke-width="2"/><circle cx="27.5" cy="18" r="3.6" fill="#4a2466" stroke="#ee8420" stroke-width="2"/><path d="m22.5 20 2 3h-4Z" fill="#4a2466"/><path d="M17 25q5.5 3 11 0m-8 0v3m2.5-2v3m2.5-4v3" stroke="#4a2466" fill="none"/><path d="M13 10 6 11l5 4Zm21 1 6 2-6 3Z" fill="#3f8f63"/><circle cx="12" cy="11" r="4" fill="#d4487a"/><circle cx="34" cy="11" r="4" fill="#8a46b5"/><circle cx="17" cy="7" r="4.5" fill="#f5901c"/><circle cx="29" cy="7" r="4.5" fill="#f5901c"/><circle cx="23" cy="5" r="5" fill="#d4487a"/><path d="M23 5h0M17 7h0M29 7h0M12 11h0M34 11h0" stroke="#ffd04a" stroke-width="3.5" stroke-linecap="round"/></g>';
 
 export default { paint, front, live, warm: '#ff9a3d', crown: () => ['#ee8420', '#8a46b5'], quiet: 1, hat: () => HAT };

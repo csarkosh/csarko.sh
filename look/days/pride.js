@@ -111,8 +111,42 @@ function shine({ ctx, h, t, dark }, x, wide, from, to, colour, alpha) {
   }
 }
 
+// Cuts out of what is drawn next whatever stands in front of the water.
+function before(s) {
+  const { ctx, w, h, marks, name, small } = s;
+  const out = (shapes) => {
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    for (const points of shapes) {
+      points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+    }
+    ctx.clip('evenodd');
+  };
+  const block = (a, b, c, d) => [[a, b], [c, b], [c, d], [a, d]];
+  if (name === 'city') {
+    // The water tank: roof and barrel, the deck, the legs.
+    const [x, y, u] = marks.tank;
+    const at = (list) => list.map(([a, b]) => [x + a * u, y + b * u]);
+    const legs = [-4.6, -1.6, 1.6, 4.6].map((k) => block(x + k * u - 2, y - 14 * u, x + k * u + 2, y + u));
+    out([at([[-6.2, -26.8], [0, -32.5], [6.2, -26.8], [5.4, -26.8], [5.4, -15], [-5.4, -15], [-5.4, -26.8]]), block(x - 6 * u, y - 15 * u, x + 6 * u, y - 14 * u), ...legs]);
+  }
+  if (name === 'harbor') {
+    // The near firs, one cut each, as their boughs cross.
+    const tall = small ? Math.min(h, 600) : h;
+    for (const [q, size] of small ? [[0.02, 0.3], [0.96, 0.34], [0.86, 0.2]] : [[0.965, 0.52], [0.905, 0.34], [0.995, 0.4], [0.86, 0.22], [0.015, 0.2], [0.05, 0.13]]) {
+      const x = w * q;
+      const y = nearY(s, x) + 4;
+      const k = size * tall;
+      out([[[x, y - k - 2], [x + k * 0.25 + 1, y + 2], [x - k * 0.25 - 1, y + 2]]]);
+    }
+  }
+}
+
 function live(s, marks) {
   const { ctx, w, h, t, H, name, dark, box, small } = s;
+  ctx.save();
+  before({ ...s, marks });
   if (name === 'city') {
     const [x, , u] = marks.crown;
     const from = H + 3;
@@ -128,8 +162,8 @@ function live(s, marks) {
   if (name === 'harbor') {
     const [x, , R, wide] = bow(s);
     const from = H + h * 0.07;
-    // The bow again in the water, as bands.
-    for (const [i, colour] of SIX.entries()) {
+    // The bow again in the water, as bands; a phone's is too fine for that.
+    for (const [i, colour] of small ? [] : SIX.entries()) {
       for (const d of [-1, 1]) shine(s, x + d * (R - i * wide), wide * 1.2, from, from + h * 0.08, colour, 0.38);
     }
     for (const [i, [a, b, k]] of marks.win.entries()) {
@@ -189,6 +223,7 @@ function live(s, marks) {
       ctx.fill();
     }
   }
+  ctx.restore();
   ctx.globalAlpha = 1;
 }
 

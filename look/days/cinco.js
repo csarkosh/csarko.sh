@@ -45,11 +45,26 @@ function hole(ctx, x, y, a, b) {
   ctx.closePath();
 }
 
-// One banner, k wide, from its top edge's middle. The holes show the sky.
+// Each banner's shape is cut once and kept, so that a banner costs one fill a picture.
+const CUT = {};
+
 function banner(ctx, k, kind) {
+  // Where there is no Path2D (the tests) it is cut on the canvas itself.
+  if (typeof Path2D !== 'function') {
+    ctx.beginPath();
+    cut(ctx, k, kind);
+    ctx.fill('evenodd');
+    return;
+  }
+  const key = k + ':' + kind;
+  if (!CUT[key]) cut(CUT[key] = new Path2D(), k, kind);
+  ctx.fill(CUT[key], 'evenodd');
+}
+
+// One banner, k wide, from its top edge's middle. The holes show the sky.
+function cut(ctx, k, kind) {
   const u = k / 20;
   const deep = 16 * u;
-  ctx.beginPath();
   ctx.moveTo(-10 * u, 0);
   ctx.lineTo(10 * u, 0);
   ctx.lineTo(10 * u, deep);
@@ -86,7 +101,6 @@ function banner(ctx, k, kind) {
       hole(ctx, x * u, 15.4 * u, 1.2 * u, u);
     }
   }
-  ctx.fill('evenodd');
 }
 
 function strung(s, marks) {

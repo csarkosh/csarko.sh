@@ -46,11 +46,11 @@ function back(s) {
   ctx.globalAlpha = 0.28;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.arc(x + R * 0.08, y + R * 0.58, R * 0.07, 0, 7);
+  ctx.arc(x + R * 0.08, y + R * 0.12, R * 0.07, 0, 7);
   for (let i = 0; i < 5; i++) {
     const a = i * 1.35 - 0.3;
-    ctx.moveTo(x + R * 0.08 + Math.cos(a) * R * 0.1, y + R * 0.58 + Math.sin(a) * R * 0.1);
-    ctx.lineTo(x + R * 0.08 + Math.cos(a) * R * 0.28, y + R * 0.58 + Math.sin(a) * R * 0.28);
+    ctx.moveTo(x + R * 0.08 + Math.cos(a) * R * 0.1, y + R * 0.12 + Math.sin(a) * R * 0.1);
+    ctx.lineTo(x + R * 0.08 + Math.cos(a) * R * 0.28, y + R * 0.12 + Math.sin(a) * R * 0.28);
   }
   ctx.stroke();
   ctx.globalAlpha = 1;

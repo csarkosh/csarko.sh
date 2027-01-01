@@ -82,7 +82,8 @@ function courses(s) {
     const [px, py, width] = marks.pier;
     return [[from, end, () => H + h * 0.014, k * 0.9, small ? 24 : 52], [px, px + width, () => py, k, small ? 9 : 17]];
   }
-  const y = name === 'drivein' ? (x) => h * 0.878 + Math.sin(x / w * 11) * h * 0.005 : (x) => h * 0.9 + Math.sin(x / w * 8 + 1) * h * 0.013;
+  // At the drive-in they run the rise behind the cars and the projector's hut.
+  const y = name === 'drivein' ? (x) => h * 0.822 + Math.sin(x / w * 11) * h * 0.004 : (x) => h * 0.9 + Math.sin(x / w * 8 + 1) * h * 0.013;
   return [[small ? 0 : x0 - W * 0.08, end, y, k * 1.08, small ? 26 : 54]];
 }
 
@@ -108,7 +109,7 @@ function paint(s) {
   // The road, paler than the ground it crosses.
   for (const [i, [from, to, y]] of courses(s).entries()) {
     if (name === 'harbor' && i) continue;
-    ctx.strokeStyle = s.L(dark ? 0.5 : 0.3);
+    ctx.strokeStyle = s.L(dark && name !== 'drivein' ? 0.5 : 0.3);
     ctx.lineWidth = name === 'harbor' ? 4 : h * 0.014;
     ctx.beginPath();
     for (let x = from; x <= to + 12; x += 12) ctx.lineTo(x, y(x) + ctx.lineWidth * 0.3);

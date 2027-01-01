@@ -1,62 +1,29 @@
 import { calm, loop, nearY } from '../kit.js';
 
-// The longest day: a great low sun that never quite sets. It rolls slowly along the horizon, behind whatever stands
-// there, with its long light on the water or between the trees.
+// The longest day: a great low sun that never quite sets, behind whatever stands on the horizon, with its long light
+// on the water or between the trees.
 
-const PATHS = ['moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'arc', 'ellipse', 'rect', 'closePath'];
-
-// The far hills' height at x.
+// A line of hills' height at x, as draw.js draws it.
 function hill(s, y, amp, shift, x) {
   const q = x / s.w;
   return y - amp * (0.5 + 0.32 * Math.sin(q * 5 + shift) + 0.2 * Math.sin(q * 13 + shift * 3) + 0.1 * Math.sin(q * 31 + shift * 7));
 }
 
-// Keeps every shape that is filled above the horizon while the still picture is painted, for the sun to stand behind.
+// The top of the hills at x; the city's are too low to matter.
+function skyline(s, x) {
+  const { h, H, name } = s;
+  return name === 'city' ? H : Math.min(H, hill(s, H - h * 0.03, h * 0.15, 1.4, x), hill(s, H - h * 0.005, h * 0.1, 3.9, x));
+}
+
+// The sun and its glow go into the still picture before the place, so that all of it stands in front of them.
 function back(s) {
-  const real = s.ctx;
-  const shapes = [];
-  let path = [];
-  s.state.shapes = shapes;
-  s.state.real = real;
-  s.ctx = new Proxy(real, {
-    get: (to, key) => (typeof to[key] !== 'function' ? to[key] : (...a) => {
-      if (key === 'beginPath') path = [];
-      if (PATHS.includes(key)) path.push([key, a]);
-      if (key === 'fill' && path.some(([k, p]) => (k === 'rect' ? p[1] : p[p.length - 1]) < s.H)) shapes.push(path.slice());
-      if (key === 'fillRect' && a[1] < s.H && a[2] > 2 && a[3] < s.h * 0.6) shapes.push([['rect', a]]);
-      return to[key](...a);
-    }),
-    set: (to, key, value) => {
-      to[key] = value;
-      return true;
-    },
-  });
-}
-
-function front(s) {
-  s.ctx = s.state.real;
-}
-
-// Where the sun is now: [x, y, R].
-function sun(s) {
-  const { w, h, t, H, small, name } = s;
-  const q = 0.5 - 0.5 * Math.cos(t * 0.025);
-  const x = w * (small ? 0.3 + q * 0.4 : name === 'city' ? 0.43 + q * 0.18 : 0.5 + q * 0.16);
-  const R = small ? 46 : h * 0.1;
-  let y = H;
-  if (name !== 'city') {
-    const [far, next] = [[0.03, 0.15], [0.005, 0.1]];
-    y = Math.min(hill(s, H - h * far[0], h * far[1], 1.4, x), hill(s, H - h * next[0], h * next[1], 3.9, x), H);
-  }
-  return [x, y - R * (name === 'city' ? (small ? 1.2 : 0.85) : 0.42), R];
-}
-
-function live(s) {
-  const { ctx, w, h, t, H, dark, name, box, small } = s;
+  const { ctx, w, H, dark, box } = s;
   const [x, y, R] = sun(s);
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, w, H);
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, 0);
+  for (let i = w + 8; i >= -8; i -= 8) ctx.lineTo(i, skyline(s, i));
   ctx.clip();
   // The glow round it, in faint rings that add up towards the middle.
   ctx.fillStyle = dark ? '#ffb268' : '#ffc46e';
@@ -74,15 +41,21 @@ function live(s) {
   ctx.beginPath();
   ctx.arc(x, y, R, 0, 7);
   ctx.fill();
-  // What stands before the sun is cut out of it, and the still picture shows there.
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.fillStyle = '#000';
-  for (const shape of s.state.shapes || []) {
-    ctx.beginPath();
-    for (const [key, a] of shape) ctx[key](...a);
-    ctx.fill();
-  }
   ctx.restore();
+}
+
+// Where the sun is: [x, y, R].
+function sun(s) {
+  const { w, h, small, name } = s;
+  const x = w * (name === 'city' ? 0.5 : small ? 0.3 : 0.53);
+  const R = small ? 46 : h * 0.1;
+  return [x, skyline(s, x) - R * (name === 'city' ? (small ? 1.2 : 0.85) : 0.42), R];
+}
+
+// Its long light, which alone moves.
+function live(s) {
+  const { ctx, h, t, H, dark, name, small } = s;
+  const [x, , R] = sun(s);
   const colour = dark ? '#ffc482' : '#fff3cf';
   ctx.fillStyle = colour;
   const water = name === 'city' || name === 'harbor';
@@ -123,7 +96,6 @@ function live(s) {
 
 export default {
   back,
-  front,
   live,
   sky: [['#2c3550', '#8b5663', '#ffa964'], ['#b4d2de', '#f3dcc4', '#ffc783']],
   stars: 0,

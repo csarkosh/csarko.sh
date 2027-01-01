@@ -15,7 +15,7 @@ function cinema(s) {
   let sw = small ? w * 0.4 : W * 0.2;
   let sx = small ? w * 0.08 : x0 + W * 0.07;
   let sy = H - h * 0.22;
-  let px = small ? w * 0.8 : x0 - W * 0.02;
+  let px = small ? w * (name === 'city' ? 0.7 : 0.66) : x0 - W * 0.02;
   if (name === 'harbor') {
     sx = small ? w * 0.18 : x0 + W * 0.2;
     sy = H + h * 0.055 - sw * 0.56 - 18;

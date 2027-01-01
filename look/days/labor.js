@@ -31,9 +31,30 @@ function boat(s, x, y, k, way, cloth) {
   ctx.globalAlpha = 1;
 }
 
-// A kite held from the ground at (gx, gy), swaying about (x, y).
-function kite(s, x, y, gx, gy, k, colour, i) {
+// Whoever holds a string, standing at (x, y), one hand up. Returns where the hand is.
+function holder(s, x, y) {
+  const { ctx, h, small, obj } = s;
+  const p = h * (small ? 0.028 : 0.048);
+  const hand = [x + p * 0.22, y - p * 0.86];
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = obj;
+  ctx.beginPath();
+  ctx.arc(x, y - p * 0.86, p * 0.13, 0, 7);
+  ctx.fill();
+  poly(s, obj, [[x - p * 0.13, y - p * 0.7], [x + p * 0.11, y - p * 0.7], [x + p * 0.2, y], [x + p * 0.07, y], [x, y - p * 0.3], [x - p * 0.09, y], [x - p * 0.22, y]]);
+  ctx.strokeStyle = obj;
+  ctx.lineWidth = p * 0.09;
+  ctx.beginPath();
+  ctx.moveTo(x, y - p * 0.63);
+  ctx.lineTo(...hand);
+  ctx.stroke();
+  return hand;
+}
+
+// A kite held by somebody at (px, py), swaying about (x, y).
+function kite(s, x, y, px, py, k, colour, i) {
   const { ctx, t, box } = s;
+  const [gx, gy] = holder(s, px, py);
   const cx = x + Math.sin(t * 0.37 + i * 2) * k * 1.2;
   const cy = y + Math.sin(t * 0.61 + i) * k * 0.5;
   const alpha = calm(box, cx, cy, k * 2);
@@ -67,7 +88,7 @@ function kite(s, x, y, gx, gy, k, colour, i) {
 function shore(s) {
   const { w, h, small, name } = s;
   if (!small) return [w * 0.07, w * (name === 'cabin' ? 0.53 : 0.455), h * 0.868, h * 0.95];
-  return name === 'cabin' ? [-20, w + 20, h * 0.912, h * 0.965] : [-10, w * 0.86, h * 0.826, h * 0.876];
+  return [-20, w + 20, h * 0.912, h * 0.965];
 }
 
 function lake(s) {
@@ -120,17 +141,12 @@ function back(s) {
 }
 
 function paint(s) {
-  const { w, h, H, small, name, marks } = s;
-  if (name !== 'drivein' && name !== 'cabin') return;
+  const { w, h, H, small, name } = s;
+  // A phone's drive-in has no open ground for a lake: only the kites fly there.
+  if (name !== 'cabin' && (name !== 'drivein' || small)) return;
   lake(s);
   if (!small) return;
   // On a phone the water lies behind what stands in front, which is drawn once more.
-  if (name === 'drivein') {
-    const [, , sx, sy, sw, sh] = marks.beam;
-    s.ctx.fillStyle = s.L(0.86);
-    for (const k of [0.12, 0.5, 0.88]) s.ctx.fillRect(sx + sw * k - 3, sy + sh, 6, h * 0.12);
-    return;
-  }
   const tall = Math.min(h, 600);
   for (const [k, size] of [[0.35, 0.3], [0.41, 0.2], [0.75, 0.26], [0.85, 0.36]]) fir(s, w * k, H + h * 0.13, tall * size, s.L(0.84));
 }
@@ -150,15 +166,21 @@ function live(s) {
     }
     return;
   }
-  const [a, b, y0, y1] = shore(s);
-  const deep = y1 - y0;
-  boat(s, a + (b - a) * (0.4 + 0.18 * Math.sin(t * 0.045)), y0 + deep * 0.38, h * (small ? 0.032 : 0.056), Math.cos(t * 0.045) < 0 ? -1 : 1, cloth);
-  boat(s, a + (b - a) * (0.68 - 0.14 * Math.sin(t * 0.06 + 1)), y0 + deep * 0.68, h * (small ? 0.04 : 0.07), Math.cos(t * 0.06 + 1) > 0 ? -1 : 1, red);
-  const ground = (x) => [x, nearY(s, x) + 6];
-  const at = (k) => (small ? w * k[0] : w * k[1]);
-  const y = (k) => (small ? s.box ? s.box[3] + h * k[0] : h * 0.5 : h * k[1]);
-  kite(s, at([0.24, 0.6]), y([0.07, 0.4]), ...ground(at([0.42, 0.66])), h * (small ? 0.016 : 0.028), red, 0);
-  kite(s, at([0.64, 0.92]), y([0.04, 0.27]), ...ground(at([0.8, 0.84])), h * (small ? 0.013 : 0.022), dark ? '#f2c46d' : '#d79a2b', 1);
+  if (name === 'cabin' || !small) {
+    // Each boat keeps to its own end of the lake.
+    const [a, b, y0, y1] = shore(s);
+    const deep = y1 - y0;
+    boat(s, a + (b - a) * (0.29 + 0.11 * Math.sin(t * 0.06)), y0 + deep * 0.38, h * (small ? 0.032 : 0.056), Math.cos(t * 0.06) < 0 ? -1 : 1, cloth);
+    boat(s, a + (b - a) * (0.7 - 0.11 * Math.sin(t * 0.07 + 1)), y0 + deep * 0.68, h * (small ? 0.04 : 0.07), Math.cos(t * 0.07 + 1) > 0 ? -1 : 1, red);
+  }
+  // Each kite: where it flies (x, y) and where its holder stands, as shares of the width and height.
+  const top = s.box ? s.box[3] / h : 0.4;
+  let spots;
+  if (name === 'drivein') spots = small ? [[0.14, top + 0.12, 0.13], [0.28, top + 0.05, 0.31]] : [[0.48, 0.44, 0.535], [0.555, 0.25, 0.628]];
+  else spots = small ? [[0.2, top + 0.09, 0.28], [0.74, top + 0.05, 0.76]] : [[0.58, 0.42, 0.555], [0.92, 0.27, 0.775]];
+  for (const [i, [x, y, g]] of spots.entries()) {
+    kite(s, w * x, h * y, w * g, nearY(s, w * g) + 3, h * (small ? 0.016 - i * 0.003 : 0.028 - i * 0.006), i ? (dark ? '#f2c46d' : '#d79a2b') : red, i);
+  }
 }
 
 export default { back, paint, live, sky: [['#2a3553', '#99647a', '#f5a563'], ['#aacfe0', '#f1ddcb', '#ffc696']], moon: false, stars: 30, warm: '#ffd08a' };

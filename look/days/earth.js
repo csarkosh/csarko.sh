@@ -51,7 +51,19 @@ function pane(s, win, colour, alpha) {
 }
 
 function putOut(s) {
-  const { ctx, marks, dark, name } = s;
+  const { ctx, w, h, H, marks, dark, name, m } = s;
+  // The blossom goes as dim as the land: where it stands, nothing stays lighter than the far hills.
+  if (dark && m.under === 'spring') {
+    ctx.globalCompositeOperation = 'darken';
+    ctx.fillStyle = s.L(0.3);
+    ctx.fillRect(0, H - h * 0.11, w, h * 0.23);
+    // The whole screen with it, or the strip's edge would show across it.
+    if (name === 'drivein') {
+      const [, , x, y, width, height] = marks.beam;
+      ctx.fillRect(x, y, width, Math.max(0, Math.min(height, H - h * 0.11 - y)));
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
   // The cabin has nothing in front of its windows, so its red one can go out too.
   if (name === 'cabin') for (const win of marks.win) pane(s, win, s.warm, 1);
   // The picture show rests as well.

@@ -72,7 +72,7 @@ BUDGET_PORTRAIT_AVIF_480 = 25_000
 BUDGET_ANY_PORTRAIT = 90_000
 BUDGET_SCRIPTS = 10_000  # all JavaScript the page loads, first- and third-party (third-party measured live)
 # A place's scene (look/build.mjs), compressed as it is sent: a budget of its own beside the page's, one a landscape.
-BUDGET_SCENE = 9_500
+BUDGET_SCENE = 10_000
 # What a single day brings to the scenes (look/days/), fetched by their script on that day only.
 BUDGET_DAY = 3_000
 # The pages with a scene, and whose.

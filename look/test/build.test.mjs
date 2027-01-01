@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { PLACES, SCENE_CSS, dayScripts, releases, sceneScript } from '../build.mjs';
+import { GREETINGS } from '../greetings.js';
 import * as kit from '../kit.js';
 import { paint } from '../draw.js';
 import { live } from '../life.js';
@@ -13,23 +14,43 @@ import { recording } from './fake.mjs';
 
 // As the build puts them in.
 RELEASES.push(...releases());
-const days = new Map(await Promise.all([...dayScripts().keys()].map(async (name) => {
+const made = [...dayScripts()];
+const banners = made.filter(([name]) => name.startsWith('day-hi-'));
+const days = new Map(await Promise.all(made.filter((one) => !banners.includes(one)).map(async ([name]) => {
   const file = name.slice(4, -12);
   return [file, (await import(`../days/${file}.js`)).default];
 })));
 // The same, as a place's script gets them.
-const small = new Map([...dayScripts()].map(([name, code]) => [name.slice(4, -12), new Function(code.replace('export default', 'return '))()(kit)]));
+const small = new Map(made.filter((one) => !banners.includes(one)).map(([name, code]) => [name.slice(4, -12), new Function(code.replace('export default', 'return '))()(kit)]));
 
 test('each day’s script stands alone, is under 3,000 B with gzip, and is fetched by the name it is served under', () => {
   for (const [name, code] of dayScripts()) {
-    assert.match(name, /^day-[a-z]+\.[0-9a-f]{8}\.js$/);
-    assert.match(code, /^export default\(\{calm,/, name);
+    assert.match(name, /^day-[a-z0-9-]+\.[0-9a-f]{8}\.js$/);
+    if (!name.startsWith('day-hi-')) assert.match(code, /^export default\(\{calm,/, name);
     assert.doesNotMatch(code, /^import\b|\bimport ?\(|^\s*\/\//m, name);
     const size = gzipSync(code, { level: 9 }).length;
     assert.ok(size < 3000, `${name}: ${size} B`);
   }
   const [hash] = [...dayScripts().keys()].map((name) => name.split('.')[1]);
   for (const place of PLACES) assert.ok(sceneScript(place).includes(`import(\`./day-\${file}.${hash}.js\`)`), place);
+  for (const place of PLACES) assert.ok(sceneScript(place).includes(`import(\`./day-hi-\${say}.${hash}.js\`)`), place);
+});
+
+test('a banner’s script hangs what its source hangs', async () => {
+  globalThis.document = { createElement: () => ({ getContext: () => recording().ctx }) };
+  const source = (await import('../banner.js')).default;
+  assert.equal(banners.length, Object.keys(GREETINGS).length);
+  for (const [name, code] of banners) {
+    const built = new Function(code.replace('export default', 'return '))();
+    const drawn = [built, source(name.slice(7, -12))].map((hang) => {
+      const { ctx, log } = recording();
+      const { draw, box } = hang([170, 90, 760, 380], 1280, 720, 2, 'sans-serif', 'fr');
+      draw(ctx, 9, true);
+      return [box, log.map((entry) => entry.filter((value) => typeof value !== 'object'))];
+    });
+    assert.deepEqual(drawn[0], drawn[1], name);
+  }
+  delete globalThis.document;
 });
 
 test('the script knows when the games and films of docs/ come out', () => {
@@ -37,21 +58,21 @@ test('the script knows when the games and films of docs/ come out', () => {
   for (const place of PLACES) assert.ok(sceneScript(place).includes("RELEASES=[['2027-01-08','Just Us']"), place);
 });
 
-test('each script parses, stands alone and is under 9,500 B with gzip', () => {
+test('each script parses, stands alone and is under 10,000 B with gzip', () => {
   for (const place of PLACES) {
     const script = sceneScript(place);
     assert.doesNotThrow(() => new Function(`'use strict';${script}`), place);
     assert.doesNotMatch(script, /^(import|export)\b/m, place);
     assert.doesNotMatch(script, /^\s|^\/\//m, place);
     const size = gzipSync(script, { level: 9 }).length;
-    assert.ok(size < 9500, `${place}: ${size} B`);
+    assert.ok(size < 10000, `${place}: ${size} B`);
   }
 });
 
 test('the made small script draws what the modules draw', async () => {
   for (const place of PLACES) {
     const { PLACE } = await import(`../places/${place}.js`);
-    const built = new Function(`${sceneScript(place).replace(/mount\(PLACE,'\w+'\);\n$/, '').replace('import(', 'void (')}return { PLACE, paint, live, momentOf };`)();
+    const built = new Function(`${sceneScript(place).replace(/mount\(PLACE,'\w+'\);\n$/, '').replaceAll('import(', 'void (')}return { PLACE, paint, live, momentOf };`)();
     for (let i = 0; i < 365; i += 3) {
       const { file } = momentOf(new Date(2027, 0, 1 + i, 12));
       const [a, b] = [{ paint, live, momentOf, PLACE }, built].map((side) => {

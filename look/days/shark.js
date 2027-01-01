@@ -30,12 +30,12 @@ function fin(s, x, y, k, way, sunk, alpha, colour, rim) {
 }
 
 // Going round an ellipse, with the wake it leaves. Now and then it sinks, and comes up somewhere else.
-function circling(s, cx, cy, rx, ry, k, colour, rim) {
+function circling(s, cx, cy, rx, ry, k, colour, rim, roam, spread) {
   const { ctx, t, box, small } = s;
   const q = loop(t + 4, 24);
   const r = rng(Math.floor((t + 4) / 24) * 7 + 2);
   r();
-  const ox = cx + (r() - 0.5) * rx * (small ? 0.5 : 1.4);
+  const ox = cx + (r() - 0.5) * roam;
   const sunk = q < 2.5 ? 1 - q / 2.5 : Math.max(0, Math.min(1, (q - 19) / 2.5));
   const seen = q > 21.5 ? 0 : 1;
   const a = t * 0.3 + 0.2;
@@ -48,7 +48,7 @@ function circling(s, cx, cy, rx, ry, k, colour, rim) {
   for (let i = 1; i < 26; i++) {
     const [x1, y1] = at(a - i * 0.07);
     const [x2, y2] = at(a - i * 0.07 - 0.05);
-    const out = i * k * 0.018;
+    const out = i * k * spread;
     const glow = faint * (1 - sunk) * 0.6 * (1 - i / 26);
     dash(ctx, box, glow, x1, y1 + out, x2, y2 + out);
     dash(ctx, box, glow, x1, y1 - out * 0.6, x2, y2 - out * 0.6);
@@ -72,7 +72,7 @@ function circling(s, cx, cy, rx, ry, k, colour, rim) {
 }
 
 function live(s) {
-  const { ctx, w, h, t, H, small, dark, name, marks, box } = s;
+  const { ctx, w, h, t, H, small, dark, name, marks } = s;
   const colour = dark ? '#0f1a1e' : '#29474d';
   const rim = dark ? '#f3d3b4' : '#ffffff';
   if (name === 'drivein') {
@@ -95,27 +95,54 @@ function live(s) {
     return;
   }
   if (name === 'cabin') {
-    const y = h * 0.915;
-    const cx = small ? w * 0.52 : w * 0.53;
-    // Thin mist lying in the clearing, which the fin parts.
-    ctx.fillStyle = dark ? '#d9c9c0' : '#ffffff';
-    for (let i = 0; i < 5; i++) {
-      const mx = cx + (i - 2) * w * 0.07 + Math.sin(t * 0.13 + i * 2) * 30;
-      ctx.globalAlpha = (dark ? 0.1 : 0.22) * calm(box, mx, y);
-      ctx.beginPath();
-      ctx.ellipse(mx, y - 4 + (i % 3) * 6, w * (small ? 0.24 : 0.1), 7 + (i % 2) * 4, 0, 0, 7);
-      ctx.fill();
-    }
-    circling(s, cx, y, w * (small ? 0.26 : 0.12), h * 0.016, h * (small ? 0.066 : 0.092), colour, rim);
+    const [cx, cy, half] = pond(s);
+    circling(s, cx, cy - h * 0.003, half * 0.5, h * 0.011, h * (small ? 0.056 : 0.078), colour, rim, half * 0.3, 0.007);
     return;
   }
+  // The harbor's fin keeps to the water beside the pier, never across its posts.
   const low = h * 0.945 - H;
-  circling(s, small ? w * 0.52 : w * 0.66, H + low * 0.62, w * (small ? 0.25 : 0.095), low * 0.2, h * (small ? 0.064 : 0.09), colour, rim);
+  const pier = name === 'harbor';
+  const cx = w * (pier ? (small ? 0.68 : 0.3) : small ? 0.52 : 0.66);
+  const rx = w * (pier && small ? 0.1 : small ? 0.25 : 0.095);
+  circling(s, cx, H + low * 0.62, rx, low * 0.2, h * (small ? 0.064 : 0.09), colour, rim, rx * (small ? 0.4 : 1.4), 0.018);
 }
 
-// The sea on the drive-in's screen.
+// The still pond in the cabin's clearing: its middle, half its width and half its depth.
+function pond({ w, h, small }) {
+  return small ? [w * 0.5, h * 0.922, w * 0.44, h * 0.034] : [w * 0.47, h * 0.92, w * 0.19, h * 0.036];
+}
+
+function water(s) {
+  const { ctx, dark, hor, top, obj, box } = s;
+  const [x, y, a, b] = pond(s);
+  const shape = (colour, grow) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(x - a - grow, y);
+    ctx.bezierCurveTo(x - a * 0.8, y - b * 1.3 - grow, x - a * 0.2, y - b * 0.75 - grow, x + a * 0.15, y - b - grow);
+    ctx.bezierCurveTo(x + a * 0.6, y - b * 1.25 - grow, x + a, y - b * 0.6, x + a + grow, y);
+    ctx.bezierCurveTo(x + a * 0.85, y + b * 1.2 + grow, x + a * 0.2, y + b * 0.8 + grow, x - a * 0.2, y + b + grow);
+    ctx.bezierCurveTo(x - a * 0.6, y + b * 1.2 + grow, x - a, y + b * 0.6, x - a - grow, y);
+    ctx.fill();
+  };
+  ctx.globalAlpha = 1;
+  // A dark bank, and the sky lying in the water.
+  shape(mix(s.L(0.9), obj, 0.3), 3);
+  shape(mix(mix(hor, top, dark ? 0.35 : 0.55), obj, dark ? 0.16 : 0.2), 0);
+  ctx.strokeStyle = mix(hor, '#ffffff', 0.35);
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 12; i++) {
+    const lx = x + a * ((i * 0.37) % 1.3 - 0.7);
+    const ly = y + b * ((i * 0.61) % 1.3 - 0.65);
+    dash(ctx, box, 0.35, lx, ly, lx + a * 0.1, ly);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// The sea on the drive-in's screen, and the pond by the cabin.
 function paint(s) {
   const { ctx, name, marks } = s;
+  if (name === 'cabin') water(s);
   if (name !== 'drivein') return;
   const [, , sx, sy, sw, sh] = marks.beam;
   const sea = (y, colour) => {

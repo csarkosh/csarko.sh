@@ -2,10 +2,11 @@
 import { calm, loop, rng } from '../kit.js';
 
 // Where she lies: x, her waterline, half her length.
-function berth({ w, h, H, U, x0, W, small, name, box }) {
+function berth({ w, h, H, x0, W, small, name, box }) {
   if (small) {
-    const y = name === 'city' ? H + h * 0.075 : name === 'harbor' ? H + h * 0.085 : H - U * 0.2;
-    return [w * (name === 'harbor' ? 0.6 : 0.4), Math.max(y, (box ? box[3] : 0) + 140), w * 0.2];
+    // Inland she comes down to the treetops; at the drive-in she is small enough to lie left of the screen.
+    const [k, deep, size] = { city: [0.4, 0.075, 0.2], harbor: [0.6, 0.085, 0.2], drivein: [0.185, 0.012, 0.125], cabin: [0.42, -0.044, 0.18] }[name];
+    return [w * k, Math.max(H + h * deep, (box ? box[3] : 0) + w * 0.4), w * size];
   }
   const at = { city: [0.22, 0.085], harbor: [0.61, 0.14], drivein: [0.19, 0.105], cabin: [0.18, 0.13] }[name];
   return [x0 + W * at[0], H + h * at[1], h * 0.165];
@@ -145,12 +146,22 @@ function live(s, marks, mouse) {
   ctx.restore();
   // Mist along her side; inland she rides on it.
   ctx.fillStyle = dark ? '#b9d6cc' : '#ffffff';
+  // On a phone inland, a bank of it over the treetops carries her.
+  const bank = small && !water;
+  const reach = bank && name === 'drivein' ? 1.5 : 3;
+  for (let i = 0; bank && i < 14; i++) {
+    const q = (i % 7) / 6 - 0.5;
+    ctx.globalAlpha = (dark ? 0.12 : 0.3) * (1 - Math.abs(q)) * (0.5 + 0.5 * state.seen);
+    ctx.beginPath();
+    ctx.ellipse(x + q * u * reach + Math.sin(t * 0.17 + i) * u * 0.08, y + u * (i < 7 ? 0.04 : 0.17), u * (reach > 2 ? 0.55 : 0.4), u * (i < 7 ? 0.12 : 0.17), 0, 0, 7);
+    ctx.fill();
+  }
   for (let i = 0; i < (water ? 5 : 11); i++) {
     const drift = loop(i * 0.37 + t * 0.008 * (i % 2 ? 1 : -1), 1) - 0.5;
     const edge = 1 - (drift * 2) ** 2;
     ctx.globalAlpha = (water ? 0.09 : dark ? 0.1 : 0.34) * edge * (0.4 + 0.6 * state.seen);
     ctx.beginPath();
-    ctx.ellipse(x + drift * u * 3, y + (i % 4) * u * 0.055 - u * 0.03, u * (0.4 + (i % 3) * 0.2), u * (small ? 0.06 : 0.05), 0, 0, 7);
+    ctx.ellipse(x + drift * u * reach, y + (i % 4) * u * 0.055 - u * 0.03, u * (0.4 + (i % 3) * 0.2) * (reach / 3), u * (small ? 0.06 : 0.05), 0, 0, 7);
     ctx.fill();
   }
   ctx.globalAlpha = 1;

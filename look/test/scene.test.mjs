@@ -128,7 +128,7 @@ function page({ date, less = false, scene = '' }) {
   const on = (owner) => (type, handler) => {
     state.listeners[`${owner} ${type}`] = handler;
   };
-  const header = { querySelectorAll: () => [], addEventListener: on('header') };
+  const header = { querySelectorAll: () => [], querySelector: () => null, addEventListener: on('header') };
   const element = {
     dataset: { scene, date },
     parentElement: header,
@@ -151,7 +151,7 @@ function page({ date, less = false, scene = '' }) {
   Object.assign(globalThis, {
     document: {
       hidden: false,
-      documentElement: {},
+      documentElement: { lang: 'en' },
       fonts: { ready: Promise.resolve() },
       querySelectorAll: () => [element],
       querySelector: () => logo,
@@ -162,7 +162,7 @@ function page({ date, less = false, scene = '' }) {
       addEventListener: on('document'),
     },
     matchMedia: media,
-    getComputedStyle: () => ({ getPropertyValue: () => ' #16231f' }),
+    getComputedStyle: () => ({ fontFamily: 'sans-serif', getPropertyValue: () => ' #16231f' }),
     devicePixelRatio: 3,
     ResizeObserver: class { observe() {} disconnect() {} },
     IntersectionObserver: class {
@@ -182,10 +182,17 @@ function page({ date, less = false, scene = '' }) {
 }
 
 const [, CITY] = places[0];
+// Until the day's own files and its banner are there.
+const settle = async () => {
+  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
+};
+await import('../banner.js');
+await import('../days/fireworks.js');
 
-test('a moving scene keeps one frame pending, only while it is seen', () => {
+test('a moving scene keeps one frame pending, only while it is seen', async () => {
   const state = page({ date: '2026-12-24' });
   mount(CITY);
+  await settle();
   assert.equal(state.frames.size, 1);
   assert.ok(state.classes.has('on'));
   assert.equal(state.canvases.length, 2);
@@ -200,7 +207,7 @@ test('a moving scene keeps one frame pending, only while it is seen', () => {
   assert.equal(state.frames.size, 0);
 });
 
-test('a place draws the scenes that name it and those that name none, and no other', () => {
+test('a place draws the scenes that name it and those that name none, and no other', async () => {
   const state = page({ date: '2026-12-24' });
   const drawn = [];
   const scene = (place) => ({
@@ -211,21 +218,24 @@ test('a place draws the scenes that name it and those that name none, and no oth
   const scenes = [scene('harbor'), scene('city'), scene()];
   document.querySelectorAll = () => scenes;
   mount(CITY, 'city');
+  await settle();
   assert.deepEqual(drawn, ['city', 'none']);
 });
 
-test('switching to less motion takes the pending frame back', () => {
+test('switching to less motion takes the pending frame back', async () => {
   const state = page({ date: '2026-12-24' });
   mount(CITY);
+  await settle();
   state.less = true;
   state.listeners['less change']();
   assert.equal(state.frames.size, 0);
 });
 
-test('under less motion, on days of rest and in a still scene no frame is asked for', () => {
+test('under less motion, on days of rest and in a still scene no frame is asked for', async () => {
   for (const options of [{ date: '2026-12-24', less: true }, { date: '2026-09-11' }, { date: '2026-12-24', scene: 'still' }]) {
     const state = page(options);
     mount(CITY);
+    await settle();
     state.intersect(true);
     state.listeners['document visibilitychange']();
     assert.equal(state.asked, 0, JSON.stringify(options));
@@ -238,22 +248,43 @@ test('a day of rest has no hat', async () => {
   mount(CITY);
   // Nothing is drawn before the day's own file is there.
   assert.equal(state.canvases.length, 0);
-  await import('../days/fireworks.js');
-  await new Promise(setImmediate);
+  await settle();
   assert.equal(state.canvases.length, 2);
   assert.ok(state.hat);
   const resting = page({ date: '2029-01-15' });
   mount(CITY);
+  await settle();
   assert.equal(resting.hat, null);
 });
 
-test('if anything fails the canvases go', () => {
+test('if anything fails the canvases go', async () => {
   const state = page({ date: '2026-12-24' });
   globalThis.getComputedStyle = () => {
     throw new Error('no styles');
   };
   mount(CITY);
+  await settle();
   assert.ok(state.canvases.every((canvas) => canvas.gone));
   assert.equal(state.frames.size, 0);
   assert.ok(!state.classes.has('on'));
+});
+
+test('a day whose files do not come has its season’s picture, and a late file is drawn then', async () => {
+  const state = page({ date: '2027-07-04' });
+  const timers = [];
+  const { setTimeout: real } = globalThis;
+  globalThis.setTimeout = (work, wait) => timers.push([work, wait]);
+  try {
+    mount(CITY);
+    assert.equal(state.canvases.length, 0);
+    // The time is up before the files are there.
+    timers.find(([, wait]) => wait === 2000)[0]();
+    await Promise.resolve();
+    await Promise.resolve();
+    await settle();
+    assert.equal(state.canvases.length, 2);
+    assert.ok(state.classes.has('on') || timers.some(([, wait]) => wait === 300));
+  } finally {
+    globalThis.setTimeout = real;
+  }
 });

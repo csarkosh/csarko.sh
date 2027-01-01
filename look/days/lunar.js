@@ -7,8 +7,13 @@ function ties(s) {
   const at = (a, b) => [small ? w * a : x0 + W * a, H - U * b];
   const low = [at(small ? -0.04 : 0.2, 0.09), at(0.56, small ? 0.11 : 0.1), at(1.03, 0.09)];
   let high = [at(small ? -0.04 : 0.03, 0.24), at(0.52, 0.28), at(1.03, 0.23)];
+  // The middle pole of the lower string stands beside a house, never before it.
+  const q = marks.houses?.find((p) => low[1][0] > p[0] - 10 && low[1][0] < p[4] + 10);
+  if (q) low[1][0] = q[4] + 11;
   if (name === 'city') high[1] = [marks.crown[0], marks.crown[1] + marks.crown[2] * 8];
-  if (name === 'harbor') high = [high[0], [marks.houses[1][2], marks.houses[1][3] - h * 0.09], [marks.houses.at(-2)[2], marks.houses.at(-2)[3] - h * 0.07], high[2]];
+  // On the harbor they stand on two of the roofs: a third number says where a pole ends.
+  const mast = (q, up) => [q[2], q[3] - up, q[3] + 2];
+  if (name === 'harbor') high = [high[0], mast(marks.houses[1], h * 0.09), mast(marks.houses.at(-2), h * 0.07), high[2]];
   if (name === 'drivein') {
     const [, , x, y, width] = marks.beam;
     high = [at(small ? -0.04 : 0.06, 0.2), [x - 6, y - 8], [x + width + 6, y - 8], high[2]];
@@ -23,10 +28,10 @@ function poles(s) {
   s.marks.rows = ties(s);
   ctx.fillStyle = s.L(0.8);
   s.marks.rows.forEach((row, n) => {
-    row.forEach(([x, y], i) => {
+    row.forEach(([x, y, foot], i) => {
       const held = !n && i && i < row.length - 1 && name !== 'harbor' && (name !== 'drivein' || i < 3);
       if (x < 0 || x > w || held) return;
-      ctx.fillRect(x - 1.5, y - 4, 3, nearY(s, x) - y + 8);
+      ctx.fillRect(x - 1.5, y - 4, 3, (foot ?? nearY(s, x) + 4) - y + 4);
       ctx.beginPath();
       ctx.arc(x, y - 4, 3, 0, 7);
       ctx.fill();

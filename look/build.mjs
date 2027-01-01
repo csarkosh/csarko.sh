@@ -1,9 +1,10 @@
 // Puts together one module script per place, from the modules here: `node look/build.mjs city` prints it. The days
 // that have a file of their own (days/) become one small module each, which a place's script fetches on that day:
-// `node look/build.mjs days` prints them all, as JSON of name and script.
+// `node look/build.mjs days` prints them all, as JSON of name and script. With them are the days' banners, hi-<day>.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { GREETINGS } from './greetings.js';
 
 export const PLACES = ['city', 'harbor', 'drivein', 'cabin'];
 
@@ -95,6 +96,8 @@ export function dayScripts() {
     const source = plain(read(`days/${name}`)).replace(/^export default /m, 'return ');
     return [name.slice(0, -3), `export default({${KIT}})=>{${squeeze(shake(source)).trim()}};\n`];
   });
+  const banner = squeeze(plain(read('banner.js')).replace(/^export default .*\n/m, '')).trim();
+  for (const [day, greeting] of Object.entries(GREETINGS)) made.push([`hi-${day}`, `${banner}\nexport default make(${JSON.stringify(greeting)});\n`]);
   const hash = createHash('sha256').update(JSON.stringify(made)).digest('hex').slice(0, 8);
   return new Map(made.map(([name, code]) => [`day-${name}.${hash}.js`, code]));
 }
@@ -106,6 +109,7 @@ export function sceneScript(place) {
   const source = modules.map(read).join('')
     .replace('RELEASES = []', () => `RELEASES = ${list(releases())}`)
     .replace('`./days/${file}.js`', `\`./day-\${file}.${hash}.js\``)
+    .replace("import('./banner.js').then((made) => made.default(say))", `import(\`./day-hi-\${say}.${hash}.js\`).then((made) => made.default)`)
     .replace('made.default)', `made.default({ ${KIT.join(', ')} }))`);
   return `${squeeze(shake(`${plain(source)}mount(PLACE, '${place}');\n`)).trim()}\n`;
 }

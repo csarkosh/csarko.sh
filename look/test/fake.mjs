@@ -12,6 +12,7 @@ export function recording(log = []) {
     log.push([name, ...values]);
   };
   const target = {
+    measureText: (text) => ({ width: text.length * 52 }),
     createLinearGradient(...values) {
       call('createLinearGradient', ...values);
       return { addColorStop: (...stop) => call('addColorStop', ...stop) };

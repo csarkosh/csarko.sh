@@ -170,6 +170,19 @@ function live(s, marks) {
       // A picture that does not move shows it open at once.
       const q = t === 9 ? 1 : Math.min(1, (t - found.from) / 1.4);
       const p = q * q * (3 - 2 * q);
+      // The surprise: it swells to well over twice its size, with a hop.
+      ctx.translate(0, -Math.sin(q * 3.1416) * k * 1.1);
+      ctx.scale(1 + p * 1.2, 1 + p * 1.2);
+      // Bits of shell and light fly out and are gone.
+      if (q < 1) {
+        for (let n = 0; n < 9; n++) {
+          const a = n * 0.698 + i;
+          const far = k * (0.5 + p * 1.1);
+          ctx.globalAlpha = 1 - q * q;
+          round(ctx, n % 2 ? '#fff3c4' : PASTEL[i % PASTEL.length][0], Math.cos(a) * far, -k * 0.7 + Math.sin(a) * far * 0.8, k * 0.08);
+        }
+        ctx.globalAlpha = 1;
+      }
       // The top half tips back.
       ctx.save();
       ctx.translate(-k * (0.5 + 0.35 * p), -k * (0.62 + 0.2 * p) * (1 - p * p * 0.8));

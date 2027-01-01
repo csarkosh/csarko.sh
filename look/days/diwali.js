@@ -7,9 +7,16 @@ function row(out, x1, y1, x2, y2, gap, size) {
   for (let i = 0; i <= n; i++) out.push([x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, size]);
 }
 
-function rangoliAt({ w, h, x0, W, small, name }) {
-  const x = small ? w * 0.5 : x0 + W * { city: 0.4, harbor: 0.46, drivein: 0.5, cabin: 0.4 }[name];
-  return [x, h - (small ? 42 : h * 0.062), small ? w * 0.22 : h * 0.17];
+// Its middle, its radius and how flat it lies, so that all of it is on the near ground.
+function rangoliAt(s) {
+  const { w, h, small } = s;
+  const x = w * (small ? 0.3 : 0.2);
+  const R = small ? w * 0.176 : h * 0.136;
+  let top = 0;
+  for (let i = -4; i <= 4; i++) top = Math.max(top, nearY(s, x + R * i / 4));
+  top -= R * 0.24;
+  const half = (h - top) / 2;
+  return [x, top + half, R, Math.min(0.32, (half - 2) / (R * 1.05))];
 }
 
 // Where the lamps stand: on the shore, the pier, the porch, under the screen.
@@ -18,13 +25,12 @@ function places(s, marks) {
   const out = [];
   const size = small ? 5 : h * 0.0115;
   const from = small ? 0 : x0;
-  const [rx, ry, R] = rangoliAt(s);
-  for (let x = from + 10; x < w; x += size * 5.6) {
+  const [rx, ry, R, flat] = rangoliAt(s);
+  for (let x = small ? 10 : w * 0.06; x < w; x += size * 5.6) {
     if (Math.abs(x - rx) > R * 1.25) out.push([x, nearY(s, x) + 1, size]);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * 6.283 + 0.4;
-    out.push([rx + Math.cos(a) * R * 1.16, ry + Math.sin(a) * R * 0.3 + size, size * 0.85]);
+  for (const [dx, dy] of [[1.18, 0], [1.42, 0.5]]) {
+    for (const side of [-1, 1]) out.push([rx + side * dx * R, ry + dy * R * flat, size * 0.85]);
   }
   if (name === 'city') row(out, from + (small ? 0 : W * 0.03), H + 2, w, H + 2, size * 3.2, size * 0.48);
   if (name === 'harbor') {
@@ -85,19 +91,24 @@ function ring(ctx, n, R, dotSize, colour) {
 
 function rangoli(s) {
   const { ctx, dark } = s;
-  const [x, y, R] = rangoliAt(s);
-  // A bank of ground for it to lie on.
+  const [x, y, R, flat] = rangoliAt(s);
+  // The near ground swells a little under it, from shoulder to shoulder.
+  const crest = y - R * flat * 1.05 - 2;
   ctx.fillStyle = s.ground;
   ctx.beginPath();
-  ctx.ellipse(x, y + R * 0.08, R * 1.45, R * 0.4, 0, 0, 7);
+  ctx.moveTo(x - R * 3.4, s.h + 1);
+  ctx.lineTo(x - R * 3.4, nearY(s, x - R * 3.4) + 1);
+  ctx.bezierCurveTo(x - R * 2.2, nearY(s, x - R * 2.2), x - R * 1.8, crest, x, crest);
+  ctx.bezierCurveTo(x + R * 1.8, crest, x + R * 2.2, nearY(s, x + R * 2.2), x + R * 3.4, nearY(s, x + R * 3.4) + 1);
+  ctx.lineTo(x + R * 3.4, s.h + 1);
   ctx.fill();
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(1, 0.27);
+  ctx.scale(1, flat);
   ctx.globalAlpha = dark ? 0.12 : 0.18;
   ctx.fillStyle = '#ff4fa0';
   ctx.beginPath();
-  ctx.arc(0, 0, R * 1.08, 0, 7);
+  ctx.arc(0, 0, R * 1.05, 0, 7);
   ctx.fill();
   ctx.globalAlpha = 1;
   for (const [n, from, to, wide, colour, turn] of [[12, 0.5, 0.94, 0.17, '#d8378a', 0], [12, 0.52, 0.8, 0.09, '#ffb23e', 0], [8, 0.1, 0.52, 0.17, '#ffc94d', 0.39], [8, 0.14, 0.38, 0.08, '#e0457f', 0.39]]) {

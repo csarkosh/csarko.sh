@@ -55,10 +55,17 @@ function stem(s, x1, y1, x2, y2) {
 }
 
 function bouquet(s) {
-  const { ctx, w, h, small } = s;
-  const x = w * (small ? 0.3 : 0.27);
+  const { ctx, w, h, small, box } = s;
+  let x = w * (small ? 0.3 : 0.27);
+  let u = small ? 1.31 : h * 0.0025;
+  // Its top, 106 units up, keeps 30 px under the words: else it goes right of them, or shrinks.
+  const room = box ? nearY(s, x) + h * 0.014 - box[3] - 30 : h;
+  if (106 * u > room) {
+    const beside = Math.max(x, box[2] + 45 * u);
+    if (beside < w - 55 * u) x = beside;
+    else u = Math.max(0.6, room / 106);
+  }
   const y = nearY(s, x) + h * 0.014;
-  const u = small ? 1.75 : h * 0.0033;
   const at = (a, b) => [x + a * u, y - b * u];
   const neck = at(0, 36);
   const leaf = tone(s, '#6f9a6a', 0.42);

@@ -87,67 +87,86 @@ function paint(s) {
   tower(s);
 }
 
-function live(s) {
+function live(s, marks) {
   const { ctx, w, h, t, dark, small, box } = s;
   const [x, y, k] = stance(s);
   const ly = y - k * 0.815;
-  const light = dark ? '#fff0c4' : '#fffdf2';
+  const light = dark ? '#fff0c4' : '#ffd970';
   // Mist lying in thin layers, which the beam lights where it crosses.
   const mist = (alpha) => {
-    ctx.fillStyle = light;
-    for (let i = 0; i < 4; i++) {
-      const mx = x + Math.sin(t * 0.09 + i * 2.4) * k * 0.7 + (i % 2 ? 1 : -1) * k * 0.6;
-      const my = ly + (i - 1.4) * k * 0.14;
-      ctx.globalAlpha = alpha * calm(box, mx, my, 40);
+    ctx.fillStyle = dark ? light : '#fffdf2';
+    for (let i = 0; i < 3; i++) {
+      const mx = x + Math.sin(t * 0.09 + i * 2.4) * k * 0.6 + (i % 2 ? 1 : -1) * k * 0.7;
+      const my = ly + (i - 1) * k * 0.17;
+      ctx.globalAlpha = alpha * calm(box, mx, my, k);
       ctx.beginPath();
-      ctx.ellipse(mx, my, k * (1.2 + (i % 3) * 0.4), k * 0.016 + 1, 0, 0, 7);
+      ctx.ellipse(mx, my, k * (1 + i * 0.3), k * 0.012 + 0.8, 0, 0, 7);
       ctx.fill();
     }
   };
-  mist(dark ? 0.06 : 0.22);
-  const turn = t * 0.6283;
-  const long = small ? w * 0.75 : h * 0.62;
-  for (const a of [turn, turn + Math.PI]) {
-    const side = Math.cos(a);
-    const near = Math.sin(a);
-    // Longest seen from the side, widest and brightest coming towards us.
-    const reach = long * (0.12 + 0.88 * Math.abs(side));
-    const wide = k * (0.09 + 0.12 * (1 + near));
-    const way = side < 0 ? -1 : 1;
-    const strong = (dark ? 0.4 : 0.75) * (0.65 + 0.35 * near);
-    const edge = (q, part) => [x + way * (k * 0.045 + reach * q), ly + near * reach * q * 0.07 + part * (1.5 + wide * q)];
-    ctx.fillStyle = light;
-    for (const [thick, share] of [[1, 0.65], [0.45, 0.6]]) {
-      for (let i = 0; i < 7; i++) {
-        const q = i / 7;
-        const [mx, my] = edge(q + 0.07, 0);
-        ctx.globalAlpha = strong * share * (1 - q) ** 0.8 * calm(box, mx, my, wide);
-        ctx.beginPath();
-        ctx.moveTo(...edge(q, -thick));
-        ctx.lineTo(...edge(q + 1 / 7, -thick));
-        ctx.lineTo(...edge(q + 1 / 7, thick));
-        ctx.lineTo(...edge(q, thick));
-        ctx.fill();
-      }
-    }
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(...edge(0, -1));
-    ctx.lineTo(...edge(0.85, -1));
-    ctx.lineTo(...edge(0.85, 1));
-    ctx.lineTo(...edge(0, 1));
-    ctx.clip();
-    mist(strong * 0.7);
-    ctx.restore();
+  mist(dark ? 0.08 : 0.3);
+  const turn = t * 0.6283 + Math.PI;
+  // Near the left edge it turns from the other side, so that the still picture shows it.
+  const side = Math.cos(turn) * (x < w * 0.3 ? -1 : 1);
+  const near = Math.sin(turn);
+  const way = side < 0 ? -1 : 1;
+  // Longest seen from the side; shorter, wider and brighter as it comes towards us.
+  let reach = (small ? w * 0.75 : h * 0.65) * (0.16 + 0.84 * Math.abs(side));
+  let half = k * (0.22 + 0.08 * near);
+  // Under the words it narrows; beside them it stops short; from behind them it is all but out.
+  let over = box && ly - half < box[3];
+  if (over && small && ly > box[3] + 3) {
+    half = Math.min(half, ly - box[3]);
+    over = false;
   }
+  if (over && way < 0) reach = Math.max(0, Math.min(reach, x - box[2]));
+  const strong = (dark ? 0.75 : 1) * (0.8 + 0.2 * near) * (over ? calm(box, x, ly, 20) : 1);
+  const end = x + way * reach;
+  const cone = (part) => {
+    ctx.beginPath();
+    ctx.moveTo(x, ly - 2);
+    ctx.lineTo(end, ly - half * part);
+    ctx.lineTo(end, ly + half * part);
+    ctx.lineTo(x, ly + 2);
+  };
+  ctx.save();
+  // It passes behind the drive-in's screen.
+  if (marks.beam) {
+    const [, , sx, sy, sw, sh] = marks.beam;
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.rect(sx - 3, sy - 3, sw + 6, sh + 6);
+    ctx.clip('evenodd');
+  }
+  if (reach > 8) {
+    const g = ctx.createLinearGradient(x, ly, end, ly);
+    g.addColorStop(0, light);
+    g.addColorStop(1, light + '00');
+    ctx.fillStyle = g;
+    for (const [part, share] of [[1, dark ? 0.6 : 0.8], [0.45, 0.5]]) {
+      ctx.globalAlpha = strong * share;
+      cone(part);
+      ctx.fill();
+    }
+    // The two sides, ruled clean.
+    ctx.globalAlpha = strong * 0.6;
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1;
+    cone(1);
+    ctx.stroke();
+    ctx.clip();
+    mist(strong * 0.8);
+  }
+  ctx.restore();
   // The lamp itself.
   ctx.fillStyle = light;
-  for (const [r, alpha] of [[0.14, 0.1], [0.075, 0.22], [0.032, 0.95]]) {
-    ctx.globalAlpha = alpha * (0.75 + 0.25 * Math.sin(turn));
+  for (const [r, alpha] of [[0.14, 0.1 + 0.1 * Math.max(0, near)], [0.075, 0.22], [0.032, 0.95]]) {
+    ctx.globalAlpha = alpha;
     ctx.beginPath();
     ctx.arc(x, ly, k * r, 0, 7);
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
 }
 
 export default { back, paint, live };

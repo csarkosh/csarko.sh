@@ -56,8 +56,8 @@ function paint(s) {
     lamps = [[sx - (small ? 24 : 44), H + h * 0.075, 0.06, 0.34, 0.1], [sx + sw + (small ? 16 : 44), H + h * 0.075, -0.3, 0.34, 0.13], [sx + sw * 0.72, sy - 9, 0.22, 0.4, 0.08]];
   } else {
     const q = marks.houses[0];
-    const width = small ? 150 : 220;
-    const x = small ? 8 : q[0] - width - 22;
+    const width = small ? 146 : 220;
+    const x = small ? 16 : q[0] - width - 22;
     const y = small ? H - 66 : H - h * 0.09;
     const foot = H + h * 0.14;
     ctx.fillStyle = s.obj;
@@ -140,8 +140,13 @@ function title(s, name, [x, y, width, height]) {
   let size = fit(lines, height * 0.5);
   const words = lines[0].split(' ');
   if (size < height * 0.3 && words.length > 1) {
-    const half = Math.ceil(words.length / 2);
-    lines = [words.slice(0, half).join(' '), words.slice(half).join(' ')];
+    // Broken where the longer line comes out shortest.
+    let long = lines[0].length;
+    for (let i = 1; i < words.length; i++) {
+      const two = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const most = Math.max(two[0].length, two[1].length);
+      if (most < long) [long, lines] = [most, two];
+    }
   }
   size = fit(lines, lines.length > 1 ? height * 0.34 : height * 0.5);
   ctx.textAlign = 'center';

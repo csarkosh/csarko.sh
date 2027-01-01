@@ -1,4 +1,4 @@
-import { calm, dash, dot, loop, mix, poly } from '../kit.js';
+import { calm, dot, loop, mix, poly } from '../kit.js';
 
 // The moon landing: a full moon with someone's flag on it, and a rocket on its way up.
 
@@ -73,44 +73,50 @@ function back(s) {
   });
 }
 
-// Every fourteen seconds one goes up from behind the land and is lost towards the moon.
+// Every eleven seconds one leaves the land for the moon, drawing its smoke behind it.
 function live(s) {
   const { ctx, w, h, t, H, small, dark, name, box } = s;
   const [mx, my, R] = place(s);
-  const from = small ? [w * (name === 'city' ? 0.92 : 0.2), H - h * 0.03] : [Math.min(w * 0.88, mx + w * 0.17), H - h * (name === 'city' ? 0.13 : 0.1)];
+  let from = [w * (name === 'city' ? 0.09 : 0.18), H - h * 0.01];
+  if (!small) from = [name === 'drivein' ? mx - w * 0.14 : Math.min(w * 0.88, mx + w * 0.17), H - h * (name === 'city' ? 0.12 : 0.09)];
   const end = [mx + (from[0] > mx ? 1 : -1) * R * 1.25, my + R * 0.45];
   const bend = [from[0], small ? end[1] - 5 : my + h * 0.05];
   const at = (u) => [0, 1].map((i) => (1 - u) ** 2 * from[i] + 2 * u * (1 - u) * bend[i] + u * u * end[i]);
-  const q = loop(t + 10.5, 14) / 9;
+  const q = loop(t + 5, 11) / 9;
   const u = Math.min(1, q) ** 1.35;
-  const fade = Math.max(0, Math.min(1, (1.5 - q) / 0.5));
-  if (!fade) return;
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = dark ? '#ffe3bd' : '#ffffff';
-  const tail = Math.max(0, u - 0.55);
-  for (let i = 0; i < 22; i++) {
-    const a = tail + (u - tail) * i / 22;
-    const [x1, y1] = at(a);
-    const [x2, y2] = at(tail + (u - tail) * (i + 1) / 22);
-    ctx.lineWidth = 7 - i * 0.22;
-    dash(ctx, box, fade * (i / 22) ** 1.5 * 0.5 * Math.min(1, a * 8), x1, y1, x2, y2);
-    ctx.lineWidth = 1.5;
-    dash(ctx, box, fade * (i / 22) * 0.85 * Math.min(1, a * 8), x1, y1, x2, y2);
+  const fade = Math.max(0, Math.min(1, 1 - (q - 1) / 0.18, q * 12));
+  if (!fade || u < 0.01) return;
+  // The smoke, one shape all the way back to where it began, narrowing towards there.
+  const sides = [[], []];
+  for (let i = 0; i <= 24; i++) {
+    const a = u * i / 24;
+    const [x, y] = at(a);
+    const [nx, ny] = at(a + 0.01);
+    const long = Math.hypot(nx - x, ny - y) || 1;
+    const half = (0.5 + 2.6 * (i / 24) ** 1.3) * (small ? 0.85 : 1.1);
+    for (const j of [0, 1]) sides[j].push([x + (j ? half : -half) * (ny - y) / long, y - (j ? half : -half) * (nx - x) / long]);
   }
-  if (q >= 1) return;
   const [x, y] = at(u);
-  const [px, py] = at(Math.max(0, u - 0.01));
+  const smoke = dark ? '#f3dcc0' : '#ffffff';
+  const g = ctx.createLinearGradient(from[0], from[1], x, y);
+  g.addColorStop(0, smoke + '40');
+  g.addColorStop(1, smoke + 'e6');
+  ctx.globalAlpha = fade;
+  poly(s, g, [...sides[0], ...sides[1].reverse()]);
+  // A low cloud left at the foot of it.
+  for (let i = -2; i <= 2; i++) dot(ctx, from[0] + i * 6, from[1] + Math.abs(i) * 1.5, 7 - Math.abs(i) * 1.5, smoke, fade * 0.35);
+  ctx.globalAlpha = 1;
+  if (q >= 1) return;
   const [nx, ny] = at(u + 0.01);
-  const k = (small ? 1.15 : 1.6) * (1 - u * 0.5);
+  const k = (small ? 1.35 : 1.8) * (1 - u * 0.35);
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(Math.atan2(ny - py, nx - px));
+  ctx.rotate(Math.atan2(ny - y, nx - x));
   ctx.scale(k, k);
-  const alpha = Math.min(1, q * 7, (1 - q) * 4) * calm(box, x, y, 8);
-  ctx.globalAlpha = alpha * 0.9;
-  poly(s, '#ffb25c', [[-7, -2.6], [-19 - Math.sin(t * 5) * 2, 0], [-7, 2.6]]);
-  poly(s, dark ? '#f4f1ea' : '#37525c', [[12, 0], [6, -3.2], [-5, -3.4], [-10, -7], [-8, -3], [-8, 3], [-10, 7], [-5, 3.4], [6, 3.2]]);
-  poly(s, '#c4493f', [[12, 0], [6, -3.2], [6, 3.2]]);
+  ctx.globalAlpha = Math.min(1, q * 12, (1 - q) * 6) * calm(box, x, y, 8);
+  poly(s, '#ffb25c', [[-5, -2.8], [-15 - Math.sin(t * 2.5) * 2, 0], [-5, 2.8]]);
+  poly(s, dark ? '#f4f1ea' : '#37525c', [[14, 0], [8, -3.4], [-3, -3.6], [-8, -8], [-6, -3], [-6, 3], [-8, 8], [-3, 3.6], [8, 3.4]]);
+  poly(s, '#c4493f', [[14, 0], [8, -3.4], [8, 3.4]]);
   ctx.restore();
 }
 
