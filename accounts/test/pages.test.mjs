@@ -549,7 +549,6 @@ const HOME = {
     ['refund-keep', 'Keep it'],
     ['refunded-back', 'Back to your purchases'],
     ['purchase-entry undefined', 'Play', null],
-    ['purchase-entry undefined', 'Skip to the full part', null],
     ['purchase-entry undefined', 'Change the email address'],
     ['purchase-entry undefined', 'Send me a code'],
     ['purchase-entry undefined', 'Save'],

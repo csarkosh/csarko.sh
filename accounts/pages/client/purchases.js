@@ -74,10 +74,8 @@ function entryOf(entry) {
   put('address', entry.address ?? '');
   put('number', entry.number ?? '');
   only('soon', entry.soon);
-  only('open', entry.play);
+  only('play', entry.play);
   if (entry.play) part('play').href = entry.play;
-  only('full', entry.full);
-  if (entry.full) part('full').href = entry.full;
   // What is not open says what happened to it. What the buyer cancelled says so, and that says enough.
   only('refunded', entry.state === 'refunded' && !entry.withdrawnAt);
   only('disputed', entry.state === 'disputed');

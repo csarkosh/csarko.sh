@@ -100,15 +100,17 @@ test('an account with nothing to list reads that there is nothing, and purchases
   assert.equal(await fetched(tab), false);
 });
 
-test('an owned title has Play and "Skip to the full part", the second one opening ?reel=live; paid shows what the '
+test('an owned title has one button, Play, at the right of its row, that opens the title; paid shows what the '
   + 'buyer was charged, in that currency', LIMIT, async () => {
   const ada = await owner();
   const tab = await profile(ada);
   assert.equal(await fetched(tab), true);
   await visible(tab, '#no-purchases', false);
-  assert.deepEqual(await buttons(tab), [['Play', 'Skip to the full part', CANCEL]]);
+  assert.deepEqual(await buttons(tab), [['Play', CANCEL]]);
   const links = await at(tab, "[...document.querySelectorAll('#bought-list a.btn')].map((each) => each.href)");
-  assert.equal(links[1], `${links[0]}?reel=live`);
+  assert.deepEqual(links.map((each) => new URL(each).pathname + new URL(each).search), ['/noisefloor/']);
+  assert.equal(await at(tab, `(() => { const edge = (of) => Math.round(document.querySelector(of).getBoundingClientRect().right);
+    return edge('#bought-list a.btn') - edge('#bought-list'); })()`), 0);
   assert.match((await entries(tab))[0], /Noise Floor \$2\.99, paid on /);
 
   const abroad = await profile(ada, ABROAD);
@@ -140,7 +142,7 @@ test('the button is there exactly while the time runs or the buyer\'s own refund
   // The time is up: no button, and nothing about the days.
   await change(ada.orders[0], { paidAt: new Date(Date.now() - 40 * DAY) });
   const late = await profile(ada);
-  assert.deepEqual(await buttons(late), [['Play', 'Skip to the full part']]);
+  assert.deepEqual(await buttons(late), [['Play']]);
   assert.doesNotMatch((await entries(late))[0], /14 days|started/);
 
   await change(ada.orders[0], { refund: 'failed', withdrawnAt: new Date() });
@@ -155,7 +157,7 @@ test('started, US: no button, and the date with a link to /refunds; Germany: the
   const startedAt = new Date();
   await change(ada.orders[0], { startedAt });
   const tab = await profile(ada);
-  assert.deepEqual(await buttons(tab), [['Play', 'Skip to the full part', 'Is something wrong with it?']]);
+  assert.deepEqual(await buttons(tab), [['Play', 'Is something wrong with it?']]);
   assert.ok((await entries(tab))[0].includes(`You started the paid part on ${dayOf(startedAt)}. Is something wrong with it?`));
   assert.equal(await at(tab, "document.querySelector('#bought-list [data-part=started] a').getAttribute('href')"),
     '/refunds#when-something-is-wrong-with-a-title');
@@ -163,7 +165,7 @@ test('started, US: no button, and the date with a link to /refunds; Germany: the
   const kim = await owner(['noisefloor'], { person: 'Cleo', country: 'DE' });
   await change(kim.orders[0], { startedAt: new Date() });
   const german = await profile(kim);
-  assert.deepEqual(await buttons(german), [['Play', 'Skip to the full part', CANCEL]]);
+  assert.deepEqual(await buttons(german), [['Play', CANCEL]]);
   assert.doesNotMatch((await entries(german))[0], /You started/);
 });
 
@@ -249,7 +251,7 @@ test('a browser that only paid sees what it paid for, with its address, "Change 
   const [entry] = await entries(tab, 'paid-list');
   assert.match(entry, /Bought with sam@example\.com Account number, for support \w{4}-\w{4}-\w{4}-\w{4} /);
   assert.deepEqual(await buttons(tab, 'paid-list'),
-    [['Play', 'Skip to the full part', 'Change the email address', 'Send me a code', CANCEL]]);
+    [['Play', 'Change the email address', 'Send me a code', CANCEL]]);
   assert.equal(await at(tab, `document.querySelector('#paid-list [data-part="change"]')
     .closest('[data-part="bought-with"]') !== null`), true);
   for (const gone of ['#country', '#delete', '#everywhere', '#email']) await visible(tab, gone, false);
@@ -637,4 +639,14 @@ test('a title that was given stands in a row like a purchase, with its day and n
   const heights = await at(tab, `[...document.querySelectorAll('#bought-list .purchase')]
     .filter((each) => !each.textContent.includes('$')).map((each) => each.querySelector('.title-row').offsetHeight)`);
   assert.ok(heights.length === 2 && heights.every((height) => height <= 60), String(heights));
+  // What opens a title stands at the right of its row, in every row, on the narrowest phone as well.
+  for (const lang of ['en-US', 'de-DE', 'ru-RU']) {
+    const narrow = await profile(ada, { width: 320, language: lang });
+    const rows = await at(narrow, `[...document.querySelectorAll('#bought-list .title-row')].map((row) => {
+      const [words, ...rest] = [...row.children].filter((each) => !each.hidden).map((each) => each.getBoundingClientRect());
+      const edge = row.getBoundingClientRect().right;
+      return rest.length === 1 && Math.abs(rest[0].right - edge) < 1 && rest[0].left >= words.right && rest[0].top < words.bottom;
+    })`);
+    assert.deepEqual(rows, [true, true, true], lang);
+  }
 });

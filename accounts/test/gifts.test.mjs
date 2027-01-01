@@ -60,12 +60,12 @@ test('every game that is sold or will be stands in the profile, once, with no pr
   }
   assert.equal((await give(ADA, 'next-game=Next Game', 'games')).lines[0], 'Next Game: given');
   const next = (await ada.call('/api/me', {})).body.purchases.find((entry) => entry.title === 'next-game');
-  assert.deepEqual([next.name, next.soon, next.play, next.full], ['Next Game', true, null, null]);
+  assert.deepEqual([next.name, next.soon, next.play], ['Next Game', true, null]);
   await local.store.remove('orders', next.order);
   const of = (id) => purchases.find((entry) => entry.title === id);
-  assert.deepEqual([of('deadstorage').soon, of('deadstorage').full], [false, null]);
+  assert.equal(of('deadstorage').soon, false);
   assert.match(of('deadstorage').play, /\/\/games\.[^/]+\/deadstorage\/$/);
-  assert.match(of('noisefloor').full, /reel=live$/);
+  assert.match(of('noisefloor').play, /\/noisefloor\/$/);
 
   assert.equal((await ada.call('/api/refund', { order: of('noisefloor').order })).status, 404);
   const bought = await ada.call('/api/offer', { title: 'noisefloor' });

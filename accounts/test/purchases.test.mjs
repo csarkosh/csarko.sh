@@ -101,14 +101,14 @@ const note = (who, visit = 'A'.repeat(22)) => who.call('/api/note', { title: 'no
 
 // ---- the list ----
 
-test('an owned title has Play and "Skip to the full part", the second one opening ?reel=live; paid shows what the '
+test('an owned title has the address that Play opens, and none into its paid part; paid shows what the '
   + 'buyer was charged, in that currency', async () => {
   const ada = await signedIn();
   const id = await buyGoogle(ada);
   const [entry] = await purchases(ada);
   const play = entry.play;
   assert.equal(play, `${games()}/noisefloor/`);
-  assert.equal(entry.full, `${play}?reel=live`);
+  assert.equal('full' in entry, false);
   assert.deepEqual(entry.paid, { amount: 299, currency: 'usd' });
   assert.deepEqual([entry.order, entry.title, entry.name, entry.state, entry.here, entry.startEnds, entry.startedAt],
     [id, 'noisefloor', 'Noise Floor', 'owned', true, true, null]);

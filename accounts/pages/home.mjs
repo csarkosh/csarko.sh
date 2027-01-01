@@ -48,8 +48,7 @@ const ENTRY = `<template id="purchase-entry"><article class="purchase">
 data-part="paid-day" translate="no"></span></span></p>
 </div>
 <p class="fine" data-part="soon">Not out yet.</p>
-<div data-part="open"><a class="btn" data-part="play">Play</a>
-<a class="btn quiet" data-part="full">Skip to the full part</a></div></div>
+<a class="btn" data-part="play">Play</a></div>
 <div data-part="bought-with">
 <p class="fine">Bought with <b data-part="address"></b><br />Account number, for support <span class="number" data-part="number"></span></p>
 <div class="links">
@@ -227,16 +226,16 @@ const REFUNDED = view('refunded', 'Purchase cancelled', `<p>We received this on 
 
 const PURCHASE_CSS = `
     .purchase + .purchase { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
-    /* One row: the title and its day, then what opens it, which goes under them where there is no room. */
-    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 44px; }
-    .title-row > :first-child { flex: 1 1 9.5rem; min-width: 0; }
+    /* One row: the title and its day, and at the right what opens it. A long title breaks into lines. */
+    .title-row { display: flex; align-items: center; gap: 14px; min-height: 44px; }
+    .title-row > :first-child { flex: 1; min-width: 0; overflow-wrap: break-word; }
     .title-row ~ :not([hidden]) { margin-top: 8px; }
     .purchase h3 { font-size: 1.05rem; font-weight: 800; line-height: 1.3; margin: 0; }
     .purchase h3:focus-visible { outline: none; }
     .purchase p { margin-bottom: 8px; }
     .purchase .title-row p { margin: 0; }
-    .purchase [data-part="open"]:not([hidden]) { display: flex; gap: 8px; }
-    .purchase a.btn { width: auto; min-height: 44px; margin: 0; padding: 9px 16px; font-size: .9375rem; text-decoration: none; white-space: nowrap; }
+    .purchase .title-row > p { max-width: 45%; text-align: right; }
+    .purchase a.btn { flex: none; width: auto; min-height: 44px; margin: 0; padding: 9px 16px; font-size: .9375rem; text-decoration: none; white-space: nowrap; }
     #paid-list { margin-bottom: 24px; }
     .purchase [data-part="started"] a { white-space: nowrap; }
     [data-panel]:not([hidden]) ~ #ending-unconfirmed { margin-top: 20px; }`;

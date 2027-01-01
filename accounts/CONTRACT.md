@@ -119,8 +119,8 @@ carryOn.onclick = async () => { if (await pass.start() === "owned") playPaidPart
    chapter. **In 19 countries `pass.start()` ends the time in which a buyer can change their mind,** so it belongs
    to the press with which the person goes into the paid part: Carry on, Resume, Play on a long film, or walking on
    from the last free chapter as an owner. It never runs because a page has opened, a purchase was noticed or
-   something is loaded ahead. An address that leads into the paid part (**Skip to the full part** on the profile, or
-   the way back after paying in the same tab) shows an owner **Carry on**, and that press starts it. Nothing of the
+   something is loaded ahead. An address that leads into the paid part (the way
+   back after paying in the same tab) shows an owner **Carry on**, and that press starts it. Nothing of the
    paid part is loaded ahead until `pass.started` is true; from then on it may be.
 2. Paid files go in a folder of their own per release (`r7/…`), uploaded to the private storage. They are
    never in a public repository and never in the public build. A release check fails if one is.

@@ -34,7 +34,6 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
     const title = listed ?? { id: order.title, name: order.name, chapters: [], free: [] };
     const owned = order.state === 'owned';
     const until = owned ? orders.refundableUntil(order, { down }) : null;
-    const chapter = title.chapters.find((each) => !title.free.includes(each));
     return {
       order: order.id,
       title: title.id,
@@ -52,7 +51,6 @@ export function createPurchases({ copy, store, switches, orders, notices, activi
       refundedAt: iso(order.refundedAt),
       soon: !listed,
       play: owned && listed ? playUrl(title, copy) : null,
-      full: owned && chapter ? playUrl(title, copy, chapter) : null,
       // False for what sits on another account than the one signed in.
       here: person ? order.person === person.number : true,
       ...await typedOf(order, session),
