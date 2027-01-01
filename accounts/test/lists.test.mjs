@@ -48,15 +48,17 @@ test('the titles and their values', () => {
     for (const key of ['cents', 'currency', 'taxCode', 'lookup', 'query', 'folder', 'testPath']) assert.equal(t[key], null, `${t.id} ${key}`);
     for (const key of ['onSale', 'offSale', 'chapters', 'free']) assert.deepEqual(t[key], [], `${t.id} ${key}`);
   }
+  assert.deepEqual(TITLES.filter((t) => t.gratis).map((t) => t.id), ['dayhike', 'portashford', 'downbelow', 'ascentfromdarkness', 'redhunt']);
+  for (const t of TITLES) assert.equal(typeof t.gratis, 'boolean', t.id);
   assert.deepEqual(nf, {
-    id: 'noisefloor', name: 'Noise Floor', kind: 'game', cents: 299, currency: 'usd', taxCode: 'txcd_10201000',
+    id: 'noisefloor', name: 'Noise Floor', kind: 'game', gratis: false, cents: 299, currency: 'usd', taxCode: 'txcd_10201000',
     lookup: 'title-noisefloor', onSale: ['test', 'local'], offSale: [],
     chapters: ['flat', 'ear', 'house', 'party', 'live', 'archive', 'hall', 'dead', 'floor', 'tone'],
     free: ['flat', 'ear', 'house', 'party'], path: '/noisefloor/', testPath: '/noisefloor-test/', query: 'reel',
     folder: 'noisefloor', copies: all,
   });
   assert.deepEqual(titleOf('sample', 'test'), {
-    id: 'sample', name: 'Sample', kind: 'game', cents: 299, currency: 'usd', taxCode: 'txcd_10201000',
+    id: 'sample', name: 'Sample', kind: 'game', gratis: false, cents: 299, currency: 'usd', taxCode: 'txcd_10201000',
     lookup: 'title-sample', onSale: ['test', 'local'], offSale: [], chapters: ['one', 'two'], free: ['one'],
     path: '/account-sample/', testPath: '/account-sample/', query: 'part', folder: 'sample', copies: ['test', 'local'],
   });

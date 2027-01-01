@@ -13,7 +13,7 @@ export function recording(log = []) {
   };
   const target = {
     // The banner asks for the letters of the heading that it hangs behind.
-    canvas: { closest: () => ({ querySelector: () => ({}) }) },
+    canvas: { closest: (of) => (of === '.scene' ? { parentElement: { querySelector: () => ({}) } } : null) },
     measureText: (text) => ({ width: text.length * 52 }),
     createLinearGradient(...values) {
       call('createLinearGradient', ...values);

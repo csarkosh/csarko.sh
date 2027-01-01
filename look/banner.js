@@ -21,7 +21,7 @@ const CUTS = {
 const SPOTS = {
   city({ w, small, U, H, x0, W, box }, size, other, centred) {
     // Beside centred words there is a strip at the left, and what stands under them is as wide as they are.
-    const strip = centred && box ? Math.min(w * 0.24, box[0] - 28) : w * 0.24;
+    const strip = centred && box ? Math.min(w * 0.24, box[0] - 44) : w * 0.24;
     return [small ? w * 0.3 : centred ? Math.min(w * 0.15, strip / 2 + 14) : x0 + W * (other ? 0.12 : 0.25), other ? H - size * 0.5 : H - U * 0.13 - size * 2.3, small ? w * 0.6 : centred ? strip : W * 0.34, 0];
   },
   harbor({ w, h, small, H, marks }, size, other) {
@@ -115,7 +115,7 @@ const LEAST = [9.5, 12];
 function make([colour, letters, trim, cut, words, others = '']) {
   return (s) => {
     const { ctx, w, small, U, box, name } = s;
-    const { fontFamily, textAlign } = getComputedStyle(ctx.canvas.closest('header, section').querySelector('h1, h2') ?? ctx.canvas);
+    const { fontFamily, textAlign } = getComputedStyle(ctx.canvas.closest('.scene').parentElement.querySelector('h1, h2') ?? ctx.canvas);
     const text = words[document.documentElement.lang.slice(0, 2)] ?? words.en;
     ctx.font = `800 100px ${fontFamily}`;
     const long = ctx.measureText(text).width / 100 + 1.7;
