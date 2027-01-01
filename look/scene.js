@@ -9,6 +9,8 @@ const FADE = 300;
 const FRAME = 31;
 const DAY_LOOK = 60000;
 const PAD = 14;
+// A day's own file is fetched on its day only; the build puts in the name it is served under.
+const load = (file) => import(`./days/${file}.js`).then((made) => made.default);
 // Where the clock stands in a picture that does not move.
 const STILL_T = 9;
 
@@ -62,6 +64,7 @@ function setUp(place, scene) {
   let last = 0;
   let looked = 0;
   let failed = false;
+  let coming;
   const start = performance.now();
 
   const fail = () => {
@@ -86,6 +89,13 @@ function setUp(place, scene) {
 
   const less = matchMedia('(prefers-reduced-motion: reduce)');
   const light = matchMedia('(prefers-color-scheme: light)');
+  // Goes on once the day's own file is there, or with the season alone where it cannot be had.
+  const ready = (moment, then) => {
+    moment.state = {};
+    if (!moment.file) then();
+    else load(moment.file).then((day) => { moment.day = day; }, () => {}).then(then);
+  };
+  const same = (a, b) => ['id', 'more', 'rest'].every((key) => `${a[key]}` === `${b[key]}`);
   const moving = () => !less.matches && !m.rest && scene.dataset.scene !== 'still';
   const dark = () => !light.matches;
 
@@ -94,7 +104,7 @@ function setUp(place, scene) {
     if (!marks || !width || !height) return;
     const t = moving() ? STILL_T + (now - start) / 1000 : STILL_T;
     // A day of remembrance keeps the season's picture, and nothing of what it brings.
-    const day = m.rest ? { ...m, id: 'rest', lights: 0, snow: 0 } : m;
+    const day = m.rest ? { ...m, id: 'rest', under: 'rest', lights: 0, snow: 0 } : m;
     live(place, life.getContext('2d'), width, height, t, day, dark(), marks, mouse, box);
     last = now;
   }
@@ -148,15 +158,18 @@ function setUp(place, scene) {
   function newDay(now) {
     looked = now;
     const next = momentOf(today(scene));
-    if (next.id === m.id && next.rest === m.rest) return;
-    m = next;
-    wear(m);
-    redraw();
-    sync();
+    if (same(next, coming)) return;
+    coming = next;
+    ready(next, safely(() => {
+      if (coming !== next) return;
+      m = next;
+      wear(m);
+      redraw();
+      sync();
+    }));
   }
 
-  safely(() => {
-    m = momentOf(today(scene));
+  const begin = safely(() => {
     looked = start;
     wear(m);
     scene.append(still, life);
@@ -189,9 +202,22 @@ function setUp(place, scene) {
       const origin = scene.getBoundingClientRect();
       mouse = [e.clientX - origin.left, e.clientY - origin.top];
     });
+    // Some days hold something to be found.
+    listen(scene.parentElement, 'click', (e) => {
+      if (!m.day?.click || !marks) return;
+      const origin = scene.getBoundingClientRect();
+      m.day.click(e.clientX - origin.left, e.clientY - origin.top, m.state, marks);
+      if (!moving()) move(performance.now());
+    });
     listen(scene.parentElement, 'pointerleave', () => {
       mouse = null;
     });
     sync();
+  });
+
+  safely(() => {
+    m = momentOf(today(scene));
+    coming = m;
+    ready(m, begin);
   })();
 }

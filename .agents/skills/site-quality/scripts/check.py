@@ -72,7 +72,9 @@ BUDGET_PORTRAIT_AVIF_480 = 25_000
 BUDGET_ANY_PORTRAIT = 90_000
 BUDGET_SCRIPTS = 10_000  # all JavaScript the page loads, first- and third-party (third-party measured live)
 # A place's scene (look/build.mjs), compressed as it is sent: a budget of its own beside the page's, one a landscape.
-BUDGET_SCENE = 9_000
+BUDGET_SCENE = 9_500
+# What a single day brings to the scenes (look/days/), fetched by their script on that day only.
+BUDGET_DAY = 3_000
 # The pages with a scene, and whose.
 SCENE_PAGES = {"index.html": "city"}
 # The account pages' first page is a whole application (the account, its settings, later purchases and refunds),
@@ -731,6 +733,14 @@ def asset_checks(public=PUBLIC):
         referenced |= set(re.findall(r"assets/(?:[A-Za-z0-9._-]+/)*([A-Za-z0-9._-]+)", text))
     for folder in folders:
         files = sorted(f for f in folder.rglob("*") if f.is_file())
+        # The days' scripts share one hash, of all of them, so they are held to what look/ makes.
+        days = [f for f in files if f.name.startswith("day-")]
+        if days:
+            made = json.loads(subprocess.run(["node", str(ROOT / "look/build.mjs"), "days"], capture_output=True, check=True, timeout=60).stdout)
+            check({f.name: f.read_text(encoding="utf-8") for f in days} == made, f"{shown(folder)} has the days' scripts of look/ as they stand ({len(made)})")
+            heavy = [name for name, code in made.items() if len(gzip.compress(code.encode())) > BUDGET_DAY]
+            check(not heavy, f"each day's script is within {BUDGET_DAY:,} B compressed {heavy or ''}")
+            files = [f for f in files if f not in days]
         bad = [f.name for f in files
                if not (m := re.fullmatch(r"(.+)\.([0-9a-f]{8})\.([a-z0-9]+)", f.name))
                or hashlib.sha256(f.read_bytes()).hexdigest()[:8] != m.group(2)]

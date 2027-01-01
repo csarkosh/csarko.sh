@@ -1,6 +1,5 @@
 // Films: a drive-in in a clearing, the screen lit by the projector and cars before it.
 import { RED, fir, firRow, frontFirs, lit, mix, poly, ridge } from '../draw.js';
-import { firEyes } from '../life.js';
 
 // What plays: a wood, and someone standing in it.
 function picture(s, sx, sy, sw, sh) {
@@ -97,6 +96,7 @@ function glow(ctx, h, t, m, dark, marks) {
 }
 
 export const PLACE = {
+  name: 'drivein',
   seed: 'films'.length * 97 + 5,
   horizon: [0.27, 0.75],
   ridges: [[0.03, 0.15], [0.005, 0.1]],
@@ -105,5 +105,4 @@ export const PLACE = {
   middle,
   front: frontFirs,
   glow,
-  eyes: firEyes,
 };

@@ -467,13 +467,13 @@ class SceneScript(Folder):
         self.assertEqual(failed({"scene-a.js": noise, "scene-b.js": noise}), [])
         over = failed({"scene-a.js": "", "scene-b.js": noise + noise[2:] + random.Random(2).randbytes(6_000).hex()})
         self.assertEqual(len(over), 1)
-        self.assertRegex(over[0], r"^scene script \d{2},\d{3} B compressed \(budget 9,000\)")
+        self.assertRegex(over[0], r"^scene script \d{2},\d{3} B compressed \(budget 9,500\)")
 
     def test_it_has_a_budget_and_a_page_has_one(self):
         noise = "//" + random.Random(1).randbytes(12_000).hex()
         over = self.failed({"scene-a.js": noise}, "scene-a.js")
         self.assertEqual(len(over), 1)
-        self.assertRegex(over[0], r"^scene script \d{2},\d{3} B compressed \(budget 9,000\)")
+        self.assertRegex(over[0], r"^scene script \d{2},\d{3} B compressed \(budget 9,500\)")
         self.assertEqual(self.failed({"scene-a.js": "", "scene-b.js": ""}, "scene-a.js", "scene-b.js"),
                          ["one scene script a page (2 found)"])
 

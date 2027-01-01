@@ -20,6 +20,7 @@
  *                                 visit here joins the one on csarko.sh; the beacon goes to this
  *                                 host's /v, a Hosting rewrite (2026-11-01)
  *   assets/scene-city.*.js        the site's script of the city behind each page's head (look/), copied too
+ *   assets/day-*.js               what single days bring to it, copied too
  *   icon.svg                      the Buy Me Tokens icon, for READMEs to embed as an <img>
  *   assets/*.woff2                the site's hashed font files, copied from public/assets/
  *   favicon.*, apple-touch-icon   the site's icons
@@ -200,7 +201,9 @@ async function main() {
   const cityJs = siteAssets.find((f) => /^scene-city\.[0-9a-f]{8}\.js$/.test(f));
   if (!cityJs) fail('public/assets has no hashed scene-city.js (run generate-assets.sh)');
   const scene = `/assets/${cityJs}`;
-  for (const f of [visitsJs, vitalsJs, cityJs]) copyFileSync(path.join(SITE_PUBLIC, 'assets', f), path.join(OUT, 'assets', f));
+  // What single days bring to the city, which its script fetches from beside itself.
+  const dayJs = siteAssets.filter((f) => /^day-\w+\.[0-9a-f]{8}\.js$/.test(f));
+  for (const f of [visitsJs, vitalsJs, cityJs, ...dayJs]) copyFileSync(path.join(SITE_PUBLIC, 'assets', f), path.join(OUT, 'assets', f));
   const analytics = `  <script defer src="/assets/${visitsJs}" data-visits="/v"></script>\n  <script defer src="/assets/${vitalsJs}"></script>\n`;
   for (const icon of ['favicon.ico', 'favicon.svg', 'favicon-96x96.png', 'apple-touch-icon.png']) {
     copyFileSync(path.join(SITE_PUBLIC, icon), path.join(OUT, icon));

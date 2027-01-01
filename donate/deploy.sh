@@ -65,7 +65,7 @@ serves_local() { # serves_local <base url> <path> <local file>
 }
 verify() {
   local url="$1" file rel path i
-  for file in donate/public/index.html donate/public/*/index.html donate/public/icon.svg donate/public/app.js donate/public/assets/scene-city.*.js; do
+  for file in donate/public/index.html donate/public/*/index.html donate/public/icon.svg donate/public/app.js donate/public/assets/scene-city.*.js donate/public/assets/day-*.js; do
     rel="${file#donate/public/}"
     case "$rel" in
       index.html) path="/" ;;

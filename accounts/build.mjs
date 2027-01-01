@@ -18,7 +18,7 @@ import { realpathSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { logoSvg, siteHead } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
-import { sceneScript } from '../look/build.mjs';
+import { dayScripts, sceneScript } from '../look/build.mjs';
 import { LANGUAGES } from '../words/languages.mjs';
 import { titlesToKeep } from '../words/missing.mjs';
 import { textIn, translatePage } from '../words/translate.mjs';
@@ -498,6 +498,7 @@ export async function build(copy, base = from('./')) {
   await write('v1/window.js', windowScript(overlay, copy, site.theme));
   await write('v1/pad.js', padScript(pad, copy));
   await write(scene.slice(1), cabin);
+  for (const [name, code] of dayScripts()) await write(`assets/${name}`, code);
   await write('logo.svg', logoSvg(favicon));
   for (const { address, bytes } of Object.values(logos)) await write(address.slice(1), bytes);
   for (const file of site.fontFiles) await copyTo(`../public/assets/${file}`, `assets/${file}`);

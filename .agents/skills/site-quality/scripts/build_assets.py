@@ -488,6 +488,11 @@ def main() -> int:
     # ---- the city scene, on the pages with a generated:scene block
     built_scene = subprocess.run(["node", str(ROOT / "look/build.mjs"), "city"], capture_output=True, check=True).stdout
     scene = write_hashed("scene-city", "js", built_scene, keep)
+    # What single days bring to it, fetched by that script on their day; the names carry their hash already.
+    built_days = subprocess.run(["node", str(ROOT / "look/build.mjs"), "days"], capture_output=True, check=True).stdout
+    for name, code in json.loads(built_days).items():
+        (OUT / name).write_text(code)
+        keep.add(name)
 
     # ---- Content-Security-Policy in firebase.json
     directives = {k: list(v) for k, v in CSP}

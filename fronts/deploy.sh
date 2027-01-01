@@ -182,7 +182,7 @@ done
 
 verify_store() {
   local url="$1" file rel entry
-  for file in "$OUT/index.html" "$OUT/front.js" "$OUT/assets/scene-"*.js "$OUT/dance/"*.js "$OUT/robots.txt" "$OUT/sitemap.xml"; do
+  for file in "$OUT/index.html" "$OUT/front.js" "$OUT/assets/scene-"*.js "$OUT/assets/day-"*.js "$OUT/dance/"*.js "$OUT/robots.txt" "$OUT/sitemap.xml"; do
     rel="/${file#"$OUT"/}"
     [[ $rel != /index.html ]] || rel=/
     prove "$url$rel serves $file" serves_local "$url$rel" "$file" || return 1

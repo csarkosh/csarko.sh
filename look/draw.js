@@ -21,7 +21,6 @@ const SKY = {
   summer: [['#1d3740', '#5f6a6b', '#efa97a'], ['#b7dadf', '#dce8dc', '#fcdcb6']],
   fall: [['#283439', '#6b5d59', '#e08e60'], ['#cddad6', '#e9e0d0', '#f7cba6']],
   ween: [['#252b30', '#5c4242', '#dd6f43'], ['#c5cdc9', '#e3d3c4', '#f1b48f']],
-  henge: [['#2b3640', '#8a5f5c', '#ffab66'], ['#c5dadb', '#f4dfc4', '#ffc98d']],
   night: [['#13232b', '#27404b', '#6e7780'], ['#b4ccd6', '#cfdde0', '#eadcd8']],
 };
 export const RED = '#ff5c4a';
@@ -145,9 +144,10 @@ function sky(s, place, box) {
   g.addColorStop(1, hor);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
-  if (dark && m.base !== 'henge') {
+  const stars = m.day?.stars ?? (m.base === 'night' ? 130 : 46);
+  if (dark && stars) {
     ctx.fillStyle = '#fff';
-    for (let i = 0; i < (m.base === 'night' ? 130 : 46); i++) {
+    for (let i = 0; i < stars; i++) {
       const glow = 0.15 + r() * 0.5;
       const size = r() < 0.15 ? 2 : 1.2;
       const x = r() * w;
@@ -157,7 +157,7 @@ function sky(s, place, box) {
     }
     ctx.globalAlpha = 1;
   }
-  if (m.base === 'henge') return;
+  if (m.day?.moon === false) return;
   // The moon after sunset, the pale sun in the morning.
   let [x, y, R] = small ? [w * 0.82, place.moonY, 17] : [w * 0.57, h * 0.24, h * 0.034];
   // Beside the words, never behind them, or not at all.
@@ -165,6 +165,7 @@ function sky(s, place, box) {
     x = box[2] + R + 26;
     if (x + R > w) return;
   }
+  s.marks.moon = [x, y, R];
   ctx.fillStyle = mix(hor, '#ffffff', dark ? 0.72 : 0.55);
   ctx.save();
   ctx.translate(x, y);
@@ -185,7 +186,7 @@ function sky(s, place, box) {
 export function openWater(s, { from, reflects, after }) {
   const { ctx, w, h, H, m, dark, r, top, hor, obj } = s;
   const g = ctx.createLinearGradient(0, H, 0, h * 0.97);
-  const tint = m.id === 'stpat' ? '#3fa56b' : null;
+  const tint = m.day?.tint;
   const wet = dark ? hor : mix(hor, mix(top, '#6f9fa3', 0.45), 0.72);
   const q = (t) => (tint ? mix(s.L(t), tint, 0.55) : mix(wet, obj, t));
   g.addColorStop(0, q(dark ? 0.28 : 0.2));
@@ -262,23 +263,29 @@ export function paint(place, ctx, w, h, m, dark, ground, box) {
   const U = small ? Math.min(h, 560) : h;
   const H = small ? h - U * place.horizon[0] : h * place.horizon[1];
   const x0 = small ? 0 : w * 0.4;
-  const [top, middle, hor] = SKY[m.base][dark ? 0 : 1];
+  const { day } = m;
+  const [top, middle, hor] = (day?.sky ?? SKY[m.base])[dark ? 0 : 1];
   const obj = dark ? ground : '#2b5349';
   const s = {
-    ctx, w, h, m, dark, ground, small, U, H, x0, W: w - x0, top, middle, hor, obj,
+    ctx, w, h, m, dark, ground, small, U, H, x0, box, state: m.state, name: place.name, W: w - x0, top, middle, hor, obj,
     r: rng(place.seed),
     L: (t) => mix(hor, obj, dark ? t : t * 0.82),
     snowColour: dark ? '#dfe8ea' : '#ffffff',
-    warm: m.id === 'halloween' ? '#ff9a3d' : m.id === 'stpat' ? '#b9f0a0' : '#ffd9a0',
+    warm: day?.warm ?? '#ffd9a0',
     marks: { win: [], string: [], tree: [], smoke: [], spot: [w * 0.6, h * 0.8] },
   };
+  // What moves finds here how the picture was laid out.
+  s.marks.still = s;
   sky(s, place, box);
   const [far, next] = place.ridges;
   ridge(s, H - h * far[0], h * far[1], 1.4, s.L(0.2));
   ridge(s, H - h * next[0], h * next[1], 3.9, s.L(0.34));
+  // A day paints behind the place, on it, and in front of everything.
+  day?.back?.(s);
   place.middle(s);
   place.water?.(s);
-  if (m.id === 'spring') cherries(s, place);
+  if (m.under === 'spring') cherries(s, place);
+  day?.paint?.(s);
   nearGround(s);
   place.front(s);
   if (m.id === 'friday') {
@@ -287,5 +294,7 @@ export function paint(place, ctx, w, h, m, dark, ground, box) {
     ctx.fillRect(...s.marks.win[0]);
   }
   if (m.snow) snowLine(s);
+  day?.front?.(s);
+  ctx.globalAlpha = 1;
   return s.marks;
 }

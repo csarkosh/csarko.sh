@@ -3,16 +3,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { paint } from '../draw.js';
 import { live } from '../life.js';
-import { momentOf } from '../seasons.js';
+import { RELEASES, momentOf } from '../seasons.js';
 import { mount } from '../scene.js';
 import { PLACES } from '../build.mjs';
 import { recording } from './fake.mjs';
 
 const places = await Promise.all(PLACES.map(async (name) => [name, (await import(`../places/${name}.js`)).PLACE]));
-// One date of each moment of 2026, and each day of rest.
+// As the build puts it in.
+RELEASES.push(['2027-01-08', 'Just Us']);
+// The moment of a date, with its day's own file.
+async function whole(date) {
+  const m = momentOf(date);
+  return { ...m, state: {}, day: m.file ? (await import(`../days/${m.file}.js`)).default : undefined };
+}
+// One date of each moment of 2027, and each day of rest.
 const dates = new Map();
 for (let i = 0; i < 365; i++) {
-  const date = new Date(2026, 0, 1 + i, 12);
+  const date = new Date(2027, 0, 1 + i, 12);
   const { id, rest } = momentOf(date);
   dates.set(rest ? `rest ${i}` : id, date);
 }
@@ -20,17 +27,18 @@ for (let i = 0; i < 365; i++) {
 function picture(place, m, dark, w, h) {
   const { ctx, log } = recording();
   const box = [24, 80, w * 0.8, h * 0.5];
+  m = { ...m, state: {} };
   const marks = paint(place, ctx, w, h, m, dark, dark ? '#16231f' : '#dbe5dc', box);
   for (const t of [9, 10.7, 15.2, 101.3]) live(place, ctx, w, h, t, m, dark, marks, marks.spot, box);
   return log;
 }
 
-test('every place paints and lives on every kind of day, the same each time', () => {
-  assert.equal([...dates.keys()].filter((name) => !name.startsWith('rest')).length, 14);
+test('every place paints and lives on every kind of day, the same each time', async () => {
+  assert.equal([...dates.keys()].filter((name) => !name.startsWith('rest')).length, 38);
   assert.equal([...dates.keys()].filter((name) => name.startsWith('rest')).length, 5);
   for (const [name, place] of places) {
     for (const date of dates.values()) {
-      const m = momentOf(date);
+      const m = await whole(date);
       for (const dark of [true, false]) {
         for (const [w, h] of [[375, 760], [1280, 720]]) {
           const first = picture(place, m, dark, w, h);
@@ -42,18 +50,17 @@ test('every place paints and lives on every kind of day, the same each time', ()
   }
 });
 
-// The lines are the fireworks', the shooting stars' and the geese's. The strings of lights hang below, and are left out.
-test('no line is drawn strongly through the words', () => {
+// The strings of lights hang below, and are left out.
+test('no line is drawn strongly through the words', async () => {
   const inside = ([x, y], [left, top, right, bottom]) => x > left && x < right && y > top && y < bottom;
   for (const [name, place] of places) {
-    for (const day of ['2026-07-04', '2026-12-31', '2026-08-12', '2026-11-26']) {
-      const [year, month, date] = day.split('-').map(Number);
-      const m = momentOf(new Date(year, month - 1, date, 12));
+    for (const [day, date] of dates) {
+      const m = await whole(date);
       for (const [w, h, box] of [[390, 760, [6, 90, 384, 400]], [768, 720, [10, 120, 600, 380]], [1280, 720, [80, 120, 670, 380]]]) {
         // The words themselves: `box` has 14 around them.
         const words = [box[0] + 14, box[1] + 14, box[2] - 14, box[3] - 14];
         const marks = paint(place, recording().ctx, w, h, m, true, '#16231f', box);
-        for (let t = 9; t < 45; t += 0.4) {
+        for (let t = 9; t < 45; t += 1.3) {
           const { ctx, log } = recording();
           live(place, ctx, w, h, t, { ...m, lights: 0 }, true, marks, null, box);
           let alpha = 1;
@@ -75,8 +82,8 @@ test('no line is drawn strongly through the words', () => {
   }
 });
 
-test('on Friday the 13th every width has a picture', () => {
-  const m = momentOf(new Date(2027, 7, 13, 12));
+test('on Friday the 13th every width has a picture', async () => {
+  const m = await whole(new Date(2027, 7, 13, 12));
   // Takes everything and keeps nothing: the recording one would need minutes.
   const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
   for (const [name, place] of places) {
@@ -86,8 +93,8 @@ test('on Friday the 13th every width has a picture', () => {
   }
 });
 
-test('on Friday the 13th one red window burns, and nothing stands in front of it', () => {
-  const m = momentOf(new Date(2027, 7, 13, 12));
+test('on Friday the 13th one red window burns, and nothing stands in front of it', async () => {
+  const m = await whole(new Date(2027, 7, 13, 12));
   assert.equal(m.id, 'friday');
   for (const [name, place] of places) {
     for (const w of [320, 375, 412, 430, 600, 768, 820, 1024, 1280, 1440, 1728, 1920]) {
@@ -226,9 +233,14 @@ test('under less motion, on days of rest and in a still scene no frame is asked 
   }
 });
 
-test('a day of rest has no hat', () => {
+test('a day of rest has no hat', async () => {
   const state = page({ date: '2028-07-04' });
   mount(CITY);
+  // Nothing is drawn before the day's own file is there.
+  assert.equal(state.canvases.length, 0);
+  await import('../days/fireworks.js');
+  await new Promise(setImmediate);
+  assert.equal(state.canvases.length, 2);
   assert.ok(state.hat);
   const resting = page({ date: '2029-01-15' });
   mount(CITY);

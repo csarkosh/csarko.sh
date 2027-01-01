@@ -1,4 +1,4 @@
-// Home: New York across the water, with the sun between the towers at Manhattanhenge.
+// Home: New York across the water.
 import { RED, lit, nearY, openWater, poly } from '../draw.js';
 
 function blocks(s, gap, gapWidth) {
@@ -51,10 +51,10 @@ function tower(s) {
 }
 
 function middle(s) {
-  const { w, m, small, H } = s;
+  const { w, small, H } = s;
   const gap = small ? w * 0.5 : w * 0.665;
   const gapWidth = Math.max(16, w * 0.024);
-  if (m.base === 'henge') s.marks.sun = [gap, gapWidth, H];
+  s.marks.street = [gap, gapWidth, H];
   blocks(s, gap, gapWidth);
   tower(s);
 }
@@ -65,6 +65,7 @@ function front(s) {
   const u = U * 0.01;
   const tx = w * 0.925;
   const ty = nearY(s, tx);
+  marks.tank = [tx, ty, u];
   ctx.fillStyle = obj;
   for (const k of [-4.6, -1.6, 1.6, 4.6]) ctx.fillRect(tx + k * u - 1.5, ty - 15 * u, 3, 16 * u);
   ctx.fillRect(tx - 6 * u, ty - 15 * u, 12 * u, u);
@@ -89,62 +90,23 @@ function front(s) {
   marks.spot = [small ? w * 0.55 : w * 0.75, nearY(s, w * 0.75) + 2];
 }
 
-const CROWN = {
-  december: ['#ff7466', '#8fd6c2'],
-  stpat: ['#7ee08a'],
-  july: ['#ff6a5e', '#f6efe4'],
-  halloween: ['#ff8a1f'],
-  valentine: ['#ff8fab'],
-  fall: ['#ffb066'],
-  thanks: ['#ffb066', '#ff7a4a'],
-  newyear: ['#ffd27a'],
-};
+const CROWN = { december: ['#ff7466', '#8fd6c2'], fall: ['#ffb066'] };
 
-// The lit crown of the tower, and at Manhattanhenge the sun in the street.
+// The lit crown of the tower.
 function glow(ctx, h, t, m, dark, marks) {
   if (m.id === 'friday') return;
   const [cx, cy, u] = marks.crown;
-  const colours = CROWN[m.id] || ['#ffd9a0'];
+  const colours = m.day?.crown?.(m) || CROWN[m.under] || ['#ffd9a0'];
   [[1.5, 0], [2.8, 3.4]].forEach(([k, dy], i) => {
     ctx.fillStyle = colours[i % colours.length];
     ctx.globalAlpha = dark ? 0.85 : 0.7;
     ctx.fillRect(cx - k * u + 1, cy + dy * u, k * u * 2 - 2, 2.4 * u);
   });
   ctx.globalAlpha = 1;
-  if (!marks.sun) return;
-  const [x, width, H] = marks.sun;
-  const R = h * 0.075;
-  const y = H - R * 0.7;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x - width / 2, 0, width, H);
-  ctx.clip();
-  ctx.fillStyle = dark ? '#ffd59a' : '#fff1cf';
-  ctx.beginPath();
-  ctx.arc(x, y, R, 0, 7);
-  ctx.fill();
-  ctx.restore();
-  const g = ctx.createLinearGradient(0, H, 0, h);
-  g.addColorStop(0, 'rgba(255,214,150,.85)');
-  g.addColorStop(1, 'rgba(255,190,120,0)');
-  ctx.fillStyle = g;
-  const k = 1 + 0.02 * Math.sin(t * 0.8);
-  ctx.beginPath();
-  ctx.moveTo(x - width / 2, H);
-  ctx.lineTo(x + width / 2, H);
-  ctx.lineTo(x + width * 2.6 * k, h);
-  ctx.lineTo(x - width * 2.6 * k, h);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,206,140,.13)';
-  ctx.beginPath();
-  ctx.moveTo(x - width / 2, H - R);
-  ctx.lineTo(x + width / 2, H - R);
-  ctx.lineTo(x + width * 5, 0);
-  ctx.lineTo(x - width * 5, 0);
-  ctx.fill();
 }
 
 export const PLACE = {
+  name: 'city',
   // From the mock-up's name for the page, so that the chance falls as it did there.
   seed: 'home'.length * 97 + 5,
   // Where the horizon is: up from the bottom of a narrow scene, down from the top of a wide one.

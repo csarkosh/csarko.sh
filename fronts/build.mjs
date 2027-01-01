@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { escapeHtml, loadFilm, loadGame, logoSvg, siteHead, sortProjects, themeBlocks } from '../.agents/skills/site-quality/scripts/docs_lib.mjs';
 import { copyOf } from '../accounts/copies.mjs';
 import { TITLES, titleOf } from '../accounts/titles.mjs';
-import { sceneScript } from '../look/build.mjs';
+import { dayScripts, sceneScript } from '../look/build.mjs';
 import { LANGUAGES } from '../words/languages.mjs';
 import { translatePage } from '../words/translate.mjs';
 import { fitPicture, frontPage, PAGES, STORE } from './page.mjs';
@@ -187,6 +187,7 @@ function storeFiles(copy, docs) {
     ['robots.txt', ownRobots(copy.store)],
     ['sitemap.xml', ownSitemap(copy.store)],
     ...scenes.map(({ code, file }) => [file, code]),
+    ...[...dayScripts()].map(([name, code]) => [`assets/${name}`, code]),
     ...DANCE.map((name) => [`dance/${name}`, readFileSync(from(`dance/${name}`))]),
     ...translated,
   ]);

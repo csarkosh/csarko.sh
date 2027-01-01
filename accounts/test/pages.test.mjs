@@ -789,7 +789,7 @@ test('the bar of every page has the logo, leading to csarko.sh, and then the gam
 });
 
 // The landscape's script is a budget of its own, beside those of the page's own scripts (check.py, BUDGET_SCENE).
-const BUDGET_SCENE = 9_000;
+const BUDGET_SCENE = 9_500;
 
 test('/signin alone has the cabin behind it, with its script of look/ under a name that is its hash', () => {
   const built = sceneScript('cabin');

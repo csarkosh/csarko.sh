@@ -98,7 +98,7 @@ portrait is a `<picture>` with AVIF + WebP, `srcset`/`sizes`/`width`/`height`,
 landscape behind them, `look/`, may fade in and move); **no third-party
 resources** except origins in `THIRD_PARTY` in `check.py`; scripts must be
 `async`/`defer`; JavaScript ≤ 10 KB (third-party measured with `--live`), and beside it one
-landscape at most, `scene-*`, ≤ 9,000 B compressed (`BUDGET_SCENE`; AGENTS.md, `look/`). Doc
+landscape at most, `scene-*`, ≤ 9,500 B compressed (`BUDGET_SCENE`; a day's own file, `day-*`, comes on its day only, ≤ 3,000 B, `BUDGET_DAY`; AGENTS.md, `look/`). Doc
 pages get a 225 KB HTML budget.
 
 **Motion** — `motion_checks()` serves `public/` on a free localhost port with serve.py's routing and
